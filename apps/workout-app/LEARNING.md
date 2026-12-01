@@ -30,6 +30,7 @@ Anything marked **(guess)** is a cheap call I made without asking: change it fre
 - **"Why this split" cards (3.2)** show who it's for, the week, how long a session takes and how to progress, all visible without tapping. A test checks each card stays at 100 words or fewer.
 - **Progression hint (3.3):** shown when the last 2 sessions of an exercise had every set ticked with at least the target reps. Step: +2.5 kg, or +5 lb for people using pounds. Bodyweight exercises get "try one or two more reps" instead. Wording is a suggestion ("if it felt good, you could try"), and a "Use 62.5 kg" button fills the sets not ticked yet. No hint = nothing shown, never a "you failed".
 - **Learn tab (3.4):** 6 cards written as plain HTML (they never change, so no JavaScript). Sleep hours are the general guidance for teens and adults; no calorie numbers, no diet rules, and a line saying sharp pain means stop and ask a professional.
+- **Backend (4.0): PENDING YOUR CHOICE.** Recommended: **Supabase, inside the same Supabase project as media-log** (tables named `workout_...`). Details in "Task 4.0" at the bottom. Nothing in phase 4 gets built until you pick.
 - **Colours: the shared navy-ink palette** from `design/theme.css` (white + navy in light mode, black + navy in dark mode). Copied into the top of `style.css` with the same names.
 
 ---
@@ -255,3 +256,36 @@ Make the hint need **three** sessions in a row instead of two. Change one number
 1. The splits refer to exercises by id. A typo would make `EXERCISES.find()` return `undefined` and break the copy button. The test catches it before anyone taps it.
 2. Nothing: the hint box is empty, and `.hint:empty { display: none; }` hides it.
 </details>
+
+---
+
+## Task 4.0: Choose a backend (2026-12-01): research only, waiting on your choice
+
+### The short answer
+**Supabase**, and put the workout tables in the **same Supabase project as media-log** instead of making a new one. You already need Supabase for media-log and wellbeing-app, so it's one account, one dashboard and one way of writing security rules to learn. And phase 5 (upvotes, "Top" sorting, fork counts) is the kind of counting and sorting that SQL does in one line.
+
+The free-tier numbers below are from my knowledge as of 2026. **Check them on the pricing pages before signing up**, they change: [supabase.com/pricing](https://supabase.com/pricing) and [firebase.google.com/pricing](https://firebase.google.com/pricing).
+
+| | Supabase (free) | Firebase (Spark, free) |
+|---|---|---|
+| Database | Postgres (tables + SQL), about 500 MB | Firestore (documents, no SQL), about 1 GB |
+| Limits that matter | **2 active projects per account**; a project pauses after about a week with no visits (one click to wake it) | Daily caps: about 50,000 reads and 20,000 writes per day; never pauses |
+| Login | Email + password or magic link, built in | Email + password or email link, built in |
+| Keeping users out of each other's data | **Row Level Security**: SQL rules like `user_id = auth.uid()` on each table | **Security Rules**: a separate rules language, `request.auth.uid == resource.data.userId` |
+| Upvotes, Top / New, fork counts (phase 5) | Easy: a `votes` table with a unique (user, routine) pair, `count(*)`, `order by` | Harder: no counting queries in the free way; you keep counters by hand with transactions |
+| Already used in this repo | Yes (media-log, wellbeing-app) | No |
+
+### The one real catch with Supabase
+The free plan allows **2 active projects**. media-log and wellbeing-app would already use both if each got its own. That's why I recommend **one shared project**: each app gets its own tables (`workout_routines`, `workout_workouts`...), and Row Level Security keeps data private per user anyway. Bonus: one login works across your apps. Downside: if one app is ever popular, the shared 500 MB fills faster (a workout is roughly 1 to 2 KB, so that's hundreds of thousands of workouts first).
+
+If you'd rather keep each app fully separate, Firebase avoids the project limit, but you'd learn a second system and phase 5 gets harder.
+
+### What changes in `storage.js`
+Right now every function answers instantly (`loadRoutines()` returns the list). A database is on the internet, so answers take time: the functions become **async** and return a Promise (`await loadRoutines()`). That means:
+- `storage.js` gets a Supabase client (one `<script>` from a CDN plus the project URL and the public "anon" key, which is safe to put in public code **only because** Row Level Security is on).
+- Each function picks: logged in, use the database; logged out, keep using localStorage (the plan says logged-out people still get the app).
+- `app.js` adds `await` where it loads and saves, and shows a calm "Saving..." / "Couldn't reach the internet, saved on this device" message.
+- `logic.js` and the tests don't change at all. That's the payoff of keeping all saving in one file.
+
+### What I need from you
+Pick one, then (for Supabase) make sure a project exists. If you followed the media-log setup guide, you already have it: I'll add the workout tables to it in 4.1. Nothing gets built until you choose.

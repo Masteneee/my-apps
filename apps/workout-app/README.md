@@ -24,3 +24,9 @@ node tests.js
 | `LEARNING.md` | study notes, one section per task |
 
 See `PLAN.md` for what's built and what's next.
+
+## Status
+Phases 0 to 3 are built: routines (create, edit, reorder, copy), workout
+logging with last-time numbers and a rest timer, history and a progress chart,
+backups, starter splits, progression hints and the Learn tab. Phase 4
+(accounts) waits on picking a backend: see "Task 4.0" in `LEARNING.md`.

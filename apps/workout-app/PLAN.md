@@ -53,7 +53,7 @@ How to start a session: "Read CLAUDE.md and PLAN.md. Do the next unchecked task 
 
 ## Phase 4: Accounts and an online database
 
-- [ ] **4.0 Choose a backend.** Compare Supabase and Firebase for this app in
+- [x] **4.0 Choose a backend.** Compare Supabase and Firebase for this app in
   LEARNING.md: free tier, how login works, how to keep users from editing each
   other's data, and what changes in storage.js. Recommend one and STOP. I will
   choose and create the account myself before 4.1.

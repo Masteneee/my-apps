@@ -3,8 +3,8 @@
 Legend: `[ ]` to do, `[x]` done, `[?]` needs my choice, `[!]` failed (reason noted)
 
 ## Status
-Done: shorts-blocker (3/3), wondered-site (4/4), media-log (7/7), wellbeing-app (5/5), budget-app phases 0 to 3. Nothing is deployed, and media-log and wellbeing-app run in demo mode with sample data until Supabase/TMDB/IGDB keys exist.
-Waiting on me: budget-app 4.0, pick a stock-price data source (options A to E in apps/budget-app/LEARNING.md; recommended: Finnhub with each person's own key). workout-app and study-tools are for later.
+Done: shorts-blocker (3/3), wondered-site (4/4), media-log (7/7), wellbeing-app (5/5), budget-app phases 0 to 3, workout-app phases 0 to 3. Nothing is deployed, and media-log and wellbeing-app run in demo mode with sample data until Supabase/TMDB/IGDB keys exist.
+Waiting on me: budget-app 4.0, pick a stock-price data source (options A to E in apps/budget-app/LEARNING.md; recommended: Finnhub with each person's own key). workout-app 4.0, pick a backend (recommended: Supabase, same project as media-log). study-tools is for later.
 Best next thing for me to do: create one Supabase project and run the media-log migrations (SETUP-NEEDED.md), so the flagship app can be tested for real before deploying.
 
 ## 1. shorts-blocker (Chrome extension)
@@ -48,7 +48,7 @@ Group small tasks: one subagent per phase is fine for phases 0 to 3.
 - [x] Phase 1: Routine builder (1.1 to 1.5)
 - [x] Phase 2: Log workouts (2.1 to 2.5)
 - [x] Phase 3: Beginner layer (3.1 to 3.4)
-- [ ] Phase 4: Accounts (starts with 4.0, which needs my choice)
+- [?] Phase 4: Accounts, needs my choice (4.0 research done, see workout-app LEARNING.md: recommended Supabase, shared with media-log's project)
 - [ ] Phase 5: Community (needs phase 4)
 
 ## 7. study-tools
