@@ -1216,3 +1216,59 @@ All the apps now share one palette: white + navy ink in light mode, black + navy
 ### Try it yourself
 
 Add a new role, `--highlight`, in both blocks of `globals.css`, register it in `@theme inline`, and use `text-highlight` on the MediaLog logo in `components/NavBar.tsx`.
+
+
+## Home screen: friends + picks per type (2026-12-01)
+
+Once you're logged in, `/` is no longer the landing page. It's your own page, a bit like a social diary: posters of
+what your friends logged lately, then one "Picked for you" row per media type.
+
+### How the picks work (in plain words)
+
+Every item of a type that you haven't logged yet gets points from two places:
+
+1. **Your taste.** Take each thing you rated 4★ or more. Count the genres it shares with the item (1 point each, half
+   a point for very common ones like Drama). Multiply by (your rating − 3), so a 5★ weighs twice as much as a 4★. The
+   item keeps the best favorite.
+2. **Your friends.** Each person you follow who rated the item 4★ or more adds (their rating − 3) × 2. Doubled because
+   a friend actually finishing and loving something says more than one shared genre.
+
+Add both, sort, done. The card shows whichever part gave more points, so you always see *why*. If a row has empty
+spots (new account, no friends yet), it fills with items labeled "A good place to start", so it's never blank. It's
+the same idea as Stage 6's bridge picks, with two changes: a movie may now recommend another movie, and friends count.
+
+### New concepts
+
+**Passing server HTML as `children` to a client component.** `app/page.tsx` is a Server Component (plain HTML), but
+only the browser knows if you're logged in (demo mode keeps logins in localStorage). So `<HomeScreen>` is a client
+component that receives the landing page as `children` and decides: show it, or show your dashboard instead.
+
+**Horizontal scrolling rows.** `flex` puts the cards side by side, `shrink-0` stops them from squeezing, and
+`overflow-x-auto` lets only that row scroll sideways. `-mx-4 px-4` lets the row reach the screen edge on phones while
+the first card still lines up with the title.
+
+**A bug we hit: CSS scroll snap.** The first version used `snap-x` so swiping stopped neatly on a card. But when the
+rows reloaded with a NEW first card (after adding friends), the browser scrolled to keep the OLD first card in view,
+hiding the new best pick. Evidence: the data was right (a test printed Parasite first) but the screen started at
+Arrival, and `scrollLeft` was 144 instead of 0. Fix: no snapping.
+
+**A weighted score.** Two signals in different units (shared genres, friends' stars) become one number by giving each a
+weight. The weight (`FRIEND_WEIGHT = 2`) is a choice, not a fact: change it and the order changes. Keeping it as a
+named constant makes that choice easy to find and test.
+
+### Files and what each one does
+
+- `lib/media/home.ts` (new): the pure rules. `friendActivity` (the poster strip), `friendFans` (who loved what),
+  `bestTasteMatch`, `scoreHomePick`, `homeRows` (all six rows). No React, no database.
+- `lib/media/home.test.ts` (new): 12 tests for those rules, including "a brand new account never gets an empty row".
+- `components/HomeDashboard.tsx` (new): loads your logs, the feed, cached items and who you follow, then draws the
+  strip and the rows. In demo mode it has a button that adds the 3 demo people AND follows them.
+- `components/HomeScreen.tsx` (new): picks landing page or dashboard.
+- `app/page.tsx`: wraps the landing page in `<HomeScreen>`.
+- `components/HomePicks.tsx`: keeps only "Bridge picks"; its old "More for you" became the per-type rows.
+- `components/Avatar.tsx`: a new tiny `xs` size for the strip.
+
+### Practice exercise
+
+In `lib/media/home.ts`, change `FRIEND_WEIGHT` from 2 to 0.5 and run `npm test`. Which tests fail, and why? Then put
+it back. Bonus: make friends' "in progress" logs count a little too (say +1 point), and write the test first.

@@ -25,6 +25,9 @@ mostly log movies, series and books, so niche media reaches people who only use 
 - **Social:** follow people, a feed of what they logged, likes on reviews, public or private **lists** with
   drag-to-reorder (and keyboard buttons).
 - **Stats:** count per type, rating distribution, top genres, a yearly recap.
+- **Home screen:** once you're logged in, "/" becomes your own page: **New from friends** (posters of what the people
+  you follow watched, read and played lately, with their stars) and **Picked for you**, one row per type (movies,
+  series, anime, manga, books, games), each pick saying why ("Aiko rated it 5★", "Like Interstellar: Sci-Fi").
 - **Bridge picks:** rule-based, explainable cross-media recommendations ("Because you rated Arrival 4.5★: shares
   Sci-Fi, Mystery"). No AI model.
 - **Fast and cheap to run:** covers resized by `next/image`, source answers cached for an hour, search answers cached
@@ -291,7 +294,7 @@ profile (that's how the screenshots were taken).
     least 3 things (you have 0)". Log `interstellar` (5 stars), `arrival` (4.5) and the book `the hobbit` (4).
 31. Open the home page again. **Bridge picks** shows 3 cards, one anime, one game and one manga: Cowboy Bebop
     ("Because you rated Interstellar 5★: shares Sci-Fi, Adventure, Drama"), Outer Wilds and the Planetes manga.
-    **More for you** shows 6 picks of mixed types (a series, a book, the Planetes anime...).
+    (Stage 6 also had a **More for you** section here; the home screen's per-type rows replaced it.)
 32. Press **Log it** on Cowboy Bebop, rate it 4, save: "Logged Cowboy Bebop." and it leaves the picks.
 33. On your profile, click **Stats** (or open `/u/<you>/stats`): Movies 2, Anime 1, Books 1; the rating bars with
     "4 rated · average 4.4★"; **Top genres** led by Sci-Fi; a **2026 recap** with entries, finished, average, the
@@ -299,7 +302,7 @@ profile (that's how the screenshots were taken).
     year button appears above the recap.
 34. Open `/media/movie/tmdb-157336` (Interstellar): tag chips "Sci-Fi · Adventure · Drama" under the title.
 35. Log `frieren` (anime) as well: now 2 of 5 items are anime, so the home page says "You already log plenty of anime,
-    manga or games" instead of bridge picks (More for you stays). Log out: the home page shows no picks at all.
+    manga or games" instead of bridge picks (the "Picked for you" rows stay). Log out: the home page shows no picks at all.
 36. At phone width, the stats cards stack in one column and the picks in one column, nothing overflows.
 
 37. **Stage 7 showcase.** Reset the demo data, sign up, press **Add demo people** on `/feed`, log out and log in as
@@ -311,6 +314,18 @@ profile (that's how the screenshots were taken).
 39. **Search cache.** `npm run build && npm start`, then in another terminal
     `curl -I "http://localhost:3000/api/search?q=dune&type=all"`: `cache-control: public, max-age=60, s-maxage=3600, ...`.
     Offline without `MEDIA_LOG_USE_SAMPLES=1`, AniList fails and the same command says `cache-control: no-store`.
+
+40. **Home screen.** Reset the demo data, sign up, pick a username. "/" now says "Welcome back, <you>." instead of the
+    landing page. **New from friends** is empty and offers **Demo: add 3 made-up friends**; **Picked for you** still
+    has 6 rows, every card saying "A good place to start" (nothing to go on yet).
+41. Press **Demo: add 3 made-up friends**. The strip fills with posters (Frieren by Aiko ★★★★★, Interstellar by Leo...,
+    "in progress · Episode 6/?" for Severance). The rows change: Movies starts with Parasite ("Leo rated it 5★"),
+    Anime with Frieren, Games with Outer Wilds ("Sam rated it 5★"), Books with Project Hail Mary.
+42. Log `arrival` with 5 stars, go home: Arrival left the Movies row, and some cards now say "Like Arrival: ..." in
+    grey instead of a friend's name in bold. Open **How are these picked?** for the rule in plain words.
+43. **+ Log it** on any card opens the log form; save it: "Logged ...", and it leaves its row.
+44. Phone width (DevTools, 390px): each row swipes sideways on its own; the page itself never scrolls sideways.
+    Switch your computer to dark mode: black page, navy cards, light navy "Log something" button.
 
 To reset demo data: DevTools > Application > Local Storage > delete `media-log:mock-db` (accounts, including
 the demo people) and `media-log:mock-media` (logs, follows, likes, lists).
