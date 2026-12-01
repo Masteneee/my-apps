@@ -73,32 +73,32 @@ export function LogMediaForm({ media, onSaved, onCancel, cancelLabel = "Back to 
   }
 
   return (
-    <form onSubmit={handleSubmit} className="rounded-lg border border-zinc-800 bg-zinc-900 p-5 sm:p-6">
+    <form onSubmit={handleSubmit} className="rounded-lg border border-line bg-card p-5 sm:p-6">
       <div className="flex gap-4">
         <div className="w-20 shrink-0 sm:w-28">
           <Poster src={media.coverUrl} title={media.title} sizes="112px" />
         </div>
         <div className="min-w-0">
-          <p className="text-sm text-zinc-400">Log this {TYPE_LABELS[media.type].one.toLowerCase()}</p>
+          <p className="text-sm text-muted">Log this {TYPE_LABELS[media.type].one.toLowerCase()}</p>
           <h2 className="text-xl font-bold sm:text-2xl">
-            {media.title} {media.year && <span className="font-normal text-zinc-400">({media.year})</span>}
+            {media.title} {media.year && <span className="font-normal text-muted">({media.year})</span>}
           </h2>
-          {media.originalTitle && <p className="text-sm text-zinc-500">{media.originalTitle}</p>}
-          {details && <p className="mt-1 text-sm text-zinc-400">{details}</p>}
+          {media.originalTitle && <p className="text-sm text-muted">{media.originalTitle}</p>}
+          {details && <p className="mt-1 text-sm text-muted">{details}</p>}
         </div>
       </div>
 
       {/* fieldset + legend groups the radio buttons under one label for screen readers. */}
       <fieldset className="mt-6">
-        <legend className="text-sm font-medium text-zinc-300">Status</legend>
+        <legend className="text-sm font-medium text-ink">Status</legend>
         <div className="mt-2 flex flex-wrap gap-2">
           {LOG_STATUSES.map((value) => (
             <label
               key={value}
-              className={`cursor-pointer rounded-full border px-3 py-1.5 text-sm has-focus-visible:ring-2 has-focus-visible:ring-violet-400 ${
+              className={`cursor-pointer rounded-full border px-3 py-1.5 text-sm has-focus-visible:ring-2 has-focus-visible:ring-accent ${
                 status === value
-                  ? "border-violet-400 bg-violet-500/20 text-violet-200"
-                  : "border-zinc-700 text-zinc-300 hover:bg-zinc-800"
+                  ? "border-accent bg-accent-soft text-accent"
+                  : "border-line-strong text-ink hover:bg-raised"
               }`}
             >
               {/* The real radio is hidden (sr-only) but still works with the keyboard. */}
@@ -118,7 +118,7 @@ export function LogMediaForm({ media, onSaved, onCancel, cancelLabel = "Back to 
 
       <div className="mt-5 grid gap-5 sm:grid-cols-2">
         <div>
-          <label htmlFor="rating" className="block text-sm font-medium text-zinc-300">
+          <label htmlFor="rating" className="block text-sm font-medium text-ink">
             Rating
           </label>
           <select
@@ -127,7 +127,7 @@ export function LogMediaForm({ media, onSaved, onCancel, cancelLabel = "Back to 
             disabled={!canRate}
             // A <select> always gives text: "" means no rating, "3.5" becomes 3.5.
             onChange={(e) => setRating(e.target.value === "" ? null : Number(e.target.value))}
-            className="mt-1 w-full rounded-md border border-zinc-700 bg-zinc-950 px-3 py-2 outline-none focus:border-violet-400 disabled:opacity-50"
+            className="mt-1 w-full rounded-md border border-line-strong bg-page px-3 py-2 outline-none focus:border-accent disabled:opacity-50"
           >
             <option value="">No rating</option>
             {RATING_OPTIONS.map((value) => (
@@ -136,13 +136,13 @@ export function LogMediaForm({ media, onSaved, onCancel, cancelLabel = "Back to 
               </option>
             ))}
           </select>
-          {!canRate && <p className="mt-1 text-xs text-zinc-500">Rate it once you&apos;ve started it.</p>}
+          {!canRate && <p className="mt-1 text-xs text-muted">Rate it once you&apos;ve started it.</p>}
         </div>
 
         {finished && (
           <div>
-            <label htmlFor="finished-at" className="block text-sm font-medium text-zinc-300">
-              {words.finishedOn} <span className="text-zinc-500">(optional)</span>
+            <label htmlFor="finished-at" className="block text-sm font-medium text-ink">
+              {words.finishedOn} <span className="text-muted">(optional)</span>
             </label>
             <input
               id="finished-at"
@@ -150,7 +150,7 @@ export function LogMediaForm({ media, onSaved, onCancel, cancelLabel = "Back to 
               value={finishedAt}
               max={localToday()} // the date picker won't offer future days
               onChange={(e) => setFinishedAt(e.target.value)}
-              className="mt-1 w-full rounded-md border border-zinc-700 bg-zinc-950 px-3 py-2 outline-none focus:border-violet-400"
+              className="mt-1 w-full rounded-md border border-line-strong bg-page px-3 py-2 outline-none focus:border-accent"
             />
           </div>
         )}
@@ -172,20 +172,20 @@ export function LogMediaForm({ media, onSaved, onCancel, cancelLabel = "Back to 
       )}
 
       {finished && (
-        <label className="mt-4 flex items-center gap-2 text-sm text-zinc-300">
+        <label className="mt-4 flex items-center gap-2 text-sm text-ink">
           <input
             type="checkbox"
             checked={rewatch}
             onChange={(e) => setRewatch(e.target.checked)}
-            className="h-4 w-4 accent-violet-500"
+            className="h-4 w-4 accent-accent"
           />
           {words.again}
         </label>
       )}
 
       <div className="mt-5">
-        <label htmlFor="review" className="block text-sm font-medium text-zinc-300">
-          Review <span className="text-zinc-500">(optional)</span>
+        <label htmlFor="review" className="block text-sm font-medium text-ink">
+          Review <span className="text-muted">(optional)</span>
         </label>
         <textarea
           id="review"
@@ -194,15 +194,15 @@ export function LogMediaForm({ media, onSaved, onCancel, cancelLabel = "Back to 
           value={review}
           onChange={(e) => setReview(e.target.value)}
           placeholder="What did you think?"
-          className="mt-1 w-full rounded-md border border-zinc-700 bg-zinc-950 px-3 py-2 outline-none placeholder:text-zinc-600 focus:border-violet-400"
+          className="mt-1 w-full rounded-md border border-line-strong bg-page px-3 py-2 outline-none placeholder:text-faint focus:border-accent"
         />
-        <p className="mt-1 text-right text-xs text-zinc-500">
+        <p className="mt-1 text-right text-xs text-muted">
           {review.length}/{REVIEW_MAX}
         </p>
       </div>
 
       {error && (
-        <p role="alert" className="mt-3 text-sm text-red-400">
+        <p role="alert" className="mt-3 text-sm text-danger">
           {error}
         </p>
       )}
@@ -211,14 +211,14 @@ export function LogMediaForm({ media, onSaved, onCancel, cancelLabel = "Back to 
         <button
           type="button"
           onClick={onCancel}
-          className="rounded-md border border-zinc-700 px-4 py-2.5 font-medium hover:bg-zinc-800"
+          className="rounded-md border border-line-strong px-4 py-2.5 font-medium hover:bg-raised"
         >
           {cancelLabel}
         </button>
         <button
           type="submit"
           disabled={busy}
-          className="rounded-md bg-violet-500 px-5 py-2.5 font-medium text-white hover:bg-violet-400 disabled:opacity-60"
+          className="rounded-md bg-accent px-5 py-2.5 font-medium text-accent-ink hover:bg-accent-hover disabled:opacity-60"
         >
           {busy ? "Saving..." : "Save to my log"}
         </button>

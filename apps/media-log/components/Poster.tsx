@@ -37,11 +37,11 @@ export function Poster({ src, title, className = "", sizes = GRID_SIZES, eager =
 
   // aspect-2/3 = posters are 2 wide for 3 tall, so the grid stays even.
   // `relative` because <Image fill> stretches to fill the nearest positioned box.
-  const box = `relative aspect-2/3 w-full overflow-hidden rounded-md bg-zinc-800 ${className}`;
+  const box = `relative aspect-2/3 w-full overflow-hidden rounded-md bg-raised ${className}`;
 
   if (showFallback) {
     return (
-      <div className={`${box} flex items-center justify-center p-2 text-center text-xs text-zinc-400`}>{title}</div>
+      <div className={`${box} flex items-center justify-center p-2 text-center text-xs text-muted`}>{title}</div>
     );
   }
 

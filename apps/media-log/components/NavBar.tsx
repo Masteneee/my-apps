@@ -15,27 +15,27 @@ export function NavBar() {
   }
 
   return (
-    <header className="border-b border-zinc-800 bg-zinc-950/80">
+    <header className="border-b border-line bg-page/80">
       {/* flex-wrap lets the links drop to a second line on very narrow phones. */}
       <nav className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-3">
         <Link href="/" className="text-lg font-bold tracking-tight">
-          Media<span className="text-violet-400">Log</span>
+          Media<span className="text-accent">Log</span>
         </Link>
 
         <div className="flex items-center gap-2 text-sm">
           {/* Search works for everyone; logging a result needs an account. */}
-          <Link href="/search" className="rounded-md px-3 py-2 text-zinc-300 hover:bg-zinc-800 hover:text-white">
+          <Link href="/search" className="rounded-md px-3 py-2 text-ink hover:bg-raised hover:text-ink">
             Search
           </Link>
           {/* While loading we show nothing, so the buttons don't flicker. */}
           {status === "signed-out" && (
             <>
-              <Link href="/login" className="rounded-md px-3 py-2 text-zinc-300 hover:bg-zinc-800 hover:text-white">
+              <Link href="/login" className="rounded-md px-3 py-2 text-ink hover:bg-raised hover:text-ink">
                 Log in
               </Link>
               <Link
                 href="/signup"
-                className="rounded-md bg-violet-500 px-3 py-2 font-medium text-white hover:bg-violet-400"
+                className="rounded-md bg-accent px-3 py-2 font-medium text-accent-ink hover:bg-accent-hover"
               >
                 Sign up
               </Link>
@@ -45,20 +45,20 @@ export function NavBar() {
           {status === "signed-in" && !profileLoading && (
             <>
               {profile && (
-                <Link href="/feed" className="rounded-md px-3 py-2 text-zinc-300 hover:bg-zinc-800 hover:text-white">
+                <Link href="/feed" className="rounded-md px-3 py-2 text-ink hover:bg-raised hover:text-ink">
                   Feed
                 </Link>
               )}
               <Link
                 href={profile ? `/u/${profile.username}` : "/onboarding"}
-                className="rounded-md px-3 py-2 text-zinc-300 hover:bg-zinc-800 hover:text-white"
+                className="rounded-md px-3 py-2 text-ink hover:bg-raised hover:text-ink"
               >
                 {profile ? "My profile" : "Pick a username"}
               </Link>
               <button
                 type="button"
                 onClick={logOut}
-                className="rounded-md px-3 py-2 text-zinc-400 hover:bg-zinc-800 hover:text-white"
+                className="rounded-md px-3 py-2 text-muted hover:bg-raised hover:text-ink"
               >
                 Log out
               </button>

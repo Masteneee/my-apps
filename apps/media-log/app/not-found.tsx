@@ -5,7 +5,7 @@ export default function NotFound() {
   return (
     <div className="py-16 text-center">
       <h1 className="text-2xl font-bold">Page not found</h1>
-      <Link href="/" className="mt-6 inline-block text-violet-400 hover:underline">
+      <Link href="/" className="mt-6 inline-block text-accent hover:underline">
         Back home
       </Link>
     </div>

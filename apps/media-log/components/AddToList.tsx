@@ -30,8 +30,8 @@ export function AddToList({ media, mediaItemId, userId, username }: Props) {
   if (lists === null) return null; // still loading: show nothing rather than flicker
   if (lists.length === 0) {
     return (
-      <p className="text-sm text-zinc-400">
-        <Link href={`/u/${username}/lists`} className="text-violet-400 hover:underline">
+      <p className="text-sm text-muted">
+        <Link href={`/u/${username}/lists`} className="text-accent hover:underline">
           Make a list
         </Link>{" "}
         to collect things like this one.
@@ -58,14 +58,14 @@ export function AddToList({ media, mediaItemId, userId, username }: Props) {
 
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm">
-      <label htmlFor="add-to-list" className="text-zinc-300">
+      <label htmlFor="add-to-list" className="text-ink">
         Add to list
       </label>
       <select
         id="add-to-list"
         value={selected}
         onChange={(e) => setChosen(e.target.value)}
-        className="rounded-md border border-zinc-700 bg-zinc-950 px-2 py-1.5 outline-none focus:border-violet-400"
+        className="rounded-md border border-line-strong bg-page px-2 py-1.5 outline-none focus:border-accent"
       >
         {lists.map((list) => (
           <option key={list.id} value={list.id} disabled={hasIt(list)}>
@@ -78,15 +78,15 @@ export function AddToList({ media, mediaItemId, userId, username }: Props) {
         type="button"
         onClick={add}
         disabled={!selected || lists.every(hasIt)}
-        className="rounded-md border border-zinc-700 px-3 py-1.5 hover:bg-zinc-800 disabled:opacity-50"
+        className="rounded-md border border-line-strong px-3 py-1.5 hover:bg-raised disabled:opacity-50"
       >
         Add
       </button>
       {message && (
-        <span role={message.error ? "alert" : "status"} className={message.error ? "text-red-400" : "text-green-400"}>
+        <span role={message.error ? "alert" : "status"} className={message.error ? "text-danger" : "text-ok"}>
           {message.text}{" "}
           {message.listId && (
-            <Link href={`/lists/${message.listId}`} className="text-violet-400 hover:underline">
+            <Link href={`/lists/${message.listId}`} className="text-accent hover:underline">
               Open it
             </Link>
           )}

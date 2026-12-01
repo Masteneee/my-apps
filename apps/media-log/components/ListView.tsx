@@ -49,10 +49,10 @@ export function ListView({ listId }: { listId: string }) {
     };
   }, [listId, viewer, status]);
 
-  if (!loaded || loaded.listId !== listId) return <p className="text-zinc-400">Loading list...</p>;
+  if (!loaded || loaded.listId !== listId) return <p className="text-muted">Loading list...</p>;
   if (loaded.error) {
     return (
-      <p role="alert" className="text-red-400">
+      <p role="alert" className="text-danger">
         {loaded.error}
       </p>
     );
@@ -62,7 +62,7 @@ export function ListView({ listId }: { listId: string }) {
     return (
       <div className="py-16 text-center">
         <h1 className="text-2xl font-bold">List not found</h1>
-        <p className="mt-2 text-zinc-400">This list doesn&apos;t exist, or it&apos;s private.</p>
+        <p className="mt-2 text-muted">This list doesn&apos;t exist, or it&apos;s private.</p>
       </div>
     );
   }
@@ -121,43 +121,43 @@ export function ListView({ listId }: { listId: string }) {
   return (
     <div>
       <p className="text-sm">
-        <Link href={`/u/${list.author.username}/lists`} className="text-violet-400 hover:underline">
+        <Link href={`/u/${list.author.username}/lists`} className="text-accent hover:underline">
           ← {isOwner ? "My lists" : `${displayName(list.author)}'s lists`}
         </Link>
       </p>
       <h1 className="mt-2 text-3xl font-bold">{list.title}</h1>
-      <p className="mt-1 text-sm text-zinc-500">
+      <p className="mt-1 text-sm text-muted">
         by{" "}
-        <Link href={`/u/${list.author.username}`} className="text-zinc-300 hover:underline">
+        <Link href={`/u/${list.author.username}`} className="text-ink hover:underline">
           {displayName(list.author)}
         </Link>{" "}
         · {itemCountLabel(items.length)} · {list.is_public ? "Public" : "Private (only you)"}
       </p>
-      {list.description && <p className="mt-3 max-w-prose whitespace-pre-line text-zinc-300">{list.description}</p>}
+      {list.description && <p className="mt-3 max-w-prose whitespace-pre-line text-ink">{list.description}</p>}
 
       {isOwner && (
         <div className="mt-6">
           <ListAddSearch list={list} onAdded={showList} />
           {items.length > 1 && (
-            <p className="mt-3 text-sm text-zinc-500">
-              Drag a row to move it, or use the ↑ ↓ buttons. {saving && <span className="text-violet-300">Saving...</span>}
+            <p className="mt-3 text-sm text-muted">
+              Drag a row to move it, or use the ↑ ↓ buttons. {saving && <span className="text-accent">Saving...</span>}
             </p>
           )}
         </div>
       )}
 
       {error && (
-        <p role="alert" className="mt-4 text-sm text-red-400">
+        <p role="alert" className="mt-4 text-sm text-danger">
           {error}
         </p>
       )}
 
       {items.length === 0 ? (
-        <p className="mt-8 rounded-lg border border-dashed border-zinc-700 p-8 text-center text-zinc-400">
+        <p className="mt-8 rounded-lg border border-dashed border-line-strong p-8 text-center text-muted">
           {isOwner ? "This list is empty. Search above to add something." : "This list is empty."}
         </p>
       ) : (
-        <ol className="mt-6 divide-y divide-zinc-800">
+        <ol className="mt-6 divide-y divide-line">
           {items.map((item, index) => (
             <li
               key={item.media_item_id}
@@ -183,9 +183,9 @@ export function ListView({ listId }: { listId: string }) {
               onDragEnd={endDrag}
               className={`flex items-center gap-3 py-3 ${isOwner ? "cursor-grab active:cursor-grabbing" : ""} ${
                 dragIndex === index ? "opacity-40" : ""
-              } ${overIndex === index && dragIndex !== index ? "border-t-2 border-t-violet-400" : ""}`}
+              } ${overIndex === index && dragIndex !== index ? "border-t-2 border-t-accent" : ""}`}
             >
-              <span className="w-7 shrink-0 text-center text-lg font-bold text-zinc-500">{index + 1}</span>
+              <span className="w-7 shrink-0 text-center text-lg font-bold text-muted">{index + 1}</span>
               <Link href={mediaItemPath(item.media)} className="w-12 shrink-0" draggable={false}>
                 <Poster src={item.media.cover_url} title={item.media.title} sizes="48px" />
               </Link>
@@ -193,9 +193,9 @@ export function ListView({ listId }: { listId: string }) {
                 <Link href={mediaItemPath(item.media)} className="font-medium hover:underline" draggable={false}>
                   {item.media.title}
                 </Link>
-                {item.media.year && <span className="text-sm text-zinc-500"> {item.media.year}</span>}
-                <p className="text-sm text-violet-300">{TYPE_LABELS[item.media.type].one}</p>
-                {item.note && <p className="mt-1 text-sm text-zinc-300">{item.note}</p>}
+                {item.media.year && <span className="text-sm text-muted"> {item.media.year}</span>}
+                <p className="text-sm text-accent">{TYPE_LABELS[item.media.type].one}</p>
+                {item.note && <p className="mt-1 text-sm text-ink">{item.note}</p>}
               </div>
               {isOwner && (
                 <div className="flex shrink-0 items-center gap-1">
@@ -204,7 +204,7 @@ export function ListView({ listId }: { listId: string }) {
                     onClick={() => saveOrder(moveUp(items, index))}
                     disabled={saving || index === 0}
                     aria-label={`Move ${item.media.title} up`}
-                    className="rounded-md border border-zinc-700 px-2.5 py-1.5 text-sm hover:bg-zinc-800 disabled:opacity-30"
+                    className="rounded-md border border-line-strong px-2.5 py-1.5 text-sm hover:bg-raised disabled:opacity-30"
                   >
                     ↑
                   </button>
@@ -213,7 +213,7 @@ export function ListView({ listId }: { listId: string }) {
                     onClick={() => saveOrder(moveDown(items, index))}
                     disabled={saving || index === items.length - 1}
                     aria-label={`Move ${item.media.title} down`}
-                    className="rounded-md border border-zinc-700 px-2.5 py-1.5 text-sm hover:bg-zinc-800 disabled:opacity-30"
+                    className="rounded-md border border-line-strong px-2.5 py-1.5 text-sm hover:bg-raised disabled:opacity-30"
                   >
                     ↓
                   </button>
@@ -222,7 +222,7 @@ export function ListView({ listId }: { listId: string }) {
                     onClick={() => remove(item)}
                     disabled={saving}
                     aria-label={`Remove ${item.media.title} from the list`}
-                    className="rounded-md px-2.5 py-1.5 text-sm text-zinc-400 hover:bg-zinc-800 hover:text-red-300 disabled:opacity-30"
+                    className="rounded-md px-2.5 py-1.5 text-sm text-muted hover:bg-raised hover:text-danger disabled:opacity-30"
                   >
                     ✕
                   </button>
@@ -237,7 +237,7 @@ export function ListView({ listId }: { listId: string }) {
         <button
           type="button"
           onClick={deleteList}
-          className="mt-10 rounded-md border border-red-500/40 px-4 py-2 text-sm text-red-300 hover:bg-red-500/10"
+          className="mt-10 rounded-md border border-danger/40 px-4 py-2 text-sm text-danger hover:bg-danger/10"
         >
           Delete this list
         </button>

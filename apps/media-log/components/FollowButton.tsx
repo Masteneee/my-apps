@@ -41,14 +41,14 @@ export function FollowButton({ userId, following, onChange }: Props) {
         aria-pressed={following}
         className={
           following
-            ? "rounded-md border border-zinc-700 px-4 py-1.5 text-sm font-medium text-zinc-200 hover:border-red-400 hover:text-red-300 disabled:opacity-60"
-            : "rounded-md bg-violet-500 px-4 py-1.5 text-sm font-medium text-white hover:bg-violet-400 disabled:opacity-60"
+            ? "rounded-md border border-line-strong px-4 py-1.5 text-sm font-medium text-ink hover:border-danger hover:text-danger disabled:opacity-60"
+            : "rounded-md bg-accent px-4 py-1.5 text-sm font-medium text-accent-ink hover:bg-accent-hover disabled:opacity-60"
         }
       >
         {following ? "Following" : "Follow"}
       </button>
       {error && (
-        <span role="alert" className="text-xs text-red-400">
+        <span role="alert" className="text-xs text-danger">
           {error}
         </span>
       )}

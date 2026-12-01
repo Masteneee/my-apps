@@ -51,7 +51,7 @@ export function ListAddSearch({ list, onAdded }: Props) {
   }
 
   return (
-    <div className="rounded-lg border border-zinc-800 bg-zinc-900 p-4">
+    <div className="rounded-lg border border-line bg-card p-4">
       <form onSubmit={search} className="flex gap-2">
         <label htmlFor="list-add-search" className="sr-only">
           Search something to add
@@ -62,24 +62,24 @@ export function ListAddSearch({ list, onAdded }: Props) {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Add a movie, anime, book, game..."
-          className="min-w-0 flex-1 rounded-md border border-zinc-700 bg-zinc-950 px-3 py-2 outline-none placeholder:text-zinc-600 focus:border-violet-400"
+          className="min-w-0 flex-1 rounded-md border border-line-strong bg-page px-3 py-2 outline-none placeholder:text-faint focus:border-accent"
         />
         <button
           type="submit"
           disabled={busy}
-          className="rounded-md bg-violet-500 px-4 py-2 text-sm font-medium text-white hover:bg-violet-400 disabled:opacity-60"
+          className="rounded-md bg-accent px-4 py-2 text-sm font-medium text-accent-ink hover:bg-accent-hover disabled:opacity-60"
         >
           {busy ? "..." : "Search"}
         </button>
       </form>
       {error && (
-        <p role="alert" className="mt-2 text-sm text-red-400">
+        <p role="alert" className="mt-2 text-sm text-danger">
           {error}
         </p>
       )}
-      {results && results.length === 0 && <p className="mt-3 text-sm text-zinc-400">Nothing found.</p>}
+      {results && results.length === 0 && <p className="mt-3 text-sm text-muted">Nothing found.</p>}
       {results && results.length > 0 && (
-        <ul className="mt-3 divide-y divide-zinc-800">
+        <ul className="mt-3 divide-y divide-line">
           {results.map((result) => {
             const already = sameItem(result, list);
             return (
@@ -88,14 +88,14 @@ export function ListAddSearch({ list, onAdded }: Props) {
                   <Poster src={result.coverUrl} title={result.title} sizes="32px" />
                 </div>
                 <p className="min-w-0 flex-1 truncate text-sm">
-                  {result.title} <span className="text-zinc-500">{result.year}</span>
-                  <span className="block text-xs text-violet-300">{TYPE_LABELS[result.type].one}</span>
+                  {result.title} <span className="text-muted">{result.year}</span>
+                  <span className="block text-xs text-accent">{TYPE_LABELS[result.type].one}</span>
                 </p>
                 <button
                   type="button"
                   disabled={already}
                   onClick={() => add(result)}
-                  className="rounded-md border border-zinc-700 px-3 py-1 text-sm hover:bg-zinc-800 disabled:opacity-50"
+                  className="rounded-md border border-line-strong px-3 py-1 text-sm hover:bg-raised disabled:opacity-50"
                 >
                   {already ? "Added" : "Add"}
                 </button>

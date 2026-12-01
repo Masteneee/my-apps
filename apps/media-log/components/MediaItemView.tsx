@@ -82,10 +82,10 @@ export function MediaItemView({ itemRef }: { itemRef: MediaItemRef }) {
 
   useEffect(() => reload(), [reload]);
 
-  if (!loaded || loaded.key !== key) return <p className="text-zinc-400">Loading...</p>;
+  if (!loaded || loaded.key !== key) return <p className="text-muted">Loading...</p>;
   if (loaded.error) {
     return (
-      <p role="alert" className="text-red-400">
+      <p role="alert" className="text-danger">
         {loaded.error}
       </p>
     );
@@ -96,10 +96,10 @@ export function MediaItemView({ itemRef }: { itemRef: MediaItemRef }) {
     return (
       <div className="py-16 text-center">
         <h1 className="text-2xl font-bold">Not in Media Log yet</h1>
-        <p className="mt-2 text-zinc-400">
+        <p className="mt-2 text-muted">
           Nobody has logged this {TYPE_LABELS[itemRef.type].one.toLowerCase()} yet, so we don&apos;t have its details.
         </p>
-        <Link href="/search" className="mt-6 inline-block text-violet-400 hover:underline">
+        <Link href="/search" className="mt-6 inline-block text-accent hover:underline">
           Search for it and be the first to log it
         </Link>
       </div>
@@ -145,33 +145,33 @@ export function MediaItemView({ itemRef }: { itemRef: MediaItemRef }) {
           <Poster src={item.cover_url} title={item.title} sizes="192px" eager />
         </div>
         <div className="min-w-0">
-          <p className="text-xs font-medium tracking-wide text-violet-300 uppercase">{TYPE_LABELS[item.type].one}</p>
+          <p className="text-xs font-medium tracking-wide text-accent uppercase">{TYPE_LABELS[item.type].one}</p>
           <h1 className="text-3xl font-bold">
-            {item.title} {item.year && <span className="font-normal text-zinc-400">({item.year})</span>}
+            {item.title} {item.year && <span className="font-normal text-muted">({item.year})</span>}
           </h1>
-          {details && <p className="mt-1 text-zinc-400">{details}</p>}
+          {details && <p className="mt-1 text-muted">{details}</p>}
           {tags.length > 0 && (
             <ul className="mt-3 flex flex-wrap gap-2" aria-label="Tags">
               {tags.map((tag) => (
-                <li key={tag} className="rounded-full border border-zinc-700 px-2.5 py-0.5 text-xs text-zinc-300">
+                <li key={tag} className="rounded-full border border-line-strong px-2.5 py-0.5 text-xs text-ink">
                   {TAG_LABELS[tag]}
                 </li>
               ))}
             </ul>
           )}
 
-          <div className="mt-5 rounded-lg border border-zinc-800 bg-zinc-900 p-4">
+          <div className="mt-5 rounded-lg border border-line bg-card p-4">
             {average.average !== null ? (
               <p>
-                <span className="text-2xl font-bold text-amber-300">★ {formatAverage(average.average)}</span>{" "}
-                <span className="text-sm text-zinc-400">
+                <span className="text-2xl font-bold text-warn">★ {formatAverage(average.average)}</span>{" "}
+                <span className="text-sm text-muted">
                   average from {average.count} {average.count === 1 ? "rating" : "ratings"}
                 </span>
               </p>
             ) : (
-              <p className="text-zinc-400">No ratings yet.</p>
+              <p className="text-muted">No ratings yet.</p>
             )}
-            <p className="mt-1 text-sm text-zinc-500">
+            <p className="mt-1 text-sm text-muted">
               Logged {logs.length} {logs.length === 1 ? "time" : "times"} by {people} {people === 1 ? "person" : "people"}
             </p>
           </div>
@@ -185,7 +185,7 @@ export function MediaItemView({ itemRef }: { itemRef: MediaItemRef }) {
             <button
               type="button"
               onClick={() => setLogging(true)}
-              className="rounded-md bg-violet-500 px-4 py-2 text-sm font-medium text-white hover:bg-violet-400"
+              className="rounded-md bg-accent px-4 py-2 text-sm font-medium text-accent-ink hover:bg-accent-hover"
             >
               {current ? "Log it again" : "Log it"}
             </button>
@@ -193,31 +193,31 @@ export function MediaItemView({ itemRef }: { itemRef: MediaItemRef }) {
         </div>
 
         {status === "signed-out" && (
-          <p className="mt-3 text-zinc-400">
-            <Link href="/login" className="text-violet-400 hover:underline">
+          <p className="mt-3 text-muted">
+            <Link href="/login" className="text-accent hover:underline">
               Log in
             </Link>{" "}
             to track this.
           </p>
         )}
         {status === "signed-in" && !profileLoading && !profile && (
-          <p className="mt-3 text-zinc-400">
-            <Link href="/onboarding" className="text-violet-400 hover:underline">
+          <p className="mt-3 text-muted">
+            <Link href="/onboarding" className="text-accent hover:underline">
               Pick a username
             </Link>{" "}
             to track this.
           </p>
         )}
-        {canLog && !current && <p className="mt-3 text-zinc-400">You haven&apos;t logged this yet.</p>}
+        {canLog && !current && <p className="mt-3 text-muted">You haven&apos;t logged this yet.</p>}
 
         {current && (
-          <div className="mt-4 rounded-lg border border-zinc-800 bg-zinc-900 p-4 sm:p-5">
-            <p className="text-sm text-zinc-400">
+          <div className="mt-4 rounded-lg border border-line bg-card p-4 sm:p-5">
+            <p className="text-sm text-muted">
               {statusLabel(current.status, item.type)}
-              {current.rating !== null && <span className="text-amber-300"> {ratingToStars(current.rating)}</span>}
+              {current.rating !== null && <span className="text-warn"> {ratingToStars(current.rating)}</span>}
               {current.rewatch && " · again"} · {formatShortDate(diaryDate(current))}
             </p>
-            {current.review_text && <p className="mt-2 whitespace-pre-line text-zinc-200">{current.review_text}</p>}
+            {current.review_text && <p className="mt-2 whitespace-pre-line text-ink">{current.review_text}</p>}
             <div className="mt-4">
               {/* key: a different log (e.g. you just logged it again) gets a fresh tracker. */}
               <ProgressTracker key={current.id} log={current} onUpdated={handleUpdated} />
@@ -227,13 +227,13 @@ export function MediaItemView({ itemRef }: { itemRef: MediaItemRef }) {
 
         {earlier.length > 0 && (
           <div className="mt-6">
-            <h3 className="text-sm font-medium text-zinc-400">Earlier</h3>
-            <ul className="mt-2 space-y-1 text-sm text-zinc-300">
+            <h3 className="text-sm font-medium text-muted">Earlier</h3>
+            <ul className="mt-2 space-y-1 text-sm text-ink">
               {earlier.map((log) => (
                 <li key={log.id}>
                   {formatShortDate(diaryDate(log))} · {statusLabel(log.status, item.type)}
-                  {log.rating !== null && <span className="text-amber-300"> {ratingToStars(log.rating)}</span>}
-                  {logProgressLabel(log) && <span className="text-zinc-500"> · {logProgressLabel(log)}</span>}
+                  {log.rating !== null && <span className="text-warn"> {ratingToStars(log.rating)}</span>}
+                  {logProgressLabel(log) && <span className="text-muted"> · {logProgressLabel(log)}</span>}
                 </li>
               ))}
             </ul>
@@ -241,7 +241,7 @@ export function MediaItemView({ itemRef }: { itemRef: MediaItemRef }) {
         )}
         {profile && mine.length > 0 && (
           <p className="mt-6 text-sm">
-            <Link href={`/u/${profile.username}/diary`} className="text-violet-400 hover:underline">
+            <Link href={`/u/${profile.username}/diary`} className="text-accent hover:underline">
               See my diary
             </Link>
           </p>
@@ -256,12 +256,12 @@ export function MediaItemView({ itemRef }: { itemRef: MediaItemRef }) {
       {/* Stage 5: everyone's reviews, with likes. */}
       <section className="mt-10">
         <h2 className="text-xl font-semibold">
-          Reviews <span className="text-base font-normal text-zinc-500">{reviews.length}</span>
+          Reviews <span className="text-base font-normal text-muted">{reviews.length}</span>
         </h2>
         {reviews.length === 0 ? (
-          <p className="mt-3 text-zinc-400">No reviews yet. Write one when you log it.</p>
+          <p className="mt-3 text-muted">No reviews yet. Write one when you log it.</p>
         ) : (
-          <div className="mt-2 divide-y divide-zinc-800">
+          <div className="mt-2 divide-y divide-line">
             {reviews.map((review) => (
               <SocialLogCard
                 key={review.id}

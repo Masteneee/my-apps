@@ -926,7 +926,7 @@ with a `Map` (tag to count) or an object with every media type set to 0 first (s
 "each item once" reuses `latestLogPerItem` from Stage 4. Pure functions again, so `stats.test.ts` checks them with
 tiny made-up logs.
 
-**Charts without a library.** A bar is a grey box with a violet box inside whose `width` is a percentage
+**Charts without a library.** A bar is a grey box with a navy box inside whose `width` is a percentage
 (`style={{ width: "75%" }}`). `barPercent(count, max)` does the math; the biggest bar is 100%. Vertical bars
 (the rating histogram) use `height` the same way inside a flex row with `items-end`. Inline `style` is right
 here because the value is computed; Tailwind classes are for fixed values.
@@ -1193,3 +1193,26 @@ Answers
    made 2 TMDB calls (movies and series).
 3. To redeploy. Variables are read when the app is deployed and started; a new value only applies to the next
    deployment (Deployments > ⋯ > Redeploy).
+
+
+## Navy-ink theme (2026-12-01)
+
+All the apps now share one palette: white + navy ink in light mode, black + navy ink in dark mode. The source of truth is `design/theme.css` at the root of the repo (see `design/README.md` for why each app keeps its own copy).
+
+### New concepts
+
+**CSS variables (custom properties).** A name like `--accent` that holds a colour. Every rule that says `var(--accent)` uses it, so changing one line changes the colour everywhere.
+
+**prefers-color-scheme.** A media query that asks "is this phone or computer set to dark mode?". Inside `@media (prefers-color-scheme: dark)` we give the same variables darker values, so the whole app flips without touching any other rule.
+
+**Contrast ratio.** How much a text colour stands out from its background, from 1 (invisible) to 21 (black on white). 4.5 or more is the WCAG rule for readable text. Navy ink on black is about 1.6, which is why dark mode uses light navy buttons instead.
+
+### Files changed
+
+- `app/globals.css`: the palette as CSS variables, a dark-mode block, and an `@theme inline` block that turns each variable into a Tailwind class (`bg-page`, `text-muted`, `bg-accent`...). The app was dark-only; it now has a light mode too.
+- Every component: Tailwind colour classes like `bg-zinc-900` and `bg-violet-500` were swapped for the role names (`bg-card`, `bg-accent`). A component now says what a colour is for; `globals.css` decides which colour that is.
+- `app/icon.svg`: the tab icon is navy instead of violet.
+
+### Try it yourself
+
+Add a new role, `--highlight`, in both blocks of `globals.css`, register it in `@theme inline`, and use `text-highlight` on the MediaLog logo in `components/NavBar.tsx`.

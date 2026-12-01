@@ -4,8 +4,8 @@
 // uses those. No library needed: Node's built-in `zlib` compresses the pixels,
 // and we write the few bytes of the PNG format by hand.
 //
-// Design: a green rounded square, a white upright "phone video" frame (the
-// shape of a short video), and two green pause bars inside it. The idea is
+// Design: a navy rounded square, a white upright "phone video" frame (the
+// shape of a short video), and two navy pause bars inside it. The idea is
 // "short videos on pause", a calm message rather than a red "forbidden" sign.
 
 const fs = require('fs');
@@ -13,7 +13,7 @@ const path = require('path');
 const zlib = require('zlib');
 
 const SIZES = [16, 32, 48, 128];
-const GREEN = [4, 120, 87]; // #047857, the same green as the popup
+const NAVY = [31, 47, 74]; // #1f2f4a, navy ink: the same colour as the popup (design/theme.css)
 const WHITE = [255, 255, 255];
 
 // Distance from point (x, y) to a rounded rectangle: negative inside, positive
@@ -30,10 +30,10 @@ function roundedRectDistance(x, y, centerX, centerY, halfWidth, halfHeight, radi
 function colorAt(x, y) {
   if (roundedRectDistance(x, y, 0.5, 0.5, 0.5, 0.5, 0.22) > 0) return null; // corner: see-through
   const insidePhone = roundedRectDistance(x, y, 0.5, 0.5, 0.21, 0.34, 0.07) <= 0;
-  if (!insidePhone) return GREEN;
+  if (!insidePhone) return NAVY;
   const insideLeftBar = roundedRectDistance(x, y, 0.43, 0.5, 0.035, 0.12, 0.02) <= 0;
   const insideRightBar = roundedRectDistance(x, y, 0.57, 0.5, 0.035, 0.12, 0.02) <= 0;
-  return insideLeftBar || insideRightBar ? GREEN : WHITE;
+  return insideLeftBar || insideRightBar ? NAVY : WHITE;
 }
 
 // Each pixel averages 4x4 points inside it ("supersampling"), so edges are

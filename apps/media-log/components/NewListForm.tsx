@@ -31,12 +31,12 @@ export function NewListForm({ onCreated }: { onCreated: (list: MediaList) => voi
   }
 
   const input =
-    "mt-1 w-full rounded-md border border-zinc-700 bg-zinc-950 px-3 py-2 outline-none placeholder:text-zinc-600 focus:border-violet-400";
+    "mt-1 w-full rounded-md border border-line-strong bg-page px-3 py-2 outline-none placeholder:text-faint focus:border-accent";
 
   return (
-    <form onSubmit={handleSubmit} className="rounded-lg border border-zinc-800 bg-zinc-900 p-4 sm:p-5">
+    <form onSubmit={handleSubmit} className="rounded-lg border border-line bg-card p-4 sm:p-5">
       <h2 className="text-lg font-semibold">New list</h2>
-      <label htmlFor="list-title" className="mt-3 block text-sm font-medium text-zinc-300">
+      <label htmlFor="list-title" className="mt-3 block text-sm font-medium text-ink">
         Title
       </label>
       <input
@@ -47,8 +47,8 @@ export function NewListForm({ onCreated }: { onCreated: (list: MediaList) => voi
         placeholder="Best anime for people who don't watch anime"
         className={input}
       />
-      <label htmlFor="list-description" className="mt-3 block text-sm font-medium text-zinc-300">
-        Description <span className="text-zinc-500">(optional)</span>
+      <label htmlFor="list-description" className="mt-3 block text-sm font-medium text-ink">
+        Description <span className="text-muted">(optional)</span>
       </label>
       <textarea
         id="list-description"
@@ -58,24 +58,24 @@ export function NewListForm({ onCreated }: { onCreated: (list: MediaList) => voi
         onChange={(e) => setDescription(e.target.value)}
         className={input}
       />
-      <label className="mt-3 flex items-center gap-2 text-sm text-zinc-300">
+      <label className="mt-3 flex items-center gap-2 text-sm text-ink">
         <input
           type="checkbox"
           checked={isPublic}
           onChange={(e) => setIsPublic(e.target.checked)}
-          className="h-4 w-4 accent-violet-500"
+          className="h-4 w-4 accent-accent"
         />
         Public (anyone can see it). Unticked = only you.
       </label>
       {error && (
-        <p role="alert" className="mt-3 text-sm text-red-400">
+        <p role="alert" className="mt-3 text-sm text-danger">
           {error}
         </p>
       )}
       <button
         type="submit"
         disabled={busy}
-        className="mt-4 rounded-md bg-violet-500 px-4 py-2 text-sm font-medium text-white hover:bg-violet-400 disabled:opacity-60"
+        className="mt-4 rounded-md bg-accent px-4 py-2 text-sm font-medium text-accent-ink hover:bg-accent-hover disabled:opacity-60"
       >
         {busy ? "Creating..." : "Create list"}
       </button>
