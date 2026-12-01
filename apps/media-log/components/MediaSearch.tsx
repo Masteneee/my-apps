@@ -263,7 +263,14 @@ function SearchResults({ search, canLog, signedIn, onPick }: ResultsProps) {
             <div className="flex min-w-0 flex-1 flex-col">
               <p className="text-xs font-medium tracking-wide text-accent uppercase">{TYPE_LABELS[item.type].one}</p>
               <h2 className="font-semibold">
-                {item.title} {item.year && <span className="font-normal text-muted">({item.year})</span>}
+                {/* Every result has its own page (synopsis, studio, episodes...). */}
+                <Link
+                  href={mediaItemPath({ type: item.type, source: item.source, source_id: item.sourceId })}
+                  className="hover:underline"
+                >
+                  {item.title}
+                </Link>{" "}
+                {item.year && <span className="font-normal text-muted">({item.year})</span>}
               </h2>
               {item.originalTitle && <p className="text-sm text-muted">{item.originalTitle}</p>}
               {details && <p className="text-sm text-muted">{details}</p>}
