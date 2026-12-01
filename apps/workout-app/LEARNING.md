@@ -30,7 +30,7 @@ Anything marked **(guess)** is a cheap call I made without asking: change it fre
 - **"Why this split" cards (3.2)** show who it's for, the week, how long a session takes and how to progress, all visible without tapping. A test checks each card stays at 100 words or fewer.
 - **Progression hint (3.3):** shown when the last 2 sessions of an exercise had every set ticked with at least the target reps. Step: +2.5 kg, or +5 lb for people using pounds. Bodyweight exercises get "try one or two more reps" instead. Wording is a suggestion ("if it felt good, you could try"), and a "Use 62.5 kg" button fills the sets not ticked yet. No hint = nothing shown, never a "you failed".
 - **Learn tab (3.4):** 6 cards written as plain HTML (they never change, so no JavaScript). Sleep hours are the general guidance for teens and adults; no calorie numbers, no diet rules, and a line saying sharp pain means stop and ask a professional.
-- **Backend (4.0): PENDING YOUR CHOICE.** Recommended: **Supabase, inside the same Supabase project as media-log** (tables named `workout_...`). Details in "Task 4.0" at the bottom. Nothing in phase 4 gets built until you pick.
+- **Backend (4.0): Supabase, in the same Supabase project as media-log** (chosen 2026-12-01). Workout tables will be named `workout_...`. Details in "Task 4.0" at the bottom. 4.1 starts once that Supabase project exists.
 - **Colours: the shared navy-ink palette** from `design/theme.css` (white + navy in light mode, black + navy in dark mode). Copied into the top of `style.css` with the same names.
 
 ---
@@ -259,7 +259,9 @@ Make the hint need **three** sessions in a row instead of two. Change one number
 
 ---
 
-## Task 4.0: Choose a backend (2026-12-01): research only, waiting on your choice
+## Task 4.0: Choose a backend (2026-12-01)
+
+**Chosen: Supabase, shared with media-log's project.**
 
 ### The short answer
 **Supabase**, and put the workout tables in the **same Supabase project as media-log** instead of making a new one. You already need Supabase for media-log and wellbeing-app, so it's one account, one dashboard and one way of writing security rules to learn. And phase 5 (upvotes, "Top" sorting, fork counts) is the kind of counting and sorting that SQL does in one line.
