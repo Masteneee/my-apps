@@ -1,0 +1,103 @@
+// Importing from other apps (AniList now, Steam next): the parts every import
+// shares. Each importer turns its app's list into ImportEntry objects; this
+// file decides what to add, what to skip, and turns an entry into the same
+// NewLogInput the "Log it" form sends (so the same checks apply).
+// Pure functions, tested in plan.test.ts.
+
+import { mediaItemKey, mediaResultKey } from "../media/recommend";
+import type { LogStatus, LogWithMedia, MediaResult, NewLogInput } from "../media/types";
+import { RATING_MAX, RATING_MIN } from "../media/validation";
+
+/** One title from another app, already in OUR words (status, stars...). */
+export type ImportEntry = {
+  media: MediaResult;
+  status: LogStatus;
+  rating: number | null; // 0.5 to 5, half stars
+  progress: number | null; // episodes, chapters, hours...
+  finishedAt: string | null; // "YYYY-MM-DD"
+  rewatch: boolean;
+};
+
+/**
+ * Any score -> our half stars. `outOf` is the other app's maximum (AniList 100).
+ * 0 means "not rated" everywhere, so it gives null. 87/100 -> 4.5 (rounded to the nearest half).
+ */
+export function toStars(score: number | null | undefined, outOf: number): number | null {
+  if (!score || score <= 0 || !Number.isFinite(score)) return null;
+  const stars = Math.round((score / outOf) * RATING_MAX * 2) / 2;
+  return Math.min(RATING_MAX, Math.max(RATING_MIN, stars));
+}
+
+/**
+ * Makes an entry pass our own rules (lib/media/validation.ts), instead of
+ * failing the whole import on one odd value:
+ * - "want to watch" has no rating and no progress;
+ * - progress can't be more than the total (AniList sometimes counts past it);
+ * - movies have no progress.
+ */
+export function cleanEntry(entry: ImportEntry): ImportEntry {
+  const planned = entry.status === "planned";
+  const total = entry.media.totalUnits;
+  let progress = planned || entry.media.type === "movie" ? null : entry.progress;
+  if (progress !== null && progress <= 0) progress = null;
+  if (progress !== null && total !== null && entry.media.type !== "game") progress = Math.min(progress, total);
+  if (progress !== null && entry.media.type === "game") progress = Math.round(progress * 10) / 10; // hours: one decimal
+  return {
+    ...entry,
+    rating: planned ? null : entry.rating,
+    progress,
+    finishedAt: entry.status === "completed" ? entry.finishedAt : null,
+    rewatch: entry.status === "completed" && entry.rewatch,
+  };
+}
+
+/** Same as the form: an entry becomes the input addLog() checks and saves. */
+export function toLogInput(entry: ImportEntry): NewLogInput {
+  const clean = cleanEntry(entry);
+  return {
+    media: clean.media,
+    status: clean.status,
+    rating: clean.rating,
+    reviewText: "",
+    finishedAt: clean.finishedAt,
+    rewatch: clean.rewatch,
+    progress: clean.progress,
+    progressUnit: null, // the type's usual unit: episodes, chapters, hours
+  };
+}
+
+export type ImportPlan = {
+  toAdd: ImportEntry[];
+  /** Already in your diary: we never add a second copy. */
+  alreadyLogged: ImportEntry[];
+};
+
+/** Splits what's new from what you already logged. Duplicates inside the import count once. */
+export function planImport(entries: readonly ImportEntry[], myLogs: readonly LogWithMedia[]): ImportPlan {
+  const logged = new Set(myLogs.map((log) => mediaItemKey(log.media)));
+  const seen = new Set<string>();
+  const toAdd: ImportEntry[] = [];
+  const alreadyLogged: ImportEntry[] = [];
+  for (const entry of entries) {
+    const key = mediaResultKey(entry.media);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    (logged.has(key) ? alreadyLogged : toAdd).push(entry);
+  }
+  return { toAdd, alreadyLogged };
+}
+
+/** "12 anime, 30 manga" for the preview. */
+export function countLabel(entries: readonly ImportEntry[]): string {
+  const counts = new Map<string, number>();
+  for (const e of entries) counts.set(e.media.type, (counts.get(e.media.type) ?? 0) + 1);
+  const words: Record<string, [string, string]> = {
+    anime: ["anime", "anime"],
+    manga: ["manga", "manga"],
+    game: ["game", "games"],
+    movie: ["movie", "movies"],
+    series: ["series", "series"],
+    book: ["book", "books"],
+  };
+  return [...counts].map(([type, n]) => `${n} ${n === 1 ? words[type][0] : words[type][1]}`).join(", ") || "nothing";
+}

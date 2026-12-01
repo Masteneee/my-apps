@@ -45,9 +45,14 @@ export function NavBar() {
           {status === "signed-in" && !profileLoading && (
             <>
               {profile && (
-                <Link href="/feed" className="rounded-md px-3 py-2 text-ink hover:bg-raised hover:text-ink">
-                  Feed
-                </Link>
+                <>
+                  <Link href="/feed" className="rounded-md px-3 py-2 text-ink hover:bg-raised hover:text-ink">
+                    Feed
+                  </Link>
+                  <Link href="/import" className="rounded-md px-3 py-2 text-ink hover:bg-raised hover:text-ink">
+                    Import
+                  </Link>
+                </>
               )}
               <Link
                 href={profile ? `/u/${profile.username}` : "/onboarding"}

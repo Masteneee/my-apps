@@ -1272,3 +1272,52 @@ named constant makes that choice easy to find and test.
 
 In `lib/media/home.ts`, change `FRIEND_WEIGHT` from 2 to 0.5 and run `npm test`. Which tests fail, and why? Then put
 it back. Bonus: make friends' "in progress" logs count a little too (say +1 point), and write the test first.
+
+
+## Title pages, endless home, AniList + Steam import (2026-12-01)
+
+### What we built
+- **A page for every title**, like MyAnimeList: `/media/<type>/<source>-<id>` now works for anything, not only what
+  someone logged. Synopsis, an Information box (studio, director, author, episodes, dates, platforms...), friends'
+  ratings, reviews, related works, the same story in other formats, and more like this.
+- **Home cards** show the start of the synopsis under the reason. "A good place to start" stays.
+- **Endless home:** below the six rows, "Keep exploring" adds genre rows 3 at a time as you scroll.
+- **Import:** `/import` brings in your AniList lists (and Mihon, through AniList tracking) and your Steam games.
+
+### New concepts
+
+**A "details" endpoint.** Search gives a short summary of many items; a details call gives everything about ONE.
+Each source has its own way: AniList's `Media(id:)` query (with `relations` for sequels and adaptations), TMDB's
+`/movie/{id}?append_to_response=credits` (credits in the same call instead of a second one), Open Library's
+`/works/{id}.json` (plus one tiny call per author, because a work only has author *keys*), IGDB's `where id = N`.
+All four end up in one shared shape, `MediaDetails`, same adapter idea as Stage 3.
+
+**Infinite scroll with IntersectionObserver.** We put an invisible `<div>` under the last row and ask the browser
+"tell me when this comes into view". When it does, we show 3 more rows. `rootMargin: "600px"` fires a bit early,
+so you never see the page waiting. It's cheaper than listening to every scroll event.
+
+**Importing = converting + deduplicating.** Each importer (AniList, Steam) turns the other app's data into our
+`ImportEntry`. Then the shared `planImport` splits new titles from ones already in your diary, and `toLogInput`
+turns each into exactly what the "Log it" form sends, so the same checks run. `cleanEntry` fixes values our rules
+would refuse instead of failing the whole import (a "want to watch" can't have a rating, progress can't pass the total).
+
+**Matching ids between services.** Steam calls Portal 2 "app 620"; IGDB calls it "game 72". IGDB keeps a table of
+these links (`external_games`), so we ask it instead of guessing by title. What it doesn't know is listed, never guessed.
+
+**Saves one at a time.** The import uses a plain `for` loop with `await` instead of `Promise.all`, so 300 titles
+don't hit the database at the same moment, and the page can show "Importing 12 of 300...".
+
+### Files and what each one does
+- `lib/sources/details.ts` (+ test): the four detail fetchers, their converters, and the sample fallback.
+- `app/api/details/route.ts`: `/api/details?type=anime&id=anilist-154587` for the page (keys stay on the server).
+- `lib/media/title.ts` (+ test): "In other formats", "More like this", friends on an item, the synopsis start.
+- `components/MediaItemView.tsx`: the title page, rebuilt around those.
+- `lib/media/home.ts`: `exploreRows` (the genre rows); rows now hold up to 20 picks.
+- `components/HomeDashboard.tsx`: synopsis on cards, every card links to its page, the `Explore` section.
+- `lib/import/plan.ts`, `anilist.ts`, `steam.ts` (+ tests): the importers. `app/api/import/*`: their routes.
+- `components/ImportView.tsx`, `app/import/page.tsx`: the import page (preview, then import).
+
+### Practice exercise
+In `lib/import/steam.ts`, change `steamStatus` so a game with more than 50 hours that you haven't played in a year
+counts as "Finished" instead of "Paused". Write the test first in `steam.test.ts`, watch it fail, then make it pass.
+Is that rule fair? Write one sentence in a comment saying why or why not.

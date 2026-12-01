@@ -302,6 +302,9 @@ export function HomeDashboard() {
           <Link href={`/u/${profile.username}/diary`} className="rounded-md border border-line-strong px-4 py-2 hover:bg-raised">
             My diary
           </Link>
+          <Link href="/import" className="rounded-md border border-line-strong px-4 py-2 hover:bg-raised">
+            Import
+          </Link>
         </div>
       </header>
 

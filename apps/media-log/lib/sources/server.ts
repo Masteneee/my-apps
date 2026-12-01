@@ -9,6 +9,7 @@ import "server-only";
 
 import { withRevalidate } from "./cache";
 import { createTwitchTokenProvider, type IgdbCredentials, type TokenProvider } from "./igdb";
+import { fetchSteamImport, type SteamImport } from "../import/steam";
 import { getMediaDetails, type MediaDetails } from "./details";
 import { createSourceEntries, type SourceEnv } from "./setup";
 import type { MediaItemRef } from "../media/types";
@@ -52,4 +53,24 @@ export function getSourceEntries(): SourceEntry[] {
     // (see cache.ts). The same search twice = one call to TMDB, not two.
     { fetchFn: withRevalidate(fetch), igdbTokens: igdbTokenProviderFor },
   );
+}
+
+/** What's missing for the Steam import, in variable names (empty = ready). */
+export function steamMissingKeys(): string[] {
+  return [
+    !process.env.STEAM_API_KEY?.trim() && "STEAM_API_KEY",
+    !process.env.IGDB_CLIENT_ID?.trim() && "IGDB_CLIENT_ID",
+    !process.env.IGDB_CLIENT_SECRET?.trim() && "IGDB_CLIENT_SECRET",
+  ].filter((name): name is string => typeof name === "string");
+}
+
+/** Steam import (lib/import/steam.ts). Call steamMissingKeys() first. */
+export function getSteamImport(profile: string, includeUnplayed: boolean): Promise<SteamImport> {
+  const igdb = { clientId: process.env.IGDB_CLIENT_ID!.trim(), clientSecret: process.env.IGDB_CLIENT_SECRET!.trim() };
+  // Plain fetch (not cached): your library changes, and the answer carries your playtime.
+  return fetchSteamImport(profile, includeUnplayed, {
+    steamKey: process.env.STEAM_API_KEY!.trim(),
+    igdb,
+    igdbTokens: igdbTokenProviderFor(igdb),
+  });
 }

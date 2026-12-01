@@ -28,6 +28,9 @@ mostly log movies, series and books, so niche media reaches people who only use 
 - **Home screen:** once you're logged in, "/" becomes your own page: **New from friends** (posters of what the people
   you follow watched, read and played lately, with their stars) and **Picked for you**, one row per type (movies,
   series, anime, manga, books, games), each pick saying why ("Aiko rated it 5★", "Like Interstellar: Sci-Fi").
+- **A page for every title:** synopsis, studio/director/author, episodes, dates, related works, friends' ratings,
+  the same story in other formats, and more like this.
+- **Import:** your AniList lists (anime, manga, and Mihon through AniList tracking) and your Steam games with hours.
 - **Bridge picks:** rule-based, explainable cross-media recommendations ("Because you rated Arrival 4.5★: shares
   Sci-Fi, Mystery"). No AI model.
 - **Fast and cheap to run:** covers resized by `next/image`, source answers cached for an hour, search answers cached
@@ -162,6 +165,26 @@ IGDB belongs to Twitch, so its key is a Twitch developer app.
 
 The server trades these for a temporary token at Twitch and remembers it (about 60 days), see
 `lib/sources/igdb.ts`. Add both variables in Vercel too when deploying.
+
+## Import from AniList (and Tachiyomi / Mihon)
+
+No key needed. On `/import`, type your AniList username and press **Preview**: your anime and manga lists
+come in with their status, score (as stars) and episode/chapter progress. Titles already in your diary are
+skipped. Your AniList lists must be public (the default).
+
+Tachiyomi and Mihon have no online account to connect to. Instead, in Mihon open a manga > **Tracking** >
+AniList (log in once). Mihon then keeps your chapters in sync on AniList, and the AniList import brings them here.
+
+## Import from Steam
+
+1. Get a free Steam Web API key at https://steamcommunity.com/dev/apikey (log in with Steam; for "Domain
+   Name" type `localhost`). Put it in `.env.local` as `STEAM_API_KEY=...`.
+2. The IGDB keys (above) are needed too: Steam's game ids are matched to IGDB games through IGDB.
+3. On Steam: Profile > Edit Profile > **Privacy Settings**: set "My profile" and "Game details" to **Public**.
+4. Restart `npm run dev`, open `/import`, paste your profile link, **Preview**, then **Import**.
+
+Steam has no ratings and doesn't know if you finished a game: games played in the last 30 days come in as
+Playing, older ones as Paused, with your hours as progress. Games IGDB doesn't know are listed, not guessed.
 
 ## AniList and Open Library
 
@@ -326,6 +349,22 @@ profile (that's how the screenshots were taken).
 43. **+ Log it** on any card opens the log form; save it: "Logged ...", and it leaves its row.
 44. Phone width (DevTools, 390px): each row swipes sideways on its own; the page itself never scrolls sideways.
     Switch your computer to dark mode: black page, navy cards, light navy "Log something" button.
+
+45. **Title pages.** Click any card on the home screen (even one nobody logged): its page shows the synopsis, an
+    **Information** box (studio, episodes, released...), **Friends** (after adding the demo friends, Frieren shows
+    Aiko ★★★★★), reviews, **In other formats** (Frieren the manga) and **More anime like this**. With internet,
+    anime and manga pages show AniList's full details: aired dates, season, episode length, score, and a
+    **Related** row (sequels, the source manga). Movies, series and games need their keys for the full version.
+46. **Synopsis on cards.** Home cards show the reason, then the start of the synopsis. Filler cards still say
+    "A good place to start".
+47. **Endless home.** Scroll down past Bridge picks: **Keep exploring** adds genre rows ("Sci-Fi, in every format")
+    three at a time as you reach the bottom, until "That's every genre for now".
+48. **Import (demo).** Open **Import** in the top bar. Under AniList, press **Try a demo list instead**: a
+    preview of made-up entries (status, stars, progress), then **Import N titles**: "Added N titles". Press it
+    again: everything is now "already in your diary". Same under Steam: 5 games with hours, Hollow Knight as
+    Playing, Outer Wilds as Paused, and one game IGDB "couldn't match".
+49. **Import (real).** With internet, type your AniList username and Preview. Steam needs the keys from
+    "Import from Steam" above; without them the Steam panel says which ones are missing.
 
 To reset demo data: DevTools > Application > Local Storage > delete `media-log:mock-db` (accounts, including
 the demo people) and `media-log:mock-media` (logs, follows, likes, lists).
