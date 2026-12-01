@@ -6,20 +6,38 @@ import { mediaResultKey, tagPoints, type Candidate } from "./recommend";
 import { genresToTags } from "./tags";
 import type { LogWithMedia, MediaResult } from "./types";
 
+// What albums add after the name of the movie or game they come from:
+// ": Original Motion Picture Soundtrack", " (Original Score)", " OST"...
+// A separator (":", "-", "(") or the word "Original" is required, so a movie
+// simply called "The Score" keeps its name.
+const KIND = "(?:motion\\s+picture\\s+|video\\s+game\\s+|game\\s+|tv\\s+|series\\s+)?(?:soundtrack|score)";
+const SOUNDTRACK_SUFFIXES = [
+  new RegExp(`\\s*(?:[:\\-–]|\\()\\s*(?:original\\s+)?${KIND}\\)?\\s*$`, "i"),
+  new RegExp(`\\s+original\\s+${KIND}\\s*$`, "i"),
+  /\s+ost\s*$/i,
+];
+
+/** "Interstellar: Original Motion Picture Soundtrack" -> "Interstellar". Other titles stay as they are. */
+export function storyTitle(title: string): string {
+  const stripped = SOUNDTRACK_SUFFIXES.reduce((text, suffix) => text.replace(suffix, ""), title).trim();
+  return stripped || title;
+}
+
 /**
  * The same story in another format: Planetes the anime <-> the manga, Dune the
- * movie <-> the book <-> the game. Rule: another media type, and the same title
- * once lowercased and without punctuation. Simple, and it can miss renamed
+ * movie <-> the book <-> the game <-> the soundtrack album. Rule: another media
+ * type, and the same title once lowercased and without punctuation (and without
+ * "Original Soundtrack" for albums). Simple, and it can miss renamed
  * adaptations, but it never guesses wrong in a surprising way.
  */
 export function otherFormats(media: MediaResult, pool: readonly Candidate[]): Candidate[] {
-  const title = normalizeText(media.title);
+  const title = normalizeText(storyTitle(media.title));
   if (!title) return [];
   const seen = new Set<string>();
   return pool.filter((candidate) => {
     const other = candidate.media;
     if (other.type === media.type) return false;
-    if (normalizeText(other.title) !== title && normalizeText(other.originalTitle) !== title) return false;
+    if (normalizeText(storyTitle(other.title)) !== title && normalizeText(other.originalTitle) !== title) return false;
     // One per type, so three "Dune" games don't push out the book.
     if (seen.has(other.type)) return false;
     seen.add(other.type);

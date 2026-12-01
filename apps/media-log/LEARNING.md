@@ -1412,3 +1412,37 @@ title as whole words (`normalize` pads with spaces so "Dune" doesn't match "Dune
 ### Practice exercise
 Headlines about trailers are what most people want. In `pickRecentNews`, move headlines containing "trailer" to the top
 (still newest first among them). Write the test first in `news.test.ts`.
+
+## Extra: albums (a seventh media type)
+
+### New concepts
+
+**Adding a type with TypeScript's help.** We added `"album"` to `MEDIA_TYPES` and ran `npx tsc --noEmit`. Every
+`Record<MediaType, ...>` (labels, words like "Listened", units, the creator label...) turned into a red error until it
+had an album entry. That's why those maps use `Record`: the compiler makes a checklist for you.
+
+**Changing a database rule with a new migration.** The Stage 2 table only allowed six types (`check (type in (...))`).
+You never edit an old migration (databases that ran it would never see the change). A new file drops the old rule and
+adds the new one: `20261201000000_albums.sql`.
+
+**MusicBrainz words.** A *release group* is the album (OK Computer). A *release* is one edition of it (the 1997 CD, the
+2017 reissue). We search release groups so each album shows once, then read the tracklist from the earliest official
+edition (the original, not a reissue with bonus tracks).
+
+**Escaping a query language.** MusicBrainz searches with "Lucene", where `:` `"` `(` mean something. `escapeLucene`
+puts a backslash before them, so a title like `AC/DC: Live` is searched as plain text. Same idea as escaping SQL.
+
+**Linking soundtracks to their story.** `storyTitle` removes "Original Motion Picture Soundtrack"-style endings, so the
+existing "In other formats" rule (same title, another type) now links the Interstellar movie and its album.
+
+### Files and what each one does
+- `lib/sources/musicbrainz.ts` (+ test): search, conversion, the sample source. `samples/musicbrainz-search.json`: 14
+  hand-written albums for offline use.
+- `lib/sources/details.ts`: the album page (facts, tracklist). `components/MediaItemView.tsx`: the Tracklist section.
+- `lib/media/types.ts`, `display.ts`, `progress.ts`, `home.ts`, `title.ts`, `tags.ts`, `covers.ts`: album everywhere.
+- `supabase/migrations/20261201000000_albums.sql`: lets the database store albums.
+- `lib/demo/seed.ts`: Aiko and Sam now log an album each.
+
+### Practice exercise
+Album covers are square, but `Poster` draws every cover as a tall 2:3 rectangle. Find where `Poster` sets its shape and
+make it square when the item is an album (hint: pass the type, or an `aspect` prop). Check it on the home screen.

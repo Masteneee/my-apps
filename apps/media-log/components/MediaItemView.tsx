@@ -276,20 +276,44 @@ export function MediaItemView({ itemRef }: { itemRef: MediaItemRef }) {
       {/* Main column (synopsis, log, friends, reviews) + an "Information" box on the side. */}
       <div className="mt-10 grid gap-10 md:grid-cols-[1fr_16rem]">
         <div className="min-w-0">
-          <section aria-labelledby="synopsis">
-            <h2 id="synopsis" className="text-xl font-semibold">
-              Synopsis
-            </h2>
-            <div className="mt-3">
-              {media.overview ? <Synopsis text={media.overview} /> : <p className="text-muted">No synopsis yet.</p>}
-            </div>
-            {details?.mode === "sample" && (
-              <p className="mt-2 text-xs text-faint">
-                Short version from the saved samples. With internet (and a key for movies, series and games), this page shows
-                the full details.
-              </p>
-            )}
-          </section>
+          {media.type === "album" ? (
+            // Albums have no synopsis: the tracklist is what you want to see.
+            <section aria-labelledby="tracklist">
+              <h2 id="tracklist" className="text-xl font-semibold">
+                Tracklist
+              </h2>
+              {details?.tracks && details.tracks.length > 0 ? (
+                <ol className="mt-3 divide-y divide-line rounded-lg border border-line bg-card text-sm">
+                  {details.tracks.map((track) => (
+                    <li key={track.position} className="flex items-baseline gap-3 px-3 py-2">
+                      <span className="w-6 shrink-0 text-right tabular-nums text-faint">{track.position}</span>
+                      <span className="min-w-0 flex-1 text-ink">{track.title}</span>
+                      {track.length && <span className="tabular-nums text-muted">{track.length}</span>}
+                    </li>
+                  ))}
+                </ol>
+              ) : (
+                <p className="mt-3 text-muted">
+                  {details?.mode === "live" ? "MusicBrainz has no tracklist for it yet." : "The tracklist comes from MusicBrainz, with internet."}
+                </p>
+              )}
+            </section>
+          ) : (
+            <section aria-labelledby="synopsis">
+              <h2 id="synopsis" className="text-xl font-semibold">
+                Synopsis
+              </h2>
+              <div className="mt-3">
+                {media.overview ? <Synopsis text={media.overview} /> : <p className="text-muted">No synopsis yet.</p>}
+              </div>
+              {details?.mode === "sample" && (
+                <p className="mt-2 text-xs text-faint">
+                  Short version from the saved samples. With internet (and a key for movies, series and games), this page shows
+                  the full details.
+                </p>
+              )}
+            </section>
+          )}
 
           <section className="mt-10">
             <h2 className="text-xl font-semibold">My log</h2>
@@ -460,6 +484,7 @@ const SOURCE_NAMES: Record<MediaResult["source"], string> = {
   anilist: "AniList",
   openlibrary: "Open Library",
   igdb: "IGDB",
+  musicbrainz: "MusicBrainz",
 };
 
 /** Without the source's details: what our own copy can say. */

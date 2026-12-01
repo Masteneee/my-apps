@@ -40,7 +40,7 @@ describe("filters", () => {
 
   it("turns a filter into media types, and picks a limit", () => {
     expect(typesForFilter("book")).toEqual(["book"]);
-    expect(typesForFilter("all")).toHaveLength(6);
+    expect(typesForFilter("all")).toHaveLength(7);
     expect(perTypeLimit(["book"])).toBe(20);
     expect(perTypeLimit(typesForFilter("all"))).toBe(8);
   });

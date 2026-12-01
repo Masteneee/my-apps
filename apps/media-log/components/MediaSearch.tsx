@@ -73,6 +73,7 @@ const FILTER_LABELS: Record<SearchFilter, string> = {
   manga: "Manga",
   book: "Books",
   game: "Games",
+  album: "Albums",
 };
 
 const SAMPLE_REASONS = {
@@ -188,7 +189,7 @@ export function MediaSearch() {
   return (
     <div>
       <h1 className="text-3xl font-bold">Search</h1>
-      <p className="mt-1 text-muted">Movies, series, anime, manga, books and games, all in one place.</p>
+      <p className="mt-1 text-muted">Movies, series, anime, manga, books, games and albums, all in one place.</p>
 
       {sampleSources.length > 0 && (
         <div className="mt-4 rounded-md border border-warn/40 bg-warn/10 px-4 py-3 text-sm text-warn">
@@ -314,8 +315,9 @@ export function MediaSearch() {
 
       {/* TMDB's terms ask apps that use its data to say so; the others ask for a credit too. */}
       <p className="mt-12 text-xs text-muted">
-        Data and images come from TMDB (movies, series), AniList (anime, manga), Open Library (books) and IGDB
-        (games). This product uses the TMDB API but is not endorsed or certified by TMDB.
+        Data and images come from TMDB (movies, series), AniList (anime, manga), Open Library (books), IGDB
+        (games) and MusicBrainz with the Cover Art Archive (albums). This product uses the TMDB API but is not
+        endorsed or certified by TMDB.
       </p>
     </div>
   );

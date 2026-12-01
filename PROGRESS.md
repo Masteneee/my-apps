@@ -31,6 +31,7 @@ Best next thing for me to do: create one Supabase project and run the media-log 
 - [x] Extra: search tags, filters and browse by tag
 - [x] Extra: smarter picks (same creator, fans also loved, everyone's ratings, dislikes)
 - [x] Extra: recent news on title pages
+- [x] Extra: albums (MusicBrainz) as a seventh section
 
 ## 4. wellbeing-app
 - [x] Stage 1: Skeleton + accounts + PWA

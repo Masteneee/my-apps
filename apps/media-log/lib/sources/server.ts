@@ -37,6 +37,7 @@ function sourceEnv(): SourceEnv {
     TMDB_API_KEY: process.env.TMDB_API_KEY,
     IGDB_CLIENT_ID: process.env.IGDB_CLIENT_ID,
     IGDB_CLIENT_SECRET: process.env.IGDB_CLIENT_SECRET,
+    MUSICBRAINZ_CONTACT: process.env.MUSICBRAINZ_CONTACT,
     MEDIA_LOG_USE_SAMPLES: process.env.MEDIA_LOG_USE_SAMPLES,
   };
 }

@@ -54,7 +54,7 @@ import { TAGS, tagListLabel, type Tag } from "./tags";
 import type { LogWithMedia, MediaItem, MediaResult, MediaType, SocialLog } from "./types";
 
 /** The order of the rows on the home screen. */
-export const HOME_TYPES: readonly MediaType[] = ["movie", "series", "anime", "manga", "book", "game"];
+export const HOME_TYPES: readonly MediaType[] = ["movie", "series", "anime", "manga", "book", "game", "album"];
 
 /** How many cards per "Picked for you" row. */
 export const ROW_LIMIT = 20;

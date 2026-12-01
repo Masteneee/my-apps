@@ -28,6 +28,7 @@ const SOURCE_OF: Record<MediaType, MediaItem["source"]> = {
   manga: "anilist",
   book: "openlibrary",
   game: "igdb",
+  album: "musicbrainz",
 };
 
 function item(title: string, type: MediaType, genres: string[]): MediaItem {

@@ -73,6 +73,9 @@ export const DEMO_ITEMS = {
   parasite: item({ type: "movie", source: "tmdb", source_id: "496243", title: "Parasite", year: 2019, cover_url: "https://image.tmdb.org/t/p/w342/7IiTTgloJzvGI1TAYymCfbfl3vT.jpg", creators: [], total_units: null, genres: ["Comedy", "Thriller", "Drama"] }),
   duneMovie: item({ type: "movie", source: "tmdb", source_id: "438631", title: "Dune", year: 2021, cover_url: "https://image.tmdb.org/t/p/w342/d5NXSklXo0qyIYkgV94XAgMIckC.jpg", creators: [], total_units: null, genres: ["Science Fiction", "Adventure"] }),
   breakingBad: item({ type: "series", source: "tmdb", source_id: "1396", title: "Breaking Bad", year: 2008, cover_url: "https://image.tmdb.org/t/p/w342/ggFHVNu6YYI5L9pCfOacjizRGt.jpg", creators: [], total_units: null, genres: ["Drama", "Crime"] }),
+  // Round 3: albums (MusicBrainz). Ids match lib/sources/samples/musicbrainz-search.json.
+  bebopOst: item({ type: "album", source: "musicbrainz", source_id: "511a93ec-45aa-4338-965c-cd01ea2e77e2", title: "Cowboy Bebop: Original Soundtrack", year: 1998, cover_url: "https://coverartarchive.org/release-group/511a93ec-45aa-4338-965c-cd01ea2e77e2/front-250", creators: ["Seatbelts"], total_units: null, genres: ["Soundtrack", "jazz", "anime soundtrack"] }),
+  okComputer: item({ type: "album", source: "musicbrainz", source_id: "b1392450-e666-3926-a536-22c65f834433", title: "OK Computer", year: 1997, cover_url: "https://coverartarchive.org/release-group/b1392450-e666-3926-a536-22c65f834433/front-250", creators: ["Radiohead"], total_units: null, genres: ["alternative rock", "art rock", "electronic"] }),
   duneBook: item({ type: "book", source: "openlibrary", source_id: "OL893415W", title: "Dune", year: 1965, cover_url: "https://covers.openlibrary.org/b/id/11481354-M.jpg", creators: ["Frank Herbert"], total_units: 604, genres: ["Science fiction", "Life on other planets", "Fiction, science fiction, general", "Interplanetary voyages"] }),
   outerWilds: item({ type: "game", source: "igdb", source_id: "11737", title: "Outer Wilds", year: 2019, cover_url: "https://images.igdb.com/igdb/image/upload/t_cover_big/co65ac.jpg", creators: ["Mobius Digital"], total_units: null, genres: ["Puzzle", "Adventure", "Indie", "Science fiction", "Mystery", "Open world"] }),
 } satisfies Record<string, DemoItem>;
@@ -123,6 +126,9 @@ const DEMO_LOGS: DemoLog[] = [
   { id: "demo-log-16", user: "demo-user-leo", item: "parasite", status: "completed", rating: 5, hoursAgo: 330 * 24, finishedDaysAgo: 330 },
   { id: "demo-log-17", user: "demo-user-leo", item: "breakingBad", status: "completed", rating: 5, hoursAgo: 400 * 24, finishedDaysAgo: 400,
     review: "Five seasons, no bad one. The best slow transformation of a character on TV." },
+  { id: "demo-log-18", user: "demo-user-aiko", item: "bebopOst", status: "completed", rating: 5, hoursAgo: 8,
+    review: "Tank! is the best opening ever written. The rest is just as good when you study." },
+  { id: "demo-log-19", user: "demo-user-sam", item: "okComputer", status: "completed", rating: 4.5, hoursAgo: 15 },
 ];
 
 // Who follows whom (the demo people follow each other, not you: you choose).

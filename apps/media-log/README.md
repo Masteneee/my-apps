@@ -35,6 +35,9 @@ mostly log movies, series and books, so niche media reaches people who only use 
 - **Tags and filters in search:** 50+ tags (mecha, isekai, time travel, cyberpunk, coming of age, survival...),
   a year range and 4 sort orders. Every tag chip shows how many results have it. Pick tags with no search text to
   **browse**: every type at once, everything that has *all* the tags (AniList live for anime and manga).
+- **Albums:** a 7th section, from MusicBrainz (no key) with covers from the Cover Art Archive. Log and rate albums
+  like anything else ("Listened", "Want to listen"); each album page shows its tracklist, and soundtracks link to
+  their movie, anime or game under "In other formats".
 - **Recent news on every title page:** the latest headlines naming that title (Google News RSS, no key), newest
   first, from the last year.
 - **Import:** your AniList lists (anime, manga, and Mihon through AniList tracking) and your Steam games with hours.
@@ -127,7 +130,8 @@ touches this folder.
    file points to the `profiles` table), then `supabase/migrations/20261105020000_progress_units.sql`
    (Stage 4: adds `logs.progress_unit` and lets `progress` hold 12.5 hours), then
    `supabase/migrations/20261105030000_review_likes.sql` (Stage 5: likes on reviews), then
-   `supabase/migrations/20261105040000_media_genres.sql` (Stage 6: genres on media items). Table Editor should now
+   `supabase/migrations/20261105040000_media_genres.sql` (Stage 6: genres on media items), then
+   `supabase/migrations/20261201000000_albums.sql` (albums as a 7th type). Table Editor should now
    show 7 tables, each marked "RLS enabled", `logs` should have a `progress_unit` column, `media_items` a `genres`
    column, and there should be a `review_likes` table.
 3. Project Settings > API: copy the Project URL and the anon (or "publishable") key.
@@ -172,6 +176,14 @@ IGDB belongs to Twitch, so its key is a Twitch developer app.
 
 The server trades these for a temporary token at Twitch and remembers it (about 60 days), see
 `lib/sources/igdb.ts`. Add both variables in Vercel too when deploying.
+
+## Albums (MusicBrainz, no key)
+
+Albums come from MusicBrainz, a free open music database, and their covers from the Cover Art Archive. Nothing to
+sign up for. MusicBrainz asks apps to say how to reach them: you can put an email or a web page in
+`MUSICBRAINZ_CONTACT` in `.env.local` (optional; it's sent in the User-Agent header). They also ask for at most about
+one request per second, which one search or one album page stays under. With Supabase, run the
+`20261201000000_albums.sql` migration first, or saving an album log fails.
 
 ## Import from AniList (and Tachiyomi / Mihon)
 
@@ -395,6 +407,14 @@ profile (that's how the screenshots were taken).
 55. **Recent news.** With internet, open a title page (Frieren, Dune...): **Recent news** lists up to 6 headlines with
     their site and age ("Anime News Network · 3 days ago"); each opens the article in a new tab. Offline it says
     "Couldn't reach the news right now." and the rest of the page still works.
+
+56. **Albums.** Search, pick **Albums**, type `bebop`: *Cowboy Bebop: Original Soundtrack* by Seatbelts. Log it:
+    the form says "Listened", "Want to listen", and has no progress box. The home screen has an **Albums** row,
+    and after adding the demo friends it starts with Aiko's 5★ for that album.
+57. **Album page.** Open it: a **Tracklist** (with internet), and **In other formats** shows the Cowboy Bebop anime.
+    Open the *Interstellar* movie page: its soundtrack album is under **In other formats** too.
+58. **Music tags.** Search > Tags and filters > Music > **Jazz**, Browse: Kind of Blue and the Cowboy Bebop
+    soundtrack.
 
 To reset demo data: DevTools > Application > Local Storage > delete `media-log:mock-db` (accounts, including
 the demo people) and `media-log:mock-media` (logs, follows, likes, lists).

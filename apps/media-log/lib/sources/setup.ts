@@ -4,7 +4,8 @@
 //
 //                 key set?   MEDIA_LOG_USE_SAMPLES=1   no key needed
 // TMDB, IGDB      live       sample ("forced")         sample when no key ("no-key")
-// AniList, OL     -          sample ("forced")         live, sample if the call fails
+// AniList, OL,   -          sample ("forced")         live, sample if the call fails
+// MusicBrainz
 
 import { createAniListSampleSource, createAniListSource } from "./anilist";
 import {
@@ -14,6 +15,7 @@ import {
   type IgdbCredentials,
   type TokenProvider,
 } from "./igdb";
+import { createMusicBrainzSampleSource, createMusicBrainzSource } from "./musicbrainz";
 import { createOpenLibrarySampleSource, createOpenLibrarySource } from "./openlibrary";
 import { createTmdbSampleSource, createTmdbSource, pickTmdbCredentials } from "./tmdb";
 import type { SourceEntry } from "./unified";
@@ -23,6 +25,8 @@ export type SourceEnv = {
   TMDB_API_KEY?: string;
   IGDB_CLIENT_ID?: string;
   IGDB_CLIENT_SECRET?: string;
+  /** Optional: an email or web page MusicBrainz can reach you at (sent in the User-Agent). */
+  MUSICBRAINZ_CONTACT?: string;
   MEDIA_LOG_USE_SAMPLES?: string;
 };
 
@@ -44,7 +48,7 @@ const sampleOnly = (adapter: SourceEntry["adapter"], reason: "no-key" | "forced"
   sampleReason: reason,
 });
 
-/** The four sources, in priority order (when two results are the same thing, the earlier source usually wins). */
+/** The five sources, in priority order (when two results are the same thing, the earlier source usually wins). */
 export function createSourceEntries(env: SourceEnv, { fetchFn = fetch, igdbTokens }: SourceSetupOptions = {}): SourceEntry[] {
   if (samplesForced(env)) {
     return [
@@ -52,6 +56,7 @@ export function createSourceEntries(env: SourceEnv, { fetchFn = fetch, igdbToken
       sampleOnly(createAniListSampleSource(), "forced"),
       sampleOnly(createOpenLibrarySampleSource(), "forced"),
       sampleOnly(createIgdbSampleSource(), "forced"),
+      sampleOnly(createMusicBrainzSampleSource(), "forced"),
     ];
   }
 
@@ -68,5 +73,6 @@ export function createSourceEntries(env: SourceEnv, { fetchFn = fetch, igdbToken
     igdb
       ? { adapter: createIgdbSource(igdb, fetchFn, igdbTokens?.(igdb)), fallback: null, sampleReason: null }
       : sampleOnly(createIgdbSampleSource(), "no-key"),
+    { adapter: createMusicBrainzSource(fetchFn, env.MUSICBRAINZ_CONTACT), fallback: createMusicBrainzSampleSource(), sampleReason: null },
   ];
 }

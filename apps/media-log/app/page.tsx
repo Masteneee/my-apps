@@ -16,7 +16,7 @@ export default function HomePage() {
           Everything you watch, read <span className="text-accent">and play.</span>
         </h1>
         <p className="mx-auto mt-5 max-w-2xl text-lg text-muted">
-          One diary, one profile, one taste. Log and rate movies next to anime, manga, books and games.
+          One diary, one profile, one taste. Log and rate movies next to anime, manga, books, games and albums.
         </p>
 
         <ul className="mt-8 flex flex-wrap justify-center gap-2">

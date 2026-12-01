@@ -1,12 +1,12 @@
 // A title's FULL page (/media/<type>/<source>-<id>): everything about one
-// anime, manga, movie, series, book or game, like a MyAnimeList page.
+// anime, manga, movie, series, book, game or album, like a MyAnimeList page.
 //
 // Search only gives a short summary of each result. Here we ask the source
 // for ONE item with many more fields: the whole synopsis, studio, director,
 // author, platforms, status, dates, and related works (sequels, adaptations).
 //
 // Same rules as search (./setup.ts):
-// - AniList and Open Library need no key: live, and the saved samples if the call fails.
+// - AniList, Open Library and MusicBrainz need no key: live, and the saved samples if the call fails.
 // - TMDB and IGDB need a key: live with a key, samples without one.
 // - MEDIA_LOG_USE_SAMPLES=1 forces the samples everywhere.
 // When nothing is found anywhere, the answer is null and the page shows what
@@ -19,6 +19,12 @@ import type { MediaItemRef, MediaResult, MediaSource, MediaType } from "../media
 import { aniListMediaToMediaResult, ANILIST_API_URL, MEDIA_FIELDS, type AniListMedia } from "./anilist";
 import { sampleCatalog } from "./catalog";
 import { igdbGameToMediaResult, IGDB_GAMES_URL, IGDB_KEY_HINT, type IgdbCredentials, type IgdbGame, type TokenProvider } from "./igdb";
+import {
+  MUSICBRAINZ_API,
+  musicBrainzHeaders,
+  releaseGroupToMediaResult,
+  type MusicBrainzReleaseGroup,
+} from "./musicbrainz";
 import { openLibraryCoverUrl } from "./openlibrary";
 import { cleanGenres, cleanText, cleanTitle, cleanYear, fetchJson, uniqueNames } from "./shared";
 import { samplesForced, type SourceEnv } from "./setup";
@@ -39,10 +45,15 @@ export type RelatedWork = {
   relation: string;
 };
 
+/** One song of an album's tracklist. */
+export type Track = { position: number; title: string; /** "4:43", or null if unknown. */ length: string | null };
+
 export type MediaDetails = {
   media: MediaResult;
   facts: MediaFact[];
   related: RelatedWork[];
+  /** Albums only: the songs, in order (all discs one after the other). */
+  tracks?: Track[];
   /** The page on the source's own site ("More on AniList"). */
   sourceUrl: string | null;
   mode: "live" | "sample";
@@ -97,6 +108,7 @@ export const CREATOR_LABEL: Record<MediaType, string> = {
   manga: "Story & art",
   book: "Author",
   game: "Developer",
+  album: "Artist",
 };
 
 // ---------------------------------------------------------------------------
@@ -130,6 +142,8 @@ export function sourceUrlOf(ref: MediaItemRef): string | null {
       return `https://openlibrary.org/works/${ref.sourceId}`;
     case "igdb":
       return null; // IGDB pages use a name ("slug"), not the id; the live answer gives the url
+    case "musicbrainz":
+      return `https://musicbrainz.org/release-group/${ref.sourceId}`;
   }
 }
 
@@ -425,6 +439,95 @@ export function convertIgdbDetails(json: unknown): MediaDetails | null {
 }
 
 // ---------------------------------------------------------------------------
+// MusicBrainz (albums): two small calls. 1) the album ("release group") with
+// its editions ("releases"), 2) the tracklist of its main edition.
+// ---------------------------------------------------------------------------
+
+export type MusicBrainzRelease = {
+  id: string;
+  title?: string;
+  status?: string; // "Official", "Bootleg", "Promotion"...
+  date?: string; // "1997-05-21"
+  media?: { "track-count"?: number; format?: string; tracks?: MusicBrainzTrack[] }[];
+  "label-info"?: { label?: { name?: string } | null }[];
+};
+export type MusicBrainzTrack = { position?: number; title?: string; length?: number | null };
+export type MusicBrainzGroupDetails = MusicBrainzReleaseGroup & { releases?: MusicBrainzRelease[] };
+
+const MBID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+export function buildMusicBrainzGroupUrl(id: string): string | null {
+  if (!MBID.test(id)) return null;
+  return `${MUSICBRAINZ_API}/release-group/${id}?inc=artist-credits+genres+tags+releases+media&fmt=json`;
+}
+
+export function buildMusicBrainzReleaseUrl(id: string): string {
+  return `${MUSICBRAINZ_API}/release/${id}?inc=recordings+labels&fmt=json`;
+}
+
+/**
+ * The edition to read the tracklist from: an OFFICIAL one (not a bootleg),
+ * the earliest (the original, not a reissue with 10 bonus tracks).
+ */
+export function mainRelease(releases: readonly MusicBrainzRelease[] | undefined): MusicBrainzRelease | null {
+  const official = (releases ?? []).filter((r) => r.status === "Official");
+  const pool = official.length > 0 ? official : [...(releases ?? [])];
+  // "9999" puts editions without a date last.
+  return [...pool].sort((a, b) => (a.date || "9999").localeCompare(b.date || "9999"))[0] ?? null;
+}
+
+/** 283000 ms -> "4:43". */
+export function trackLength(ms: number | null | undefined): string | null {
+  if (!ms || ms <= 0) return null;
+  const seconds = Math.round(ms / 1000);
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
+/** Every disc's tracks in one list, numbered 1, 2, 3... across discs. */
+export function tracklist(release: MusicBrainzRelease | null): { tracks: Track[]; totalMs: number } {
+  const tracks: Track[] = [];
+  let totalMs = 0;
+  for (const disc of release?.media ?? []) {
+    for (const track of disc.tracks ?? []) {
+      const title = cleanTitle(track.title);
+      if (!title) continue;
+      tracks.push({ position: tracks.length + 1, title, length: trackLength(track.length) });
+      totalMs += track.length && track.length > 0 ? track.length : 0;
+    }
+  }
+  return { tracks, totalMs };
+}
+
+/** `release` = the main edition WITH its tracks (the 2nd call), or null if that call failed. */
+export function convertMusicBrainzDetails(json: unknown, release: MusicBrainzRelease | null): MediaDetails | null {
+  if (typeof json !== "object" || json === null) return null;
+  const group = json as MusicBrainzGroupDetails;
+  if (typeof group.id !== "string" || !MBID.test(group.id) || typeof group.title !== "string") return null;
+  const media = releaseGroupToMediaResult(group);
+  const { tracks, totalMs } = tracklist(release);
+  // Without the 2nd call, the edition list still knows how many tracks there are.
+  const trackCount = tracks.length || (mainRelease(group.releases)?.media ?? []).reduce((n, d) => n + (d["track-count"] ?? 0), 0);
+  const kind = [group["primary-type"], ...(group["secondary-types"] ?? [])].filter(Boolean).join(" · ");
+  const labels = uniqueNames((release?.["label-info"] ?? []).map((info) => info.label?.name), 2);
+  return {
+    media: { ...media, totalUnits: trackCount > 0 ? trackCount : null },
+    facts: facts([
+      ["Artist", media.creators.join(", ")],
+      ["Released", isoDate(group["first-release-date"]) ?? media.year],
+      ["Type", kind],
+      ["Tracks", trackCount || null],
+      ["Length", minutesLabel(Math.round(totalMs / 60000))],
+      ["Label", labels.join(", ")],
+      ["Editions", group.releases?.length || null],
+    ]),
+    related: [],
+    tracks,
+    sourceUrl: sourceUrlOf({ type: "album", source: "musicbrainz", sourceId: group.id }),
+    mode: "live",
+  };
+}
+
+// ---------------------------------------------------------------------------
 // Choosing: live or samples
 // ---------------------------------------------------------------------------
 
@@ -480,6 +583,21 @@ async function fetchLive(ref: MediaItemRef, env: SourceEnv, fetchFn: typeof fetc
         { label: "IGDB", keyHint: IGDB_KEY_HINT },
       );
       return convertIgdbDetails(json);
+    }
+    case "musicbrainz": {
+      const url = buildMusicBrainzGroupUrl(ref.sourceId);
+      if (!url) return null;
+      const headers = musicBrainzHeaders(env.MUSICBRAINZ_CONTACT);
+      const group = (await fetchJson(fetchFn, url, { headers }, { label: "MusicBrainz" })) as MusicBrainzGroupDetails;
+      const main = mainRelease(group?.releases);
+      // The tracklist is a bonus: if that 2nd call fails (MusicBrainz allows about
+      // 1 request per second), the page still shows everything else.
+      const release = main
+        ? ((await fetchJson(fetchFn, buildMusicBrainzReleaseUrl(main.id), { headers }, { label: "MusicBrainz" }).catch(
+            () => null,
+          )) as MusicBrainzRelease | null)
+        : null;
+      return convertMusicBrainzDetails(group, release);
     }
   }
 }

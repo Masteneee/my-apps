@@ -34,6 +34,7 @@ const TYPE_WORD: Record<MediaType, string> = {
   manga: "manga",
   book: "book",
   game: "game",
+  album: "album",
 };
 
 /** The search text: the title in quotes (an exact phrase), then its type. */
