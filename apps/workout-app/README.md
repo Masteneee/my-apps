@@ -19,6 +19,7 @@ node tests.js
 | `app.js` | forms, buttons, showing things |
 | `logic.js` | pure functions (math, copying, checks), tested in `tests.js` |
 | `storage.js` | the only file that saves or loads data |
+| `data/exercises.js` | the exercise list (32 exercises) |
 | `data/splits.js` | starter routines |
 | `LEARNING.md` | study notes, one section per task |
 

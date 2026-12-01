@@ -15,17 +15,17 @@ How to start a session: "Read CLAUDE.md and PLAN.md. Do the next unchecked task 
 
 ## Phase 1: Routine builder
 
-- [ ] **1.1 Exercise list.** A starter list of about 30 common exercises in
+- [x] **1.1 Exercise list.** A starter list of about 30 common exercises in
   data/exercises.js (name, muscle group, equipment). Searchable by name.
-- [ ] **1.2 Create a routine.** Name it, add exercises, set sets, reps and rest time
+- [x] **1.2 Create a routine.** Name it, add exercises, set sets, reps and rest time
   per exercise. Save through storage.js. Explain nested data (a routine holds
   exercises, an exercise holds sets) in LEARNING.md.
-- [ ] **1.3 Edit, reorder, delete.** Change a routine, move exercises up or down,
+- [x] **1.3 Edit, reorder, delete.** Change a routine, move exercises up or down,
   delete with a confirm step.
-- [ ] **1.4 Fork.** "Make a copy" creates a new routine with "forkedFrom" set to the
+- [x] **1.4 Fork.** "Make a copy" creates a new routine with "forkedFrom" set to the
   original's id and name. Show "Forked from X" on the copy. Test the copy logic
   (the copy must not change when the original changes).
-- [ ] **1.5 Phone-friendly layout.** Big tap targets, one column, works one-handed.
+- [x] **1.5 Phone-friendly layout.** Big tap targets, one column, works one-handed.
 
 ## Phase 2: Log workouts
 

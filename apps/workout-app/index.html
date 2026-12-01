@@ -23,7 +23,43 @@
 
   <main>
     <section id="panel-routines" role="tabpanel" aria-labelledby="tab-routines">
-      <p class="muted">Your routines will live here.</p>
+      <!-- The list of my routines (tasks 1.2 to 1.4). app.js fills #routine-list. -->
+      <div id="routine-list-view">
+        <div class="section-head">
+          <h2>My routines</h2>
+          <button type="button" id="new-routine" class="primary">New routine</button>
+        </div>
+        <p id="routines-empty" class="empty-note">No routines yet. Make one, or copy a starter split below.</p>
+        <p id="routines-message" class="form-message" role="status"></p>
+        <ul id="routine-list" class="stack"></ul>
+      </div>
+
+      <!-- The editor, used for both "New routine" and "Edit" (tasks 1.2, 1.3). -->
+      <div id="routine-editor" class="card" hidden>
+        <h2 id="editor-title">New routine</h2>
+        <label class="field">
+          <span>Name</span>
+          <input id="routine-name" type="text" maxlength="40" autocomplete="off" placeholder="Push day, Full body A...">
+        </label>
+
+        <ol id="editor-exercises" class="editor-exercises"></ol>
+        <p id="editor-no-exercises" class="empty-note">No exercises yet. Search below to add one.</p>
+
+        <!-- Task 1.1: search the exercise list. Tapping a result adds it. -->
+        <div class="add-exercise">
+          <label class="field">
+            <span>Add an exercise</span>
+            <input id="exercise-search" type="search" autocomplete="off" placeholder="Try squat, chest or dumbbell">
+          </label>
+          <ul id="exercise-results" class="exercise-results"></ul>
+        </div>
+
+        <p id="editor-message" class="form-message" role="status"></p>
+        <div class="button-row sticky-actions">
+          <button type="button" id="save-routine" class="primary">Save routine</button>
+          <button type="button" id="cancel-edit" class="secondary">Cancel</button>
+        </div>
+      </div>
     </section>
     <section id="panel-log" role="tabpanel" aria-labelledby="tab-log" hidden>
       <p class="muted">Your workouts will live here.</p>
@@ -34,6 +70,7 @@
   </main>
 
   <!-- Plain scripts in order (no modules, so it works when opened as a file). -->
+  <script src="data/exercises.js"></script>
   <script src="logic.js"></script>
   <script src="storage.js"></script>
   <script src="app.js"></script>
