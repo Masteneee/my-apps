@@ -1385,3 +1385,30 @@ the scoring is a list of `{ kind, points, reason }` instead of one big formula.
 ### Practice exercise
 Change `PRIOR_RATINGS` in `signals.ts` from 3 to 10 and run `npm test`. Which test breaks, and why? Put it back, then
 write one sentence in a comment above `PRIOR_RATINGS` explaining what a bigger number does.
+
+## Extra: recent news on title pages
+
+### New concepts
+
+**RSS.** An old, simple format sites use to publish "here are my latest articles": an XML file with one `<item>` per
+article (`<title>`, `<link>`, `<pubDate>`). Google News offers an RSS search, so we get news without any key.
+
+**Why a server route again?** Browsers refuse to let a page read another site's answer unless that site allows it
+(that rule is called CORS). Google News doesn't allow it, so our server asks instead and hands the result to the page.
+Bonus: Vercel caches it for 3 hours, so 100 visitors = 1 request to Google.
+
+**Parsing with a regular expression.** For flat, predictable text like RSS items, a regex (`/<item>([\s\S]*?)<\/item>/g`)
+is enough and saves adding a library. `*?` means "as little as possible", so each match stops at the FIRST `</item>`.
+For messy HTML you'd want a real parser.
+
+**Filtering noise.** A search for "Arrival" movie also finds airport news. So we keep only headlines that contain the
+title as whole words (`normalize` pads with spaces so "Dune" doesn't match "Dunes").
+
+### Files and what each one does
+- `lib/sources/news.ts` (+ test): builds the search, reads the RSS, keeps recent matching headlines, "3 days ago".
+- `app/api/news/route.ts`: `/api/news?title=Frieren&type=anime`.
+- `components/TitleNews.tsx`: the "Recent news" section; `MediaItemView.tsx` shows it under Friends.
+
+### Practice exercise
+Headlines about trailers are what most people want. In `pickRecentNews`, move headlines containing "trailer" to the top
+(still newest first among them). Write the test first in `news.test.ts`.

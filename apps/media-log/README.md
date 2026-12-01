@@ -35,6 +35,8 @@ mostly log movies, series and books, so niche media reaches people who only use 
 - **Tags and filters in search:** 50+ tags (mecha, isekai, time travel, cyberpunk, coming of age, survival...),
   a year range and 4 sort orders. Every tag chip shows how many results have it. Pick tags with no search text to
   **browse**: every type at once, everything that has *all* the tags (AniList live for anime and manga).
+- **Recent news on every title page:** the latest headlines naming that title (Google News RSS, no key), newest
+  first, from the last year.
 - **Import:** your AniList lists (anime, manga, and Mihon through AniList tracking) and your Steam games with hours.
 - **Bridge picks:** rule-based, explainable cross-media recommendations ("Because you rated Arrival 4.5★: shares
   Sci-Fi, Mystery"). No AI model.
@@ -190,6 +192,12 @@ AniList (log in once). Mihon then keeps your chapters in sync on AniList, and th
 
 Steam has no ratings and doesn't know if you finished a game: games played in the last 30 days come in as
 Playing, older ones as Paused, with your hours as progress. Games IGDB doesn't know are listed, not guessed.
+
+## Recent news (Google News, no key)
+
+Each title page asks `/api/news`, which reads Google News' public RSS search for `"<title>" <type>` (for example
+`"Frieren" anime`) and keeps only headlines that name the title, from the last year, newest first. Nothing to set up.
+With `MEDIA_LOG_USE_SAMPLES=1` the section is hidden; offline it says it couldn't reach the news.
 
 ## AniList and Open Library
 
@@ -383,6 +391,10 @@ profile (that's how the screenshots were taken).
     who rated Arrival 4★+: in demo mode those are your friends, so their name usually wins the line instead.
     Open **How are these picked?** for every rule.
 54. **Dislikes.** Log a horror movie with 1★: other horror titles move to the end of their rows.
+
+55. **Recent news.** With internet, open a title page (Frieren, Dune...): **Recent news** lists up to 6 headlines with
+    their site and age ("Anime News Network · 3 days ago"); each opens the article in a new tab. Offline it says
+    "Couldn't reach the news right now." and the rest of the page still works.
 
 To reset demo data: DevTools > Application > Local Storage > delete `media-log:mock-db` (accounts, including
 the demo people) and `media-log:mock-media` (logs, follows, likes, lists).

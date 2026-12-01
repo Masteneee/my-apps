@@ -41,6 +41,7 @@ import { LogMediaForm } from "./LogMediaForm";
 import { Poster } from "./Poster";
 import { ProgressTracker } from "./ProgressTracker";
 import { SocialLogCard } from "./SocialLogCard";
+import { TitleNews } from "./TitleNews";
 
 // What we loaded, and for which item (same "stale answer" trick as the profile page).
 type Loaded = {
@@ -374,6 +375,8 @@ export function MediaItemView({ itemRef }: { itemRef: MediaItemRef }) {
               </ul>
             </section>
           )}
+
+          <TitleNews title={media.title} type={media.type} />
 
           {/* Stage 5: everyone's reviews, with likes. */}
           <section className="mt-10">
