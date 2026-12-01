@@ -44,11 +44,9 @@ function computePicks(userId: string, rawLogs: LogWithMedia[], dbItems: MediaIte
 }
 
 function PickCard({ rec, onLog }: { rec: Recommendation; onLog: (media: MediaResult) => void }) {
-  const { media, mediaItemId } = rec.candidate;
-  // Items someone already logged have an item page; sample-only items don't yet.
-  const href = mediaItemId
-    ? mediaItemPath({ type: media.type, source: media.source, source_id: media.sourceId })
-    : null;
+  const { media } = rec.candidate;
+  // Every title has its own page, even if nobody logged it yet.
+  const href: string | null = mediaItemPath({ type: media.type, source: media.source, source_id: media.sourceId });
   const poster = <Poster src={media.coverUrl} title={media.title} sizes="64px" />;
   return (
     <li className="flex gap-3 rounded-lg border border-line bg-card p-3 text-left">

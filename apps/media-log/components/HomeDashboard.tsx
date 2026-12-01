@@ -8,15 +8,25 @@
 // 3. "Bridge picks" (Stage 6, <HomePicks />) stays at the bottom.
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { authMode } from "@/lib/auth";
 import { DEMO_PEOPLE, seedDemoPeople } from "@/lib/demo/seed";
 import { getMediaStore, type MediaResult, type SocialLog } from "@/lib/media";
 import { logProgressLabel, ratingToStars, TYPE_LABELS } from "@/lib/media/display";
 import { displayName } from "@/lib/media/feed";
-import { friendActivity, homeRows, shortName, type HomePick, type HomeRow } from "@/lib/media/home";
+import {
+  exploreRows,
+  friendActivity,
+  homeRows,
+  shortName,
+  type ExploreRow,
+  type HomePick,
+  type HomeRow,
+} from "@/lib/media/home";
 import { mediaItemPath } from "@/lib/media/links";
 import { fillLogGenres, mediaResultKey } from "@/lib/media/recommend";
+import { TAG_LABELS } from "@/lib/media/tags";
+import { synopsisStart } from "@/lib/media/title";
 import { sampleCatalog } from "@/lib/sources/catalog";
 import { useAuth } from "./AuthProvider";
 import { Avatar } from "./Avatar";
@@ -28,8 +38,12 @@ type Loaded = {
   userId: string; // whose home this is (stale if someone else logs in)
   strip: SocialLog[];
   rows: HomeRow[];
+  explore: ExploreRow[]; // genre rows, shown a few at a time as you scroll
   followingCount: number;
 };
+
+/** How many genre rows appear each time you reach the bottom. */
+const EXPLORE_BATCH = 3;
 
 async function loadHome(userId: string): Promise<Loaded> {
   const store = getMediaStore();
@@ -43,10 +57,15 @@ async function loadHome(userId: string): Promise<Loaded> {
   const catalog = sampleCatalog();
   // Items cached before Stage 6 have no genres: borrow them from the samples.
   const filledFeed = fillLogGenres(feed, catalog) as SocialLog[];
+  const input = { myLogs: fillLogGenres(myLogs, catalog), feed: filledFeed, dbItems, catalog };
+  const rows = homeRows(input);
+  // What the six rows already show goes last in the genre rows, so scrolling brings new things first.
+  const shown = new Set(rows.flatMap((row) => row.picks.map((pick) => mediaResultKey(pick.candidate.media))));
   return {
     userId,
     strip: friendActivity(feed),
-    rows: homeRows({ myLogs: fillLogGenres(myLogs, catalog), feed: filledFeed, dbItems, catalog }),
+    rows,
+    explore: exploreRows(input, shown),
     followingCount: following.length,
   };
 }
@@ -95,29 +114,27 @@ function FriendCard({ log }: { log: SocialLog }) {
 
 /** One card in a "Picked for you" row: cover, title, why, and a Log button. */
 function PickCard({ pick, onLog }: { pick: HomePick; onLog: (media: MediaResult) => void }) {
-  const { media, mediaItemId } = pick.candidate;
-  // Items someone already logged have an item page; sample-only items don't yet.
-  const href = mediaItemId
-    ? mediaItemPath({ type: media.type, source: media.source, source_id: media.sourceId })
-    : null;
-  const poster = <Poster src={media.coverUrl} title={media.title} sizes="128px" />;
+  const { media } = pick.candidate;
+  // Every title has its own page now, even if nobody logged it yet.
+  const href = mediaItemPath({ type: media.type, source: media.source, source_id: media.sourceId });
+  const synopsis = synopsisStart(media.overview);
   // The reason's style tells you its kind at a glance: friends = bold ink,
   // your taste = normal, starter filler = faint.
   const reasonClass =
     pick.kind === "friends" ? "font-semibold text-ink" : pick.kind === "taste" ? "text-muted" : "text-faint";
   return (
-    <li className="flex w-28 shrink-0 flex-col sm:w-32">
-      {href ? (
-        <Link href={href} className="block transition hover:-translate-y-0.5">
-          {poster}
-        </Link>
-      ) : (
-        poster
-      )}
-      <p className="mt-2 line-clamp-2 text-sm font-medium leading-tight text-ink" title={media.title}>
-        {media.title}
-      </p>
+    <li className="flex w-32 shrink-0 flex-col sm:w-36">
+      <Link href={href} className="group block">
+        <div className="transition group-hover:-translate-y-0.5">
+          <Poster src={media.coverUrl} title={media.title} sizes="144px" />
+        </div>
+        <p className="mt-2 line-clamp-2 text-sm font-medium leading-tight text-ink group-hover:underline" title={media.title}>
+          {media.title}
+        </p>
+      </Link>
       <p className={`mt-1 line-clamp-2 text-xs leading-snug ${reasonClass}`}>{pick.reason}</p>
+      {/* The start of the synopsis, so you know what it's about before you click. */}
+      {synopsis && <p className="mt-1 line-clamp-3 text-xs leading-snug text-muted">{synopsis}</p>}
       <button
         type="button"
         onClick={() => onLog(media)}
@@ -126,6 +143,64 @@ function PickCard({ pick, onLog }: { pick: HomePick; onLog: (media: MediaResult)
         + Log it
       </button>
     </li>
+  );
+}
+
+/**
+ * The endless bottom of the home screen: genre rows, EXPLORE_BATCH at a time.
+ * An invisible line (the "sentinel") sits under the last row; when it scrolls
+ * into view, IntersectionObserver tells us, and we show the next few rows.
+ * That's how "infinite scroll" works: no button, the page just keeps going.
+ */
+function Explore({ rows, onLog }: { rows: ExploreRow[]; onLog: (media: MediaResult) => void }) {
+  const [visible, setVisible] = useState(EXPLORE_BATCH);
+  const sentinel = useRef<HTMLDivElement>(null);
+  const done = visible >= rows.length;
+
+  useEffect(() => {
+    const element = sentinel.current;
+    if (!element || done) return;
+    // rootMargin "600px": start loading a bit BEFORE you reach the bottom, so you never wait.
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) setVisible((count) => count + EXPLORE_BATCH);
+      },
+      { rootMargin: "600px" },
+    );
+    observer.observe(element);
+    return () => observer.disconnect(); // stop watching when the page changes
+  }, [done, visible]);
+
+  if (rows.length === 0) return null;
+  return (
+    <section aria-labelledby="explore" className="space-y-8">
+      <SectionTitle id="explore">Keep exploring</SectionTitle>
+      {rows.slice(0, visible).map((row) => (
+        <div key={row.tag}>
+          <h3 className="text-lg font-bold">
+            {TAG_LABELS[row.tag]}, in every format
+            {row.liked && <span className="ml-2 text-xs font-normal text-muted">you like this</span>}
+          </h3>
+          <Strip label={`${TAG_LABELS[row.tag]} picks`}>
+            {row.picks.map((pick) => (
+              <PickCard key={mediaResultKey(pick.candidate.media)} pick={pick} onLog={onLog} />
+            ))}
+          </Strip>
+        </div>
+      ))}
+      <div ref={sentinel} aria-hidden="true" />
+      {done ? (
+        <p className="rounded-lg border border-dashed border-line-strong p-6 text-center text-sm text-muted">
+          That&apos;s every genre for now.{" "}
+          <Link href="/search" className="text-accent hover:underline">
+            Search
+          </Link>{" "}
+          to find more, and every title you log makes these rows smarter.
+        </p>
+      ) : (
+        <p className="text-center text-sm text-faint">Loading more...</p>
+      )}
+    </section>
   );
 }
 
@@ -312,6 +387,8 @@ export function HomeDashboard() {
 
       {/* Stage 6: the cross-media "bridge" picks, the app's bigger mission. */}
       <HomePicks />
+
+      <Explore rows={loaded.explore} onLog={setSelected} />
     </div>
   );
 }

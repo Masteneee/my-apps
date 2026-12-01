@@ -32,14 +32,14 @@ import {
   type Candidate,
   type Favorite,
 } from "./recommend";
-import { tagListLabel, type Tag } from "./tags";
+import { TAGS, tagListLabel, type Tag } from "./tags";
 import type { LogWithMedia, MediaItem, MediaResult, MediaType, SocialLog } from "./types";
 
 /** The order of the rows on the home screen. */
 export const HOME_TYPES: readonly MediaType[] = ["movie", "series", "anime", "manga", "book", "game"];
 
 /** How many cards per "Picked for you" row. */
-export const ROW_LIMIT = 8;
+export const ROW_LIMIT = 20;
 /** How many posters in the "New from friends" strip. */
 export const FRIEND_STRIP_LIMIT = 12;
 /** A friend's rating must be at least this to count as "they loved it". */
@@ -204,4 +204,65 @@ export function homeRows(input: HomeInput, limit = ROW_LIMIT): HomeRow[] {
       .map((candidate) => ({ candidate, score: 0, kind: "starter", reason: STARTER_REASON }));
     return { type, picks: [...scored, ...starters].slice(0, limit) };
   });
+}
+
+// ---------------------------------------------------------------------------
+// "Keep exploring": the endless part below the six rows
+// ---------------------------------------------------------------------------
+
+/** One genre row mixing every media type: "Sci-Fi, in every format". */
+export type ExploreRow = { tag: Tag; liked: boolean; picks: HomePick[] };
+
+/** A genre row needs at least this many items, or it looks empty. */
+export const EXPLORE_MIN_ITEMS = 4;
+/** How many cards a genre row holds at most. */
+export const EXPLORE_ROW_LIMIT = 16;
+
+/**
+ * Genre rows for the bottom of the home screen, loaded a few at a time as you
+ * scroll. Order: the genres of your favorites first (most weight first), then
+ * every other genre, specific before broad (TAGS order). Each row mixes all
+ * media types, scored with the same two rules as above, then filler.
+ * Items already shown in the six rows above (`alreadyShown`) go last in a row,
+ * so scrolling keeps showing NEW things before it repeats.
+ */
+export function exploreRows(input: HomeInput, alreadyShown: ReadonlySet<string> = new Set()): ExploreRow[] {
+  const { myLogs, feed, dbItems, catalog } = input;
+  const pool = buildCandidatePool([...feed.map((log) => log.media), ...dbItems], catalog);
+  const favorites = favoritesFrom(myLogs);
+  const fans = friendFans(feed);
+  const logged = new Set(myLogs.map((log) => mediaItemKey(log.media)));
+  const open = pool.filter((candidate) => !logged.has(mediaResultKey(candidate.media)));
+
+  // How much you like each genre: the sum of (rating − 3) over favorites that have it.
+  const weight = new Map<Tag, number>();
+  for (const favorite of favorites) {
+    for (const tag of favorite.tags) weight.set(tag, (weight.get(tag) ?? 0) + (favorite.rating - 3));
+  }
+  const liked = [...weight.keys()].sort((a, b) => weight.get(b)! - weight.get(a)! || TAGS.indexOf(a) - TAGS.indexOf(b));
+  const order = [...liked, ...TAGS.filter((tag) => !weight.has(tag))];
+
+  const rows: ExploreRow[] = [];
+  for (const tag of order) {
+    const withTag = open.filter((candidate) => candidate.tags.includes(tag));
+    if (withTag.length < EXPLORE_MIN_ITEMS) continue;
+    const picks = withTag
+      .map(
+        (candidate): HomePick =>
+          scoreHomePick(candidate, favorites, fans.get(mediaResultKey(candidate.media)) ?? []) ?? {
+            candidate,
+            score: 0,
+            kind: "starter",
+            reason: STARTER_REASON,
+          },
+      )
+      .sort((a, b) => {
+        const aSeen = alreadyShown.has(mediaResultKey(a.candidate.media)) ? 1 : 0;
+        const bSeen = alreadyShown.has(mediaResultKey(b.candidate.media)) ? 1 : 0;
+        return aSeen - bSeen || b.score - a.score || a.candidate.media.title.localeCompare(b.candidate.media.title);
+      })
+      .slice(0, EXPLORE_ROW_LIMIT);
+    rows.push({ tag, liked: weight.has(tag), picks });
+  }
+  return rows;
 }

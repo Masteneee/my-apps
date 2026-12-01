@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { sampleCatalog } from "../sources/catalog";
 import {
+  EXPLORE_MIN_ITEMS,
+  exploreRows,
   FRIEND_WEIGHT,
   HOME_TYPES,
   STARTER_REASON,
@@ -228,5 +230,29 @@ describe("homeRows", () => {
       expect(row.picks.length).toBe(4);
       expect(row.picks.every((p) => p.kind === "starter")).toBe(true);
     }
+  });
+});
+
+describe("exploreRows", () => {
+  it("puts the genres of your favorites first, mixes types, and skips thin genres", () => {
+    // The same Interstellar as in the samples (TMDB id 157336), so "you logged it" applies.
+    const logged = { ...interstellar, source_id: "157336" };
+    const rows = exploreRows({ myLogs: [myLog(logged, 5)], feed: [], dbItems: [], catalog: sampleCatalog() });
+    // Interstellar's genres: Sci-Fi (and Adventure, Drama). Sci-Fi is specific, so it comes before the broad ones.
+    expect(rows[0].tag).toBe("sci-fi");
+    expect(rows[0].liked).toBe(true);
+    expect(new Set(rows[0].picks.map((p) => p.candidate.media.type)).size).toBeGreaterThan(2);
+    expect(rows[0].picks.some((p) => p.candidate.media.title === "Interstellar" && p.candidate.media.type === "movie")).toBe(false);
+    expect(rows.every((row) => row.picks.length >= EXPLORE_MIN_ITEMS)).toBe(true);
+    // Every genre once.
+    expect(new Set(rows.map((r) => r.tag)).size).toBe(rows.length);
+  });
+
+  it("moves items already shown above to the end of a row", () => {
+    const input = { myLogs: [], feed: [], dbItems: [], catalog: sampleCatalog() };
+    const first = exploreRows(input)[0];
+    const shown = new Set([`${first.picks[0].candidate.media.type}:${first.picks[0].candidate.media.source}:${first.picks[0].candidate.media.sourceId}`]);
+    const again = exploreRows(input, shown).find((row) => row.tag === first.tag)!;
+    expect(again.picks[0].candidate).not.toBe(first.picks[0].candidate);
   });
 });

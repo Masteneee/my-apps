@@ -9,7 +9,9 @@ import "server-only";
 
 import { withRevalidate } from "./cache";
 import { createTwitchTokenProvider, type IgdbCredentials, type TokenProvider } from "./igdb";
-import { createSourceEntries } from "./setup";
+import { getMediaDetails, type MediaDetails } from "./details";
+import { createSourceEntries, type SourceEnv } from "./setup";
+import type { MediaItemRef } from "../media/types";
 import type { SourceEntry } from "./unified";
 
 // The IGDB token lives here, OUTSIDE the function, so it survives from one
@@ -26,17 +28,26 @@ function igdbTokenProviderFor(credentials: IgdbCredentials): TokenProvider {
   return igdbTokens.provider;
 }
 
+// Read on every request (not once at startup), so a key added later works
+// after a restart of `npm run dev`, without changing code.
+function sourceEnv(): SourceEnv {
+  return {
+    TMDB_READ_ACCESS_TOKEN: process.env.TMDB_READ_ACCESS_TOKEN,
+    TMDB_API_KEY: process.env.TMDB_API_KEY,
+    IGDB_CLIENT_ID: process.env.IGDB_CLIENT_ID,
+    IGDB_CLIENT_SECRET: process.env.IGDB_CLIENT_SECRET,
+    MEDIA_LOG_USE_SAMPLES: process.env.MEDIA_LOG_USE_SAMPLES,
+  };
+}
+
+/** Everything about one title, for its page (see details.ts). Cached 1 hour like search. */
+export function getTitleDetails(ref: MediaItemRef): Promise<MediaDetails | null> {
+  return getMediaDetails(ref, sourceEnv(), { fetchFn: withRevalidate(fetch), igdbTokens: igdbTokenProviderFor });
+}
+
 export function getSourceEntries(): SourceEntry[] {
-  // Read on every request (not once at startup), so a key added later works
-  // after a restart of `npm run dev`, without changing code.
   return createSourceEntries(
-    {
-      TMDB_READ_ACCESS_TOKEN: process.env.TMDB_READ_ACCESS_TOKEN,
-      TMDB_API_KEY: process.env.TMDB_API_KEY,
-      IGDB_CLIENT_ID: process.env.IGDB_CLIENT_ID,
-      IGDB_CLIENT_SECRET: process.env.IGDB_CLIENT_SECRET,
-      MEDIA_LOG_USE_SAMPLES: process.env.MEDIA_LOG_USE_SAMPLES,
-    },
+    sourceEnv(),
     // Stage 7: every search call to a source is cached by Next.js for 1 hour
     // (see cache.ts). The same search twice = one call to TMDB, not two.
     { fetchFn: withRevalidate(fetch), igdbTokens: igdbTokenProviderFor },

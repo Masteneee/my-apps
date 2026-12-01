@@ -1,13 +1,18 @@
 "use client";
-// The item page /media/[type]/[id]: cover, info, everyone's average rating,
-// your log with the progress tracker, and a button to log it (again).
+// A title's own page /media/[type]/[id], for EVERY title (not only the ones
+// someone logged): cover, the whole synopsis, an "Information" box (studio,
+// director, author, episodes, dates...), your log, your friends' ratings,
+// reviews, related works, the same story in other formats, and more like this.
 //
-// It runs in the browser (like the profile page) because in demo mode the
-// data only exists in this browser's localStorage. Everything goes through
-// getMediaStore(), so the same code works with Supabase.
+// Two kinds of data meet here:
+// - what the SOURCE knows (synopsis, studio...): /api/details, on the server,
+//   because TMDB and IGDB keys must stay secret (lib/sources/details.ts);
+// - what OUR app knows (logs, ratings, reviews, friends): getMediaStore(), in
+//   the browser, because in demo mode it only exists in this browser.
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { getAuthService, type Profile } from "@/lib/auth";
 import { getMediaStore, type LogWithMedia, type SocialLog } from "@/lib/media";
 import {
   averageRating,
@@ -19,14 +24,19 @@ import {
   unitsLabel,
 } from "@/lib/media/display";
 import { diaryDate, formatShortDate } from "@/lib/media/diary";
-import { applyLikeChange } from "@/lib/media/feed";
-import { fillGenres } from "@/lib/media/recommend";
+import { applyLikeChange, displayName } from "@/lib/media/feed";
+import { shortName } from "@/lib/media/home";
+import { mediaItemPath } from "@/lib/media/links";
+import { buildCandidatePool, fillGenres, mediaResultKey, type Candidate } from "@/lib/media/recommend";
 import { genresToTags, TAG_LABELS } from "@/lib/media/tags";
-import type { MediaItem, MediaItemRef } from "@/lib/media/types";
+import { friendsOnItem, otherFormats, similarTitles } from "@/lib/media/title";
+import type { MediaItem, MediaItemRef, MediaResult } from "@/lib/media/types";
 import { mediaItemToResult } from "@/lib/media/validation";
 import { sampleCatalog } from "@/lib/sources/catalog";
+import type { MediaDetails, RelatedWork } from "@/lib/sources/details";
 import { AddToList } from "./AddToList";
 import { useAuth } from "./AuthProvider";
+import { Avatar } from "./Avatar";
 import { LogMediaForm } from "./LogMediaForm";
 import { Poster } from "./Poster";
 import { ProgressTracker } from "./ProgressTracker";
@@ -35,21 +45,88 @@ import { SocialLogCard } from "./SocialLogCard";
 // What we loaded, and for which item (same "stale answer" trick as the profile page).
 type Loaded = {
   key: string;
-  item: MediaItem | null; // null = nobody has logged it yet, so it isn't cached
+  item: MediaItem | null; // null = nobody has logged it yet, so it isn't in our database
+  details: MediaDetails | null; // null = the source doesn't know it either (or is unreachable)
   logs: LogWithMedia[]; // everyone's, newest first
   reviews: SocialLog[]; // everyone's logs WITH a review, with authors and likes (Stage 5)
+  following: string[]; // ids of the people you follow (for "Friends")
+  friendProfiles: Record<string, Profile>; // their names, by id
+  pool: Candidate[]; // what "More like this" and "In other formats" pick from
   error: string | null;
 };
 
 const keyOf = (ref: MediaItemRef) => `${ref.type}/${ref.source}/${ref.sourceId}`;
 
-async function loadItem(ref: MediaItemRef): Promise<Loaded> {
+/** Asks our own server for the source's details. Never throws: no details is not an error. */
+async function fetchDetails(ref: MediaItemRef): Promise<MediaDetails | null> {
+  try {
+    const params = new URLSearchParams({ type: ref.type, id: `${ref.source}-${ref.sourceId}` });
+    const response = await fetch(`/api/details?${params.toString()}`);
+    if (!response.ok) return null;
+    return ((await response.json()) as { details: MediaDetails | null }).details;
+  } catch {
+    return null;
+  }
+}
+
+async function loadItem(ref: MediaItemRef, userId: string | null): Promise<Loaded> {
   const store = getMediaStore();
-  const item = await store.getMediaItem(ref);
-  if (!item) return { key: keyOf(ref), item, logs: [], reviews: [], error: null };
-  // Both at the same time (Promise.all), since neither needs the other.
-  const [logs, reviews] = await Promise.all([store.getLogsForItem(item.id), store.getReviewsForItem(item.id)]);
-  return { key: keyOf(ref), item, logs, reviews, error: null };
+  // Everything that doesn't depend on something else, at the same time.
+  const [item, details, dbItems, following] = await Promise.all([
+    store.getMediaItem(ref),
+    fetchDetails(ref),
+    store.listMediaItems(),
+    userId ? store.getFollowing(userId) : Promise.resolve([]),
+  ]);
+  const [logs, reviews] = item
+    ? await Promise.all([store.getLogsForItem(item.id), store.getReviewsForItem(item.id)])
+    : [[], []];
+  // Names for the "Friends" box: only the few friends who logged this item.
+  const friendIds = [...new Set(logs.map((log) => log.user_id))].filter((id) => following.includes(id));
+  const profiles = await Promise.all(friendIds.map((id) => getAuthService().getProfileForUser(id).catch(() => null)));
+  const friendProfiles = Object.fromEntries(profiles.filter((p): p is Profile => p !== null).map((p) => [p.id, p]));
+  const pool = buildCandidatePool(dbItems, sampleCatalog());
+  return { key: keyOf(ref), item, details, logs, reviews, following, friendProfiles, pool, error: null };
+}
+
+/** A small poster card that links to another title's page. */
+function TitleCard({ media, note }: { media: Pick<MediaResult, "type" | "source" | "sourceId" | "title" | "coverUrl" | "year">; note?: string }) {
+  return (
+    <li className="w-24 shrink-0 sm:w-28">
+      <Link href={mediaItemPath({ type: media.type, source: media.source, source_id: media.sourceId })} className="group block">
+        <Poster src={media.coverUrl} title={media.title} sizes="112px" />
+        <p className="mt-1.5 line-clamp-2 text-xs font-medium leading-tight text-ink group-hover:underline">{media.title}</p>
+        <p className="text-xs text-muted">{note ?? [TYPE_LABELS[media.type].one, media.year].filter(Boolean).join(" · ")}</p>
+      </Link>
+    </li>
+  );
+}
+
+function Strip({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
+  return (
+    <section aria-labelledby={id} className="mt-10">
+      <h2 id={id} className="text-xl font-semibold">
+        {title}
+      </h2>
+      <ul className="-mx-4 mt-3 flex gap-4 overflow-x-auto px-4 pb-2">{children}</ul>
+    </section>
+  );
+}
+
+/** Long synopses are folded after ~5 lines, with a button to read the rest. */
+function Synopsis({ text }: { text: string }) {
+  const [open, setOpen] = useState(false);
+  const long = text.length > 600;
+  return (
+    <div>
+      <p className={`whitespace-pre-line leading-relaxed text-ink ${long && !open ? "line-clamp-6" : ""}`}>{text}</p>
+      {long && (
+        <button type="button" onClick={() => setOpen(!open)} className="mt-1 text-sm text-accent hover:underline">
+          {open ? "Show less" : "Read more"}
+        </button>
+      )}
+    </div>
+  );
 }
 
 export function MediaItemView({ itemRef }: { itemRef: MediaItemRef }) {
@@ -57,28 +134,29 @@ export function MediaItemView({ itemRef }: { itemRef: MediaItemRef }) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [logging, setLogging] = useState(false);
   const key = keyOf(itemRef);
+  const userId = user?.id ?? null;
   // `itemRef` could be a new object on every render, so the hooks below depend
   // on its three parts (plain strings) instead of the object itself.
   const { type, source, sourceId } = itemRef;
 
-  // useCallback keeps the same function between renders (unless the item
-  // changes), so the effect below doesn't re-run on every render.
   const reload = useCallback(() => {
     let cancelled = false;
     const ref = { type, source, sourceId };
-    loadItem(ref)
+    loadItem(ref, userId)
       .then((result) => {
         if (!cancelled) setLoaded(result);
       })
       .catch((err: unknown) => {
-        const message = err instanceof Error ? err.message : "Could not load this item.";
-        if (!cancelled) setLoaded({ key: keyOf(ref), item: null, logs: [], reviews: [], error: message });
+        const message = err instanceof Error ? err.message : "Could not load this title.";
+        if (!cancelled) {
+          setLoaded({ key: keyOf(ref), item: null, details: null, logs: [], reviews: [], following: [], friendProfiles: {}, pool: [], error: message });
+        }
       });
     // The "cleanup": if the item changes before the answer arrives, ignore the old answer.
     return () => {
       cancelled = true;
     };
-  }, [type, source, sourceId]);
+  }, [type, source, sourceId, userId]);
 
   useEffect(() => reload(), [reload]);
 
@@ -91,16 +169,16 @@ export function MediaItemView({ itemRef }: { itemRef: MediaItemRef }) {
     );
   }
 
-  const { item, logs, reviews } = loaded;
-  if (!item) {
+  const { item, details, logs, reviews, following, friendProfiles, pool } = loaded;
+  // What we show: the source's version when we have it (it has the most), else our database's copy.
+  const media: MediaResult | null = details?.media ?? (item ? mediaItemToResult(item) : null);
+  if (!media) {
     return (
       <div className="py-16 text-center">
-        <h1 className="text-2xl font-bold">Not in Media Log yet</h1>
-        <p className="mt-2 text-muted">
-          Nobody has logged this {TYPE_LABELS[itemRef.type].one.toLowerCase()} yet, so we don&apos;t have its details.
-        </p>
+        <h1 className="text-2xl font-bold">We couldn&apos;t find this {TYPE_LABELS[itemRef.type].one.toLowerCase()}</h1>
+        <p className="mt-2 text-muted">The address may be wrong, or the source is offline right now.</p>
         <Link href="/search" className="mt-6 inline-block text-accent hover:underline">
-          Search for it and be the first to log it
+          Search for it
         </Link>
       </div>
     );
@@ -111,10 +189,14 @@ export function MediaItemView({ itemRef }: { itemRef: MediaItemRef }) {
   // Your logs of this item, newest first. The newest one gets the tracker.
   const mine = user ? logs.filter((log) => log.user_id === user.id) : [];
   const [current, ...earlier] = mine;
+  const friends = friendsOnItem(logs, following);
   const canLog = status === "signed-in" && !profileLoading && profile !== null;
-  const details = [item.creators.join(", "), unitsLabel(item.type, item.total_units)].filter(Boolean).join(" · ");
-  // Stage 6: the shared tags (items cached before Stage 6 borrow genres from the samples).
-  const tags = genresToTags(fillGenres(item, sampleCatalog()).genres);
+  // Items cached before Stage 6 borrow genres from the samples.
+  const tags = genresToTags(media.genres.length ? media.genres : item ? fillGenres(item, sampleCatalog()).genres : []);
+  const byline = [media.creators.join(", "), unitsLabel(media.type, media.totalUnits)].filter(Boolean).join(" · ");
+  const facts = details?.facts ?? [];
+  const formats = otherFormats(media, pool);
+  const similar = similarTitles(media, pool);
 
   // After the tracker saves, swap the new version into the list (no reload needed).
   function handleUpdated(updated: LogWithMedia) {
@@ -126,7 +208,7 @@ export function MediaItemView({ itemRef }: { itemRef: MediaItemRef }) {
   if (logging) {
     return (
       <LogMediaForm
-        media={mediaItemToResult(item)}
+        media={media}
         onSaved={() => {
           setLogging(false);
           reload();
@@ -139,17 +221,18 @@ export function MediaItemView({ itemRef }: { itemRef: MediaItemRef }) {
 
   return (
     <div>
-      {/* Header: cover + info. Stacks on phones, side by side from 640px up. */}
+      {/* Header: cover + the essentials. Stacks on phones, side by side from 640px up. */}
       <section className="flex flex-col gap-6 sm:flex-row">
         <div className="mx-auto w-40 shrink-0 sm:mx-0 sm:w-48">
-          <Poster src={item.cover_url} title={item.title} sizes="192px" eager />
+          <Poster src={media.coverUrl} title={media.title} sizes="192px" eager />
         </div>
-        <div className="min-w-0">
-          <p className="text-xs font-medium tracking-wide text-accent uppercase">{TYPE_LABELS[item.type].one}</p>
+        <div className="min-w-0 flex-1">
+          <p className="text-xs font-medium tracking-wide text-accent uppercase">{TYPE_LABELS[media.type].one}</p>
           <h1 className="text-3xl font-bold">
-            {item.title} {item.year && <span className="font-normal text-muted">({item.year})</span>}
+            {media.title} {media.year && <span className="font-normal text-muted">({media.year})</span>}
           </h1>
-          {details && <p className="mt-1 text-muted">{details}</p>}
+          {media.originalTitle && <p className="mt-0.5 text-sm text-muted">{media.originalTitle}</p>}
+          {byline && <p className="mt-1 text-muted">{byline}</p>}
           {tags.length > 0 && (
             <ul className="mt-3 flex flex-wrap gap-2" aria-label="Tags">
               {tags.map((tag) => (
@@ -160,123 +243,228 @@ export function MediaItemView({ itemRef }: { itemRef: MediaItemRef }) {
             </ul>
           )}
 
-          <div className="mt-5 rounded-lg border border-line bg-card p-4">
-            {average.average !== null ? (
-              <p>
-                <span className="text-2xl font-bold text-warn">★ {formatAverage(average.average)}</span>{" "}
-                <span className="text-sm text-muted">
-                  average from {average.count} {average.count === 1 ? "rating" : "ratings"}
-                </span>
+          <div className="mt-5 flex flex-wrap items-center gap-4 rounded-lg border border-line bg-card p-4">
+            <div className="min-w-0 flex-1">
+              {average.average !== null ? (
+                <p>
+                  <span className="text-2xl font-bold text-ink">★ {formatAverage(average.average)}</span>{" "}
+                  <span className="text-sm text-muted">
+                    average from {average.count} {average.count === 1 ? "rating" : "ratings"}
+                  </span>
+                </p>
+              ) : (
+                <p className="text-muted">No ratings on Media Log yet.</p>
+              )}
+              <p className="mt-1 text-sm text-muted">
+                Logged {logs.length} {logs.length === 1 ? "time" : "times"} by {people} {people === 1 ? "person" : "people"}
               </p>
-            ) : (
-              <p className="text-muted">No ratings yet.</p>
-            )}
-            <p className="mt-1 text-sm text-muted">
-              Logged {logs.length} {logs.length === 1 ? "time" : "times"} by {people} {people === 1 ? "person" : "people"}
-            </p>
-          </div>
-        </div>
-      </section>
-
-      <section className="mt-10">
-        <div className="flex flex-wrap items-baseline justify-between gap-3">
-          <h2 className="text-xl font-semibold">My log</h2>
-          {canLog && (
-            <button
-              type="button"
-              onClick={() => setLogging(true)}
-              className="rounded-md bg-accent px-4 py-2 text-sm font-medium text-accent-ink hover:bg-accent-hover"
-            >
-              {current ? "Log it again" : "Log it"}
-            </button>
-          )}
-        </div>
-
-        {status === "signed-out" && (
-          <p className="mt-3 text-muted">
-            <Link href="/login" className="text-accent hover:underline">
-              Log in
-            </Link>{" "}
-            to track this.
-          </p>
-        )}
-        {status === "signed-in" && !profileLoading && !profile && (
-          <p className="mt-3 text-muted">
-            <Link href="/onboarding" className="text-accent hover:underline">
-              Pick a username
-            </Link>{" "}
-            to track this.
-          </p>
-        )}
-        {canLog && !current && <p className="mt-3 text-muted">You haven&apos;t logged this yet.</p>}
-
-        {current && (
-          <div className="mt-4 rounded-lg border border-line bg-card p-4 sm:p-5">
-            <p className="text-sm text-muted">
-              {statusLabel(current.status, item.type)}
-              {current.rating !== null && <span className="text-warn"> {ratingToStars(current.rating)}</span>}
-              {current.rewatch && " · again"} · {formatShortDate(diaryDate(current))}
-            </p>
-            {current.review_text && <p className="mt-2 whitespace-pre-line text-ink">{current.review_text}</p>}
-            <div className="mt-4">
-              {/* key: a different log (e.g. you just logged it again) gets a fresh tracker. */}
-              <ProgressTracker key={current.id} log={current} onUpdated={handleUpdated} />
             </div>
+            {canLog && (
+              <button
+                type="button"
+                onClick={() => setLogging(true)}
+                className="rounded-md bg-accent px-4 py-2 text-sm font-medium text-accent-ink hover:bg-accent-hover"
+              >
+                {current ? "Log it again" : "Log it"}
+              </button>
+            )}
           </div>
-        )}
-
-        {earlier.length > 0 && (
-          <div className="mt-6">
-            <h3 className="text-sm font-medium text-muted">Earlier</h3>
-            <ul className="mt-2 space-y-1 text-sm text-ink">
-              {earlier.map((log) => (
-                <li key={log.id}>
-                  {formatShortDate(diaryDate(log))} · {statusLabel(log.status, item.type)}
-                  {log.rating !== null && <span className="text-warn"> {ratingToStars(log.rating)}</span>}
-                  {logProgressLabel(log) && <span className="text-muted"> · {logProgressLabel(log)}</span>}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-        {profile && mine.length > 0 && (
-          <p className="mt-6 text-sm">
-            <Link href={`/u/${profile.username}/diary`} className="text-accent hover:underline">
-              See my diary
-            </Link>
-          </p>
-        )}
-        {canLog && user && profile && (
-          <div className="mt-6">
-            <AddToList media={mediaItemToResult(item)} mediaItemId={item.id} userId={user.id} username={profile.username} />
-          </div>
-        )}
+        </div>
       </section>
 
-      {/* Stage 5: everyone's reviews, with likes. */}
-      <section className="mt-10">
-        <h2 className="text-xl font-semibold">
-          Reviews <span className="text-base font-normal text-muted">{reviews.length}</span>
-        </h2>
-        {reviews.length === 0 ? (
-          <p className="mt-3 text-muted">No reviews yet. Write one when you log it.</p>
-        ) : (
-          <div className="mt-2 divide-y divide-line">
-            {reviews.map((review) => (
-              <SocialLogCard
-                key={review.id}
-                log={review}
-                showMedia={false}
-                onLikeChange={(change) =>
-                  setLoaded((previous) =>
-                    previous ? { ...previous, reviews: applyLikeChange(previous.reviews, review.id, change) } : previous,
-                  )
-                }
-              />
+      {/* Main column (synopsis, log, friends, reviews) + an "Information" box on the side. */}
+      <div className="mt-10 grid gap-10 md:grid-cols-[1fr_16rem]">
+        <div className="min-w-0">
+          <section aria-labelledby="synopsis">
+            <h2 id="synopsis" className="text-xl font-semibold">
+              Synopsis
+            </h2>
+            <div className="mt-3">
+              {media.overview ? <Synopsis text={media.overview} /> : <p className="text-muted">No synopsis yet.</p>}
+            </div>
+            {details?.mode === "sample" && (
+              <p className="mt-2 text-xs text-faint">
+                Short version from the saved samples. With internet (and a key for movies, series and games), this page shows
+                the full details.
+              </p>
+            )}
+          </section>
+
+          <section className="mt-10">
+            <h2 className="text-xl font-semibold">My log</h2>
+            {status === "signed-out" && (
+              <p className="mt-3 text-muted">
+                <Link href="/login" className="text-accent hover:underline">
+                  Log in
+                </Link>{" "}
+                to track this.
+              </p>
+            )}
+            {status === "signed-in" && !profileLoading && !profile && (
+              <p className="mt-3 text-muted">
+                <Link href="/onboarding" className="text-accent hover:underline">
+                  Pick a username
+                </Link>{" "}
+                to track this.
+              </p>
+            )}
+            {canLog && !current && <p className="mt-3 text-muted">You haven&apos;t logged this yet.</p>}
+
+            {current && item && (
+              <div className="mt-4 rounded-lg border border-line bg-card p-4 sm:p-5">
+                <p className="text-sm text-muted">
+                  {statusLabel(current.status, item.type)}
+                  {current.rating !== null && <span className="text-ink"> {ratingToStars(current.rating)}</span>}
+                  {current.rewatch && " · again"} · {formatShortDate(diaryDate(current))}
+                </p>
+                {current.review_text && <p className="mt-2 whitespace-pre-line text-ink">{current.review_text}</p>}
+                <div className="mt-4">
+                  {/* key: a different log (e.g. you just logged it again) gets a fresh tracker. */}
+                  <ProgressTracker key={current.id} log={current} onUpdated={handleUpdated} />
+                </div>
+              </div>
+            )}
+
+            {earlier.length > 0 && item && (
+              <div className="mt-6">
+                <h3 className="text-sm font-medium text-muted">Earlier</h3>
+                <ul className="mt-2 space-y-1 text-sm text-ink">
+                  {earlier.map((log) => (
+                    <li key={log.id}>
+                      {formatShortDate(diaryDate(log))} · {statusLabel(log.status, item.type)}
+                      {log.rating !== null && <span className="text-ink"> {ratingToStars(log.rating)}</span>}
+                      {logProgressLabel(log) && <span className="text-muted"> · {logProgressLabel(log)}</span>}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {canLog && user && profile && (
+              <div className="mt-6">
+                {/* No database id yet = nobody logged it, so no list can have it already. */}
+                <AddToList media={media} mediaItemId={item?.id ?? ""} userId={user.id} username={profile.username} />
+              </div>
+            )}
+          </section>
+
+          {friends.length > 0 && (
+            <section aria-labelledby="friends" className="mt-10">
+              <h2 id="friends" className="text-xl font-semibold">
+                Friends
+              </h2>
+              <ul className="mt-3 space-y-2">
+                {friends.map((log) => {
+                  const author = friendProfiles[log.user_id];
+                  const name = author ? shortName(author) : "A friend";
+                  return (
+                    <li key={log.id} className="flex items-center gap-3 text-sm">
+                      <Avatar name={author ? displayName(author) : name} size="xs" />
+                      {author ? (
+                        <Link href={`/u/${author.username}`} className="font-medium text-ink hover:underline">
+                          {name}
+                        </Link>
+                      ) : (
+                        <span className="font-medium text-ink">{name}</span>
+                      )}
+                      <span className="text-muted">{statusLabel(log.status, media.type).toLowerCase()}</span>
+                      {log.rating !== null && <span className="text-ink">{ratingToStars(log.rating)}</span>}
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          )}
+
+          {/* Stage 5: everyone's reviews, with likes. */}
+          <section className="mt-10">
+            <h2 className="text-xl font-semibold">
+              Reviews <span className="text-base font-normal text-muted">{reviews.length}</span>
+            </h2>
+            {reviews.length === 0 ? (
+              <p className="mt-3 text-muted">No reviews yet. Write one when you log it.</p>
+            ) : (
+              <div className="mt-2 divide-y divide-line">
+                {reviews.map((review) => (
+                  <SocialLogCard
+                    key={review.id}
+                    log={review}
+                    showMedia={false}
+                    onLikeChange={(change) =>
+                      setLoaded((previous) =>
+                        previous ? { ...previous, reviews: applyLikeChange(previous.reviews, review.id, change) } : previous,
+                      )
+                    }
+                  />
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+
+        <aside aria-labelledby="information" className="md:pt-1">
+          <h2 id="information" className="text-xs font-bold uppercase tracking-[0.18em] text-ink">
+            Information
+          </h2>
+          <dl className="mt-3 divide-y divide-line rounded-lg border border-line bg-card text-sm">
+            <div className="px-3 py-2">
+              <dt className="text-xs text-muted">Type</dt>
+              <dd className="text-ink">{TYPE_LABELS[media.type].one}</dd>
+            </div>
+            {(facts.length ? facts : fallbackFacts(media)).map((fact) => (
+              <div key={fact.label} className="px-3 py-2">
+                <dt className="text-xs text-muted">{fact.label}</dt>
+                <dd className="break-words text-ink">{fact.value}</dd>
+              </div>
             ))}
-          </div>
-        )}
-      </section>
+          </dl>
+          {details?.sourceUrl && (
+            <a href={details.sourceUrl} target="_blank" rel="noreferrer" className="mt-3 inline-block text-sm text-accent hover:underline">
+              More on {SOURCE_NAMES[media.source]} ↗
+            </a>
+          )}
+        </aside>
+      </div>
+
+      {details && details.related.length > 0 && (
+        <Strip id="related" title="Related">
+          {details.related.map((work: RelatedWork) => (
+            <TitleCard key={`${work.type}:${work.sourceId}`} media={work} note={`${work.relation} · ${TYPE_LABELS[work.type].one}`} />
+          ))}
+        </Strip>
+      )}
+
+      {formats.length > 0 && (
+        <Strip id="other-formats" title="In other formats">
+          {formats.map((c) => (
+            <TitleCard key={mediaResultKey(c.media)} media={c.media} />
+          ))}
+        </Strip>
+      )}
+
+      {similar.length > 0 && (
+        <Strip id="similar" title={`More ${TYPE_LABELS[media.type].many.toLowerCase()} like this`}>
+          {similar.map((c) => (
+            <TitleCard key={mediaResultKey(c.media)} media={c.media} />
+          ))}
+        </Strip>
+      )}
     </div>
   );
 }
+
+const SOURCE_NAMES: Record<MediaResult["source"], string> = {
+  tmdb: "TMDB",
+  anilist: "AniList",
+  openlibrary: "Open Library",
+  igdb: "IGDB",
+};
+
+/** Without the source's details: what our own copy can say. */
+function fallbackFacts(media: MediaResult) {
+  return [
+    { label: "Made by", value: media.creators.join(", ") },
+    { label: "Released", value: media.year ? String(media.year) : "" },
+    { label: "Length", value: unitsLabel(media.type, media.totalUnits) ?? "" },
+  ].filter((fact) => fact.value);
+}
+
