@@ -1,0 +1,27 @@
+# Checks workout-app on GitHub's computers on every push and pull request,
+# but only when something inside apps/workout-app (or this file) changed.
+name: workout-app
+
+on:
+  push:
+    paths:
+      - 'apps/workout-app/**'
+      - '.github/workflows/workout-app.yml'
+  pull_request:
+    paths:
+      - 'apps/workout-app/**'
+      - '.github/workflows/workout-app.yml'
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/workout-app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # No npm install: tests.js only uses Node's built-in "assert".
+      - run: node tests.js

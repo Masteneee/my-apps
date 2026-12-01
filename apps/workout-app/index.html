@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <!-- Use the real phone width instead of a zoomed-out desktop view. -->
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rep Book</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="app-header">
+    <h1>Rep Book</h1>
+    <p class="tagline">Plan it, lift it, write it down.</p>
+  </header>
+
+  <!-- The three tabs. Each button controls one <section> below.
+       aria-selected tells screen readers which tab is open. -->
+  <nav class="tabs" role="tablist" aria-label="Sections">
+    <button type="button" role="tab" id="tab-routines" aria-controls="panel-routines" aria-selected="true">Routines</button>
+    <button type="button" role="tab" id="tab-log" aria-controls="panel-log" aria-selected="false">Log</button>
+    <button type="button" role="tab" id="tab-learn" aria-controls="panel-learn" aria-selected="false">Learn</button>
+  </nav>
+
+  <main>
+    <section id="panel-routines" role="tabpanel" aria-labelledby="tab-routines">
+      <p class="muted">Your routines will live here.</p>
+    </section>
+    <section id="panel-log" role="tabpanel" aria-labelledby="tab-log" hidden>
+      <p class="muted">Your workouts will live here.</p>
+    </section>
+    <section id="panel-learn" role="tabpanel" aria-labelledby="tab-learn" hidden>
+      <p class="muted">Short lessons will live here.</p>
+    </section>
+  </main>
+
+  <!-- Plain scripts in order (no modules, so it works when opened as a file). -->
+  <script src="logic.js"></script>
+  <script src="storage.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

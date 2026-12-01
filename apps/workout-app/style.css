@@ -1,0 +1,94 @@
+/* style.css: all the styling. Phone first: base rules are for a narrow
+   screen; the @media rule at the bottom adds space on bigger screens. */
+
+/* ---------- Colours: the shared navy-ink palette ----------
+   Copied from design/theme.css at the root of the repo (every app keeps its
+   own copy because each one is deployed on its own). Light mode = white +
+   navy ink, dark mode = black + navy ink. Same names as theme.css, so a
+   change there is easy to find here. */
+:root {
+  color-scheme: light dark;
+  --page: #ffffff;
+  --card: #f5f7fa;
+  --raised: #ebeff5;
+  --line: #dde2ea;
+  --line-strong: #c3cbd8;
+  --ink: #1f2f4a;          /* navy ink: the signature colour */
+  --muted: #55627a;
+  --faint: #7a859a;
+  --accent: #1f2f4a;
+  --accent-hover: #2b4470;
+  --accent-ink: #ffffff;   /* text ON an accent button */
+  --accent-soft: #e8edf5;
+  --danger: #b42318;
+  --warn: #8a5a00;
+  --ok: #1e7a46;
+
+  --radius: 12px;
+  --tap: 48px;             /* minimum height of anything you tap */
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #0b0c0f;
+    --card: #121722;
+    --raised: #1a2232;
+    --line: #222b3b;
+    --line-strong: #34405a;
+    --ink: #f2f4f8;
+    --muted: #a3adbf;
+    --faint: #6e788c;
+    /* Navy is unreadable on black, so buttons flip to light navy. */
+    --accent: #a9bee0;
+    --accent-hover: #c3d2ec;
+    --accent-ink: #1f2f4a;
+    --accent-soft: #1a2540;
+    --danger: #ff8a80;
+    --warn: #f2c04e;
+    --ok: #6fd39a;
+  }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  line-height: 1.45;
+}
+
+.app-header, .tabs, main {
+  max-width: 36rem;
+  margin: 0 auto;
+  padding: 0 16px;
+}
+
+.app-header { padding-top: 20px; }
+h1 { margin: 0; font-size: 1.6rem; letter-spacing: -0.01em; }
+.tagline, .muted { color: var(--muted); }
+.tagline { margin: 4px 0 12px; }
+
+.tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 2px solid var(--line);
+  margin-bottom: 16px;
+}
+.tabs button {
+  flex: 1;
+  min-height: var(--tap);
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 600;
+  border-bottom: 3px solid transparent;
+  margin-bottom: -2px;
+  cursor: pointer;
+}
+.tabs button[aria-selected="true"] {
+  color: var(--ink);
+  border-bottom-color: var(--accent);
+}
