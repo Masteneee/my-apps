@@ -45,14 +45,14 @@ export function ListsView({ username }: { username: string }) {
     };
   }, [wanted, viewer, status]);
 
-  if (!loaded || loaded.username !== wanted) return <p className="text-zinc-400">Loading lists...</p>;
-  if (loaded.error) return <p className="text-red-400">{loaded.error}</p>;
+  if (!loaded || loaded.username !== wanted) return <p className="text-muted">Loading lists...</p>;
+  if (loaded.error) return <p className="text-danger">{loaded.error}</p>;
   const profile = loaded.profile;
   if (!profile) {
     return (
       <div className="py-16 text-center">
         <h1 className="text-2xl font-bold">No one here yet</h1>
-        <p className="mt-2 text-zinc-400">There is no user called @{wanted}.</p>
+        <p className="mt-2 text-muted">There is no user called @{wanted}.</p>
       </div>
     );
   }
@@ -61,7 +61,7 @@ export function ListsView({ username }: { username: string }) {
   return (
     <div>
       <p className="text-sm">
-        <Link href={`/u/${profile.username}`} className="text-violet-400 hover:underline">
+        <Link href={`/u/${profile.username}`} className="text-accent hover:underline">
           ← @{profile.username}
         </Link>
       </p>
@@ -75,7 +75,7 @@ export function ListsView({ username }: { username: string }) {
       )}
 
       {loaded.lists.length === 0 ? (
-        <p className="mt-8 rounded-lg border border-dashed border-zinc-700 p-8 text-center text-zinc-400">
+        <p className="mt-8 rounded-lg border border-dashed border-line-strong p-8 text-center text-muted">
           {isMe ? "You have no lists yet." : `@${profile.username} has no public lists yet.`}
         </p>
       ) : (
@@ -84,7 +84,7 @@ export function ListsView({ username }: { username: string }) {
             <li key={list.id}>
               <Link
                 href={`/lists/${list.id}`}
-                className="block rounded-lg border border-zinc-800 bg-zinc-900 p-4 hover:border-zinc-600"
+                className="block rounded-lg border border-line bg-card p-4 hover:border-line-strong"
               >
                 {/* The first 4 covers, side by side, like a Letterboxd list preview. */}
                 <div className="grid grid-cols-4 gap-1.5">
@@ -93,11 +93,11 @@ export function ListsView({ username }: { username: string }) {
                   ))}
                 </div>
                 <h2 className="mt-3 font-semibold">{list.title}</h2>
-                <p className="text-xs text-zinc-500">
+                <p className="text-xs text-muted">
                   {itemCountLabel(list.items.length)}
                   {!list.is_public && " · Private"}
                 </p>
-                {list.description && <p className="mt-1 line-clamp-2 text-sm text-zinc-400">{list.description}</p>}
+                {list.description && <p className="mt-1 line-clamp-2 text-sm text-muted">{list.description}</p>}
               </Link>
             </li>
           ))}

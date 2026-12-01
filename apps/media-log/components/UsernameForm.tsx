@@ -35,13 +35,13 @@ export function UsernameForm({ email }: { email: string }) {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4 rounded-lg border border-zinc-800 bg-zinc-900 p-6">
+    <form onSubmit={handleSubmit} className="space-y-4 rounded-lg border border-line bg-card p-6">
       <div>
-        <label htmlFor="username" className="block text-sm font-medium text-zinc-300">
+        <label htmlFor="username" className="block text-sm font-medium text-ink">
           Username
         </label>
-        <div className="mt-1 flex items-center rounded-md border border-zinc-700 bg-zinc-950 focus-within:border-violet-400">
-          <span className="pl-3 text-zinc-500">@</span>
+        <div className="mt-1 flex items-center rounded-md border border-line-strong bg-page focus-within:border-accent">
+          <span className="pl-3 text-muted">@</span>
           <input
             id="username"
             required
@@ -55,14 +55,14 @@ export function UsernameForm({ email }: { email: string }) {
             className="w-full bg-transparent px-1 py-2 outline-none"
           />
         </div>
-        <p id="username-help" className={`mt-1 text-xs ${check.ok ? "text-zinc-500" : "text-amber-300"}`}>
+        <p id="username-help" className={`mt-1 text-xs ${check.ok ? "text-muted" : "text-warn"}`}>
           {check.ok ? `Your profile will be at /u/${check.value}` : check.error}
         </p>
       </div>
 
       <div>
-        <label htmlFor="display-name" className="block text-sm font-medium text-zinc-300">
-          Display name <span className="text-zinc-500">(optional)</span>
+        <label htmlFor="display-name" className="block text-sm font-medium text-ink">
+          Display name <span className="text-muted">(optional)</span>
         </label>
         <input
           id="display-name"
@@ -70,12 +70,12 @@ export function UsernameForm({ email }: { email: string }) {
           value={displayName}
           onChange={(e) => setDisplayName(e.target.value)}
           placeholder="How your name appears on your profile"
-          className="mt-1 w-full rounded-md border border-zinc-700 bg-zinc-950 px-3 py-2 outline-none placeholder:text-zinc-600 focus:border-violet-400"
+          className="mt-1 w-full rounded-md border border-line-strong bg-page px-3 py-2 outline-none placeholder:text-faint focus:border-accent"
         />
       </div>
 
       {error && (
-        <p role="alert" className="text-sm text-red-400">
+        <p role="alert" className="text-sm text-danger">
           {error}
         </p>
       )}
@@ -83,7 +83,7 @@ export function UsernameForm({ email }: { email: string }) {
       <button
         type="submit"
         disabled={busy || !check.ok}
-        className="w-full rounded-md bg-violet-500 px-4 py-2.5 font-medium text-white hover:bg-violet-400 disabled:opacity-60"
+        className="w-full rounded-md bg-accent px-4 py-2.5 font-medium text-accent-ink hover:bg-accent-hover disabled:opacity-60"
       >
         {busy ? "Saving..." : "Save and see my profile"}
       </button>

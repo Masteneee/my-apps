@@ -411,3 +411,25 @@ Answers
    Google and social sites from outside the page, where `/search/` alone means nothing.
 2. The wondered-site checks would run on every push to the repo, even when nothing in the site changed: slower, and a
    red X could appear on a commit that never touched the site.
+
+
+## Navy-ink theme (2026-12-01)
+
+All the apps now share one palette: white + navy ink in light mode, black + navy ink in dark mode. The source of truth is `design/theme.css` at the root of the repo (see `design/README.md` for why each app keeps its own copy).
+
+### New concepts
+
+**CSS variables (custom properties).** A name like `--accent` that holds a colour. Every rule that says `var(--accent)` uses it, so changing one line changes the colour everywhere.
+
+**prefers-color-scheme.** A media query that asks "is this phone or computer set to dark mode?". Inside `@media (prefers-color-scheme: dark)` we give the same variables darker values, so the whole app flips without touching any other rule.
+
+**Contrast ratio.** How much a text colour stands out from its background, from 1 (invisible) to 21 (black on white). 4.5 or more is the WCAG rule for readable text. Navy ink on black is about 1.6, which is why dark mode uses light navy buttons instead.
+
+### Files changed
+
+- `src/styles/global.css`: inside `@theme`, Tailwind's "indigo" colours are redefined as navy, and the three darkest "slate" colours as black with a little navy. That restyles the whole site without editing every page. Pagefind's search colours match too.
+- `src/layouts/Base.astro`, `src/pages/questions/[slug].astro`: body text uses navy ink (`text-indigo-600`, which now means navy).
+
+### Try it yourself
+
+Redefine `--color-indigo-600` in `global.css` to `#2f5597`, run `npm run dev`, and see every button and link change at once. Then put it back.

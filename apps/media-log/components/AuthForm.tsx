@@ -48,10 +48,10 @@ export function AuthForm({ kind }: Props) {
 
   if (checkInbox) {
     return (
-      <div className="rounded-lg border border-zinc-800 bg-zinc-900 p-6">
+      <div className="rounded-lg border border-line bg-card p-6">
         <h2 className="text-lg font-semibold">Check your inbox</h2>
-        <p className="mt-2 text-zinc-400">
-          We sent a confirmation link to <strong className="text-zinc-200">{email}</strong>. Click it to finish signing
+        <p className="mt-2 text-muted">
+          We sent a confirmation link to <strong className="text-ink">{email}</strong>. Click it to finish signing
           up, then pick your username.
         </p>
       </div>
@@ -59,10 +59,10 @@ export function AuthForm({ kind }: Props) {
   }
 
   return (
-    <div className="rounded-lg border border-zinc-800 bg-zinc-900 p-6">
+    <div className="rounded-lg border border-line bg-card p-6">
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
-          <label htmlFor="email" className="block text-sm font-medium text-zinc-300">
+          <label htmlFor="email" className="block text-sm font-medium text-ink">
             Email
           </label>
           <input
@@ -72,11 +72,11 @@ export function AuthForm({ kind }: Props) {
             autoComplete="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="mt-1 w-full rounded-md border border-zinc-700 bg-zinc-950 px-3 py-2 outline-none focus:border-violet-400"
+            className="mt-1 w-full rounded-md border border-line-strong bg-page px-3 py-2 outline-none focus:border-accent"
           />
         </div>
         <div>
-          <label htmlFor="password" className="block text-sm font-medium text-zinc-300">
+          <label htmlFor="password" className="block text-sm font-medium text-ink">
             Password
           </label>
           <input
@@ -88,14 +88,14 @@ export function AuthForm({ kind }: Props) {
             autoComplete={isSignup ? "new-password" : "current-password"}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="mt-1 w-full rounded-md border border-zinc-700 bg-zinc-950 px-3 py-2 outline-none focus:border-violet-400"
+            className="mt-1 w-full rounded-md border border-line-strong bg-page px-3 py-2 outline-none focus:border-accent"
           />
-          {isSignup && <p className="mt-1 text-xs text-zinc-500">At least 6 characters.</p>}
+          {isSignup && <p className="mt-1 text-xs text-muted">At least 6 characters.</p>}
         </div>
 
         {/* role="alert" makes screen readers announce the error right away. */}
         {error && (
-          <p role="alert" className="text-sm text-red-400">
+          <p role="alert" className="text-sm text-danger">
             {error}
           </p>
         )}
@@ -103,23 +103,23 @@ export function AuthForm({ kind }: Props) {
         <button
           type="submit"
           disabled={busy}
-          className="w-full rounded-md bg-violet-500 px-4 py-2.5 font-medium text-white hover:bg-violet-400 disabled:opacity-60"
+          className="w-full rounded-md bg-accent px-4 py-2.5 font-medium text-accent-ink hover:bg-accent-hover disabled:opacity-60"
         >
           {busy ? "Please wait..." : isSignup ? "Create account" : "Log in"}
         </button>
       </form>
 
-      <div className="my-5 flex items-center gap-3 text-xs text-zinc-500">
-        <span className="h-px flex-1 bg-zinc-800" />
+      <div className="my-5 flex items-center gap-3 text-xs text-muted">
+        <span className="h-px flex-1 bg-raised" />
         or
-        <span className="h-px flex-1 bg-zinc-800" />
+        <span className="h-px flex-1 bg-raised" />
       </div>
 
       <GoogleButton />
 
-      <p className="mt-6 text-center text-sm text-zinc-400">
+      <p className="mt-6 text-center text-sm text-muted">
         {isSignup ? "Already have an account? " : "New here? "}
-        <Link href={isSignup ? "/login" : "/signup"} className="text-violet-400 hover:underline">
+        <Link href={isSignup ? "/login" : "/signup"} className="text-accent hover:underline">
           {isSignup ? "Log in" : "Create an account"}
         </Link>
       </p>

@@ -106,10 +106,10 @@ export function MediaSearch() {
   return (
     <div>
       <h1 className="text-3xl font-bold">Search</h1>
-      <p className="mt-1 text-zinc-400">Movies, series, anime, manga, books and games, all in one place.</p>
+      <p className="mt-1 text-muted">Movies, series, anime, manga, books and games, all in one place.</p>
 
       {sampleSources.length > 0 && (
-        <div className="mt-4 rounded-md border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
+        <div className="mt-4 rounded-md border border-warn/40 bg-warn/10 px-4 py-3 text-sm text-warn">
           <strong>Sample data</strong> for{" "}
           {sampleSources.map((s, i) => (
             <span key={s.source}>
@@ -130,10 +130,10 @@ export function MediaSearch() {
             {SEARCH_FILTERS.map((value) => (
               <label
                 key={value}
-                className={`cursor-pointer rounded-full border px-3 py-1.5 text-sm has-focus-visible:ring-2 has-focus-visible:ring-violet-400 ${
+                className={`cursor-pointer rounded-full border px-3 py-1.5 text-sm has-focus-visible:ring-2 has-focus-visible:ring-accent ${
                   filter === value
-                    ? "border-violet-400 bg-violet-500/20 text-violet-200"
-                    : "border-zinc-700 text-zinc-300 hover:bg-zinc-800"
+                    ? "border-accent bg-accent-soft text-accent"
+                    : "border-line-strong text-ink hover:bg-raised"
                 }`}
               >
                 {/* The real radio is hidden (sr-only) but still works with the keyboard. */}
@@ -162,12 +162,12 @@ export function MediaSearch() {
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search a title, e.g. Dune"
             maxLength={100}
-            className="w-full rounded-md border border-zinc-700 bg-zinc-950 px-3 py-2.5 outline-none placeholder:text-zinc-600 focus:border-violet-400"
+            className="w-full rounded-md border border-line-strong bg-page px-3 py-2.5 outline-none placeholder:text-faint focus:border-accent"
           />
           <button
             type="submit"
             disabled={busy || !query.trim()}
-            className="rounded-md bg-violet-500 px-5 py-2.5 font-medium text-white hover:bg-violet-400 disabled:opacity-60"
+            className="rounded-md bg-accent px-5 py-2.5 font-medium text-accent-ink hover:bg-accent-hover disabled:opacity-60"
           >
             {busy ? "Searching..." : "Search"}
           </button>
@@ -175,7 +175,7 @@ export function MediaSearch() {
       </form>
 
       {failedSources.length > 0 && (
-        <ul role="alert" className="mt-4 space-y-1 text-sm text-red-400">
+        <ul role="alert" className="mt-4 space-y-1 text-sm text-danger">
           {failedSources.map((s) => (
             <li key={s.source}>
               <strong>{s.label}:</strong> {s.error}
@@ -187,7 +187,7 @@ export function MediaSearch() {
       {/* aria-live: screen readers read out this message when it changes. */}
       <div aria-live="polite">
         {saved && (
-          <p className="mt-6 rounded-md border border-emerald-500/40 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200">
+          <p className="mt-6 rounded-md border border-ok/40 bg-ok/10 px-4 py-3 text-sm text-ok">
             Logged <strong>{saved.media.title}</strong> as &ldquo;{statusLabel(saved.status, saved.media.type)}&rdquo;
             {saved.rating !== null && ` ${ratingToStars(saved.rating)}`}.{" "}
             <Link href={mediaItemPath(saved.media)} className="font-medium underline">
@@ -212,7 +212,7 @@ export function MediaSearch() {
       )}
 
       {/* TMDB's terms ask apps that use its data to say so; the others ask for a credit too. */}
-      <p className="mt-12 text-xs text-zinc-500">
+      <p className="mt-12 text-xs text-muted">
         Data and images come from TMDB (movies, series), AniList (anime, manga), Open Library (books) and IGDB
         (games). This product uses the TMDB API but is not endorsed or certified by TMDB.
       </p>
@@ -231,7 +231,7 @@ function SearchResults({ search, canLog, signedIn, onPick }: ResultsProps) {
   if (!search) return null;
   if (search.error) {
     return (
-      <p role="alert" className="mt-6 text-red-400">
+      <p role="alert" className="mt-6 text-danger">
         {search.error}
       </p>
     );
@@ -239,7 +239,7 @@ function SearchResults({ search, canLog, signedIn, onPick }: ResultsProps) {
   if (search.results.length === 0) {
     const what = search.filter === "all" ? "Nothing" : `No ${FILTER_LABELS[search.filter].toLowerCase()}`;
     return (
-      <p className="mt-6 text-zinc-400">
+      <p className="mt-6 text-muted">
         {what} found for &ldquo;{search.query}&rdquo;.
       </p>
     );
@@ -254,35 +254,35 @@ function SearchResults({ search, canLog, signedIn, onPick }: ResultsProps) {
           <li
             // type is part of the key: TMDB movie 550 and series 550 are different things.
             key={`${item.source}-${item.type}-${item.sourceId}`}
-            className="flex gap-4 rounded-lg border border-zinc-800 bg-zinc-900 p-3"
+            className="flex gap-4 rounded-lg border border-line bg-card p-3"
           >
             <div className="w-16 shrink-0 sm:w-20">
               <Poster src={item.coverUrl} title={item.title} sizes="80px" />
             </div>
             {/* min-w-0 lets long titles wrap instead of pushing the layout wider than the phone. */}
             <div className="flex min-w-0 flex-1 flex-col">
-              <p className="text-xs font-medium tracking-wide text-violet-300 uppercase">{TYPE_LABELS[item.type].one}</p>
+              <p className="text-xs font-medium tracking-wide text-accent uppercase">{TYPE_LABELS[item.type].one}</p>
               <h2 className="font-semibold">
-                {item.title} {item.year && <span className="font-normal text-zinc-400">({item.year})</span>}
+                {item.title} {item.year && <span className="font-normal text-muted">({item.year})</span>}
               </h2>
-              {item.originalTitle && <p className="text-sm text-zinc-500">{item.originalTitle}</p>}
-              {details && <p className="text-sm text-zinc-400">{details}</p>}
-              {item.overview && <p className="mt-1 line-clamp-2 text-sm text-zinc-400">{item.overview}</p>}
+              {item.originalTitle && <p className="text-sm text-muted">{item.originalTitle}</p>}
+              {details && <p className="text-sm text-muted">{details}</p>}
+              {item.overview && <p className="mt-1 line-clamp-2 text-sm text-muted">{item.overview}</p>}
               <div className="mt-auto pt-2">
                 {canLog ? (
                   <button
                     type="button"
                     onClick={() => onPick(item)}
-                    className="rounded-md bg-violet-500 px-3 py-1.5 text-sm font-medium text-white hover:bg-violet-400"
+                    className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-accent-ink hover:bg-accent-hover"
                   >
                     Log it
                   </button>
                 ) : signedIn ? (
-                  <Link href="/onboarding" className="text-sm text-violet-400 hover:underline">
+                  <Link href="/onboarding" className="text-sm text-accent hover:underline">
                     Pick a username to log things
                   </Link>
                 ) : (
-                  <Link href="/login" className="text-sm text-violet-400 hover:underline">
+                  <Link href="/login" className="text-sm text-accent hover:underline">
                     Log in to log this
                   </Link>
                 )}

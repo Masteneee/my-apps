@@ -11,10 +11,10 @@ export function ProgressBar({ percent, label }: { percent: number | null; label:
       aria-valuenow={percent}
       aria-valuemin={0}
       aria-valuemax={100}
-      className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-800"
+      className="h-1.5 w-full overflow-hidden rounded-full bg-raised"
     >
       {/* The inner bar's width is the percent. An inline style because Tailwind can't know the number in advance. */}
-      <div className="h-full rounded-full bg-violet-500" style={{ width: `${percent}%` }} />
+      <div className="h-full rounded-full bg-accent" style={{ width: `${percent}%` }} />
     </div>
   );
 }
