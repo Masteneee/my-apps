@@ -62,12 +62,104 @@
       </div>
     </section>
     <section id="panel-log" role="tabpanel" aria-labelledby="tab-log" hidden>
-      <p class="muted">Your workouts will live here.</p>
+      <!-- Task 2.1: pick a routine and start. Hidden while a workout is going. -->
+      <div id="start-card" class="card">
+        <h2>Start a workout</h2>
+        <p id="start-empty" class="empty-note">Make a routine in the Routines tab first.</p>
+        <div id="start-form">
+          <label class="field">
+            <span>Routine</span>
+            <select id="start-routine"></select>
+          </label>
+          <button type="button" id="start-button" class="primary wide">Start workout</button>
+        </div>
+        <p id="log-message" class="form-message" role="status"></p>
+      </div>
+
+      <!-- Task 2.1 to 2.3: the workout in progress. app.js fills #active-exercises. -->
+      <div id="active-workout" hidden>
+        <div class="section-head">
+          <h2 id="active-title">Workout</h2>
+          <span id="active-progress" class="chip"></span>
+        </div>
+        <ol id="active-exercises" class="stack"></ol>
+        <p id="finish-message" class="form-message" role="status"></p>
+        <div class="button-row" id="finish-row">
+          <button type="button" id="finish-workout" class="primary wide">Finish and save</button>
+          <button type="button" id="discard-workout" class="quiet">Discard</button>
+        </div>
+        <div id="discard-confirm" class="confirm" hidden>
+          <p>Throw this workout away? Nothing from it will be saved.</p>
+          <div class="button-row">
+            <button type="button" id="discard-keep" class="secondary">Keep going</button>
+            <button type="button" id="discard-yes" class="danger">Discard</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Task 2.4: progress chart for one exercise. -->
+      <div id="progress-card" class="card">
+        <h2>Progress</h2>
+        <p id="progress-empty" class="empty-note">Finish a workout with weights to see your progress here.</p>
+        <div id="progress-body">
+          <label class="field">
+            <span>Exercise</span>
+            <select id="progress-exercise"></select>
+          </label>
+          <div class="chart-box"><canvas id="progress-chart" aria-label="Best weight over time"></canvas></div>
+          <ul id="progress-list" class="progress-list"></ul>
+        </div>
+      </div>
+
+      <!-- Task 2.4: past workouts, newest first. Tap one to see every set. -->
+      <div class="card">
+        <h2>History</h2>
+        <p id="history-empty" class="empty-note">No workouts yet. Missed days are fine: start whenever you're ready.</p>
+        <ul id="history-list" class="stack history-list"></ul>
+      </div>
+
+      <!-- Units and task 2.5: backup. -->
+      <div class="card">
+        <h2>Settings and backup</h2>
+        <fieldset class="unit-switch">
+          <legend>Show weights in</legend>
+          <label><input type="radio" name="unit" value="kg"> kg</label>
+          <label><input type="radio" name="unit" value="lb"> lb</label>
+        </fieldset>
+        <p class="muted small">Your data stays in this browser. Download a backup now and then, or to move to another device.</p>
+        <div class="button-row">
+          <button type="button" id="export-button" class="secondary">Download backup</button>
+          <label class="secondary file-button">
+            Load a backup
+            <input type="file" id="import-file" accept=".json,application/json">
+          </label>
+        </div>
+        <p id="backup-message" class="form-message" role="status"></p>
+      </div>
     </section>
     <section id="panel-learn" role="tabpanel" aria-labelledby="tab-learn" hidden>
       <p class="muted">Short lessons will live here.</p>
     </section>
   </main>
+
+  <!-- Task 2.3: the rest timer, stuck above the tab bar while it runs. -->
+  <div id="rest-timer" class="rest-timer" role="timer" aria-live="off" hidden>
+    <div class="rest-text">
+      <span id="rest-label">Rest</span>
+      <strong id="rest-time">1:30</strong>
+    </div>
+    <button type="button" id="rest-more" class="secondary">+15 s</button>
+    <button type="button" id="rest-skip" class="secondary">Skip</button>
+  </div>
+
+  <!-- Task 2.4: Chart.js, a charting library someone else wrote, from a CDN.
+       The exact version is pinned, and "integrity" is a fingerprint of that
+       exact file: if the CDN ever sent different code, the browser would
+       refuse to run it. Offline, it fails quietly and app.js shows a plain
+       list instead of the chart (same file and fingerprint as budget-app). -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.9/dist/chart.umd.js"
+          integrity="sha384-4W8gMhOYqk0FPg9sAMkb3g/P2fXtzbUyDUUgMlA1EEig8z/U/13EYUjErc1H382b"
+          crossorigin="anonymous"></script>
 
   <!-- Plain scripts in order (no modules, so it works when opened as a file). -->
   <script src="data/exercises.js"></script>

@@ -234,3 +234,91 @@ input[aria-invalid="true"] { border-color: var(--danger); border-width: 2px; }
   .app-header { padding-top: 32px; }
   .tabs { padding: 0 calc(50% - 18rem); }
 }
+
+/* ---------- Log tab (tasks 2.1 to 2.5) ---------- */
+.wide { width: 100%; }
+.small, .small-text { font-size: 0.85rem; }
+select { appearance: auto; }
+
+.log-exercise-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.hint { color: var(--ink); background: var(--accent-soft); border-radius: 10px; padding: 8px 12px; margin: 8px 0; font-size: 0.9rem; }
+.hint:empty { display: none; }
+
+/* One set = one row of 4 columns: number + last time, weight, reps, tick. */
+.set-head, .set-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 0.8fr) 56px;
+  gap: 8px;
+  align-items: center;
+}
+.set-head { color: var(--muted); font-size: 0.8rem; font-weight: 600; margin-top: 8px; }
+.set-head span:nth-child(n+2) { text-align: center; }
+.set-list { list-style: none; margin: 0; padding: 0; }
+.set-row { padding: 6px 0; border-top: 1px solid var(--line); }
+.set-number { font-weight: 700; display: flex; flex-direction: column; font-variant-numeric: tabular-nums; }
+.last-time { font-weight: normal; font-size: 0.75rem; color: var(--muted); }
+.set-row input { text-align: center; padding: 0 4px; font-variant-numeric: tabular-nums; }
+.tick {
+  width: 56px;
+  height: var(--tap);
+  border-radius: 10px;
+  border: 2px solid var(--line-strong);
+  background: var(--page);
+  color: var(--faint);
+  font-size: 1.3rem;
+  font-weight: 700;
+}
+.tick[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.set-row.is-done input { color: var(--muted); }
+
+/* The rest timer floats just above the bottom tab bar. */
+.rest-timer {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(72px + env(safe-area-inset-bottom));
+  z-index: 11;
+  width: min(36rem, calc(100% - 32px));
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 8px 8px 16px;
+  border-radius: var(--radius);
+  background: var(--accent);
+  color: var(--accent-ink);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+}
+.rest-text { flex: 1; display: flex; flex-direction: column; line-height: 1.2; }
+.rest-text strong { font-size: 1.5rem; font-variant-numeric: tabular-nums; }
+.rest-timer.is-over .rest-text strong { font-size: 1rem; }
+.rest-timer .secondary { min-height: 44px; padding: 0 12px; }
+
+/* History: <details> rows. */
+.history-list > li { border-top: 1px solid var(--line); }
+.history-item summary {
+  display: grid;
+  grid-template-columns: 5.5rem 1fr;
+  gap: 0 8px;
+  padding: 10px 0;
+  min-height: var(--tap);
+  cursor: pointer;
+  list-style: none;
+}
+.history-item summary::-webkit-details-marker { display: none; }
+.history-date { font-weight: 700; grid-row: span 2; }
+.history-name { font-weight: 600; }
+.history-sets { margin: 0 0 12px; padding-left: 6.5rem; font-size: 0.9rem; color: var(--muted); }
+.history-sets strong { color: var(--ink); font-weight: 600; }
+
+.chart-box { position: relative; height: 220px; margin-bottom: 12px; }
+.progress-list { list-style: none; margin: 0; padding: 0; }
+.progress-list li { display: flex; justify-content: space-between; padding: 6px 0; border-top: 1px solid var(--line); }
+
+.unit-switch { border: 0; padding: 0; margin: 0 0 12px; display: flex; gap: 16px; align-items: center; }
+.unit-switch legend { font-weight: 600; float: left; margin-right: 8px; }
+.unit-switch label { display: flex; gap: 6px; align-items: center; min-height: var(--tap); }
+.unit-switch input { width: 20px; height: 20px; accent-color: var(--accent); }
+/* The real file input is hidden; the label around it looks like a button. */
+.file-button { display: inline-flex; align-items: center; }
+.file-button input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.file-button:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }

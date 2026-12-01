@@ -139,5 +139,184 @@ test('routineSummary and formatSeconds read nicely', () => {
   assert.strictEqual(logic.formatSeconds(5), '0:05');
 });
 
+// ---------- Phase 2 helpers ----------
+// A finished workout for tests: sets is a list of [weightKg, reps, done].
+function makeWorkout(id, date, exerciseId, sets, finishedAt) {
+  return {
+    id,
+    routineId: 'r1',
+    routineName: 'Push day',
+    date,
+    startedAt: date + 'T10:00:00.000Z',
+    finishedAt: finishedAt || date + 'T11:00:00.000Z',
+    exercises: [{
+      exerciseId,
+      name: exerciseId,
+      restSec: 90,
+      sets: sets.map(([weightKg, reps, done]) => ({ targetReps: 8, weightKg, reps, done })),
+    }],
+  };
+}
+
+// ---------- Units ----------
+test('kg and lb convert both ways and round nicely', () => {
+  assert.strictEqual(logic.formatWeight(60, 'kg'), '60 kg');
+  assert.strictEqual(logic.formatWeight(60, 'lb'), '132.3 lb');
+  assert.strictEqual(logic.unitToKg(135, 'lb'), 61.235);
+  assert.strictEqual(logic.formatWeight(logic.unitToKg(135, 'lb'), 'lb'), '135 lb');
+  assert.strictEqual(logic.formatWeight(0, 'kg'), 'Bodyweight');
+});
+
+test('parseWeight accepts commas, blanks (bodyweight) and refuses junk', () => {
+  assert.strictEqual(logic.parseWeight('62,5'), 62.5);
+  assert.strictEqual(logic.parseWeight(' 60 '), 60);
+  assert.strictEqual(logic.parseWeight(''), 0);
+  assert.strictEqual(logic.parseWeight('abc'), null);
+  assert.strictEqual(logic.parseWeight('-5'), null);
+  assert.strictEqual(logic.parseWeight('5000'), null);
+});
+
+test('formatSet shows weight × reps, or just reps for bodyweight', () => {
+  assert.strictEqual(logic.formatSet({ weightKg: 60, reps: 8 }, 'kg'), '60 kg × 8');
+  assert.strictEqual(logic.formatSet({ weightKg: 0, reps: 1 }, 'kg'), '1 rep');
+});
+
+// ---------- Dates ----------
+test('friendlyDate says Today, Yesterday, or a short date', () => {
+  assert.strictEqual(logic.friendlyDate('2026-12-01', '2026-12-01'), 'Today');
+  assert.strictEqual(logic.friendlyDate('2026-11-30', '2026-12-01'), 'Yesterday');
+  assert.strictEqual(logic.friendlyDate('2026-11-03', '2026-12-01'), 'Nov 3');
+  assert.strictEqual(logic.friendlyDate('2025-12-31', '2026-01-01'), 'Yesterday');
+  assert.strictEqual(logic.friendlyDate('2025-06-10', '2026-01-01'), 'Jun 10, 2025');
+});
+
+test('localDateString uses the local calendar date', () => {
+  assert.strictEqual(logic.localDateString(new Date(2026, 0, 5, 23, 30)), '2026-01-05');
+});
+
+// ---------- 2.1 Start a workout ----------
+test('startWorkout copies the routine with one empty set per planned set', () => {
+  const workout = logic.startWorkout(sampleRoutine(), [], 'w1', '2026-12-01', 'now');
+  assert.strictEqual(workout.routineName, 'Push day');
+  assert.strictEqual(workout.exercises.length, 2);
+  assert.deepStrictEqual(workout.exercises[0].sets[0], { targetReps: 8, weightKg: 0, reps: 8, done: false });
+  assert.strictEqual(workout.exercises[1].sets.length, 2);
+});
+
+test('a workout needs at least one ticked set, and the summary adds up', () => {
+  const empty = makeWorkout('w1', '2026-12-01', 'bench-press', [[60, 8, false]]);
+  assert.strictEqual(logic.workoutProblem(empty), 'Tick at least one set before finishing.');
+  const done = makeWorkout('w2', '2026-12-01', 'bench-press', [[60, 8, true], [60, 6, true], [60, 5, false]]);
+  assert.strictEqual(logic.workoutProblem(done), '');
+  assert.deepStrictEqual(logic.workoutSummary(done), { setsDone: 2, volumeKg: 840 });
+});
+
+test('isValidWorkout accepts a good workout and refuses junk', () => {
+  assert.ok(logic.isValidWorkout(makeWorkout('w1', '2026-12-01', 'bench-press', [[60, 8, true]])));
+  assert.ok(!logic.isValidWorkout({ id: 'w', routineName: 'x', date: 'yesterday', exercises: [] }));
+});
+
+// ---------- 2.2 Last time ----------
+test('lastTimeFor finds the newest workout with a ticked set of that exercise', () => {
+  const workouts = [
+    makeWorkout('old', '2026-11-20', 'bench-press', [[55, 8, true]]),
+    makeWorkout('new', '2026-11-27', 'bench-press', [[60, 8, true], [60, 7, true]]),
+    makeWorkout('skipped', '2026-11-29', 'bench-press', [[65, 8, false]]),
+    makeWorkout('other', '2026-11-30', 'deadlift', [[100, 5, true]]),
+  ];
+  const last = logic.lastTimeFor(workouts, 'bench-press');
+  assert.strictEqual(last.date, '2026-11-27');
+  assert.strictEqual(last.sets.length, 2);
+  assert.strictEqual(logic.lastTimeFor(workouts, 'squat'), null);
+});
+
+test('two workouts on the same day: the later finish counts as last', () => {
+  const workouts = [
+    makeWorkout('pm', '2026-11-27', 'bench-press', [[62.5, 8, true]], '2026-11-27T20:00:00.000Z'),
+    makeWorkout('am', '2026-11-27', 'bench-press', [[60, 8, true]], '2026-11-27T08:00:00.000Z'),
+  ];
+  assert.strictEqual(logic.lastTimeFor(workouts, 'bench-press').sets[0].weightKg, 62.5);
+});
+
+test('lastSetText reads well for first times and missing sets', () => {
+  const last = { date: '2026-11-27', sets: [{ weightKg: 60, reps: 8 }] };
+  assert.strictEqual(logic.lastSetText(null, 0, 'kg'), 'First time');
+  assert.strictEqual(logic.lastSetText(last, 0, 'kg'), 'Last: 60 kg × 8');
+  assert.strictEqual(logic.lastSetText(last, 1, 'kg'), 'Last: no set 2');
+});
+
+test('a new workout pre-fills last time\'s weights (extra sets reuse the last one)', () => {
+  const routine = sampleRoutine();
+  const past = [makeWorkout('w0', '2026-11-27', 'bench-press', [[60, 8, true], [62.5, 6, true]])];
+  const workout = logic.startWorkout(routine, past, 'w1', '2026-12-01', 'now');
+  assert.deepStrictEqual(workout.exercises[0].sets.map((s) => s.weightKg), [60, 62.5, 62.5]);
+  assert.deepStrictEqual(workout.exercises[1].sets.map((s) => s.weightKg), [0, 0]);
+});
+
+// ---------- 2.3 Rest timer ----------
+test('secondsLeft rounds up and never goes below zero', () => {
+  assert.strictEqual(logic.secondsLeft(10000, 0), 10);
+  assert.strictEqual(logic.secondsLeft(10000, 9001), 1);
+  assert.strictEqual(logic.secondsLeft(10000, 12000), 0);
+});
+
+// ---------- 2.4 History and progress ----------
+test('bestWeightHistory keeps the heaviest ticked set per day, oldest first', () => {
+  const workouts = [
+    makeWorkout('b', '2026-11-27', 'bench-press', [[60, 8, true], [70, 3, false]]),
+    makeWorkout('a', '2026-11-20', 'bench-press', [[55, 8, true], [57.5, 5, true]]),
+    makeWorkout('c', '2026-11-27', 'bench-press', [[62.5, 5, true]]),
+    makeWorkout('d', '2026-11-29', 'bench-press', [[0, 10, true]]),
+  ];
+  assert.deepStrictEqual(logic.bestWeightHistory(workouts, 'bench-press'), [
+    { date: '2026-11-20', weightKg: 57.5 },
+    { date: '2026-11-27', weightKg: 62.5 },
+  ]);
+});
+
+test('loggedExercises lists each exercise once, A to Z, only if a set was ticked', () => {
+  const workouts = [
+    makeWorkout('a', '2026-11-20', 'squat', [[80, 5, true]]),
+    makeWorkout('b', '2026-11-21', 'bench-press', [[60, 5, true]]),
+    makeWorkout('c', '2026-11-22', 'squat', [[85, 5, true]]),
+    makeWorkout('d', '2026-11-23', 'curl', [[10, 5, false]]),
+  ];
+  assert.deepStrictEqual(logic.loggedExercises(workouts).map((e) => e.exerciseId), ['bench-press', 'squat']);
+});
+
+// ---------- 2.5 Export and import ----------
+test('a backup survives the round trip', () => {
+  const data = { routines: [sampleRoutine()], workouts: [makeWorkout('w1', '2026-12-01', 'bench-press', [[60, 8, true]])], settings: { unit: 'lb' } };
+  const result = logic.readBackup(JSON.stringify(logic.makeBackup(data, 'now')));
+  assert.ok(result.ok);
+  assert.deepStrictEqual(result.routines, data.routines);
+  assert.deepStrictEqual(result.workouts, data.workouts);
+  assert.deepStrictEqual(result.settings, { unit: 'lb' });
+  assert.strictEqual(result.skipped, 0);
+});
+
+test('readBackup refuses broken JSON, other apps and newer versions', () => {
+  assert.ok(!logic.readBackup('{oops').ok);
+  assert.ok(!logic.readBackup('{"app":"pocket-budget","version":1}').ok);
+  assert.ok(!logic.readBackup('{"app":"rep-book","version":2}').ok);
+  assert.ok(!logic.readBackup('null').ok);
+});
+
+test('readBackup leaves out broken items and counts them', () => {
+  const text = JSON.stringify({ app: 'rep-book', version: 1, routines: [sampleRoutine(), { id: 5 }], workouts: ['x'] });
+  const result = logic.readBackup(text);
+  assert.strictEqual(result.routines.length, 1);
+  assert.strictEqual(result.skipped, 2);
+  assert.deepStrictEqual(result.settings, { unit: 'kg' });
+});
+
+test('mergeById adds only new ids, so importing twice changes nothing', () => {
+  const here = [{ id: 'a', v: 'here' }];
+  const first = logic.mergeById(here, [{ id: 'a', v: 'file' }, { id: 'b' }]);
+  assert.deepStrictEqual(first.list, [{ id: 'a', v: 'here' }, { id: 'b' }]);
+  assert.strictEqual(first.added, 1);
+  assert.strictEqual(logic.mergeById(first.list, [{ id: 'a' }, { id: 'b' }]).added, 0);
+});
+
 console.log(passed + ' passed, ' + failed + ' failed');
 if (failed > 0) process.exit(1); // a non-zero exit code makes GitHub show a red X

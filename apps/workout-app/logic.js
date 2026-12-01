@@ -168,6 +168,274 @@ function formatSeconds(totalSeconds) {
   return minutes + ':' + String(seconds).padStart(2, '0');
 }
 
+// ---------- Units (kg is stored, kg or lb is shown) ----------
+
+const KG_PER_LB = 0.45359237; // the exact official value
+
+// Rounds to 1 decimal and drops a useless ".0": 60 -> "60", 132.28 -> "132.3".
+function roundForDisplay(value) {
+  return String(Math.round(value * 10) / 10);
+}
+
+function kgToUnit(kg, unit) {
+  return unit === 'lb' ? kg / KG_PER_LB : kg;
+}
+
+// What you type (in your unit) -> kilograms for storage. Rounded to 3
+// decimals so 135 lb -> 61.235 kg -> shows as 135 lb again.
+function unitToKg(value, unit) {
+  const kg = unit === 'lb' ? value * KG_PER_LB : value;
+  return Math.round(kg * 1000) / 1000;
+}
+
+// "60 kg", "132.3 lb". 0 means bodyweight (push-ups, pull-ups...).
+function formatWeight(kg, unit) {
+  if (!kg) return 'Bodyweight';
+  return roundForDisplay(kgToUnit(kg, unit)) + ' ' + unit;
+}
+
+// One set as text: "60 kg × 8", or "8 reps" when there's no added weight.
+function formatSet(set, unit) {
+  if (!set.weightKg) return plural(set.reps, 'rep');
+  return roundForDisplay(kgToUnit(set.weightKg, unit)) + ' ' + unit + ' × ' + set.reps;
+}
+
+// Reads a weight from a text box. Accepts "60", "62.5" and "62,5" (Quebec
+// keyboards). Empty means 0 (bodyweight). Returns null if it's not a number
+// or is over 1000 (surely a typo).
+function parseWeight(text) {
+  const trimmed = String(text).trim().replace(',', '.');
+  if (trimmed === '') return 0;
+  if (!/^\d+(\.\d+)?$/.test(trimmed)) return null;
+  const value = Number(trimmed);
+  return value <= 1000 ? value : null;
+}
+
+// ---------- Dates ----------
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+// A Date -> "2026-12-01" in the person's own time zone. (toISOString would
+// use UTC, which can be tomorrow already at 9 pm in Montreal.)
+function localDateString(date) {
+  return date.getFullYear() + '-' +
+    String(date.getMonth() + 1).padStart(2, '0') + '-' +
+    String(date.getDate()).padStart(2, '0');
+}
+
+// "2026-12-01" -> "Today", "Yesterday", or "Dec 1" (with the year if it's
+// not this year).
+function friendlyDate(dateString, todayString) {
+  if (dateString === todayString) return 'Today';
+  const [y, m, d] = dateString.split('-').map(Number);
+  const [ty, tm, td] = todayString.split('-').map(Number);
+  // Date.UTC avoids daylight-saving surprises when subtracting days.
+  const days = Math.round((Date.UTC(ty, tm - 1, td) - Date.UTC(y, m - 1, d)) / 86400000);
+  if (days === 1) return 'Yesterday';
+  return MONTHS[m - 1] + ' ' + d + (y === ty ? '' : ', ' + y);
+}
+
+// ---------- Workouts (task 2.1) ----------
+// A workout is a dated copy of a routine where each set gets what you
+// actually did:
+// { id, routineId, routineName, date: '2026-12-01', startedAt, finishedAt,
+//   exercises: [ { exerciseId, name, restSec,
+//     sets: [ { targetReps: 8, weightKg: 60, reps: 8, done: true } ] } ] }
+
+// Builds a fresh workout from a routine. Weights are pre-filled with what you
+// did last time (task 2.2) so logging is mostly ticking boxes.
+function startWorkout(routine, pastWorkouts, id, dateString, nowIso) {
+  return {
+    id,
+    routineId: routine.id,
+    routineName: routine.name,
+    date: dateString,
+    startedAt: nowIso,
+    finishedAt: null,
+    exercises: routine.exercises.map((ex) => {
+      const last = lastTimeFor(pastWorkouts, ex.exerciseId);
+      return {
+        exerciseId: ex.exerciseId,
+        name: ex.name,
+        restSec: ex.restSec,
+        sets: ex.sets.map((set, index) => ({
+          targetReps: set.reps,
+          weightKg: last ? lastWeightForSet(last, index) : 0,
+          reps: set.reps,
+          done: false,
+        })),
+      };
+    }),
+  };
+}
+
+// The weight for set number `index` last time. If last time had fewer sets,
+// use its last set (you probably want the same weight for the extra one).
+function lastWeightForSet(last, index) {
+  const set = last.sets[Math.min(index, last.sets.length - 1)];
+  return set ? set.weightKg : 0;
+}
+
+// Counts the ticked sets and the total weight moved (weight × reps added up).
+function workoutSummary(workout) {
+  let setsDone = 0;
+  let volumeKg = 0;
+  workout.exercises.forEach((ex) => {
+    ex.sets.forEach((set) => {
+      if (!set.done) return;
+      setsDone += 1;
+      volumeKg += set.weightKg * set.reps;
+    });
+  });
+  return { setsDone, volumeKg: Math.round(volumeKg) };
+}
+
+// '' if the workout can be saved, or what to do first.
+function workoutProblem(workout) {
+  return workoutSummary(workout).setsDone === 0 ? 'Tick at least one set before finishing.' : '';
+}
+
+function isValidWorkout(workout) {
+  return Boolean(
+    workout && typeof workout === 'object' &&
+    typeof workout.id === 'string' &&
+    typeof workout.routineName === 'string' &&
+    /^\d{4}-\d{2}-\d{2}$/.test(workout.date) &&
+    Array.isArray(workout.exercises) &&
+    workout.exercises.every((ex) =>
+      ex && typeof ex.exerciseId === 'string' && typeof ex.name === 'string' &&
+      Array.isArray(ex.sets) &&
+      ex.sets.every((set) => set && Number.isFinite(set.weightKg) && Number.isFinite(set.reps) && typeof set.done === 'boolean'))
+  );
+}
+
+// Newest first: by date, then by finish time for two workouts on one day.
+function sortNewestFirst(workouts) {
+  return workouts.slice().sort((a, b) => {
+    if (a.date !== b.date) return a.date < b.date ? 1 : -1;
+    return String(b.finishedAt || '').localeCompare(String(a.finishedAt || ''));
+  });
+}
+
+// ---------- Last time (task 2.2) ----------
+
+// The most recent workout where you did at least one set of this exercise.
+// Returns { date, sets: [only the ticked sets] } or null for a first time.
+function lastTimeFor(workouts, exerciseId) {
+  for (const workout of sortNewestFirst(workouts)) {
+    const ex = workout.exercises.find((e) => e.exerciseId === exerciseId);
+    if (!ex) continue;
+    const doneSets = ex.sets.filter((set) => set.done);
+    if (doneSets.length > 0) return { date: workout.date, sets: doneSets };
+  }
+  return null;
+}
+
+// The little grey text next to a set: "Last: 60 kg × 8".
+function lastSetText(last, index, unit) {
+  if (!last) return 'First time';
+  const set = last.sets[index];
+  return set ? 'Last: ' + formatSet(set, unit) : 'Last: no set ' + (index + 1);
+}
+
+// ---------- Rest timer (task 2.3) ----------
+
+// Seconds left, rounded UP so the timer shows 0:01 until it's really over.
+function secondsLeft(endsAtMs, nowMs) {
+  return Math.max(0, Math.ceil((endsAtMs - nowMs) / 1000));
+}
+
+// ---------- History and progress (task 2.4) ----------
+
+// Every exercise you've ever ticked a set of, for the progress dropdown.
+function loggedExercises(workouts) {
+  const seen = new Map();
+  sortNewestFirst(workouts).forEach((workout) => {
+    workout.exercises.forEach((ex) => {
+      if (!seen.has(ex.exerciseId) && ex.sets.some((set) => set.done)) {
+        seen.set(ex.exerciseId, { exerciseId: ex.exerciseId, name: ex.name });
+      }
+    });
+  });
+  return Array.from(seen.values()).sort((a, b) => a.name.localeCompare(b.name));
+}
+
+// The heaviest ticked set of an exercise per day, oldest first, for the
+// chart. Bodyweight-only days (0 kg) are left out: there's no weight to show.
+function bestWeightHistory(workouts, exerciseId) {
+  const bestByDate = {};
+  workouts.forEach((workout) => {
+    const ex = workout.exercises.find((e) => e.exerciseId === exerciseId);
+    if (!ex) return;
+    ex.sets.forEach((set) => {
+      if (!set.done || set.weightKg <= 0) return;
+      if (!(workout.date in bestByDate) || set.weightKg > bestByDate[workout.date]) {
+        bestByDate[workout.date] = set.weightKg;
+      }
+    });
+  });
+  return Object.keys(bestByDate).sort().map((date) => ({ date, weightKg: bestByDate[date] }));
+}
+
+// ---------- Export and import (task 2.5) ----------
+
+const BACKUP_APP = 'rep-book';
+const BACKUP_VERSION = 1;
+const DEFAULT_SETTINGS = { unit: 'kg' };
+
+function cleanSettings(settings) {
+  const unit = settings && settings.unit === 'lb' ? 'lb' : 'kg';
+  return { unit };
+}
+
+function makeBackup(data, nowIso) {
+  return {
+    app: BACKUP_APP,
+    version: BACKUP_VERSION,
+    exportedAt: nowIso,
+    routines: data.routines,
+    workouts: data.workouts,
+    settings: data.settings,
+  };
+}
+
+// Reads a backup file's text. Never throws: returns { ok: false, message }
+// for anything that isn't our own backup, or the good parts plus how many
+// broken items were left out.
+function readBackup(text) {
+  let data;
+  try {
+    data = JSON.parse(text);
+  } catch (error) {
+    return { ok: false, message: 'That file isn\'t a backup (it\'s not valid JSON).' };
+  }
+  if (!data || data.app !== BACKUP_APP) {
+    return { ok: false, message: 'That file isn\'t a Rep Book backup.' };
+  }
+  if (data.version !== BACKUP_VERSION) {
+    return { ok: false, message: 'That backup is from a newer version of the app.' };
+  }
+  const routines = Array.isArray(data.routines) ? data.routines : [];
+  const workouts = Array.isArray(data.workouts) ? data.workouts : [];
+  const goodRoutines = routines.filter(isValidRoutine);
+  const goodWorkouts = workouts.filter(isValidWorkout);
+  return {
+    ok: true,
+    routines: goodRoutines,
+    workouts: goodWorkouts,
+    settings: cleanSettings(data.settings),
+    skipped: routines.length - goodRoutines.length + workouts.length - goodWorkouts.length,
+  };
+}
+
+// Adds the incoming items whose id isn't here yet. What's already here wins,
+// so importing the same file twice changes nothing, and nothing is deleted.
+function mergeById(current, incoming) {
+  const ids = new Set(current.map((item) => item.id));
+  const added = incoming.filter((item) => !ids.has(item.id));
+  return { list: current.concat(added), added: added.length };
+}
+
 // Lets tests.js (which runs in Node, not a browser) use these functions.
 // In the browser, "module" doesn't exist, so this part is skipped.
 if (typeof module !== 'undefined') {
@@ -190,5 +458,28 @@ if (typeof module !== 'undefined') {
     routineSummary,
     plural,
     formatSeconds,
+    KG_PER_LB,
+    kgToUnit,
+    unitToKg,
+    formatWeight,
+    formatSet,
+    parseWeight,
+    localDateString,
+    friendlyDate,
+    startWorkout,
+    workoutSummary,
+    workoutProblem,
+    isValidWorkout,
+    sortNewestFirst,
+    lastTimeFor,
+    lastSetText,
+    secondsLeft,
+    loggedExercises,
+    bestWeightHistory,
+    DEFAULT_SETTINGS,
+    cleanSettings,
+    makeBackup,
+    readBackup,
+    mergeById,
   };
 }

@@ -17,6 +17,14 @@ Anything marked **(guess)** is a cheap call I made without asking: change it fre
 - **Delete (1.3):** the confirm sits inside the card, "Keep it" comes first and gets the focus. Deleting a routine does not delete workouts logged with it.
 - **Fork (1.4):** the copy appears right under the original, named "Name (copy)", and shows "Forked from Name". The name stored in `forkedFrom` is the name at the moment of copying, so renaming the original later doesn't change it.
 - **Phone layout (1.5):** the tabs sit at the bottom of the screen (where a thumb reaches), every button is at least 48 px tall, and Save / Cancel stick above the tab bar while you edit.
+- **Starting a workout (2.1)** from the Log tab dropdown or the Start button on a routine card. Only one workout at a time; it's saved after every change, so a locked phone or closed tab loses nothing. A workout needs at least one ticked set to be saved. "Discard" asks first.
+- **Weights are pre-filled with last time's weights (2.1/2.2) (guess):** most of logging becomes ticking boxes. If last time had fewer sets, the extra sets reuse its last weight. An empty weight box means bodyweight (0).
+- **"Last time" (2.2)** = the newest workout where at least one set of that exercise was ticked. Sets are matched by number (set 2 next to last time's set 2). Two workouts on the same day: the one finished later counts.
+- **Rest timer (2.3):** starts when a set is ticked (not when un-ticked), uses that exercise's rest time, has "+15 s" and "Skip", buzzes once on Android when it ends, then hides after 8 s. Rest 0 = no timer.
+- **Progress chart (2.4):** the heaviest ticked set per day for one exercise. Bodyweight sets aren't charted. The last 5 points are also listed with exact numbers, and that list is all you see offline. Same Chart.js file and fingerprint as budget-app.
+- **"kg moved" in history (2.4)** = weight × reps added up over the ticked sets. It's shown as a fact, never as a score.
+- **Units:** you can switch kg / lb any time in Settings; everything is stored in kg, so switching never changes your data. Commas work as decimals ("62,5").
+- **Import adds, never replaces (2.5):** matched by id, what's already here wins, nothing is deleted. Only Rep Book backups (`"app": "rep-book"`, version 1) are accepted; broken items inside are left out and counted. Units from a backup are ignored (your current setting stays) **(guess)**.
 - **Colours: the shared navy-ink palette** from `design/theme.css` (white + navy in light mode, black + navy in dark mode). Copied into the top of `style.css` with the same names.
 
 ---
@@ -129,4 +137,67 @@ Add "Front squat" (Legs, Barbell) to `data/exercises.js`, reload, and search "fr
 
 1. So Cancel can throw the changes away. If the editor changed the saved routine directly, every half-typed edit would already be "saved" in memory.
 2. `copy.exercises` and `routine.exercises` are the same list, so the original gets the new exercise too. That's exactly the bug the fork test guards against.
+</details>
+
+---
+
+## Phase 2: Log workouts (tasks 2.1 to 2.5, 2026-12-01)
+
+### Task 2.1: Start a workout
+**What we built.** Pick a routine and tap Start. Each exercise becomes a card with one row per set: a weight box, a reps box and a big ✓. Finish saves the workout with today's date; Discard throws it away after asking.
+
+**New concept: a workout is a dated copy of a routine.** The routine is the plan ("3 × 8"), the workout is what happened ("60 kg × 8, 60 × 8, 60 × 6"). `startWorkout()` copies the plan and adds room for the real numbers. Changing the routine later never rewrites old workouts.
+
+**New concept: local date vs UTC.** `new Date().toISOString()` gives the time in UTC (London). At 9 pm in Montreal, UTC is already tomorrow, so your workout would be dated wrong. `localDateString()` builds "2026-12-01" from your own clock.
+
+### Task 2.2: Last time
+**What we built.** Under each set number: "Last: 60 kg × 8", or "First time".
+```js
+for (const workout of sortNewestFirst(workouts)) {
+  const ex = workout.exercises.find((e) => e.exerciseId === exerciseId);
+  if (!ex) continue;
+  const doneSets = ex.sets.filter((set) => set.done);
+  if (doneSets.length > 0) return { date: workout.date, sets: doneSets };
+}
+return null;
+```
+Walk through workouts from newest to oldest and stop at the first one where you ticked this exercise. `continue` skips to the next workout; `return` stops the whole search. Returning `null` means "never done before".
+
+### Task 2.3: Rest timer
+**What we built.** Ticking a set shows a navy bar above the tabs counting down the rest time, with +15 s and Skip.
+
+**New concept: `setInterval`.** `setInterval(fn, 250)` runs `fn` every 250 ms until `clearInterval(id)` stops it. We keep the id so we can stop it. Phones slow timers down in the background, so counting "minus 1 each second" drifts. Instead we store when the rest **ends** and each tick shows `secondsLeft(endsAt, Date.now())`. Even if a tick is late, the number is right.
+
+### Task 2.4: History and progress
+**What we built.** A history list (tap a day to see every set) and a line chart of your best weight per day for any exercise.
+
+**New concept: `<details>` / `<summary>`.** A built-in HTML box that opens and closes when you tap the summary. No JavaScript needed.
+
+**New concept: a library from a CDN.** Chart.js is code someone else wrote. We load one exact version, with an `integrity` fingerprint so the browser refuses it if it was changed. `typeof Chart !== 'undefined'` checks that it loaded before using it.
+
+### Task 2.5: Export and import
+**What we built.** "Download backup" saves a `.json` file with everything; "Load a backup" adds what's in a file.
+
+**New concept: Blob and object URLs.** A `Blob` is a file that only exists in memory. `URL.createObjectURL(blob)` gives it a temporary address, a hidden link with `download="..."` saves it, and `revokeObjectURL` frees the memory.
+
+**New concept: never trust a file.** `readBackup()` never throws: broken JSON, someone else's file or a newer version gets a calm message, and each routine and workout inside is checked with `isValidRoutine` / `isValidWorkout` before it's used.
+
+### Files changed
+- `logic.js`: units, dates, `startWorkout`, `lastTimeFor`, `secondsLeft`, `bestWeightHistory`, `loggedExercises`, `readBackup`, `mergeById`.
+- `storage.js`: workouts, the workout in progress, settings.
+- `app.js`: the whole Log tab, the rest timer, chart, backup.
+- `index.html`, `style.css`: Log tab layout, timer bar, Chart.js script tag.
+- `tests.js`: 19 new tests (35 in total).
+
+### Try it yourself
+Change the "+15 s" button to "+30 s". You need to change 2 things in `app.js` and 1 in `index.html`. Which?
+
+### Quiz
+1. Why does the timer store `endsAt` instead of counting down a number by 1 each second?
+2. You import the same backup twice. Why does nothing get duplicated?
+
+<details><summary>Answers</summary>
+
+1. Phones slow down timers in the background, so "minus 1 per tick" would fall behind. "End time minus now" is always correct, however late the tick runs.
+2. `mergeById` only adds items whose `id` isn't already in the list. The second time, every id is already there, so 0 are added.
 </details>

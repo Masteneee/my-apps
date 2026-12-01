@@ -50,6 +50,9 @@ document.querySelectorAll('[role="tab"]').forEach((button) => {
 // back through storage.js after every change.
 const state = {
   routines: loadRoutines(),
+  workouts: loadWorkouts(),         // finished workouts
+  active: loadActiveWorkout(),      // the workout in progress, or null
+  settings: loadSettings(),         // { unit: 'kg' or 'lb' }
   draft: null,          // the routine being edited (a copy), or null
   confirmDeleteId: null, // which routine shows "Delete? Keep it / Delete"
 };
@@ -58,6 +61,7 @@ function saveAllRoutines() {
   if (!saveRoutines(state.routines)) {
     alertCalm('Could not save on this browser (storage is full or blocked).');
   }
+  renderStartCard(); // the "Start a workout" dropdown lists the routines
 }
 
 // A calm message above the routines list instead of a pop-up.
@@ -116,7 +120,7 @@ $('routine-list').addEventListener('click', (event) => {
   const action = button.getAttribute('data-action');
 
   if (action === 'edit') openEditor(routine);
-  if (action === 'start' && typeof startWorkoutFor === 'function') startWorkoutFor(routine);
+  if (action === 'start') startWorkoutFor(routine);
   if (action === 'fork') {
     const copy = forkRoutine(routine, makeId('r'), new Date().toISOString());
     // Put the copy right under the original so you can see it appear.
@@ -303,4 +307,407 @@ $('save-routine').addEventListener('click', () => {
   closeEditor();
 });
 
+// ---------- Log tab: start a workout (task 2.1) ----------
+
+function todayString() {
+  return localDateString(new Date());
+}
+
+function renderStartCard() {
+  const hasRoutines = state.routines.length > 0;
+  $('start-card').hidden = Boolean(state.active);
+  $('start-empty').hidden = hasRoutines;
+  $('start-form').hidden = !hasRoutines;
+  const select = $('start-routine');
+  const previous = select.value;
+  select.replaceChildren(...state.routines.map((r) => el('option', { value: r.id }, r.name)));
+  if (state.routines.some((r) => r.id === previous)) select.value = previous;
+}
+
+function startWorkoutFor(routine) {
+  showTab($('tab-log'));
+  if (state.active) {
+    $('finish-message').textContent = 'Finish or discard this workout before starting another.';
+    return;
+  }
+  state.active = startWorkout(routine, state.workouts, makeId('w'), todayString(), new Date().toISOString());
+  saveActiveWorkout(state.active);
+  renderLog();
+}
+
+$('start-button').addEventListener('click', () => {
+  const routine = state.routines.find((r) => r.id === $('start-routine').value);
+  if (routine) startWorkoutFor(routine);
+});
+
+// ---------- Log tab: the workout in progress (tasks 2.1 to 2.3) ----------
+
+function unit() {
+  return state.settings.unit;
+}
+
+// Draws every exercise of the active workout as a card with one row per set:
+// "Last: 60 kg × 8" | weight box | reps box | big tick button.
+function renderActive() {
+  const workout = state.active;
+  $('active-workout').hidden = !workout;
+  if (!workout) return;
+  $('active-title').textContent = workout.routineName;
+  updateActiveProgress();
+
+  const list = $('active-exercises');
+  list.replaceChildren();
+  workout.exercises.forEach((ex, exIndex) => {
+    const last = lastTimeFor(state.workouts, ex.exerciseId);
+    list.append(el('li', { class: 'card log-exercise', 'data-ex': exIndex }, [
+      el('div', { class: 'log-exercise-head' }, [
+        el('h3', {}, ex.name),
+        el('span', { class: 'muted small-text' }, 'Rest ' + formatSeconds(ex.restSec)),
+      ]),
+      // Filled in task 3.3 (progression hints). Empty paragraphs are hidden.
+      el('p', { class: 'hint', 'data-hint': exIndex }),
+      el('div', { class: 'set-head', 'aria-hidden': 'true' }, [
+        el('span', {}, 'Set'), el('span', {}, unit()), el('span', {}, 'Reps'), el('span', {}, 'Done'),
+      ]),
+      el('ol', { class: 'set-list' }, ex.sets.map((set, setIndex) => el('li', {
+        class: 'set-row' + (set.done ? ' is-done' : ''), 'data-set': setIndex,
+      }, [
+        el('span', { class: 'set-number' }, [
+          String(setIndex + 1),
+          el('span', { class: 'last-time' }, lastSetText(last, setIndex, unit())),
+        ]),
+        el('input', {
+          type: 'text', inputmode: 'decimal', class: 'weight-input', 'data-field': 'weight',
+          value: set.weightKg ? String(Math.round(kgToUnit(set.weightKg, unit()) * 10) / 10) : '',
+          placeholder: '0', 'aria-label': ex.name + ' set ' + (setIndex + 1) + ' weight in ' + unit(),
+        }),
+        el('input', {
+          type: 'text', inputmode: 'numeric', class: 'reps-input', 'data-field': 'reps',
+          value: String(set.reps), 'aria-label': ex.name + ' set ' + (setIndex + 1) + ' reps (target ' + set.targetReps + ')',
+        }),
+        el('button', {
+          type: 'button', class: 'tick', 'data-tick': 'yes', 'aria-pressed': String(set.done),
+          'aria-label': 'Set ' + (setIndex + 1) + ' done',
+        }, '✓'),
+      ]))),
+    ]));
+  });
+  if (typeof renderHints === 'function') renderHints();
+}
+
+function updateActiveProgress() {
+  const total = state.active.exercises.reduce((sum, ex) => sum + ex.sets.length, 0);
+  $('active-progress').textContent = workoutSummary(state.active).setsDone + ' / ' + total + ' sets';
+}
+
+// Reads one set row's boxes into the workout. Returns '' or a problem.
+function readSetRow(row) {
+  const exIndex = Number(row.closest('[data-ex]').getAttribute('data-ex'));
+  const setIndex = Number(row.getAttribute('data-set'));
+  const set = state.active.exercises[exIndex].sets[setIndex];
+  const weightBox = row.querySelector('[data-field="weight"]');
+  const repsBox = row.querySelector('[data-field="reps"]');
+  const weight = parseWeight(weightBox.value);
+  const reps = parseWholeNumber(repsBox.value, 0, LIMITS.maxReps);
+  weightBox.setAttribute('aria-invalid', String(weight === null));
+  repsBox.setAttribute('aria-invalid', String(reps === null));
+  if (weight !== null) set.weightKg = unitToKg(weight, unit());
+  if (reps !== null) set.reps = reps;
+  if (weight === null) return 'Weight should be a number like 60 or 62.5 (leave it empty for bodyweight).';
+  if (reps === null) return 'Reps should be a whole number from 0 to ' + LIMITS.maxReps + '.';
+  return '';
+}
+
+// Typing in a box saves it straight away (the "change" event fires when you
+// leave the box), so nothing is lost if the phone locks.
+$('active-exercises').addEventListener('change', (event) => {
+  const row = event.target.closest('.set-row');
+  if (!row) return;
+  $('finish-message').textContent = readSetRow(row);
+  saveActiveWorkout(state.active);
+});
+
+$('active-exercises').addEventListener('click', (event) => {
+  const tick = event.target.closest('[data-tick]');
+  if (!tick) return;
+  const row = tick.closest('.set-row');
+  const problem = readSetRow(row);
+  const exIndex = Number(row.closest('[data-ex]').getAttribute('data-ex'));
+  const exercise = state.active.exercises[exIndex];
+  const set = exercise.sets[Number(row.getAttribute('data-set'))];
+  if (problem && !set.done) {
+    $('finish-message').textContent = problem;
+    return; // don't tick a set with a typo in it
+  }
+  set.done = !set.done;
+  row.classList.toggle('is-done', set.done);
+  tick.setAttribute('aria-pressed', String(set.done));
+  $('finish-message').textContent = '';
+  saveActiveWorkout(state.active);
+  updateActiveProgress();
+  // Task 2.3: ticking a set starts the rest timer with that exercise's rest.
+  if (set.done && exercise.restSec > 0) startRestTimer(exercise.restSec);
+  if (set.done && typeof renderHints === 'function') renderHints();
+});
+
+$('finish-workout').addEventListener('click', () => {
+  // Read every row once more, in case a box was typed in but not left yet.
+  document.querySelectorAll('#active-exercises .set-row').forEach(readSetRow);
+  const problem = workoutProblem(state.active);
+  if (problem) {
+    $('finish-message').textContent = problem;
+    return;
+  }
+  const finished = { ...state.active, finishedAt: new Date().toISOString() };
+  state.workouts = state.workouts.concat([finished]);
+  if (!saveWorkouts(state.workouts)) {
+    $('finish-message').textContent = 'Could not save on this browser (storage is full or blocked). Your workout is still here.';
+    return;
+  }
+  state.active = null;
+  clearActiveWorkout();
+  stopRestTimer();
+  const summary = workoutSummary(finished);
+  renderLog();
+  $('log-message').textContent = 'Saved: ' + plural(summary.setsDone, 'set') + '. Nice work.';
+});
+
+$('discard-workout').addEventListener('click', () => {
+  $('finish-row').hidden = true;
+  $('discard-confirm').hidden = false;
+  $('discard-keep').focus();
+});
+$('discard-keep').addEventListener('click', () => {
+  $('finish-row').hidden = false;
+  $('discard-confirm').hidden = true;
+});
+$('discard-yes').addEventListener('click', () => {
+  state.active = null;
+  clearActiveWorkout();
+  stopRestTimer();
+  $('finish-row').hidden = false;
+  $('discard-confirm').hidden = true;
+  renderLog();
+});
+
+// ---------- Rest timer (task 2.3) ----------
+// setInterval runs a function again and again, every N milliseconds, until
+// clearInterval stops it. We DON'T count down by subtracting 1 each tick:
+// phones slow down timers in the background, so ticks can be late. Instead
+// we remember when the rest ENDS and, at each tick, show "end minus now".
+
+const timer = { endsAt: 0, intervalId: null, hideId: null };
+
+function startRestTimer(seconds) {
+  stopRestTimer();
+  timer.endsAt = Date.now() + seconds * 1000;
+  $('rest-timer').hidden = false;
+  $('rest-timer').classList.remove('is-over');
+  $('rest-label').textContent = 'Rest';
+  tickRestTimer();
+  timer.intervalId = setInterval(tickRestTimer, 250); // 4 times a second, so it never looks stuck
+}
+
+function tickRestTimer() {
+  const left = secondsLeft(timer.endsAt, Date.now());
+  $('rest-time').textContent = formatSeconds(left);
+  if (left > 0) return;
+  clearInterval(timer.intervalId);
+  timer.intervalId = null;
+  $('rest-label').textContent = 'Rest done';
+  $('rest-time').textContent = 'Next set when ready';
+  $('rest-timer').classList.add('is-over');
+  // A short buzz on phones that support it (iPhones ignore this quietly).
+  if (navigator.vibrate) navigator.vibrate(200);
+  timer.hideId = setTimeout(stopRestTimer, 8000);
+}
+
+function stopRestTimer() {
+  clearInterval(timer.intervalId);
+  clearTimeout(timer.hideId);
+  timer.intervalId = null;
+  $('rest-timer').hidden = true;
+}
+
+$('rest-more').addEventListener('click', () => {
+  if (timer.intervalId === null) {
+    startRestTimer(15); // the rest was already over: start a fresh 15 s
+    return;
+  }
+  timer.endsAt += 15000;
+  tickRestTimer();
+});
+$('rest-skip').addEventListener('click', stopRestTimer);
+
+// ---------- History and progress (task 2.4) ----------
+
+function renderHistory() {
+  const list = $('history-list');
+  list.replaceChildren();
+  const today = todayString();
+  const workouts = sortNewestFirst(state.workouts);
+  $('history-empty').hidden = workouts.length > 0;
+  workouts.forEach((workout) => {
+    const summary = workoutSummary(workout);
+    const doneExercises = workout.exercises.filter((ex) => ex.sets.some((set) => set.done));
+    // <details> is a built-in open/close box: no JavaScript needed to expand it.
+    list.append(el('li', {}, el('details', { class: 'history-item' }, [
+      el('summary', {}, [
+        el('span', { class: 'history-date' }, friendlyDate(workout.date, today)),
+        el('span', { class: 'history-name' }, workout.routineName),
+        el('span', { class: 'muted small-text' }, plural(summary.setsDone, 'set') +
+          (summary.volumeKg ? ' · ' + formatWeight(summary.volumeKg, unit()) + ' moved' : '')),
+      ]),
+      el('ul', { class: 'history-sets' }, doneExercises.map((ex) => el('li', {}, [
+        el('strong', {}, ex.name + ': '),
+        ex.sets.filter((set) => set.done).map((set) => formatSet(set, unit())).join(', '),
+      ]))),
+    ])));
+  });
+}
+
+let chart = null; // the Chart.js chart, so we can destroy it before redrawing
+
+function renderProgress() {
+  const exercises = loggedExercises(state.workouts);
+  $('progress-empty').hidden = exercises.length > 0;
+  $('progress-body').hidden = exercises.length === 0;
+  if (exercises.length === 0) return;
+
+  const select = $('progress-exercise');
+  const previous = select.value;
+  select.replaceChildren(...exercises.map((ex) => el('option', { value: ex.exerciseId }, ex.name)));
+  if (exercises.some((ex) => ex.exerciseId === previous)) select.value = previous;
+
+  const points = bestWeightHistory(state.workouts, select.value);
+  const today = todayString();
+
+  // The list is always there: it has the exact numbers, and it's what you
+  // see offline when Chart.js couldn't load.
+  const list = $('progress-list');
+  list.replaceChildren();
+  if (points.length === 0) {
+    list.append(el('li', { class: 'empty-note' }, 'Only bodyweight sets so far, so there is no weight to chart.'));
+  }
+  points.slice().reverse().slice(0, 5).forEach((point) => {
+    list.append(el('li', {}, [
+      el('span', {}, friendlyDate(point.date, today)),
+      el('strong', {}, formatWeight(point.weightKg, unit())),
+    ]));
+  });
+
+  if (chart) {
+    chart.destroy();
+    chart = null;
+  }
+  const canChart = typeof Chart !== 'undefined' && points.length > 0;
+  document.querySelector('.chart-box').hidden = !canChart;
+  if (!canChart) return;
+
+  // Read our CSS colours so the chart matches light and dark mode.
+  const css = getComputedStyle(document.documentElement);
+  const ink = css.getPropertyValue('--ink').trim();
+  const accent = css.getPropertyValue('--accent').trim();
+  const line = css.getPropertyValue('--line').trim();
+  const muted = css.getPropertyValue('--muted').trim();
+  chart = new Chart($('progress-chart'), {
+    type: 'line',
+    data: {
+      labels: points.map((p) => friendlyDate(p.date, today)),
+      datasets: [{
+        label: 'Best set (' + unit() + ')',
+        data: points.map((p) => Math.round(kgToUnit(p.weightKg, unit()) * 10) / 10),
+        borderColor: accent,
+        backgroundColor: accent,
+        pointRadius: 4,
+        tension: 0.2,
+      }],
+    },
+    options: {
+      maintainAspectRatio: false,
+      animation: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { color: muted }, grid: { color: line } },
+        y: { ticks: { color: muted }, grid: { color: line }, title: { display: true, text: unit(), color: ink } },
+      },
+    },
+  });
+}
+
+$('progress-exercise').addEventListener('change', renderProgress);
+
+// ---------- Settings and backup (task 2.5) ----------
+
+function renderSettings() {
+  document.querySelectorAll('input[name="unit"]').forEach((radio) => {
+    radio.checked = radio.value === unit();
+  });
+}
+
+document.querySelectorAll('input[name="unit"]').forEach((radio) => {
+  radio.addEventListener('change', () => {
+    // Anything typed but not ticked yet is read in the OLD unit first.
+    if (state.active) document.querySelectorAll('#active-exercises .set-row').forEach(readSetRow);
+    state.settings = cleanSettings({ unit: radio.value });
+    saveSettings(state.settings);
+    if (state.active) saveActiveWorkout(state.active);
+    renderLog();
+  });
+});
+
+// Downloading a file from a web page: put the text in a "Blob" (a file in
+// memory), make a temporary link to it, click the link, then clean up.
+$('export-button').addEventListener('click', () => {
+  const backup = makeBackup({ routines: state.routines, workouts: state.workouts, settings: state.settings }, new Date().toISOString());
+  const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const link = el('a', { href: url, download: 'rep-book-backup-' + todayString() + '.json' });
+  document.body.append(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+  $('backup-message').textContent = 'Backup downloaded: ' + plural(state.routines.length, 'routine') + ', ' + plural(state.workouts.length, 'workout') + '.';
+});
+
+$('import-file').addEventListener('change', async (event) => {
+  const file = event.target.files[0];
+  event.target.value = ''; // so picking the same file again still fires "change"
+  if (!file) return;
+  if (file.size > 5 * 1024 * 1024) {
+    $('backup-message').textContent = 'That file is too big to be a backup.';
+    return;
+  }
+  const result = readBackup(await file.text());
+  if (!result.ok) {
+    $('backup-message').textContent = result.message + ' Nothing changed.';
+    return;
+  }
+  const routines = mergeById(state.routines, result.routines);
+  const workouts = mergeById(state.workouts, result.workouts);
+  state.routines = routines.list;
+  state.workouts = workouts.list;
+  saveRoutines(state.routines);
+  saveWorkouts(state.workouts);
+  renderRoutines();
+  renderLog();
+  $('backup-message').textContent = 'Loaded ' + plural(routines.added, 'new routine') + ' and ' +
+    plural(workouts.added, 'new workout') + '.' +
+    (result.skipped ? ' ' + plural(result.skipped, 'broken item') + ' left out.' : '') +
+    (routines.added + workouts.added === 0 ? ' (Everything in it was already here.)' : '');
+});
+
+// ---------- Start ----------
+
+function renderLog() {
+  renderStartCard();
+  renderActive();
+  renderHistory();
+  renderProgress();
+  renderSettings();
+}
+
 renderRoutines();
+renderLog();
+// If a workout was going when the page was closed, open straight on it.
+if (state.active) showTab($('tab-log'));

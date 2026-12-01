@@ -8,6 +8,9 @@
 // and new data.
 const KEYS = {
   routines: 'workout-app.v1.routines',
+  workouts: 'workout-app.v1.workouts',
+  active: 'workout-app.v1.active-workout', // the workout in progress, if any
+  settings: 'workout-app.v1.settings',
 };
 
 // Reads a list. Broken text, a blocked localStorage (some private modes) or
@@ -43,4 +46,47 @@ function loadRoutines() {
 
 function saveRoutines(routines) {
   return saveValue(KEYS.routines, routines);
+}
+
+function loadWorkouts() {
+  return loadList(KEYS.workouts, isValidWorkout);
+}
+
+function saveWorkouts(workouts) {
+  return saveValue(KEYS.workouts, workouts);
+}
+
+// The workout in progress is saved after every change, so closing the tab
+// or the phone killing the browser mid-workout loses nothing.
+function loadActiveWorkout() {
+  try {
+    const data = JSON.parse(localStorage.getItem(KEYS.active));
+    return isValidWorkout(data) ? data : null;
+  } catch (error) {
+    return null;
+  }
+}
+
+function saveActiveWorkout(workout) {
+  return saveValue(KEYS.active, workout);
+}
+
+function clearActiveWorkout() {
+  try {
+    localStorage.removeItem(KEYS.active);
+  } catch (error) {
+    console.warn('Could not clear the active workout', error);
+  }
+}
+
+function loadSettings() {
+  try {
+    return cleanSettings(JSON.parse(localStorage.getItem(KEYS.settings)));
+  } catch (error) {
+    return cleanSettings(null);
+  }
+}
+
+function saveSettings(settings) {
+  return saveValue(KEYS.settings, settings);
 }

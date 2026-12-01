@@ -29,15 +29,15 @@ How to start a session: "Read CLAUDE.md and PLAN.md. Do the next unchecked task 
 
 ## Phase 2: Log workouts
 
-- [ ] **2.1 Start a workout.** Pick a routine, then log weight and reps for each set,
+- [x] **2.1 Start a workout.** Pick a routine, then log weight and reps for each set,
   ticking sets as done. Save the finished workout with a date.
-- [ ] **2.2 Last time.** Next to each set, show what I did last time for that
+- [x] **2.2 Last time.** Next to each set, show what I did last time for that
   exercise. Logic in logic.js with tests.
-- [ ] **2.3 Rest timer.** Starts automatically when a set is ticked, using the
+- [x] **2.3 Rest timer.** Starts automatically when a set is ticked, using the
   routine's rest time. Explain setInterval in LEARNING.md.
-- [ ] **2.4 History and progress.** A history list, and a chart per exercise of best
+- [x] **2.4 History and progress.** A history list, and a chart per exercise of best
   weight over time (Chart.js from a CDN).
-- [ ] **2.5 Export and import.** Download all data as JSON and load it back.
+- [x] **2.5 Export and import.** Download all data as JSON and load it back.
 
 ## Phase 3: Beginner layer
 
