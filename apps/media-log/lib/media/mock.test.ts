@@ -271,4 +271,13 @@ describe("demo media store: genres and listMediaItems", () => {
     currentUser = null;
     expect((await store.listMediaItems()).map((item) => item.title)).toEqual(["Parasite", "Interstellar"]);
   });
+
+  it("lists everyone's ratings, newest first, skipping logs without one", async () => {
+    await store.addLog({ ...logOf(interstellar), rating: 4.5 });
+    await store.addLog({ ...logOf(parasite), rating: null });
+    await store.addLog({ ...logOf(parasite), rating: 5 });
+    const ratings = await store.listRatings();
+    expect(ratings.map((row) => row.rating)).toEqual([5, 4.5]);
+    expect(ratings[0].user_id).toBe("user-1");
+  });
 });

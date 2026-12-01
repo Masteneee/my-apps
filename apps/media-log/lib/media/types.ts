@@ -239,7 +239,19 @@ export interface MediaStore {
    * Recommendations pick from these plus the saved samples (lib/sources/catalog.ts).
    */
   listMediaItems(): Promise<MediaItem[]>;
+
+  /**
+   * Everyone's ratings (logs with a rating), newest first, at most RATINGS_LIMIT.
+   * Feeds "fans also loved" and "everyone loves it" on the home screen (lib/media/signals.ts).
+   */
+  listRatings(): Promise<RatingRow[]>;
 }
+
+/** One rating, as listRatings() returns it. */
+export type RatingRow = { user_id: string; media_item_id: string; rating: number };
+
+/** The most ratings listRatings() returns. Plenty for a small app; a real one would count in SQL. */
+export const RATINGS_LIMIT = 5000;
 
 /** The most media items listMediaItems() returns (keeps the request small). */
 export const MEDIA_POOL_LIMIT = 500;

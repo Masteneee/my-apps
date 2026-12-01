@@ -16,10 +16,15 @@
 //    (their rating − 3) × 2. Doubled because a friend actually finishing and
 //    loving something is a stronger signal than sharing a genre.
 //
-// Taste + friends = the score. Highest first. Each card says why, using the
-// bigger of the two parts ("Aiko rated it 5★" or "Like Interstellar: Sci-Fi").
-// If a row still has empty spots (a brand new account), it fills up with
-// items nobody scored yet, labeled "A good place to start", so it's never blank.
+// 3 to 6. MORE SIGNALS (signals.ts): the same creator as a favorite, fans of
+//    your favorites who loved it too, what everyone rates highly, and a penalty
+//    for things that look like what you rated 2★ or less.
+//
+// All the parts added up (minus the penalty) = the score. Highest first. Each
+// card says why, using the BIGGEST part ("Aiko rated it 5★", "Like Interstellar:
+// Sci-Fi", "By Andy Weir, like The Martian"...). If a row still has empty spots
+// (a brand new account), it fills up with items nobody scored yet, best rated by
+// everyone first, labeled "A good place to start", so it's never blank.
 
 import { latestLogPerItem } from "./display";
 import { displayName } from "./feed";
@@ -32,6 +37,19 @@ import {
   type Candidate,
   type Favorite,
 } from "./recommend";
+import {
+  buildExtraSignals,
+  communityPoints,
+  communityReason,
+  creatorMatch,
+  creatorReason,
+  dislikePenalty,
+  fansAlsoLoved,
+  fansReason,
+  NO_EXTRA_SIGNALS,
+  type ExtraSignals,
+  type RatingRow,
+} from "./signals";
 import { TAGS, tagListLabel, type Tag } from "./tags";
 import type { LogWithMedia, MediaItem, MediaResult, MediaType, SocialLog } from "./types";
 
@@ -129,8 +147,8 @@ export function bestTasteMatch(
 export type HomePick = {
   candidate: Candidate;
   score: number;
-  /** Which part explains the pick: friends, your taste, or nothing yet (filler). */
-  kind: "friends" | "taste" | "starter";
+  /** Which part explains the pick (the biggest one), or "starter" for filler. */
+  kind: "friends" | "creator" | "fans" | "taste" | "popular" | "starter";
   /** The short "why" under the card. */
   reason: string;
 };
@@ -149,20 +167,52 @@ export function tasteReason(because: Favorite, sharedTags: readonly Tag[]): stri
 
 export const STARTER_REASON = "A good place to start";
 
-/** Score one candidate with both rules, or null if neither gives it a point. */
+/**
+ * Score one candidate with every rule, or null if the total isn't above 0.
+ * `extra` holds the signals from signals.ts; leave it out and only taste and
+ * friends count (that's what the older tests check).
+ */
 export function scoreHomePick(
   candidate: Candidate,
   favorites: readonly Favorite[],
   fans: readonly Fan[],
+  extra: ExtraSignals = NO_EXTRA_SIGNALS,
 ): HomePick | null {
+  const key = mediaResultKey(candidate.media);
   const taste = bestTasteMatch(candidate, favorites);
-  const friends = friendScore(fans);
-  const tasteScore = taste?.score ?? 0;
-  if (tasteScore + friends <= 0) return null;
-  // Explain with whichever part gave more points. Equal: friends win (more personal).
-  const reason =
-    friends >= tasteScore || !taste ? friendsReason(fans) : tasteReason(taste.because, taste.sharedTags);
-  return { candidate, score: tasteScore + friends, kind: friends >= tasteScore ? "friends" : "taste", reason };
+  const creator = creatorMatch(candidate, extra.loved);
+  const alsoLoved = fansAlsoLoved(key, extra.loved, extra.stats, extra.me);
+  const stat = extra.stats.get(key);
+
+  // Every part with its reason. On a tie the EARLIER one explains the pick:
+  // a friend is the most personal reason, "everyone" the least.
+  const parts: { kind: HomePick["kind"]; points: number; reason: () => string }[] = [
+    { kind: "friends", points: friendScore(fans), reason: () => friendsReason(fans) },
+    { kind: "creator", points: creator?.score ?? 0, reason: () => creatorReason(creator!) },
+    { kind: "fans", points: alsoLoved?.score ?? 0, reason: () => fansReason(alsoLoved!) },
+    { kind: "taste", points: taste?.score ?? 0, reason: () => tasteReason(taste!.because, taste!.sharedTags) },
+    { kind: "popular", points: communityPoints(stat), reason: () => communityReason(stat!) },
+  ];
+  const score = parts.reduce((sum, part) => sum + part.points, 0) - dislikePenalty(candidate, extra.disliked);
+  if (score <= 0) return null;
+  // reduce keeps the first of equal parts because of ">" (not ">=").
+  const top = parts.reduce((best, part) => (part.points > best.points ? part : best));
+  return { candidate, score, kind: top.kind, reason: top.reason() };
+}
+
+/**
+ * Filler for the end of a row: best rated by everyone first, things that look
+ * like your dislikes last. Keeps the pool order otherwise (sort is stable).
+ */
+export function starterPicks(candidates: readonly Candidate[], extra: ExtraSignals = NO_EXTRA_SIGNALS): HomePick[] {
+  return candidates
+    .map((candidate) => ({
+      candidate,
+      popular: communityPoints(extra.stats.get(mediaResultKey(candidate.media))),
+      penalty: dislikePenalty(candidate, extra.disliked),
+    }))
+    .sort((a, b) => a.penalty - b.penalty || b.popular - a.popular)
+    .map(({ candidate }) => ({ candidate, score: 0, kind: "starter", reason: STARTER_REASON }));
 }
 
 export type HomeRow = { type: MediaType; picks: HomePick[] };
@@ -176,7 +226,16 @@ export type HomeInput = {
   dbItems: MediaItem[];
   /** The saved samples (sampleCatalog). */
   catalog: readonly MediaResult[];
+  /** Your user id: "fans also loved" never counts you. */
+  me?: string;
+  /** Everyone's ratings, newest first (listRatings). Leave out to skip the community signals. */
+  ratings?: readonly RatingRow[];
 };
+
+/** The extra signals for this input (empty ones when there's nothing to go on). */
+function extraFor(input: HomeInput): ExtraSignals {
+  return buildExtraSignals(input.me ?? "", input.myLogs, input.ratings ?? [], input.dbItems);
+}
 
 /**
  * Every "Picked for you" row, in HOME_TYPES order. Each row: scored items of
@@ -191,17 +250,19 @@ export function homeRows(input: HomeInput, limit = ROW_LIMIT): HomeRow[] {
   const fans = friendFans(feed);
   const logged = new Set(myLogs.map((log) => mediaItemKey(log.media)));
   const open = pool.filter((candidate) => !logged.has(mediaResultKey(candidate.media)));
+  const extra = extraFor(input);
 
   return HOME_TYPES.map((type) => {
     const ofType = open.filter((candidate) => candidate.media.type === type);
     const scored = ofType
-      .map((candidate) => scoreHomePick(candidate, favorites, fans.get(mediaResultKey(candidate.media)) ?? []))
+      .map((candidate) => scoreHomePick(candidate, favorites, fans.get(mediaResultKey(candidate.media)) ?? [], extra))
       .filter((pick): pick is HomePick => pick !== null)
       .sort((a, b) => b.score - a.score || a.candidate.media.title.localeCompare(b.candidate.media.title));
     const used = new Set(scored.map((pick) => pick.candidate));
-    const starters: HomePick[] = ofType
-      .filter((candidate) => !used.has(candidate))
-      .map((candidate) => ({ candidate, score: 0, kind: "starter", reason: STARTER_REASON }));
+    const starters = starterPicks(
+      ofType.filter((candidate) => !used.has(candidate)),
+      extra,
+    );
     return { type, picks: [...scored, ...starters].slice(0, limit) };
   });
 }
@@ -233,6 +294,7 @@ export function exploreRows(input: HomeInput, alreadyShown: ReadonlySet<string> 
   const fans = friendFans(feed);
   const logged = new Set(myLogs.map((log) => mediaItemKey(log.media)));
   const open = pool.filter((candidate) => !logged.has(mediaResultKey(candidate.media)));
+  const extra = extraFor(input);
 
   // How much you like each genre: the sum of (rating − 3) over favorites that have it.
   const weight = new Map<Tag, number>();
@@ -249,7 +311,7 @@ export function exploreRows(input: HomeInput, alreadyShown: ReadonlySet<string> 
     const picks = withTag
       .map(
         (candidate): HomePick =>
-          scoreHomePick(candidate, favorites, fans.get(mediaResultKey(candidate.media)) ?? []) ?? {
+          scoreHomePick(candidate, favorites, fans.get(mediaResultKey(candidate.media)) ?? [], extra) ?? {
             candidate,
             score: 0,
             kind: "starter",

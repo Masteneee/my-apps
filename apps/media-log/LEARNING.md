@@ -1354,3 +1354,34 @@ The chips show those numbers, so you can see which filters would still find some
 ### Practice exercise
 Add a fifth sort order, `"shortest"`, that puts the fewest episodes/pages/chapters first (`totalUnits`, unknown last).
 Add it to `SORT_ORDERS` and `SORT_LABELS`, write a test in `browse.test.ts` first, then make it pass.
+
+## Extra: smarter "Picked for you"
+
+The home rows now use four more signals on top of "your taste" and "your friends" (all in `lib/media/signals.ts`).
+
+### New concepts
+
+**"People who liked X also liked Y".** Netflix and Amazon made this famous. The simple version is just counting: find
+everyone who rated one of your favorites 4★+, then see what ELSE they rated 4★+. The more of them loved an item, the
+more points it gets. It's called *collaborative filtering*: the crowd's ratings do the work, no genres needed.
+
+**A fair average (Bayesian average).** One person giving 5★ shouldn't beat ten people averaging 4.6★. So we pretend every
+item already has three 3★ ratings, then average. With few real ratings, the result stays close to 3; with many, the
+real ones win. Formula: `(sum of ratings + 3 × 3) / (count + 3)`.
+
+**Negative signals.** Most recommenders only look at what you love. What you hated is useful too: an item sharing the
+specific genres (Horror, not the broad Drama) or the creator of something you rated 2★ or less loses points. It counts
+half as much as a like, because one bad experience says less than a favorite.
+
+**Explaining the score.** Every part keeps its own reason, and the card shows the reason of the BIGGEST part. That's why
+the scoring is a list of `{ kind, points, reason }` instead of one big formula.
+
+### Files and what each one does
+- `lib/media/signals.ts` (+ test): the four signals and the fair average.
+- `lib/media/home.ts`: `scoreHomePick` adds every part; `starterPicks` orders the filler (best rated first, dislikes last).
+- `lib/media/types.ts`, `mock.ts`, `supabase.ts`: new `listRatings()`: everyone's ratings (3 small columns each).
+- `components/HomeDashboard.tsx`: loads the ratings, new reason styles, the new "How are these picked?" text.
+
+### Practice exercise
+Change `PRIOR_RATINGS` in `signals.ts` from 3 to 10 and run `npm test`. Which test breaks, and why? Put it back, then
+write one sentence in a comment above `PRIOR_RATINGS` explaining what a bigger number does.

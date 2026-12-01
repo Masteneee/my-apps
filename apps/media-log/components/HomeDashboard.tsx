@@ -47,17 +47,18 @@ const EXPLORE_BATCH = 3;
 
 async function loadHome(userId: string): Promise<Loaded> {
   const store = getMediaStore();
-  // Four requests at the same time instead of one after the other.
-  const [myLogs, feed, dbItems, following] = await Promise.all([
+  // Five requests at the same time instead of one after the other.
+  const [myLogs, feed, dbItems, following, ratings] = await Promise.all([
     store.getLogsForUser(userId),
     store.getFeed(),
     store.listMediaItems(),
     store.getFollowing(userId),
+    store.listRatings(),
   ]);
   const catalog = sampleCatalog();
   // Items cached before Stage 6 have no genres: borrow them from the samples.
   const filledFeed = fillLogGenres(feed, catalog) as SocialLog[];
-  const input = { myLogs: fillLogGenres(myLogs, catalog), feed: filledFeed, dbItems, catalog };
+  const input = { myLogs: fillLogGenres(myLogs, catalog), feed: filledFeed, dbItems, catalog, me: userId, ratings };
   const rows = homeRows(input);
   // What the six rows already show goes last in the genre rows, so scrolling brings new things first.
   const shown = new Set(rows.flatMap((row) => row.picks.map((pick) => mediaResultKey(pick.candidate.media))));
@@ -119,9 +120,15 @@ function PickCard({ pick, onLog }: { pick: HomePick; onLog: (media: MediaResult)
   const href = mediaItemPath({ type: media.type, source: media.source, source_id: media.sourceId });
   const synopsis = synopsisStart(media.overview);
   // The reason's style tells you its kind at a glance: friends = bold ink,
-  // your taste = normal, starter filler = faint.
+  // same creator = ink, your taste / other fans / everyone = normal, starter filler = faint.
   const reasonClass =
-    pick.kind === "friends" ? "font-semibold text-ink" : pick.kind === "taste" ? "text-muted" : "text-faint";
+    pick.kind === "friends"
+      ? "font-semibold text-ink"
+      : pick.kind === "creator"
+        ? "text-ink"
+        : pick.kind === "starter"
+          ? "text-faint"
+          : "text-muted";
   return (
     <li className="flex w-32 shrink-0 flex-col sm:w-36">
       <Link href={href} className="group block">
@@ -364,10 +371,13 @@ export function HomeDashboard() {
           <details className="mt-2 text-sm text-muted">
             <summary className="cursor-pointer select-none hover:text-ink">How are these picked?</summary>
             <p className="mt-2 max-w-2xl">
-              Each pick gets points two ways. <strong className="text-ink">Your taste:</strong> genres it shares with
-              things you rated 4★ or more. <strong className="text-ink">Your friends:</strong> people you follow who
-              rated it 4★ or more count double. The line under each cover says which one won. Things you already
-              logged never show up. When there isn&apos;t enough to go on yet, a row fills with good places to start.
+              Each pick collects points. <strong className="text-ink">Your friends:</strong> people you follow who
+              rated it 4★ or more. <strong className="text-ink">Same creator:</strong> made by the director, author,
+              studio or developer of something you rated 4★+. <strong className="text-ink">Fans like you:</strong>{" "}
+              people who loved your favorites and loved this too. <strong className="text-ink">Your taste:</strong>{" "}
+              genres it shares with your favorites. <strong className="text-ink">Everyone:</strong> a high average
+              rating from several people. Things that look like what you rated 2★ or less lose points. The line under
+              each cover says which part counted most. Things you already logged never show up.
             </p>
           </details>
         </div>

@@ -27,7 +27,9 @@ mostly log movies, series and books, so niche media reaches people who only use 
 - **Stats:** count per type, rating distribution, top genres, a yearly recap.
 - **Home screen:** once you're logged in, "/" becomes your own page: **New from friends** (posters of what the people
   you follow watched, read and played lately, with their stars) and **Picked for you**, one row per type (movies,
-  series, anime, manga, books, games), each pick saying why ("Aiko rated it 5★", "Like Interstellar: Sci-Fi").
+  series, anime, manga, books, games), each pick saying why ("Aiko rated it 5★", "Like Interstellar: Sci-Fi",
+  "By Andy Weir, like The Martian", "2 fans of Arrival loved it too", "Rated 4.6★ by 9 people"). Things that look
+  like what you rated 2★ or less sink to the end.
 - **A page for every title:** synopsis, studio/director/author, episodes, dates, related works, friends' ratings,
   the same story in other formats, and more like this.
 - **Tags and filters in search:** 50+ tags (mecha, isekai, time travel, cyberpunk, coming of age, survival...),
@@ -375,6 +377,11 @@ profile (that's how the screenshots were taken).
 51. Type `dune` and Search with Sci-Fi still picked: "N of M results match your filters". Click a tag chip on a
     result to add it to the filters. Set **from** `2000`: Dune (1965) and Dune II (1992) disappear.
 52. **Sort.** Pick "Oldest first": Nineteen Eighty-Four (1949) comes before Dune (1965). Titles with no year go last.
+
+53. **Smarter picks.** After adding the demo friends, log *The Martian* (the book) with 5★, go home: *Project Hail
+    Mary* in Books now says "By Andy Weir, like The Martian". Log *Arrival* 5★: an anime that Arrival's fans rated
+    highly says "N fans of Arrival loved it too". Open **How are these picked?** for every rule.
+54. **Dislikes.** Log a horror movie with 1★: other horror titles move to the end of their rows.
 
 To reset demo data: DevTools > Application > Local Storage > delete `media-log:mock-db` (accounts, including
 the demo people) and `media-log:mock-media` (logs, follows, likes, lists).
