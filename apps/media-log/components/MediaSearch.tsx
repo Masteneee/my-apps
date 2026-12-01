@@ -6,10 +6,34 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import {
+  applyFilters,
+  browse,
+  hasFilters,
+  MUSIC_TAGS,
+  NO_FILTERS,
+  parseYear,
+  SORT_LABELS,
+  SORT_ORDERS,
+  STORY_TAGS,
+  tagCounts,
+  type BrowseFilters,
+  type SortOrder,
+} from "@/lib/media/browse";
 import { ratingToStars, statusLabel, TYPE_LABELS, unitsLabel } from "@/lib/media/display";
+import { getMediaStore } from "@/lib/media";
+import { genresToTags, TAG_LABELS, type Tag } from "@/lib/media/tags";
+import { mediaItemToResult } from "@/lib/media/validation";
+import { sampleCatalog } from "@/lib/sources/catalog";
 import { mediaItemPath } from "@/lib/media/links";
 import type { LogWithMedia, MediaResult } from "@/lib/media";
-import { SEARCH_FILTERS, type SearchFilter, type SourceStatus, type UnifiedSearchResponse } from "@/lib/sources/types";
+import {
+  SEARCH_FILTERS,
+  typesForFilter,
+  type SearchFilter,
+  type SourceStatus,
+  type UnifiedSearchResponse,
+} from "@/lib/sources/types";
 import { useAuth } from "./AuthProvider";
 import { LogMediaForm } from "./LogMediaForm";
 import { Poster } from "./Poster";
@@ -20,6 +44,25 @@ async function fetchSearch(query: string, filter: SearchFilter): Promise<Unified
   const response = await fetch(`/api/search?${params.toString()}`);
   if (!response.ok) throw new Error(`Search failed (error ${response.status}).`);
   return (await response.json()) as UnifiedSearchResponse;
+}
+
+/**
+ * Browse mode (tags, no search text): AniList live (anime, manga) first, then
+ * everything we already have: the saved samples and the items people logged.
+ */
+async function fetchBrowse(filter: SearchFilter, filters: BrowseFilters): Promise<MediaResult[]> {
+  const types = typesForFilter(filter);
+  const params = new URLSearchParams({ tags: filters.tags.join(","), types: types.join(",") });
+  const [live, dbItems] = await Promise.all([
+    fetch(`/api/browse?${params.toString()}`)
+      .then((r) => (r.ok ? (r.json() as Promise<{ results: MediaResult[] }>) : { results: [] }))
+      .then((answer) => answer.results)
+      .catch(() => [] as MediaResult[]),
+    getMediaStore()
+      .listMediaItems()
+      .catch(() => []),
+  ]);
+  return browse([...live, ...sampleCatalog(), ...dbItems.map(mediaItemToResult)], types, filters);
 }
 
 const FILTER_LABELS: Record<SearchFilter, string> = {
@@ -39,12 +82,17 @@ const SAMPLE_REASONS = {
 } as const;
 
 // What the last finished search looked for, and what came back.
-type SearchState = { query: string; filter: SearchFilter; results: MediaResult[]; error: string | null };
+// mode "browse" = no search text, only tags/years (see fetchBrowse).
+type SearchState = { mode: "search" | "browse"; query: string; filter: SearchFilter; results: MediaResult[]; error: string | null };
 
 export function MediaSearch() {
   const { status, profile, profileLoading } = useAuth();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<SearchFilter>("all");
+  // Tags, years and sort order (round 3). The year boxes keep what you typed; parseYear reads them.
+  const [filters, setFilters] = useState<BrowseFilters>(NO_FILTERS);
+  const [yearText, setYearText] = useState({ from: "", to: "" });
+  const [showFilters, setShowFilters] = useState(false);
   const [search, setSearch] = useState<SearchState | null>(null);
   // How each source did in the last answer (live, sample, error).
   const [sources, setSources] = useState<SourceStatus[]>([]);
@@ -63,19 +111,26 @@ export function MediaSearch() {
       .catch(() => {}); // not important: the first real search will tell us
   }, []);
 
-  async function runSearch(wanted: string, wantedFilter: SearchFilter) {
+  async function runSearch(wanted: string, wantedFilter: SearchFilter, wantedFilters: BrowseFilters = filters) {
     const requestNumber = ++latestRequest.current;
+    const mode = wanted ? "search" : "browse";
     setBusy(true);
     setSaved(null);
     setSelected(null);
     try {
+      if (mode === "browse") {
+        const results = await fetchBrowse(wantedFilter, wantedFilters);
+        if (requestNumber !== latestRequest.current) return;
+        setSearch({ mode, query: "", filter: wantedFilter, results, error: null });
+        return;
+      }
       const data = await fetchSearch(wanted, wantedFilter);
       if (requestNumber !== latestRequest.current) return; // a newer search started, ignore this one
       setSources(data.sources);
-      setSearch({ query: wanted, filter: wantedFilter, results: data.results, error: null });
+      setSearch({ mode, query: wanted, filter: wantedFilter, results: data.results, error: null });
     } catch {
       if (requestNumber !== latestRequest.current) return;
-      setSearch({ query: wanted, filter: wantedFilter, results: [], error: "Search failed. Is the app still running?" });
+      setSearch({ mode, query: wanted, filter: wantedFilter, results: [], error: "Search failed. Is the app still running?" });
     } finally {
       if (requestNumber === latestRequest.current) setBusy(false);
     }
@@ -84,13 +139,40 @@ export function MediaSearch() {
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const wanted = query.trim();
-    if (wanted) runSearch(wanted, filter);
+    if (wanted || hasFilters(filters)) runSearch(wanted, filter);
   }
 
   // Changing the filter re-runs the last search right away (no need to press Search again).
   function changeFilter(next: SearchFilter) {
     setFilter(next);
     if (search) runSearch(search.query, next);
+  }
+
+  // Tags, years, sort: with search text they only filter what's on screen (no new request).
+  // In browse mode they change WHAT we browse, so we browse again.
+  function changeFilters(next: BrowseFilters) {
+    setFilters(next);
+    if (search?.mode === "browse" || (!query.trim() && hasFilters(next) && next.tags.length > 0)) {
+      if (hasFilters(next)) runSearch("", filter, next);
+      else setSearch(null);
+    }
+  }
+
+  function toggleTag(tag: Tag) {
+    const tags = filters.tags.includes(tag) ? filters.tags.filter((t) => t !== tag) : [...filters.tags, tag];
+    setShowFilters(true);
+    changeFilters({ ...filters, tags });
+  }
+
+  function changeYear(which: "from" | "to", text: string) {
+    const next = { ...yearText, [which]: text };
+    setYearText(next);
+    changeFilters({ ...filters, yearFrom: parseYear(next.from), yearTo: parseYear(next.to) });
+  }
+
+  function clearFilters() {
+    setYearText({ from: "", to: "" });
+    changeFilters({ ...NO_FILTERS, sort: filters.sort });
   }
 
   function handleSaved(log: LogWithMedia) {
@@ -166,12 +248,24 @@ export function MediaSearch() {
           />
           <button
             type="submit"
-            disabled={busy || !query.trim()}
+            disabled={busy || (!query.trim() && !hasFilters(filters))}
             className="rounded-md bg-accent px-5 py-2.5 font-medium text-accent-ink hover:bg-accent-hover disabled:opacity-60"
           >
-            {busy ? "Searching..." : "Search"}
+            {busy ? "Searching..." : query.trim() || !hasFilters(filters) ? "Search" : "Browse"}
           </button>
         </div>
+
+        <FiltersPanel
+          open={showFilters}
+          onToggle={() => setShowFilters(!showFilters)}
+          filters={filters}
+          yearText={yearText}
+          counts={search && !search.error ? tagCounts(search.results) : null}
+          onTag={toggleTag}
+          onYear={changeYear}
+          onSort={(sort) => changeFilters({ ...filters, sort })}
+          onClear={clearFilters}
+        />
       </form>
 
       {failedSources.length > 0 && (
@@ -208,7 +302,14 @@ export function MediaSearch() {
           <LogMediaForm media={selected} onSaved={handleSaved} onCancel={() => setSelected(null)} />
         </div>
       ) : (
-        <SearchResults search={search} canLog={canLog} signedIn={status === "signed-in"} onPick={setSelected} />
+        <SearchResults
+          search={search}
+          filters={filters}
+          canLog={canLog}
+          signedIn={status === "signed-in"}
+          onPick={setSelected}
+          onTag={toggleTag}
+        />
       )}
 
       {/* TMDB's terms ask apps that use its data to say so; the others ask for a credit too. */}
@@ -220,15 +321,132 @@ export function MediaSearch() {
   );
 }
 
+type FiltersProps = {
+  open: boolean;
+  onToggle: () => void;
+  filters: BrowseFilters;
+  yearText: { from: string; to: string };
+  /** How many current results have each tag (null before the first search). */
+  counts: Map<Tag, number> | null;
+  onTag: (tag: Tag) => void;
+  onYear: (which: "from" | "to", text: string) => void;
+  onSort: (sort: SortOrder) => void;
+  onClear: () => void;
+};
+
+/**
+ * Tags + years + sort. Picking tags with NO search text browses everything
+ * that has all of them ("Mecha + Space": every mecha space story we know).
+ */
+function FiltersPanel({ open, onToggle, filters, yearText, counts, onTag, onYear, onSort, onClear }: FiltersProps) {
+  const active = filters.tags.length + (filters.yearFrom !== null ? 1 : 0) + (filters.yearTo !== null ? 1 : 0);
+  const chip = (tag: Tag) => {
+    const on = filters.tags.includes(tag);
+    const count = counts?.get(tag);
+    return (
+      <button
+        key={tag}
+        type="button"
+        aria-pressed={on}
+        onClick={() => onTag(tag)}
+        className={`rounded-full border px-2.5 py-1 text-xs ${
+          on ? "border-accent bg-accent text-accent-ink" : "border-line-strong text-ink hover:bg-raised"
+        }`}
+      >
+        {TAG_LABELS[tag]}
+        {count !== undefined && !on && <span className="ml-1 text-muted">{count}</span>}
+      </button>
+    );
+  };
+  return (
+    <div className="mt-3">
+      <div className="flex flex-wrap items-center gap-3 text-sm">
+        <button type="button" onClick={onToggle} aria-expanded={open} className="text-accent hover:underline">
+          {open ? "Hide filters" : "Tags and filters"}
+          {active > 0 && ` (${active})`}
+        </button>
+        <label className="flex items-center gap-2 text-muted">
+          Sort
+          <select
+            value={filters.sort}
+            onChange={(event) => onSort(event.target.value as SortOrder)}
+            className="rounded-md border border-line-strong bg-page px-2 py-1 text-ink"
+          >
+            {SORT_ORDERS.map((sort) => (
+              <option key={sort} value={sort}>
+                {SORT_LABELS[sort]}
+              </option>
+            ))}
+          </select>
+        </label>
+        {active > 0 && (
+          <button type="button" onClick={onClear} className="text-muted hover:text-ink hover:underline">
+            Clear filters
+          </button>
+        )}
+      </div>
+
+      {open && (
+        <div className="mt-3 space-y-3 rounded-lg border border-line bg-card p-4">
+          <p className="text-xs text-muted">
+            Pick tags to narrow results (an item needs ALL of them). No search text? Picking tags browses everything we
+            know with those tags. Numbers = how many current results have that tag.
+          </p>
+          <div>
+            <p className="text-xs font-bold uppercase tracking-[0.18em] text-ink">Story</p>
+            <div className="mt-2 flex flex-wrap gap-1.5">{STORY_TAGS.map(chip)}</div>
+          </div>
+          <div>
+            <p className="text-xs font-bold uppercase tracking-[0.18em] text-ink">Music</p>
+            <div className="mt-2 flex flex-wrap gap-1.5">{MUSIC_TAGS.map(chip)}</div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 text-sm text-muted">
+            <span>Released</span>
+            <label className="sr-only" htmlFor="year-from">
+              From year
+            </label>
+            <input
+              id="year-from"
+              inputMode="numeric"
+              placeholder="from"
+              value={yearText.from}
+              onChange={(event) => onYear("from", event.target.value)}
+              className="w-20 rounded-md border border-line-strong bg-page px-2 py-1 text-ink"
+            />
+            <span>to</span>
+            <label className="sr-only" htmlFor="year-to">
+              To year
+            </label>
+            <input
+              id="year-to"
+              inputMode="numeric"
+              placeholder="to"
+              value={yearText.to}
+              onChange={(event) => onYear("to", event.target.value)}
+              className="w-20 rounded-md border border-line-strong bg-page px-2 py-1 text-ink"
+            />
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 type ResultsProps = {
   search: SearchState | null;
+  filters: BrowseFilters;
   canLog: boolean;
   signedIn: boolean;
   onPick: (media: MediaResult) => void;
+  onTag: (tag: Tag) => void;
 };
 
-function SearchResults({ search, canLog, signedIn, onPick }: ResultsProps) {
-  if (!search) return null;
+function SearchResults({ search: raw, filters, canLog, signedIn, onPick, onTag }: ResultsProps) {
+  if (!raw) return null;
+  // Browse results already match the filters; search results get filtered + sorted here.
+  const shown = raw.mode === "browse" ? raw.results : applyFilters(raw.results, filters);
+  const search = { ...raw, results: shown };
+  const hidden = raw.results.length - shown.length;
   if (search.error) {
     return (
       <p role="alert" className="mt-6 text-danger">
@@ -240,13 +458,25 @@ function SearchResults({ search, canLog, signedIn, onPick }: ResultsProps) {
     const what = search.filter === "all" ? "Nothing" : `No ${FILTER_LABELS[search.filter].toLowerCase()}`;
     return (
       <p className="mt-6 text-muted">
-        {what} found for &ldquo;{search.query}&rdquo;.
+        {search.mode === "browse"
+          ? `${what} with all these tags yet. Remove a tag, or search a title.`
+          : hidden > 0
+            ? `${what} found for “${search.query}” with these filters (${hidden} hidden by them).`
+            : `${what} found for “${search.query}”.`}
       </p>
     );
   }
 
   return (
-    <ul className="mt-6 space-y-3">
+    <>
+    <p className="mt-6 text-sm text-muted">
+      {search.mode === "browse"
+        ? `${search.results.length} ${search.results.length === 1 ? "title has" : "titles have"} all these tags.`
+        : hidden > 0
+          ? `${search.results.length} of ${raw.results.length} results match your filters.`
+          : `${search.results.length} ${search.results.length === 1 ? "result" : "results"}.`}
+    </p>
+    <ul className="mt-3 space-y-3">
       {search.results.map((item) => {
         // "Studio Ghibli · 1 episode", "Frank Herbert · 604 pages"...
         const details = [item.creators.join(", "), unitsLabel(item.type, item.totalUnits)].filter(Boolean).join(" · ");
@@ -275,6 +505,23 @@ function SearchResults({ search, canLog, signedIn, onPick }: ResultsProps) {
               {item.originalTitle && <p className="text-sm text-muted">{item.originalTitle}</p>}
               {details && <p className="text-sm text-muted">{details}</p>}
               {item.overview && <p className="mt-1 line-clamp-2 text-sm text-muted">{item.overview}</p>}
+              {/* Its tags: press one to filter by it (find more like this). */}
+              {genresToTags(item.genres).length > 0 && (
+                <div className="mt-2 flex flex-wrap gap-1">
+                  {genresToTags(item.genres).slice(0, 6).map((tag) => (
+                    <button
+                      key={tag}
+                      type="button"
+                      onClick={() => onTag(tag)}
+                      className={`rounded-full border px-2 py-0.5 text-xs ${
+                        filters.tags.includes(tag) ? "border-accent bg-accent-soft text-accent" : "border-line text-muted hover:text-ink"
+                      }`}
+                    >
+                      {TAG_LABELS[tag]}
+                    </button>
+                  ))}
+                </div>
+              )}
               <div className="mt-auto pt-2">
                 {canLog ? (
                   <button
@@ -299,5 +546,6 @@ function SearchResults({ search, canLog, signedIn, onPick }: ResultsProps) {
         );
       })}
     </ul>
+    </>
   );
 }

@@ -1321,3 +1321,36 @@ don't hit the database at the same moment, and the page can show "Importing 12 o
 In `lib/import/steam.ts`, change `steamStatus` so a game with more than 50 hours that you haven't played in a year
 counts as "Finished" instead of "Paused". Write the test first in `steam.test.ts`, watch it fail, then make it pass.
 Is that rule fair? Write one sentence in a comment saying why or why not.
+
+## Extra: search tags, filters and browsing
+
+The search page got a **Tags and filters** panel: lots of new tags, a year range, sort orders, and a **Browse** mode
+(pick tags, type nothing, get everything with those tags across all six types).
+
+### New concepts
+
+**AND vs OR filters.** If you pick "Sci-Fi" and "Space", should you get things that have either one (OR) or both (AND)?
+We chose AND: every tag you add makes the list *shorter*, which is what people expect when they narrow a search.
+In code that's `filters.tags.every(tag => tags.includes(tag))`: `every` is only true if the test passes for all of them.
+
+**Aliases: many names, one tag.** AniList says "Mecha", TMDB says "Sci-Fi & Fantasy", Open Library says "Science fiction".
+`ALIASES` in `tags.ts` maps every spelling to our own small set of tags, so one filter works on every source.
+A genre can give several tags: "Survival Horror" counts as both Survival and Horror.
+
+**Sorting a copy.** `array.sort()` changes the array you call it on. If that array is React state, you've changed state
+behind React's back. `sortResults` copies first (`[...results]`) and sorts the copy. Unknown years use `Infinity` or
+`-Infinity` so they always land at the end, whichever way you sort.
+
+**Counting with a Map.** `tagCounts` walks every result and adds 1 per tag in a `Map`, then sorts the entries by count.
+The chips show those numbers, so you can see which filters would still find something before clicking.
+
+### Files and what each one does
+- `lib/media/tags.ts` (+ test): 21 new tags (mecha, cyberpunk, isekai, coming of age... and 10 music tags for later).
+- `lib/media/browse.ts` (+ test): the filter, sort, browse and count functions. No React, so they're easy to test.
+- `lib/sources/anilist-browse.ts` (+ test): asks AniList for the most popular anime/manga with given genres and tags.
+- `app/api/browse/route.ts`: `/api/browse?tags=sci-fi,space&types=anime,manga` for the page.
+- `components/MediaSearch.tsx`: the panel, browse mode, and clickable tags on each result.
+
+### Practice exercise
+Add a fifth sort order, `"shortest"`, that puts the fewest episodes/pages/chapters first (`totalUnits`, unknown last).
+Add it to `SORT_ORDERS` and `SORT_LABELS`, write a test in `browse.test.ts` first, then make it pass.

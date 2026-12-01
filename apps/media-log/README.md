@@ -30,6 +30,9 @@ mostly log movies, series and books, so niche media reaches people who only use 
   series, anime, manga, books, games), each pick saying why ("Aiko rated it 5★", "Like Interstellar: Sci-Fi").
 - **A page for every title:** synopsis, studio/director/author, episodes, dates, related works, friends' ratings,
   the same story in other formats, and more like this.
+- **Tags and filters in search:** 50+ tags (mecha, isekai, time travel, cyberpunk, coming of age, survival...),
+  a year range and 4 sort orders. Every tag chip shows how many results have it. Pick tags with no search text to
+  **browse**: every type at once, everything that has *all* the tags (AniList live for anime and manga).
 - **Import:** your AniList lists (anime, manga, and Mihon through AniList tracking) and your Steam games with hours.
 - **Bridge picks:** rule-based, explainable cross-media recommendations ("Because you rated Arrival 4.5★: shares
   Sci-Fi, Mystery"). No AI model.
@@ -365,6 +368,13 @@ profile (that's how the screenshots were taken).
     Playing, Outer Wilds as Paused, and one game IGDB "couldn't match".
 49. **Import (real).** With internet, type your AniList username and Preview. Steam needs the keys from
     "Import from Steam" above; without them the Steam panel says which ones are missing.
+
+50. **Tags and filters.** Open **Search**, press **Tags and filters**. Pick **Sci-Fi** with no text, press **Browse**:
+    "24 titles have all these tags", movies, series, anime, manga, books and games mixed. Add **Space**: fewer
+    results (an item needs every tag). The numbers on the chips say how many results have each tag.
+51. Type `dune` and Search with Sci-Fi still picked: "N of M results match your filters". Click a tag chip on a
+    result to add it to the filters. Set **from** `2000`: Dune (1965) and Dune II (1992) disappear.
+52. **Sort.** Pick "Oldest first": Nineteen Eighty-Four (1949) comes before Dune (1965). Titles with no year go last.
 
 To reset demo data: DevTools > Application > Local Storage > delete `media-log:mock-db` (accounts, including
 the demo people) and `media-log:mock-media` (logs, follows, likes, lists).

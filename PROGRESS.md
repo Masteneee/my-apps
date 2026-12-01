@@ -28,6 +28,7 @@ Best next thing for me to do: create one Supabase project and run the media-log 
 - [x] Stage 7: Ship + portfolio
 - [x] Extra: home screen (friends' activity + picks per type)
 - [x] Extra: title pages, endless home, AniList + Steam import
+- [x] Extra: search tags, filters and browse by tag
 
 ## 4. wellbeing-app
 - [x] Stage 1: Skeleton + accounts + PWA
