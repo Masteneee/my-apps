@@ -41,14 +41,14 @@ How to start a session: "Read CLAUDE.md and PLAN.md. Do the next unchecked task 
 
 ## Phase 3: Beginner layer
 
-- [ ] **3.1 Starter splits.** In data/splits.js, 4 original starter routines:
+- [x] **3.1 Starter splits.** In data/splits.js, 4 original starter routines:
   full body (3 days), upper/lower (4 days), push/pull/legs (3 or 6 days),
   and a no-equipment home routine. One tap to copy any into my routines (a fork).
-- [ ] **3.2 Why this split.** Each split gets a short card: who it's for, days per
+- [x] **3.2 Why this split.** Each split gets a short card: who it's for, days per
   week, how long a session takes, how to progress. Max 100 words, plain language.
-- [ ] **3.3 Progression hints.** If I hit all target reps two sessions in a row,
+- [x] **3.3 Progression hints.** If I hit all target reps two sessions in a row,
   suggest a small weight increase. Neutral wording. Tested in logic.js.
-- [ ] **3.4 Learn tab.** 6 short cards: progressive overload, sets and reps, rest
+- [x] **3.4 Learn tab.** 6 short cards: progressive overload, sets and reps, rest
   days, warm-up, form over weight, sleep and food basics. No calorie targets.
 
 ## Phase 4: Accounts and an online database

@@ -392,7 +392,7 @@ function renderActive() {
       ]))),
     ]));
   });
-  if (typeof renderHints === 'function') renderHints();
+  renderHints();
 }
 
 function updateActiveProgress() {
@@ -447,7 +447,6 @@ $('active-exercises').addEventListener('click', (event) => {
   updateActiveProgress();
   // Task 2.3: ticking a set starts the rest timer with that exercise's rest.
   if (set.done && exercise.restSec > 0) startRestTimer(exercise.restSec);
-  if (set.done && typeof renderHints === 'function') renderHints();
 });
 
 $('finish-workout').addEventListener('click', () => {
@@ -697,6 +696,82 @@ $('import-file').addEventListener('change', async (event) => {
     (routines.added + workouts.added === 0 ? ' (Everything in it was already here.)' : '');
 });
 
+// ---------- Starter splits (tasks 3.1 and 3.2) ----------
+
+function renderSplits() {
+  const list = $('split-list');
+  list.replaceChildren(...STARTER_SPLITS.map((split) => el('li', { class: 'card split-card', 'data-split': split.id }, [
+    el('h3', {}, split.name),
+    el('div', { class: 'chips' }, [
+      el('span', { class: 'chip' }, split.daysPerWeek + ' a week'),
+      el('span', { class: 'chip' }, split.sessionLength),
+      el('span', { class: 'chip' }, split.equipment === 'None' ? 'No equipment' : split.equipment),
+    ]),
+    // Task 3.2: the "why this split" card.
+    el('dl', { class: 'why' }, [
+      el('dt', {}, 'Who it\'s for'), el('dd', {}, split.card.who),
+      el('dt', {}, 'The week'), el('dd', {}, split.card.week),
+      el('dt', {}, 'How to progress'), el('dd', {}, split.card.progress),
+    ]),
+    el('details', { class: 'split-days' }, [
+      el('summary', {}, 'What\'s inside (' + plural(split.days.length, 'day') + ')'),
+      ...split.days.map((day) => el('div', { class: 'split-day' }, [
+        el('strong', {}, day.name),
+        el('ul', {}, day.exercises.map(([exerciseId, sets, reps]) => {
+          const exercise = EXERCISES.find((e) => e.id === exerciseId);
+          return el('li', {}, exercise.name + ' · ' + sets + ' × ' + reps);
+        })),
+      ])),
+    ]),
+    el('button', { type: 'button', class: 'secondary wide', 'data-copy-split': split.id }, 'Copy to my routines'),
+  ])));
+}
+
+$('split-list').addEventListener('click', (event) => {
+  const button = event.target.closest('[data-copy-split]');
+  if (!button) return;
+  const split = STARTER_SPLITS.find((sp) => sp.id === button.getAttribute('data-copy-split'));
+  const ids = split.days.map(() => makeId('r'));
+  const routines = copySplit(split, EXERCISES, ids, new Date().toISOString());
+  state.routines = state.routines.concat(routines);
+  saveAllRoutines();
+  renderRoutines();
+  $('splits-message').textContent = 'Added ' + routines.map((r) => r.name).join(', ') + ' to My routines.';
+  // Scroll up so you can see the new routines appear.
+  $('routine-list').lastElementChild.scrollIntoView({ behavior: 'smooth', block: 'center' });
+});
+
+// ---------- Progression hints (task 3.3) ----------
+// Fills the small hint box on each exercise of the workout in progress, with
+// a button that puts the suggested weight in every set not ticked yet.
+
+function renderHints() {
+  if (!state.active) return;
+  state.active.exercises.forEach((ex, exIndex) => {
+    const box = document.querySelector('[data-hint="' + exIndex + '"]');
+    if (!box) return;
+    const hint = progressionHint(state.workouts, ex.exerciseId, unit());
+    box.replaceChildren();
+    if (!hint) return;
+    box.append(progressionText(hint, unit()));
+    if (hint.kind === 'weight') {
+      box.append(' ', el('button', { type: 'button', class: 'link-button', 'data-use-weight': hint.toKg }, 'Use ' + formatWeight(hint.toKg, unit())));
+    }
+  });
+}
+
+$('active-exercises').addEventListener('click', (event) => {
+  const button = event.target.closest('[data-use-weight]');
+  if (!button) return;
+  const exIndex = Number(button.closest('[data-ex]').getAttribute('data-ex'));
+  const weightKg = Number(button.getAttribute('data-use-weight'));
+  state.active.exercises[exIndex].sets.forEach((set) => {
+    if (!set.done) set.weightKg = weightKg;
+  });
+  saveActiveWorkout(state.active);
+  renderActive();
+});
+
 // ---------- Start ----------
 
 function renderLog() {
@@ -708,6 +783,7 @@ function renderLog() {
 }
 
 renderRoutines();
+renderSplits();
 renderLog();
 // If a workout was going when the page was closed, open straight on it.
 if (state.active) showTab($('tab-log'));

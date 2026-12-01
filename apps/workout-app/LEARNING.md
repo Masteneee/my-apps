@@ -25,6 +25,11 @@ Anything marked **(guess)** is a cheap call I made without asking: change it fre
 - **"kg moved" in history (2.4)** = weight × reps added up over the ticked sets. It's shown as a fact, never as a score.
 - **Units:** you can switch kg / lb any time in Settings; everything is stored in kg, so switching never changes your data. Commas work as decimals ("62,5").
 - **Import adds, never replaces (2.5):** matched by id, what's already here wins, nothing is deleted. Only Rep Book backups (`"app": "rep-book"`, version 1) are accepted; broken items inside are left out and counted. Units from a backup are ignored (your current setting stays) **(guess)**.
+- **Starter splits (3.1):** full body (A/B, 3 days), upper/lower (4 days), push/pull/legs (3 or 6 days) and a home routine (one session, 3 days a week). Copying a split adds one routine per day (2, 2, 3 and 1 routines), each "Forked from Starter: ...". Mostly 3 sets of 8 to 12, longer rest (2 to 2.5 min) on big barbell lifts. These are written from general principles **(review them: you know your gym and body better)**.
+- **The plank is logged in seconds (3.1):** "reps" = seconds held. Simplest way to fit a timed exercise without a new kind of set.
+- **"Why this split" cards (3.2)** show who it's for, the week, how long a session takes and how to progress, all visible without tapping. A test checks each card stays at 100 words or fewer.
+- **Progression hint (3.3):** shown when the last 2 sessions of an exercise had every set ticked with at least the target reps. Step: +2.5 kg, or +5 lb for people using pounds. Bodyweight exercises get "try one or two more reps" instead. Wording is a suggestion ("if it felt good, you could try"), and a "Use 62.5 kg" button fills the sets not ticked yet. No hint = nothing shown, never a "you failed".
+- **Learn tab (3.4):** 6 cards written as plain HTML (they never change, so no JavaScript). Sleep hours are the general guidance for teens and adults; no calorie numbers, no diet rules, and a line saying sharp pain means stop and ask a professional.
 - **Colours: the shared navy-ink palette** from `design/theme.css` (white + navy in light mode, black + navy in dark mode). Copied into the top of `style.css` with the same names.
 
 ---
@@ -200,4 +205,53 @@ Change the "+15 s" button to "+30 s". You need to change 2 things in `app.js` an
 
 1. Phones slow down timers in the background, so "minus 1 per tick" would fall behind. "End time minus now" is always correct, however late the tick runs.
 2. `mergeById` only adds items whose `id` isn't already in the list. The second time, every id is already there, so 0 are added.
+</details>
+
+---
+
+## Phase 3: Beginner layer (tasks 3.1 to 3.4, 2026-12-01)
+
+### Task 3.1: Starter splits
+**What we built.** Under "My routines", four starter splits. "Copy to my routines" turns each day of the split into a normal routine you can edit, forked from the split.
+
+**New concept: compact data, expanded later.** Writing every set as `{ reps: 10 }` by hand for 22 exercises would be long and easy to get wrong. The split file uses short lists like `['goblet-squat', 3, 10, 90]`, and `splitDayToRoutine()` expands them into the full routine shape. A test checks every id in the splits exists in the exercise list, so a typo like `'goblet-sqaut'` fails the tests instead of crashing the app.
+
+**New concept: destructuring.** `([exerciseId, sets, reps, restSec]) => ...` unpacks a list into named variables in one go, instead of writing `item[0]`, `item[1]`...
+
+### Task 3.2: Why this split
+**What we built.** Each split card says who it's for, days per week, session length, the weekly layout and how to progress. A test counts the words (max 100).
+
+**New concept: `<dl>` (description list).** HTML's built-in "label: value" list: `<dt>` is the label ("Who it's for"), `<dd>` the text. Screen readers announce them as pairs.
+
+### Task 3.3: Progression hints
+**What we built.** While logging, an exercise can show: "You hit every rep at 60 kg two sessions in a row. If it felt good, you could try 62.5 kg today." with a "Use 62.5 kg" button.
+
+```js
+if (sessions.length < 2 || !sessions.every(hitAllTargets)) return null;
+```
+Collect the last two sessions of the exercise. If there aren't two, or either one missed something, return `null` (no hint). `every()` is true only if the check passes for **every** item.
+
+**New concept: why +5 lb for pound users.** 2.5 kg is 5.5 lb, which isn't a weight you can load in a pound gym. So the hint works in the unit you use, then converts back to kg for storage.
+
+### Task 3.4: Learn tab
+**What we built.** Six short cards: progressive overload, sets and reps, rest days, warm-up, form over weight, sleep and food basics. Plain HTML, no code.
+
+### Files changed
+- `data/splits.js`: the four splits and their cards.
+- `logic.js`: `copySplit`, `splitDayToRoutine`, `wordCount`, `progressionHint`, `progressionText`.
+- `app.js`: starter split cards and the copy button, hint boxes and "Use" button.
+- `index.html`, `style.css`: starter section, Learn tab.
+- `tests.js`: 10 new tests (45 in total).
+
+### Try it yourself
+Make the hint need **three** sessions in a row instead of two. Change one number in `progressionHint`, then update the tests that now fail (that's how you know the tests are doing their job).
+
+### Quiz
+1. Why does a test check that every exercise id in the splits exists?
+2. `progressionHint` returns `null` after only one good session. What does the page show then?
+
+<details><summary>Answers</summary>
+
+1. The splits refer to exercises by id. A typo would make `EXERCISES.find()` return `undefined` and break the copy button. The test catches it before anyone taps it.
+2. Nothing: the hint box is empty, and `.hint:empty { display: none; }` hides it.
 </details>

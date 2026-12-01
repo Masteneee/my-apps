@@ -3,6 +3,7 @@
 const assert = require('assert');
 const logic = require('./logic.js');
 const { EXERCISES } = require('./data/exercises.js');
+const { STARTER_SPLITS } = require('./data/splits.js');
 
 let passed = 0;
 let failed = 0;
@@ -316,6 +317,109 @@ test('mergeById adds only new ids, so importing twice changes nothing', () => {
   assert.deepStrictEqual(first.list, [{ id: 'a', v: 'here' }, { id: 'b' }]);
   assert.strictEqual(first.added, 1);
   assert.strictEqual(logic.mergeById(first.list, [{ id: 'a' }, { id: 'b' }]).added, 0);
+});
+
+// ---------- 3.1 Starter splits ----------
+test('there are 4 starter splits, and every exercise in them exists', () => {
+  assert.strictEqual(STARTER_SPLITS.length, 4);
+  STARTER_SPLITS.forEach((split) => {
+    split.days.forEach((day) => {
+      day.exercises.forEach(([exerciseId]) => {
+        assert.ok(EXERCISES.some((e) => e.id === exerciseId), split.name + ' uses unknown exercise ' + exerciseId);
+      });
+    });
+  });
+});
+
+test('the home split needs no equipment', () => {
+  const home = STARTER_SPLITS.find((s) => s.id === 'starter-home');
+  home.days.forEach((day) => day.exercises.forEach(([exerciseId]) => {
+    assert.strictEqual(EXERCISES.find((e) => e.id === exerciseId).equipment, 'Bodyweight', exerciseId);
+  }));
+});
+
+test('copying a split makes one valid routine per day, forked from the split', () => {
+  const split = STARTER_SPLITS[0];
+  const routines = logic.copySplit(split, EXERCISES, ['a', 'b'], 'now');
+  assert.strictEqual(routines.length, split.days.length);
+  assert.deepStrictEqual(routines.map((r) => r.id), ['a', 'b']);
+  assert.ok(routines.every(logic.isValidRoutine));
+  assert.ok(routines.every((r) => logic.routineProblem(r) === ''));
+  assert.strictEqual(routines[0].forkedFrom.id, split.id);
+  assert.strictEqual(routines[0].exercises[0].sets.length, split.days[0].exercises[0][1]);
+});
+
+test('a copied split does not change when the split data changes', () => {
+  const split = logic.deepCopy(STARTER_SPLITS[3]);
+  const [routine] = logic.copySplit(split, EXERCISES, ['x'], 'now');
+  split.days[0].exercises[0][2] = 99;
+  assert.notStrictEqual(routine.exercises[0].sets[0].reps, 99);
+});
+
+// ---------- 3.2 Why this split ----------
+test('each "why this split" card is 100 words or fewer', () => {
+  STARTER_SPLITS.forEach((split) => {
+    const c = split.card;
+    const text = [split.daysPerWeek, split.sessionLength, c.who, c.week, c.progress].join(' ');
+    assert.ok(logic.wordCount(text) <= 100, split.name + ' card has ' + logic.wordCount(text) + ' words');
+  });
+});
+
+// ---------- 3.3 Progression hints ----------
+// sets: [weightKg, reps, done]; makeWorkout uses targetReps 8.
+test('hint after two sessions in a row with every target hit', () => {
+  const workouts = [
+    makeWorkout('a', '2026-11-24', 'bench-press', [[60, 8, true], [60, 8, true]]),
+    makeWorkout('b', '2026-11-27', 'bench-press', [[60, 9, true], [60, 8, true]]),
+  ];
+  assert.deepStrictEqual(logic.progressionHint(workouts, 'bench-press', 'kg'), { kind: 'weight', fromKg: 60, toKg: 62.5 });
+  assert.strictEqual(
+    logic.progressionText(logic.progressionHint(workouts, 'bench-press', 'kg'), 'kg'),
+    'You hit every rep at 60 kg two sessions in a row. If it felt good, you could try 62.5 kg today.'
+  );
+});
+
+test('no hint after only one good session', () => {
+  const workouts = [makeWorkout('a', '2026-11-27', 'bench-press', [[60, 8, true]])];
+  assert.strictEqual(logic.progressionHint(workouts, 'bench-press', 'kg'), null);
+  assert.strictEqual(logic.progressionText(null, 'kg'), '');
+});
+
+test('no hint if a rep was missed or a set was skipped in either session', () => {
+  const missedRep = [
+    makeWorkout('a', '2026-11-24', 'bench-press', [[60, 8, true], [60, 7, true]]),
+    makeWorkout('b', '2026-11-27', 'bench-press', [[60, 8, true], [60, 8, true]]),
+  ];
+  assert.strictEqual(logic.progressionHint(missedRep, 'bench-press', 'kg'), null);
+  const skippedSet = [
+    makeWorkout('a', '2026-11-24', 'bench-press', [[60, 8, true], [60, 8, true]]),
+    makeWorkout('b', '2026-11-27', 'bench-press', [[60, 8, true], [60, 8, false]]),
+  ];
+  assert.strictEqual(logic.progressionHint(skippedSet, 'bench-press', 'kg'), null);
+});
+
+test('only the last two sessions count (an old bad day does not block the hint)', () => {
+  const workouts = [
+    makeWorkout('old', '2026-11-20', 'bench-press', [[60, 5, true]]),
+    makeWorkout('a', '2026-11-24', 'bench-press', [[60, 8, true]]),
+    makeWorkout('b', '2026-11-27', 'bench-press', [[60, 8, true]]),
+  ];
+  assert.ok(logic.progressionHint(workouts, 'bench-press', 'kg'));
+});
+
+test('pound users get a 5 lb step, bodyweight users get a reps hint', () => {
+  const lb = logic.unitToKg(135, 'lb');
+  const weighted = [
+    makeWorkout('a', '2026-11-24', 'bench-press', [[lb, 8, true]]),
+    makeWorkout('b', '2026-11-27', 'bench-press', [[lb, 8, true]]),
+  ];
+  const hint = logic.progressionHint(weighted, 'bench-press', 'lb');
+  assert.strictEqual(logic.formatWeight(hint.toKg, 'lb'), '140 lb');
+  const bodyweight = [
+    makeWorkout('a', '2026-11-24', 'push-up', [[0, 8, true]]),
+    makeWorkout('b', '2026-11-27', 'push-up', [[0, 10, true]]),
+  ];
+  assert.deepStrictEqual(logic.progressionHint(bodyweight, 'push-up', 'kg'), { kind: 'reps' });
 });
 
 console.log(passed + ' passed, ' + failed + ' failed');

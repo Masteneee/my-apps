@@ -47,7 +47,7 @@ Group small tasks: one subagent per phase is fine for phases 0 to 3.
 - [x] Phase 0: Setup (0.1)
 - [x] Phase 1: Routine builder (1.1 to 1.5)
 - [x] Phase 2: Log workouts (2.1 to 2.5)
-- [ ] Phase 3: Beginner layer (3.1 to 3.4)
+- [x] Phase 3: Beginner layer (3.1 to 3.4)
 - [ ] Phase 4: Accounts (starts with 4.0, which needs my choice)
 - [ ] Phase 5: Community (needs phase 4)
 

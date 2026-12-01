@@ -436,6 +436,76 @@ function mergeById(current, incoming) {
   return { list: current.concat(added), added: added.length };
 }
 
+// ---------- Starter splits (task 3.1) ----------
+
+// Turns one day of a split into a normal routine. The split stores short
+// [id, sets, reps, rest] lists; we look each id up in the exercise list.
+function splitDayToRoutine(split, day, exercises, id, nowIso) {
+  return {
+    id,
+    name: day.name,
+    createdAt: nowIso,
+    forkedFrom: { id: split.id, name: 'Starter: ' + split.name },
+    exercises: day.exercises.map(([exerciseId, sets, reps, restSec]) => {
+      const exercise = exercises.find((e) => e.id === exerciseId);
+      return makeRoutineExercise(exercise, sets, reps, restSec);
+    }),
+  };
+}
+
+// Copying a split = one routine per day. ids is a list with one new id per day.
+function copySplit(split, exercises, ids, nowIso) {
+  return split.days.map((day, index) => splitDayToRoutine(split, day, exercises, ids[index], nowIso));
+}
+
+// Counts words the way a person would: anything between spaces.
+function wordCount(text) {
+  return String(text).trim().split(/\s+/).filter(Boolean).length;
+}
+
+// ---------- Progression hints (task 3.3) ----------
+
+// Did you do every set of this exercise, each with at least the target reps?
+function hitAllTargets(exerciseLog) {
+  return exerciseLog.sets.length > 0 &&
+    exerciseLog.sets.every((set) => set.done && set.reps >= set.targetReps);
+}
+
+// Looks at the last two sessions of an exercise. If both hit every target,
+// returns a suggestion; otherwise null (no hint, no pressure).
+//   { kind: 'weight', fromKg, toKg }  for weighted exercises
+//   { kind: 'reps' }                  for bodyweight ones
+// The step is 2.5 kg, or 5 lb for people who think in pounds (the smallest
+// pair of plates in most gyms).
+function progressionHint(workouts, exerciseId, unit) {
+  const sessions = [];
+  for (const workout of sortNewestFirst(workouts)) {
+    const ex = workout.exercises.find((e) => e.exerciseId === exerciseId);
+    if (ex && ex.sets.some((set) => set.done)) sessions.push(ex);
+    if (sessions.length === 2) break;
+  }
+  if (sessions.length < 2 || !sessions.every(hitAllTargets)) return null;
+
+  const fromKg = Math.max(...sessions[0].sets.map((set) => set.weightKg));
+  if (fromKg <= 0) return { kind: 'reps' };
+  if (unit === 'lb') {
+    // Work in pounds so the suggestion is a round number on the bar.
+    const fromLb = Math.round(kgToUnit(fromKg, 'lb') * 10) / 10;
+    return { kind: 'weight', fromKg, toKg: unitToKg(fromLb + 5, 'lb') };
+  }
+  return { kind: 'weight', fromKg, toKg: Math.round((fromKg + 2.5) * 1000) / 1000 };
+}
+
+// Neutral wording: a suggestion, never an order, and no judgement either way.
+function progressionText(hint, unit) {
+  if (!hint) return '';
+  if (hint.kind === 'reps') {
+    return 'You hit every rep two sessions in a row. If it felt easy, try one or two more reps per set.';
+  }
+  return 'You hit every rep at ' + formatWeight(hint.fromKg, unit) +
+    ' two sessions in a row. If it felt good, you could try ' + formatWeight(hint.toKg, unit) + ' today.';
+}
+
 // Lets tests.js (which runs in Node, not a browser) use these functions.
 // In the browser, "module" doesn't exist, so this part is skipped.
 if (typeof module !== 'undefined') {
@@ -481,5 +551,11 @@ if (typeof module !== 'undefined') {
     makeBackup,
     readBackup,
     mergeById,
+    splitDayToRoutine,
+    copySplit,
+    wordCount,
+    hitAllTargets,
+    progressionHint,
+    progressionText,
   };
 }
