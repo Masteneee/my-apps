@@ -379,8 +379,9 @@ profile (that's how the screenshots were taken).
 52. **Sort.** Pick "Oldest first": Nineteen Eighty-Four (1949) comes before Dune (1965). Titles with no year go last.
 
 53. **Smarter picks.** After adding the demo friends, log *The Martian* (the book) with 5★, go home: *Project Hail
-    Mary* in Books now says "By Andy Weir, like The Martian". Log *Arrival* 5★: an anime that Arrival's fans rated
-    highly says "N fans of Arrival loved it too". Open **How are these picked?** for every rule.
+    Mary* in Books now says "By Andy Weir, like The Martian". "Fans of Arrival loved it too" needs other people
+    who rated Arrival 4★+: in demo mode those are your friends, so their name usually wins the line instead.
+    Open **How are these picked?** for every rule.
 54. **Dislikes.** Log a horror movie with 1★: other horror titles move to the end of their rows.
 
 To reset demo data: DevTools > Application > Local Storage > delete `media-log:mock-db` (accounts, including
