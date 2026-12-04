@@ -4,6 +4,11 @@
   <meta charset="utf-8">
   <!-- Tells phones to use the real screen width instead of pretending to be a
        980px-wide desktop and zooming out (see LEARNING.md, task 1.6). -->
+  <!-- Security (2026-12-04): Content-Security-Policy. It tells the browser
+       which places this page may load code and data from. If someone ever
+       sneaked a <script> into a note or an imported file, the browser would
+       refuse to run it, because inline scripts aren't on the list. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Pocket Budget</title>
   <link rel="stylesheet" href="style.css">
