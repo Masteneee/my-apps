@@ -1,0 +1,235 @@
+// practice.js: the "Practice investing" tab (phase 4).
+// It's its own file so app.js (the budget) stays the same size. Same rules:
+// math in logic.js, saving in storage.js, internet in prices.js. Text goes
+// in with textContent, never innerHTML.
+
+// ---------- Tabs ----------
+function showPanel(tabButton) {
+  document.querySelectorAll('[role="tab"]').forEach((button) => {
+    const isThisOne = button === tabButton;
+    button.setAttribute('aria-selected', String(isThisOne));
+    document.getElementById(button.getAttribute('aria-controls')).hidden = !isThisOne;
+  });
+  window.scrollTo(0, 0);
+}
+document.querySelectorAll('[role="tab"]').forEach((button) => {
+  button.addEventListener('click', () => showPanel(button));
+});
+
+// ---------- State ----------
+const practice = {
+  portfolio: loadPortfolio(),
+  quotes: loadQuotes(),      // last price seen per ticker
+  shown: null,               // the quote in the "Look up" card, or null
+  busy: false,               // a price request is on its way
+};
+const priceSource = makePriceSource((url, options) => fetch(url, options));
+
+function byId(id) {
+  return document.getElementById(id);
+}
+
+// ---------- Getting a price ----------
+// Order: a fresh saved price (under 5 minutes old), then Finnhub if you
+// saved a key, then a sample price. Each answer says where it came from.
+async function priceFor(symbol) {
+  const saved = practice.quotes[symbol];
+  const key = loadFinnhubKey();
+  // (A saved sample price isn't reused once you have a key: you want the real one.)
+  if (isFreshQuote(saved, Date.now()) && !(saved.sample && key)) return { ok: true, quote: saved };
+  if (key) {
+    const result = await priceSource.getQuote(symbol, key);
+    if (result.ok) {
+      practice.quotes[symbol] = result.quote;
+      saveQuotes(practice.quotes);
+    }
+    return result;
+  }
+  const sample = sampleQuote(symbol, Date.now());
+  if (sample) {
+    practice.quotes[symbol] = sample;
+    saveQuotes(practice.quotes);
+    return { ok: true, quote: sample };
+  }
+  return { ok: false, message: 'Without a key, only the sample tickers work: SPY, VTI, QQQ, AAPL, MSFT. Add a free key below for any US stock or ETF.' };
+}
+
+function timeText(ms) {
+  return new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
+
+function sourceText(quote) {
+  return quote.sample
+    ? 'Sample price, made up for practice. Not a real price.'
+    : 'Live price from Finnhub at ' + timeText(quote.at) + '. It may be delayed by a few minutes.';
+}
+
+byId('quote-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (practice.busy) return;
+  const symbol = cleanTicker(byId('ticker').value);
+  if (!symbol) {
+    byId('quote-message').textContent = 'Type a ticker: letters (and maybe a dot), like SPY or BRK.B.';
+    return;
+  }
+  practice.busy = true;
+  byId('quote-button').disabled = true;
+  byId('quote-message').textContent = 'Looking up ' + symbol + '...';
+  const result = await priceFor(symbol);
+  practice.busy = false;
+  byId('quote-button').disabled = false;
+  if (!result.ok) {
+    byId('quote-message').textContent = result.message;
+    practice.shown = null;
+  } else {
+    byId('quote-message').textContent = '';
+    practice.shown = result.quote;
+    byId('trade-message').textContent = '';
+  }
+  renderPractice();
+});
+
+// ---------- Buy and sell (task 4.2) ----------
+function trade(side) {
+  const quote = practice.shown;
+  if (!quote) return;
+  const shares = parseShares(byId('shares').value);
+  const problem = tradeProblem(practice.portfolio, side, quote.symbol, shares, quote.priceCents);
+  if (problem) {
+    byId('trade-message').textContent = problem;
+    return;
+  }
+  const next = applyTrade(practice.portfolio, {
+    id: 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+    side,
+    symbol: quote.symbol,
+    shares,
+    priceCents: quote.priceCents,
+    at: new Date().toISOString(),
+  });
+  if (!savePortfolio(next)) {
+    byId('trade-message').textContent = 'Could not save on this browser (storage full or blocked). Nothing changed.';
+    return;
+  }
+  practice.portfolio = next;
+  byId('shares').value = '';
+  byId('trade-message').textContent = (side === 'buy' ? 'Bought ' : 'Sold ') + shares + ' ' + quote.symbol +
+    ' at ' + formatCents(quote.priceCents) + ' (pretend money).';
+  renderPractice();
+}
+byId('buy-button').addEventListener('click', () => trade('buy'));
+byId('sell-button').addEventListener('click', () => trade('sell'));
+
+// Shows "3 shares x $500.00 = $1,500.00" while typing.
+byId('shares').addEventListener('input', renderTradeCost);
+function renderTradeCost() {
+  const quote = practice.shown;
+  const shares = parseShares(byId('shares').value);
+  byId('trade-cost').textContent = quote && shares
+    ? shares + ' x ' + formatCents(quote.priceCents) + ' = ' + formatCents(shares * quote.priceCents)
+    : 'You have ' + formatCents(practice.portfolio.cashCents) + ' of pretend cash.';
+}
+
+// One request per ticker you own, one after another (gentle on the limit).
+byId('refresh-prices').addEventListener('click', async () => {
+  if (practice.busy) return;
+  const symbols = holdingsFrom(practice.portfolio.trades).map((h) => h.symbol);
+  if (symbols.length === 0) return;
+  practice.busy = true;
+  byId('refresh-prices').disabled = true;
+  byId('holdings-message').textContent = 'Getting prices...';
+  const problems = [];
+  for (const symbol of symbols) {
+    const result = await priceFor(symbol);
+    if (!result.ok) problems.push(result.message);
+  }
+  practice.busy = false;
+  byId('refresh-prices').disabled = false;
+  byId('holdings-message').textContent = problems.length ? problems[0] : 'Prices updated.';
+  renderPractice();
+});
+
+// Reset, with the same "are you sure" box as deleting an entry.
+byId('reset-wallet').addEventListener('click', () => {
+  byId('reset-confirm').hidden = false;
+  byId('keep-wallet').focus();
+});
+byId('keep-wallet').addEventListener('click', () => {
+  byId('reset-confirm').hidden = true;
+});
+byId('confirm-reset').addEventListener('click', () => {
+  practice.portfolio = newPortfolio();
+  savePortfolio(practice.portfolio);
+  byId('reset-confirm').hidden = true;
+  byId('holdings-message').textContent = 'Fresh start: $1,000 of pretend cash.';
+  renderPractice();
+});
+
+// ---------- Your key ----------
+byId('key-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  const key = cleanApiKey(byId('finnhub-key').value);
+  if (!key) {
+    byId('key-message').textContent = 'That doesn\'t look like a Finnhub key (letters and digits, no spaces).';
+    return;
+  }
+  if (!saveFinnhubKey(key)) {
+    byId('key-message').textContent = 'Could not save the key on this browser.';
+    return;
+  }
+  byId('finnhub-key').value = ''; // don't leave it sitting in the box
+  byId('key-message').textContent = 'Key saved in this browser. Look up a ticker to try it.';
+});
+byId('remove-key').addEventListener('click', () => {
+  clearFinnhubKey();
+  byId('finnhub-key').value = '';
+  byId('key-message').textContent = 'Key removed. Sample prices only from now on.';
+});
+
+// ---------- Drawing ----------
+function renderPractice() {
+  const totals = portfolioTotals(practice.portfolio, practice.quotes);
+  byId('wallet-cash').textContent = formatCents(totals.cashCents);
+  byId('wallet-invested').textContent = formatCents(totals.investedCents);
+  byId('wallet-total').textContent = formatCents(totals.totalCents);
+  byId('wallet-since').textContent = totals.sinceStartCents === 0
+    ? 'Same as when you started.'
+    : gainText(totals.sinceStartCents, null) + ' since you started with ' + formatCents(practice.portfolio.startCents) + '.';
+  byId('wallet-note').textContent = totals.missingPrices
+    ? 'Some holdings have no price yet, so they count at what you paid. Press "Refresh prices".'
+    : '';
+
+  const quote = practice.shown;
+  byId('quote-result').hidden = !quote;
+  if (quote) {
+    byId('quote-symbol').textContent = quote.symbol;
+    byId('quote-price').textContent = formatCents(quote.priceCents);
+    byId('quote-change').textContent = changeText(quote.changePercent);
+    byId('quote-source').textContent = sourceText(quote);
+    const owned = sharesOwned(practice.portfolio, quote.symbol);
+    byId('sell-button').disabled = owned === 0;
+  }
+  renderTradeCost();
+
+  const list = byId('holdings-list');
+  list.textContent = '';
+  byId('holdings-empty').hidden = totals.rows.length > 0;
+  byId('refresh-prices').hidden = totals.rows.length === 0;
+  totals.rows.forEach((row) => {
+    const item = document.createElement('li');
+    const head = document.createElement('p');
+    const name = document.createElement('strong');
+    name.textContent = row.symbol;
+    head.append(name, ' ' + row.shares + ' share' + (row.shares === 1 ? '' : 's'));
+    const detail = document.createElement('p');
+    detail.className = 'muted';
+    detail.textContent = 'Paid ' + formatCents(row.avgCostCents) + ' each' +
+      (row.priceCents === null ? '' : ' · now ' + formatCents(row.priceCents) + (row.sample ? ' (sample)' : '')) +
+      ' · worth ' + (row.valueCents === null ? '?' : formatCents(row.valueCents)) +
+      ' · ' + gainText(row.gainCents, row.gainPercent);
+    item.append(head, detail);
+    list.append(item);
+  });
+}
+
+renderPractice();

@@ -1006,11 +1006,168 @@ test('backup: the rollover setting goes out and comes back', () => {
   assert.strictEqual(logic.mergeSettings(logic.cleanSettings({}), { budgetStyle: 'simple', rollover: true }).restored, true);
 });
 
+// ---------- Practice investing (phase 4) ----------
+
+const buy = (symbol, shares, priceCents) => ({ id: 't' + symbol + shares + priceCents, side: 'buy', symbol, shares, priceCents, at: '2026-12-04T10:00:00.000Z' });
+const sell = (symbol, shares, priceCents) => ({ ...buy(symbol, shares, priceCents), id: 's' + symbol + shares, side: 'sell' });
+
+test('cleanTicker uppercases and refuses odd text', () => {
+  assert.strictEqual(logic.cleanTicker(' spy '), 'SPY');
+  assert.strictEqual(logic.cleanTicker('brk.b'), 'BRK.B');
+  assert.strictEqual(logic.cleanTicker(''), null);
+  assert.strictEqual(logic.cleanTicker('1ABC'), null);
+  assert.strictEqual(logic.cleanTicker('SPY&token=x'), null, 'no sneaking extra parts into the web address');
+  assert.strictEqual(logic.cleanTicker('ABCDEFGHIJK'), null);
+});
+
+test('cleanApiKey accepts a key shape and nothing else', () => {
+  assert.strictEqual(logic.cleanApiKey('  abc123def456ghi789 '), 'abc123def456ghi789');
+  assert.strictEqual(logic.cleanApiKey('my key is abc'), null);
+  assert.strictEqual(logic.cleanApiKey('short'), null);
+  assert.strictEqual(logic.cleanApiKey(null), null);
+});
+
+test('quoteFromFinnhub reads the price in cents and refuses unknown tickers', () => {
+  assert.deepStrictEqual(logic.quoteFromFinnhub({ c: 512.345, dp: 0.4123, pc: 510 }, 'SPY', 1000),
+    { symbol: 'SPY', priceCents: 51235, changePercent: 0.41, at: 1000, sample: false });
+  assert.strictEqual(logic.quoteFromFinnhub({ c: 0, d: null, dp: null, pc: 0, t: 0 }, 'ZZZZ', 1000), null);
+  assert.strictEqual(logic.quoteFromFinnhub(null, 'SPY', 1000), null);
+});
+
+test('sample quotes are labelled and only exist for the sample list', () => {
+  assert.strictEqual(logic.sampleQuote('SPY', 5).sample, true);
+  assert.strictEqual(logic.sampleQuote('TSLA', 5), null);
+});
+
+test('a saved price is reused for 5 minutes', () => {
+  const quote = { symbol: 'SPY', priceCents: 50000, at: 0, sample: false };
+  assert.strictEqual(logic.isFreshQuote(quote, 4 * 60 * 1000), true);
+  assert.strictEqual(logic.isFreshQuote(quote, 5 * 60 * 1000), false);
+  assert.strictEqual(logic.isFreshQuote(null, 0), false);
+});
+
+test('parseShares only takes whole numbers from 1', () => {
+  assert.strictEqual(logic.parseShares('3'), 3);
+  assert.strictEqual(logic.parseShares('0'), null);
+  assert.strictEqual(logic.parseShares('1.5'), null);
+  assert.strictEqual(logic.parseShares('-2'), null);
+  assert.strictEqual(logic.parseShares('abc'), null);
+});
+
+test('buying spends cash, selling brings it back', () => {
+  let wallet = logic.newPortfolio();
+  assert.strictEqual(wallet.cashCents, 100000);
+  wallet = logic.applyTrade(wallet, buy('SPY', 1, 50000));
+  assert.strictEqual(wallet.cashCents, 50000);
+  wallet = logic.applyTrade(wallet, sell('SPY', 1, 52000));
+  assert.strictEqual(wallet.cashCents, 102000);
+  assert.deepStrictEqual(logic.holdingsFrom(wallet.trades), []);
+});
+
+test('tradeProblem stops buying too much and selling what you don\'t own', () => {
+  const wallet = logic.applyTrade(logic.newPortfolio(), buy('AAPL', 2, 20000));
+  assert.strictEqual(logic.tradeProblem(wallet, 'buy', 'SPY', 1, 50000), '');
+  assert.match(logic.tradeProblem(wallet, 'buy', 'SPY', 2, 50000), /You can buy up to 1 share\./);
+  assert.match(logic.tradeProblem(wallet, 'sell', 'SPY', 1, 50000), /don't own any SPY/);
+  assert.match(logic.tradeProblem(wallet, 'sell', 'AAPL', 3, 20000), /only own 2 shares/);
+  assert.strictEqual(logic.tradeProblem(wallet, 'sell', 'AAPL', 2, 20000), '');
+  assert.match(logic.tradeProblem(wallet, 'buy', 'SPY', null, 50000), /whole number/);
+});
+
+test('average cost: selling half keeps the same price per share', () => {
+  const trades = [buy('VTI', 2, 20000), buy('VTI', 2, 30000), sell('VTI', 2, 40000)];
+  const [holding] = logic.holdingsFrom(trades);
+  assert.deepStrictEqual(holding, { symbol: 'VTI', shares: 2, costCents: 50000 });
+  const row = logic.holdingRow(holding, { symbol: 'VTI', priceCents: 30000, at: 0, sample: false });
+  assert.strictEqual(row.avgCostCents, 25000);
+  assert.strictEqual(row.valueCents, 60000);
+  assert.strictEqual(row.gainCents, 10000);
+  assert.strictEqual(row.gainPercent, 20);
+});
+
+test('portfolioTotals counts unpriced holdings at cost and says so', () => {
+  const wallet = logic.applyTrade(logic.applyTrade(logic.newPortfolio(), buy('SPY', 1, 50000)), buy('AAPL', 1, 20000));
+  const totals = logic.portfolioTotals(wallet, { SPY: { symbol: 'SPY', priceCents: 55000, at: 0, sample: false } });
+  assert.strictEqual(totals.cashCents, 30000);
+  assert.strictEqual(totals.investedCents, 55000 + 20000);
+  assert.strictEqual(totals.totalCents, 105000);
+  assert.strictEqual(totals.sinceStartCents, 5000);
+  assert.strictEqual(totals.missingPrices, true);
+});
+
+test('cleanPortfolio rebuilds cash from the trades, so a hand-edited number can\'t make money', () => {
+  const saved = { cashCents: 99999999, startCents: 100000, trades: [buy('SPY', 1, 50000), buy('SPY', 5, 50000), { nonsense: true }] };
+  const wallet = logic.cleanPortfolio(saved);
+  assert.strictEqual(wallet.cashCents, 50000, 'the 5-share buy was never affordable, and the broken trade is dropped');
+  assert.strictEqual(wallet.trades.length, 1);
+  assert.deepStrictEqual(logic.cleanPortfolio(null), logic.newPortfolio());
+});
+
+test('gainText and changeText read naturally', () => {
+  assert.strictEqual(logic.gainText(1250, 2.5), '+$12.50 (+2.5%)');
+  assert.strictEqual(logic.gainText(-300, -1), '-$3.00 (-1%)');
+  assert.strictEqual(logic.gainText(null, null), 'no price yet');
+  assert.strictEqual(logic.changeText(0.41), '+0.41% today');
+  assert.strictEqual(logic.changeText(null), '');
+});
+
+test('the Finnhub key never ends up in a backup', () => {
+  const backup = logic.buildBackup([], null, '2026-12-04T00:00:00.000Z', { goals: [], budgets: {}, settings: {}, finnhubKey: 'secretkey1234567' });
+  assert.ok(!JSON.stringify(backup).includes('secretkey1234567'));
+});
+
+test('each lesson card is 80 words or fewer, and there are 6', () => {
+  const html = require('fs').readFileSync(__dirname + '/index.html', 'utf8');
+  const lessons = [...html.matchAll(/<details class="lesson">[\s\S]*?<p>([\s\S]*?)<\/p>/g)].map((m) => m[1]);
+  assert.strictEqual(lessons.length, 6);
+  lessons.forEach((text) => {
+    const words = text.trim().split(/\s+/).length;
+    assert.ok(words <= 80, words + ' words: "' + text.slice(0, 40) + '..."');
+  });
+});
+
+// prices.js with a fake fetch (no internet needed). These are async, so
+// they run at the very end, before the summary.
+const { makePriceSource } = require('./prices.js');
+global.quoteFromFinnhub = logic.quoteFromFinnhub; // prices.js uses it like in the browser
+function fakeResponse(status, body) {
+  return { ok: status >= 200 && status < 300, status, json: async () => body };
+}
+const priceTests = [
+  ['getQuote asks Finnhub with the ticker and key, safely encoded', async () => {
+    const calls = [];
+    const source = makePriceSource(async (url) => { calls.push(url); return fakeResponse(200, { c: 100.5, dp: 1 }); }, () => 7);
+    const result = await source.getQuote('BRK.B', 'abc123def456');
+    assert.strictEqual(calls[0], 'https://finnhub.io/api/v1/quote?symbol=BRK.B&token=abc123def456');
+    assert.strictEqual(result.quote.priceCents, 10050);
+  }],
+  ['getQuote explains a bad key, the limit, an unknown ticker and no internet', async () => {
+    const answer = (status, body) => makePriceSource(async () => fakeResponse(status, body)).getQuote('SPY', 'k');
+    assert.match((await answer(401, {})).message, /didn't accept that key/);
+    assert.match((await answer(429, {})).message, /free limit/);
+    assert.match((await answer(200, { c: 0 })).message, /No price found for SPY/);
+    const offline = await makePriceSource(async () => { throw new TypeError('Failed to fetch'); }).getQuote('SPY', 'k');
+    assert.strictEqual(offline.offline, true);
+  }],
+];
+
 // ---------- Summary ----------
 
-if (failed > 0) {
-  console.log('\n' + failed + ' test(s) failed, ' + passed + ' passed.');
-  process.exitCode = 1; // tells GitHub Actions (and you) that something is wrong
-} else {
-  console.log('All tests passed (' + passed + ' tests)');
-}
+(async () => {
+  for (const [name, fn] of priceTests) {
+    try {
+      await fn();
+      passed += 1;
+    } catch (error) {
+      failed += 1;
+      console.log('FAIL: ' + name);
+      console.log('   ' + error.message);
+    }
+  }
+  if (failed > 0) {
+    console.log('\n' + failed + ' test(s) failed, ' + passed + ' passed.');
+    process.exitCode = 1; // tells GitHub Actions (and you) that something is wrong
+  } else {
+    console.log('All tests passed (' + passed + ' tests)');
+  }
+})();
