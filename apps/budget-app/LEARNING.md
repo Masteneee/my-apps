@@ -1284,3 +1284,47 @@ Answers
 
 1. $125 each ($500 / 4). After selling 2 it still says $125 each, and what's left cost $250 (half of $500 was removed).
 2. The `&` would start a new part of the web address, so someone could change what gets sent (like a different token). `cleanTicker` only allows letters, digits, dots and dashes, and `encodeURIComponent` is a second safety net.
+
+## Task 4.4: Savings link (2026-12-04)
+
+### What we built
+Each savings goal now has a **Practice investing this amount** button. It opens the Practice tab on a "What could $300.00 become?" card: a small table of what the goal's amount would be worth after 1, 5, 10 and 20 years if it grew 3% or 6% a year, with a plain warning under it (examples, not predictions; real years can lose 30% or more; past results don't predict the future). **Add it to my practice wallet** adds that amount as pretend cash, so you can try investing it. "Since you started" counts it as money you put in, not as a gain.
+
+### Decisions
+- **"The goal's amount" = its target** (what you're saving for), not what's saved so far. A goal at $0 saved would otherwise show nothing.
+- **Two example rates, 3% and 6%.** 3% is roughly a high-interest savings account; 6% is a cautious long-run guess for a broad stock fund after inflation. No "best case" column, so nothing looks like a promise.
+- **"Start over" removes added money too**, back to exactly $1,000.
+
+### New concepts
+**Compound growth.** Each year grows by the rate on top of last year's total, not just on the first amount. That's `amount × (1 + rate)^years`. $100 at 6% is $106 after a year, but $321 after 20, because the growth itself keeps growing. In JavaScript, `Math.pow(1.06, 20)` is 1.06 multiplied by itself 20 times.
+
+**Calling a function from another file.** The goal button is drawn in `app.js`, but `openPracticeFor` lives in `practice.js`. Plain `<script>` files share one global space, so that works, as long as the function exists when the button is *clicked* (practice.js is loaded by then), even though app.js runs first.
+
+**`<table>` with `<th scope>`.** A real HTML table, with the header cells marked `scope="col"` (column titles) and `scope="row"` (the "5 years" cells). Screen readers then read each number with its row and column, like "5 years, at 6% a year, $401.47".
+
+### The important lines
+```js
+return Math.round(amountCents * Math.pow(1 + ratePercent / 100, years));
+```
+The whole formula. `Math.round` keeps it in whole cents.
+
+```js
+const deposits = Array.isArray(raw.deposits) ? raw.deposits.filter(isValidPracticeDeposit) : [];
+```
+When loading, the starting money is $1,000 plus valid deposits, rebuilt from scratch: a hand-edited `startCents` is ignored.
+
+### Files changed
+- `logic.js`: `projectGrowth`, `projectionRows`, `addPracticeMoney`, deposits in the wallet.
+- `app.js`: the button on each goal.
+- `practice.js`: the "What could it become?" card.
+- `index.html` / `style.css`: the card and its table.
+- `tests.js`: 3 new tests.
+
+### Quiz
+1. Without running it: about how much is $1,000 after 10 years at 6% a year? (Hint: at 6%, money roughly doubles in 12 years.)
+2. Why does adding $300 from a goal not change "since you started"?
+
+Answers
+
+1. About $1,791. (1.06 to the power 10 is about 1.79.)
+2. Because `addPracticeMoney` raises `startCents` by the same $300. "Since you started" is total minus what you put in, so new money you put in isn't a gain.

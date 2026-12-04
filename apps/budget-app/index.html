@@ -239,6 +239,22 @@
 
     <!-- Phase 4: practice investing with fake money. -->
     <div id="panel-practice" role="tabpanel" aria-labelledby="tab-practice" hidden>
+      <!-- Task 4.4: opened from a savings goal's "Practice investing this amount". -->
+      <section id="whatif-card" class="card" aria-labelledby="whatif-title" hidden>
+        <h2 id="whatif-title">What could <span id="whatif-amount"></span> become?</h2>
+        <p id="whatif-goal" class="muted hint"></p>
+        <table class="whatif-table">
+          <thead><tr><th scope="col">After</th><th scope="col">At 3% a year</th><th scope="col">At 6% a year</th></tr></thead>
+          <tbody id="whatif-rows"></tbody>
+        </table>
+        <p class="muted hint">These are examples, not predictions. 3% is roughly a high-interest savings account; 6% is a cautious long-run guess for a broad stock fund after inflation. Real years jump around: some lose 30% or more. Past results don't predict the future.</p>
+        <div class="form-actions">
+          <button type="button" id="whatif-add" class="primary-button">Add it to my practice wallet</button>
+          <button type="button" id="whatif-close" class="secondary-button">Close</button>
+        </div>
+        <p id="whatif-message" class="form-message" role="status" aria-live="polite"></p>
+      </section>
+
       <section class="card" aria-labelledby="wallet-title">
         <h2 id="wallet-title">Practice wallet</h2>
         <p class="muted hint">Pretend money to learn how investing works. No real money moves, and nothing here is advice to buy anything.</p>

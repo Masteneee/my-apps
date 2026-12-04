@@ -3,7 +3,7 @@
 Legend: `[ ]` to do, `[x]` done, `[?]` needs my choice, `[!]` failed (reason noted)
 
 ## Status
-Done: shorts-blocker (3/3), wondered-site (4/4), media-log (7/7), wellbeing-app (5/5), budget-app phases 0 to 3 plus 4.0 to 4.3, workout-app phases 0 to 4, study-tools stage 1. Nothing is deployed, and media-log and wellbeing-app run in demo mode with sample data until Supabase/TMDB/IGDB keys exist.
+Done: shorts-blocker (3/3), wondered-site (4/4), media-log (7/7), wellbeing-app (5/5), budget-app phases 0 to 4, workout-app phases 0 to 4, study-tools stage 1. Nothing is deployed, and media-log and wellbeing-app run in demo mode with sample data until Supabase/TMDB/IGDB keys exist.
 Waiting on me: nothing is blocked. Optional: a free Finnhub key for live prices in budget-app's Practice tab.
 Best next thing for me to do: create one Supabase project and run the media-log migrations (SETUP-NEEDED.md), so the flagship app can be tested for real before deploying.
 
@@ -40,7 +40,7 @@ Group small tasks: one subagent per phase is fine for phases 0 to 2.
 - [x] Phase 1: Log money (1.1 to 1.6)
 - [x] Phase 2: See it (2.1 to 2.4)
 - [x] Phase 3: Goals without guilt (3.1 to 3.5)
-- [ ] Phase 4: Learn investing (4.0 to 4.3 done with Finnhub, Claude's call on 2026-12-04; 4.4 savings link left)
+- [x] Phase 4: Learn investing (Finnhub with your own key, Claude's call on 2026-12-04)
 
 ## 6. workout-app (plain HTML/JS, see its CLAUDE.md)
 Group small tasks: one subagent per phase is fine for phases 0 to 3.

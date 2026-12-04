@@ -1126,6 +1126,33 @@ test('each lesson card is 80 words or fewer, and there are 6', () => {
   });
 });
 
+test('projectGrowth compounds once a year', () => {
+  assert.strictEqual(logic.projectGrowth(10000, 6, 1), 10600);
+  assert.strictEqual(logic.projectGrowth(10000, 6, 5), 13382);
+  assert.strictEqual(logic.projectGrowth(10000, 6, 20), 32071);
+  assert.strictEqual(logic.projectGrowth(10000, 0, 20), 10000);
+  const rows = logic.projectionRows(10000);
+  assert.deepStrictEqual(rows.map((r) => r.years), [1, 5, 10, 20]);
+  assert.strictEqual(rows[0].values.length, 2);
+});
+
+test('money from a goal counts as money put in, not as a gain', () => {
+  let wallet = logic.addPracticeMoney(logic.newPortfolio(), { id: 'd1', cents: 50000, label: 'Bike', at: '2026-12-04' });
+  assert.strictEqual(wallet.cashCents, 150000);
+  assert.strictEqual(logic.portfolioTotals(wallet, {}).sinceStartCents, 0);
+  wallet = logic.applyTrade(wallet, buy('SPY', 3, 50000));
+  assert.strictEqual(wallet.deposits.length, 1, 'trades keep the deposits');
+  const reloaded = logic.cleanPortfolio(JSON.parse(JSON.stringify(wallet)));
+  assert.strictEqual(reloaded.cashCents, 0, 'the 3 shares are only affordable because of the deposit');
+  assert.strictEqual(reloaded.trades.length, 1);
+});
+
+test('cleanPortfolio ignores a hand-edited startCents and broken deposits', () => {
+  const wallet = logic.cleanPortfolio({ startCents: 99999999, trades: [], deposits: [{ id: 'x', cents: -5, label: 'bad', at: 'now' }] });
+  assert.strictEqual(wallet.cashCents, 100000);
+  assert.strictEqual(wallet.startCents, 100000);
+});
+
 // prices.js with a fake fetch (no internet needed). These are async, so
 // they run at the very end, before the summary.
 const { makePriceSource } = require('./prices.js');

@@ -769,3 +769,29 @@ button:disabled {
 .lesson p {
   margin: 0 0 12px;
 }
+
+/* Task 4.4: the "what could it become" table. */
+.whatif-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 8px 0 12px;
+  font-variant-numeric: tabular-nums; /* digits line up in columns */
+}
+
+.whatif-table th,
+.whatif-table td {
+  padding: 8px 4px;
+  border-bottom: 1px solid var(--border);
+  text-align: right;
+}
+
+.whatif-table th:first-child {
+  text-align: left;
+  white-space: nowrap; /* "10 years" on one line */
+}
+
+.whatif-table thead th {
+  font-size: 0.9rem;
+  color: var(--muted);
+  font-weight: 600;
+}

@@ -1068,8 +1068,30 @@ function changeText(changePercent) {
   return (changePercent > 0 ? '+' : '') + changePercent + '% today';
 }
 
+// deposits (task 4.4): pretend money added from a savings goal. The
+// starting amount is always $1,000 plus those deposits, never a saved number.
 function newPortfolio() {
-  return { cashCents: PRACTICE_START_CENTS, startCents: PRACTICE_START_CENTS, trades: [] };
+  return { cashCents: PRACTICE_START_CENTS, startCents: PRACTICE_START_CENTS, trades: [], deposits: [] };
+}
+
+function isValidPracticeDeposit(deposit) {
+  return Boolean(
+    deposit && typeof deposit.id === 'string' &&
+    Number.isInteger(deposit.cents) && deposit.cents > 0 && deposit.cents <= MAX_AMOUNT_CENTS &&
+    typeof deposit.label === 'string' && typeof deposit.at === 'string'
+  );
+}
+
+// Task 4.4: adds pretend money (from a savings goal) to the wallet.
+// Returns a NEW portfolio; the "since you started" number counts it as money
+// you put in, not as a gain.
+function addPracticeMoney(portfolio, deposit) {
+  return {
+    cashCents: portfolio.cashCents + deposit.cents,
+    startCents: portfolio.startCents + deposit.cents,
+    trades: portfolio.trades,
+    deposits: (portfolio.deposits || []).concat([deposit]),
+  };
 }
 
 function isValidTrade(trade) {
@@ -1088,8 +1110,10 @@ function isValidTrade(trade) {
 // number by hand can't create money.
 function cleanPortfolio(raw) {
   if (!raw || typeof raw !== 'object' || !Array.isArray(raw.trades)) return newPortfolio();
-  const startCents = Number.isInteger(raw.startCents) && raw.startCents > 0 ? raw.startCents : PRACTICE_START_CENTS;
-  let portfolio = { cashCents: startCents, startCents, trades: [] };
+  let portfolio = newPortfolio();
+  // Deposits first (the money had to be there before buying with it).
+  const deposits = Array.isArray(raw.deposits) ? raw.deposits.filter(isValidPracticeDeposit) : [];
+  deposits.forEach((deposit) => { portfolio = addPracticeMoney(portfolio, deposit); });
   for (const trade of raw.trades) {
     if (!isValidTrade(trade)) continue;
     if (tradeProblem(portfolio, trade.side, trade.symbol, trade.shares, trade.priceCents) !== '') continue;
@@ -1164,6 +1188,7 @@ function applyTrade(portfolio, trade) {
     cashCents: portfolio.cashCents + (trade.side === 'buy' ? -amount : amount),
     startCents: portfolio.startCents,
     trades: portfolio.trades.concat([trade]),
+    deposits: portfolio.deposits || [],
   };
 }
 
@@ -1203,6 +1228,29 @@ function portfolioTotals(portfolio, quotes) {
   };
 }
 
+// ---------- What could it become? (task 4.4) ----------
+// Two example yearly growth rates, NOT predictions: 3% is roughly a
+// high-interest savings account, 6% a cautious long-run guess for a broad
+// stock fund after inflation.
+// Real years jump around (some lose 30% or more), and past results don't
+// predict the future. The page says all of that next to the numbers.
+const PROJECTION_RATES = [3, 6];
+const PROJECTION_YEARS = [1, 5, 10, 20];
+
+// Compound growth: each year grows by the rate, ON TOP of last year's
+// growth. $100 at 6%: $106 after 1 year, $134 after 5, $321 after 20.
+function projectGrowth(amountCents, ratePercent, years) {
+  return Math.round(amountCents * Math.pow(1 + ratePercent / 100, years));
+}
+
+// [{ years: 1, values: [cents at 3%, cents at 6%] }, ...]
+function projectionRows(amountCents) {
+  return PROJECTION_YEARS.map((years) => ({
+    years,
+    values: PROJECTION_RATES.map((rate) => projectGrowth(amountCents, rate, years)),
+  }));
+}
+
 // "+$12.50 (+2.5%)" / "-$3.00 (-1%)" / "$0.00".
 function gainText(gainCents, gainPercent) {
   if (gainCents === null) return 'no price yet';
@@ -1219,6 +1267,12 @@ function gainText(gainCents, gainPercent) {
 // variable, so this check makes the same file work in both places.
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
+    isValidPracticeDeposit,
+    addPracticeMoney,
+    PROJECTION_RATES,
+    PROJECTION_YEARS,
+    projectGrowth,
+    projectionRows,
     PRACTICE_START_CENTS,
     QUOTE_MAX_AGE_MS,
     SAMPLE_PRICES_CENTS,

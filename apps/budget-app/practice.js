@@ -161,7 +161,7 @@ byId('confirm-reset').addEventListener('click', () => {
   practice.portfolio = newPortfolio();
   savePortfolio(practice.portfolio);
   byId('reset-confirm').hidden = true;
-  byId('holdings-message').textContent = 'Fresh start: $1,000 of pretend cash.';
+  byId('holdings-message').textContent = 'Fresh start: $1,000 of pretend cash (money added from goals is removed too).';
   renderPractice();
 });
 
@@ -184,6 +184,63 @@ byId('remove-key').addEventListener('click', () => {
   clearFinnhubKey();
   byId('finnhub-key').value = '';
   byId('key-message').textContent = 'Key removed. Sample prices only from now on.';
+});
+
+// ---------- What could it become? (task 4.4) ----------
+// A savings goal's "Practice investing this amount" button calls this.
+let whatIf = null; // { label, cents } while the card is open
+
+function openPracticeFor(goal) {
+  whatIf = { label: goal.name, cents: goal.targetCents };
+  byId('whatif-message').textContent = '';
+  byId('whatif-add').disabled = false;
+  showPanel(byId('tab-practice'));
+  renderWhatIf();
+  byId('whatif-card').scrollIntoView({ block: 'start' });
+}
+
+function renderWhatIf() {
+  byId('whatif-card').hidden = !whatIf;
+  if (!whatIf) return;
+  byId('whatif-amount').textContent = formatCents(whatIf.cents);
+  byId('whatif-goal').textContent = 'The amount of your goal "' + whatIf.label + '", if it were invested instead of kept as cash.';
+  const body = byId('whatif-rows');
+  body.textContent = '';
+  projectionRows(whatIf.cents).forEach((row) => {
+    const tr = document.createElement('tr');
+    const when = document.createElement('th');
+    when.scope = 'row';
+    when.textContent = row.years + (row.years === 1 ? ' year' : ' years');
+    tr.append(when);
+    row.values.forEach((cents) => {
+      const cell = document.createElement('td');
+      cell.textContent = formatCents(cents);
+      tr.append(cell);
+    });
+    body.append(tr);
+  });
+}
+
+byId('whatif-add').addEventListener('click', () => {
+  if (!whatIf) return;
+  const next = addPracticeMoney(practice.portfolio, {
+    id: 'd' + Date.now().toString(36),
+    cents: whatIf.cents,
+    label: whatIf.label,
+    at: new Date().toISOString(),
+  });
+  if (!savePortfolio(next)) {
+    byId('whatif-message').textContent = 'Could not save on this browser. Nothing changed.';
+    return;
+  }
+  practice.portfolio = next;
+  byId('whatif-add').disabled = true; // once per click on the goal, so it can't be added twice by accident
+  byId('whatif-message').textContent = 'Added ' + formatCents(whatIf.cents) + ' of pretend money. Look up a ticker below to try it.';
+  renderPractice();
+});
+byId('whatif-close').addEventListener('click', () => {
+  whatIf = null;
+  renderWhatIf();
 });
 
 // ---------- Drawing ----------
