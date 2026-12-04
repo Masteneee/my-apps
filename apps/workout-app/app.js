@@ -927,6 +927,11 @@ const community = {
   savedIds: [],          // posts you saved a copy of during this visit
   sort: 'top',           // task 5.2: 'top' or 'new'
   voting: [],            // posts whose vote is on its way (ignore extra clicks)
+  // Task 5.3: one post's comments are open at a time.
+  openComments: null,    // the post id, or null
+  comments: [],
+  commentsStatus: '',
+  commentDraft: { body: '', author: '' }, // kept here so a redraw doesn't erase what you typed
 };
 
 function communityStatus(text) {
@@ -975,8 +980,15 @@ function renderCommunity() {
           'aria-label': (post.voted ? 'Remove your upvote' : 'Upvote') + ' (' + plural(post.votes, 'upvote') + ')',
         }, '▲ ' + post.votes),
         el('button', { type: 'button', class: 'primary', 'data-action': 'save-copy', disabled: saved }, saved ? 'Saved to your routines' : 'Save a copy'),
+        el('button', {
+          type: 'button',
+          class: 'secondary',
+          'data-action': 'comments',
+          'aria-expanded': String(community.openComments === post.id),
+        }, 'Comments (' + post.commentCount + ')'),
         mine ? el('button', { type: 'button', class: 'quiet', 'data-action': 'unshare' }, 'Unshare') : null,
       ]),
+      community.openComments === post.id ? renderComments() : null,
       confirming ? el('div', { class: 'confirm', role: 'group', 'aria-label': 'Confirm unshare' }, [
         el('p', {}, 'Stop sharing "' + post.title + '"? Your own routine stays as it is.'),
         el('div', { class: 'button-row' }, [
@@ -1026,6 +1038,14 @@ $('community-list').addEventListener('click', async (event) => {
     }
     return;
   }
+  if (action === 'comments') {
+    toggleComments(post);
+    return;
+  }
+  if (action === 'delete-comment') {
+    deleteOneComment(post, button.closest('[data-comment]').getAttribute('data-comment'));
+    return;
+  }
   if (action === 'unshare') community.confirmUnshareId = post.id;
   if (action === 'keep-shared') community.confirmUnshareId = null;
   if (action === 'confirm-unshare') {
@@ -1041,6 +1061,101 @@ $('community-list').addEventListener('click', async (event) => {
   }
   renderCommunity();
 });
+
+// ---------- Comments (task 5.3) ----------
+// Drawn inside the open post's card.
+function renderComments() {
+  return el('div', { class: 'comments' }, [
+    el('p', { class: 'form-message', role: 'status' }, community.commentsStatus),
+    el('ul', { class: 'comment-list' }, community.comments.map((comment) =>
+      el('li', { 'data-comment': comment.id }, [
+        el('p', { class: 'post-meta' }, comment.author + ' · ' + friendlyDate(localDateString(new Date(comment.createdAt)), todayString())),
+        el('p', { class: 'post-description' }, comment.body),
+        comment.userId === community.me
+          ? el('button', { type: 'button', class: 'quiet small', 'data-action': 'delete-comment' }, 'Delete')
+          : null,
+      ]))),
+    el('form', { class: 'comment-form', novalidate: true }, [
+      el('label', { class: 'field' }, [
+        el('span', {}, 'Your comment'),
+        (() => {
+          const box = el('textarea', { name: 'comment-body', rows: 2, maxlength: COMMENT_LENGTH });
+          box.value = community.commentDraft.body;
+          return box;
+        })(),
+      ]),
+      el('label', { class: 'field' }, [
+        el('span', {}, 'Name shown'),
+        el('input', { type: 'text', name: 'comment-author', maxlength: COMMUNITY.authorLength, value: community.commentDraft.author, autocomplete: 'nickname' }),
+      ]),
+      el('button', { type: 'submit', class: 'primary' }, 'Post comment'),
+    ]),
+  ]);
+}
+
+async function loadOpenComments(postId) {
+  const result = await loadComments(postId);
+  if (community.openComments !== postId) return; // closed or switched while loading
+  community.comments = result.ok ? result.comments : [];
+  community.commentsStatus = !result.ok ? result.message
+    : result.comments.length === 0 ? 'No comments yet. Say something kind or useful.' : '';
+  renderCommunity();
+}
+
+async function toggleComments(post) {
+  if (community.openComments === post.id) {
+    community.openComments = null;
+    renderCommunity();
+    return;
+  }
+  community.openComments = post.id;
+  community.comments = [];
+  community.commentsStatus = 'Loading comments...';
+  community.commentDraft = { body: '', author: community.commentDraft.author || loadPublishName() };
+  renderCommunity();
+  await loadOpenComments(post.id);
+}
+
+// Typing is saved in the state, so a redraw (say, an upvote) keeps it.
+$('community-list').addEventListener('input', (event) => {
+  if (event.target.name === 'comment-body') community.commentDraft.body = event.target.value;
+  if (event.target.name === 'comment-author') community.commentDraft.author = event.target.value;
+});
+
+$('community-list').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const post = community.posts.find((p) => p.id === community.openComments);
+  if (!post) return;
+  const button = event.target.querySelector('button[type="submit"]');
+  const problem = commentProblem(community.commentDraft);
+  if (problem) {
+    community.commentsStatus = problem;
+    renderCommunity();
+    return;
+  }
+  button.disabled = true; // no double comments from a double click
+  const result = await postComment(post.id, community.commentDraft);
+  if (!result.ok) {
+    button.disabled = false;
+    community.commentsStatus = result.message;
+    renderCommunity();
+    return;
+  }
+  community.commentDraft.body = '';
+  replacePost({ ...post, commentCount: post.commentCount + 1 });
+  await loadOpenComments(post.id);
+});
+
+async function deleteOneComment(post, commentId) {
+  const result = await removeComment(commentId);
+  if (!result.ok) {
+    community.commentsStatus = result.message;
+    renderCommunity();
+    return;
+  }
+  replacePost({ ...post, commentCount: Math.max(0, post.commentCount - 1) });
+  await loadOpenComments(post.id);
+}
 
 function replacePost(post) {
   community.posts = community.posts.map((p) => (p.id === post.id ? post : p));

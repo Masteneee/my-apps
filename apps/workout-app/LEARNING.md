@@ -572,3 +572,51 @@ Answers
 
 1. RLS chooses rows, not columns. The owner IS allowed to update their own row, so they could have set their own `vote_count`. The column grant closes that.
 2. The count goes up for a moment, then goes back to what it was, with the message "No connection right now. Your data is still on this device."
+
+## Task 5.3: Comments (2026-12-04)
+
+### What we built
+Each post has a "Comments (n)" button. It opens the conversation under the post, oldest first, with a small form: your comment (up to 500 characters) and the name shown (it remembers your nickname). Your own comments have a Delete button. There's no "edit": to fix a typo, delete and post again.
+
+### New concepts
+
+**A rate limit in the database.** A trigger counts your comments from the last 10 minutes and refuses the 11th. A person chatting never hits it; a bot pasting ads does. It lives in the database, not the app, because a bot wouldn't use our app.
+
+**Keeping a draft through redraws.** `renderCommunity` rebuilds the whole list each time something changes (an upvote, for example). Without care, that would wipe what you were typing. So every key press saves the text in `community.commentDraft`, and the redraw puts it back in the box. Same idea as React's "controlled inputs", by hand.
+
+**Only open what's needed.** The list shows the comment COUNT (kept on the post by a trigger, like votes), and the comments themselves load only when you open them. Fifty posts with all their comments would be a lot of data for something you mostly don't read.
+
+### The important lines
+```sql
+if (select count(*) from public.community_comments
+    where user_id = new.user_id and created_at > now() - interval '10 minutes') >= 10 then
+  raise exception 'Too many comments, slow down';
+```
+The spam brake. `created_at` can't be sent by the app (column grants), so nobody can dodge it with fake dates.
+
+```js
+box.value = community.commentDraft.body;
+```
+From `renderComments`: the redrawn textarea gets back what you typed.
+
+### Files changed
+- `supabase/migrations/20261204240000_community_comments.sql` (new): the comments table and rules, the spam brake, `comment_count` and its trigger.
+- `supabase/tests/comments.sql` (new): 11 checks (no commenting as someone else, no backdating, blank and too long refused, only the author deletes, the spam brake, count follows, comments go with their post).
+- `logic.js`: `commentProblem`, `cleanComment`, `commentCount` in `cleanPost`.
+- `cloud.js`: `listComments`, `addComment`, `deleteComment`, a calm message for the spam brake.
+- `storage.js`: `loadComments`, `postComment`, `removeComment`.
+- `app.js`, `style.css`: the Comments button, the conversation and its form.
+- `tests.js`: 5 new tests (90 in total).
+
+### Decisions
+- **No editing comments.** Editing after people replied can change what their answer meant. Delete and repost is simpler and honest.
+- **The post's owner can't delete other people's comments yet.** That's moderation, task 5.5 (report button and an admin view).
+
+### Quiz
+1. Why is the "10 comments in 10 minutes" rule in the database instead of in `app.js`?
+2. You type half a comment, then upvote the post. Why is your text still there?
+
+Answers
+
+1. A spammer doesn't use our app: they send requests straight to Supabase with the public key. Only the database sees every request.
+2. Each key press saved it in `community.commentDraft`, and `renderComments` puts it back in the new textarea after the redraw.

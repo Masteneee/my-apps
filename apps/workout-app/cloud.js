@@ -51,6 +51,9 @@ function friendlyCloudError(status, data) {
   if (data && typeof data.message === 'string' && data.message.startsWith('Too many shared routines')) {
     return 'You already share 50 routines. Unshare one to share another.';
   }
+  if (data && typeof data.message === 'string' && data.message.startsWith('Too many comments')) {
+    return 'That is a lot of comments in a few minutes. Take a short break, then try again.';
+  }
   if (code === '23514') return 'The server refused that: something is too long, or the name has an @ in it.';
   if (status === 401 || status === 403) return 'Your login ran out. Please log in again.';
   return 'Something went wrong online (code ' + status + '). Your data is still on this device.';
@@ -212,7 +215,7 @@ function makeCloud(config, fetchFn, nowFn) {
   // One table, community_routines. Every logged-in
   // account can read it; Row Level Security only lets you change your own.
 
-  const POST_COLUMNS = 'id,user_id,source_id,title,description,author_name,routine,created_at,vote_count';
+  const POST_COLUMNS = 'id,user_id,source_id,title,description,author_name,routine,created_at,vote_count,comment_count';
   const isUuid = (value) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(value));
 
   // 50 posts, "top" (most upvoted first) or "new" (newest first). Task 5.2.
@@ -248,6 +251,34 @@ function makeCloud(config, fetchFn, nowFn) {
     return call('/rest/v1/community_votes?post_id=eq.' + postId, { method: 'DELETE', token, prefer: 'return=minimal' });
   }
 
+  // ---------- Comments (task 5.3) ----------
+  const COMMENT_COLUMNS = 'id,post_id,user_id,author_name,body,created_at';
+
+  // A post's comments, oldest first (it reads like a conversation).
+  async function listComments(postId, token) {
+    if (!isUuid(postId)) return { ok: false, status: 0, message: 'Unknown post.' };
+    const result = await call('/rest/v1/community_comments?select=' + COMMENT_COLUMNS + '&post_id=eq.' + postId + '&order=created_at.asc&limit=200', { token });
+    if (!result.ok) return result;
+    return { ok: true, rows: Array.isArray(result.data) ? result.data : [] };
+  }
+
+  // Only these 3 fields are allowed by the database; the rest comes from
+  // the login and the clock.
+  async function addComment(postId, author, body, token) {
+    if (!isUuid(postId)) return { ok: false, status: 0, message: 'Unknown post.' };
+    return call('/rest/v1/community_comments', {
+      method: 'POST',
+      token,
+      prefer: 'return=minimal',
+      body: { post_id: postId, author_name: author, body },
+    });
+  }
+
+  async function deleteComment(commentId, token) {
+    if (!isUuid(commentId)) return { ok: false, status: 0, message: 'Unknown comment.' };
+    return call('/rest/v1/community_comments?id=eq.' + commentId, { method: 'DELETE', token, prefer: 'return=minimal' });
+  }
+
   // Share, or update what you shared: "on_conflict=user_id,source_id" means
   // the same routine shared twice updates the post instead of copying it.
   async function publishPost(userId, post, token) {
@@ -272,7 +303,7 @@ function makeCloud(config, fetchFn, nowFn) {
     return call('/rest/v1/community_routines?id=eq.' + postId, { method: 'DELETE', token, prefer: 'return=minimal' });
   }
 
-  return { ready, signIn, signUp, refresh, signOut, listRows, upsertRows, deleteRows, listPosts, listMyVotes, vote, unvote, publishPost, deletePost };
+  return { ready, signIn, signUp, refresh, signOut, listRows, upsertRows, deleteRows, listPosts, listMyVotes, vote, unvote, publishPost, deletePost, listComments, addComment, deleteComment };
 }
 
 if (typeof module !== 'undefined') {

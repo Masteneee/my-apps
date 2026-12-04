@@ -37,5 +37,5 @@ accounts that sync routines and workouts between devices, with security rules
 tested on a real database. Accounts stay off until `config.js` is filled in
 (see the root `SETUP-NEEDED.md`). Phase 5 (community) has started: with an
 account you can share a routine, browse what others shared (Top or New),
-upvote and save a copy (tasks 5.1, 5.2). Comments, public forks and
+upvote, comment and save a copy (tasks 5.1 to 5.3). Public forks and
 moderation come next.

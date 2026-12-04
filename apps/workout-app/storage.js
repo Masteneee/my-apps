@@ -413,3 +413,31 @@ async function unshareRoutine(postId) {
   if (!session) return { ok: false, message: 'Log in first (Log tab, Account card).' };
   return cloud.deletePost(postId, session.accessToken);
 }
+
+// ---------- Comments (task 5.3) ----------
+
+async function loadComments(postId) {
+  const session = cloud ? await freshSession() : null;
+  if (!session) return { ok: false, message: 'Log in first (Log tab, Account card).' };
+  const result = await cloud.listComments(postId, session.accessToken);
+  if (!result.ok) return result;
+  return { ok: true, comments: result.rows.map(cleanComment).filter(Boolean) };
+}
+
+// form = { body, author }. Checked here too, like shareRoutine.
+async function postComment(postId, form) {
+  const problem = commentProblem(form);
+  if (problem) return { ok: false, message: problem };
+  const session = cloud ? await freshSession() : null;
+  if (!session) return { ok: false, message: 'Log in first (Log tab, Account card).' };
+  const author = String(form.author).trim();
+  const result = await cloud.addComment(postId, author, String(form.body).trim(), session.accessToken);
+  if (result.ok) savePublishName(author);
+  return result;
+}
+
+async function removeComment(commentId) {
+  const session = cloud ? await freshSession() : null;
+  if (!session) return { ok: false, message: 'Log in first (Log tab, Account card).' };
+  return cloud.deleteComment(commentId, session.accessToken);
+}

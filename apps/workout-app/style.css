@@ -379,3 +379,10 @@ textarea { padding: 10px 12px; resize: vertical; line-height: 1.4; }
   color: var(--accent-ink, #fff);
 }
 .vote-button { min-height: var(--tap); font-variant-numeric: tabular-nums; }
+
+/* ---------- Comments (task 5.3) ---------- */
+.comments { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.comment-list { list-style: none; margin: 0 0 12px; padding: 0; }
+.comment-list li { padding: 8px 0; border-bottom: 1px solid var(--line); }
+.comment-list li:last-child { border-bottom: 0; }
+.comment-list .post-description { margin: 0; }

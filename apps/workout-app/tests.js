@@ -989,6 +989,63 @@ testAsync('storage: your upvotes are marked, and posts still show if that reques
   assert.strictEqual(still.posts.every((p) => p.voted === false), true);
 });
 
+// ---------- Comments (task 5.3) ----------
+const COMMENT_ID = 'cccccccc-1111-2222-3333-444444444444';
+function sampleCommentRow(overrides) {
+  return Object.assign({ id: COMMENT_ID, post_id: POST_ID, user_id: USER_ID, author_name: 'Hana', body: 'Loved the rows.', created_at: '2026-12-04T16:00:00+00:00' }, overrides);
+}
+
+test('commentProblem: words and a nickname needed, 500 max, no email', () => {
+  assert.strictEqual(logic.commentProblem({ body: 'Nice!', author: 'Mo' }), '');
+  assert.match(logic.commentProblem({ body: '  ', author: 'Mo' }), /Write/);
+  assert.match(logic.commentProblem({ body: 'x'.repeat(501), author: 'Mo' }), /500/);
+  assert.match(logic.commentProblem({ body: 'Nice', author: '' }), /name/);
+  assert.match(logic.commentProblem({ body: 'Nice', author: 'a@b.co' }), /nickname/);
+});
+
+test('cleanComment keeps good comments and drops odd ones', () => {
+  assert.deepStrictEqual(logic.cleanComment(sampleCommentRow()), {
+    id: COMMENT_ID, userId: USER_ID, author: 'Hana', body: 'Loved the rows.', createdAt: '2026-12-04T16:00:00+00:00',
+  });
+  [null, sampleCommentRow({ id: 'x' }), sampleCommentRow({ body: '' }), sampleCommentRow({ body: 'x'.repeat(501) }),
+    sampleCommentRow({ author_name: 42 }), sampleCommentRow({ created_at: 'soon' })]
+    .forEach((row, i) => assert.strictEqual(logic.cleanComment(row), null, 'bad comment #' + i + ' was kept'));
+});
+
+test('cleanPost reads the comment count', () => {
+  assert.strictEqual(logic.cleanPost(samplePostRow({ comment_count: 3 })).commentCount, 3);
+  assert.strictEqual(logic.cleanPost(samplePostRow({ comment_count: null })).commentCount, 0);
+});
+
+testAsync('cloud: comments are listed oldest first, added with 3 fields only, deleted by id', async () => {
+  const fetchFn = fakeFetch({ status: 200, body: [sampleCommentRow()] });
+  const api = cloud.makeCloud(GOOD_CONFIG, fetchFn);
+  assert.strictEqual((await api.listComments(POST_ID, 'tok')).rows.length, 1);
+  assert.match(fetchFn.calls[0].url, /community_comments\?select=.*&post_id=eq\.aaaaaaaa-1111.*&order=created_at\.asc/);
+  await api.addComment(POST_ID, 'Mo', 'Nice', 'tok');
+  assert.deepStrictEqual(Object.keys(fetchFn.calls[1].body).sort(), ['author_name', 'body', 'post_id']);
+  await api.deleteComment(COMMENT_ID, 'tok');
+  assert.match(fetchFn.calls[2].url, /community_comments\?id=eq\.cccccccc-1111/);
+  assert.strictEqual((await api.deleteComment('1 or 1=1', 'tok')).ok, false);
+  assert.strictEqual((await api.listComments('*', 'tok')).ok, false);
+  assert.strictEqual(fetchFn.calls.length, 3, 'odd ids never reach the internet');
+  assert.match(cloud.friendlyCloudError(400, { message: 'Too many comments, slow down' }), /break/);
+});
+
+testAsync('storage: comments are cleaned, a bad form never leaves, the nickname is remembered', async () => {
+  const server = { fetchFn: fakeFetch((url, options) => (options.method === 'GET'
+    ? { status: 200, body: [sampleCommentRow(), sampleCommentRow({ id: 'bad' })] }
+    : { status: 201 })) };
+  const tab = openTab(server, loggedInStorage());
+  assert.strictEqual(plain(await tab.loadComments(POST_ID)).comments.length, 1);
+  const refused = await tab.postComment(POST_ID, { body: '', author: 'Mo' });
+  assert.strictEqual(refused.ok, false);
+  assert.strictEqual(server.fetchFn.calls.length, 1);
+  assert.strictEqual((await tab.postComment(POST_ID, { body: ' Nice! ', author: ' Kim ' })).ok, true);
+  assert.deepStrictEqual(server.fetchFn.calls[1].body, { post_id: POST_ID, author_name: 'Kim', body: 'Nice!' });
+  assert.strictEqual(tab.loadPublishName(), 'Kim');
+});
+
 // Runs the async tests in order, then prints the total.
 (async () => {
   for (const { name, fn } of asyncTests) {

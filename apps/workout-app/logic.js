@@ -630,6 +630,7 @@ function cleanPost(row) {
     author: row.author_name.trim(),
     createdAt: row.created_at,
     votes: isWholeIn(row.vote_count, 0, 1e9) ? row.vote_count : 0, // task 5.2
+    commentCount: isWholeIn(row.comment_count, 0, 1e9) ? row.comment_count : 0, // task 5.3
     voted: false, // filled in by storage.js from your own votes
     routine: {
       name: shortText(routine.name, LIMITS.nameLength) ? routine.name.trim() : title.slice(0, LIMITS.nameLength),
@@ -655,6 +656,30 @@ function routineFromPost(post, newId, nowIso) {
 function withVote(post, on) {
   if (post.voted === on) return post;
   return { ...post, voted: on, votes: Math.max(0, post.votes + (on ? 1 : -1)) };
+}
+
+// ---------- Comments (task 5.3) ----------
+const COMMENT_LENGTH = 500;
+
+// The comment form: some words, and a nickname (same rules as posts).
+function commentProblem(form) {
+  const body = String(form.body || '').trim();
+  if (body === '') return 'Write something first.';
+  if (body.length > COMMENT_LENGTH) return 'Keep it under ' + COMMENT_LENGTH + ' characters.';
+  const author = String(form.author || '').trim();
+  if (author === '') return 'Pick a name to show. A nickname is perfect.';
+  if (author.length > COMMUNITY.authorLength) return 'Keep the name under ' + COMMUNITY.authorLength + ' characters.';
+  if (author.includes('@')) return 'Use a nickname, not an email address.';
+  return '';
+}
+
+// Like cleanPost: a comment from the database, checked, or null.
+function cleanComment(row) {
+  if (!row || typeof row !== 'object') return null;
+  if (!UUID_PATTERN.test(String(row.id)) || !UUID_PATTERN.test(String(row.user_id))) return null;
+  if (!shortText(row.author_name, COMMUNITY.authorLength) || !shortText(row.body, COMMENT_LENGTH)) return null;
+  if (typeof row.created_at !== 'string' || Number.isNaN(Date.parse(row.created_at))) return null;
+  return { id: row.id, userId: row.user_id, author: row.author_name.trim(), body: row.body.trim(), createdAt: row.created_at };
 }
 
 // Your post for one of your routines, if you already shared it.
@@ -722,5 +747,8 @@ if (typeof module !== 'undefined') {
     routineFromPost,
     myPostFor,
     withVote,
+    COMMENT_LENGTH,
+    commentProblem,
+    cleanComment,
   };
 }
