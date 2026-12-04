@@ -782,8 +782,63 @@ function renderLog() {
   renderSettings();
 }
 
+// ---------- Account (task 4.1) ----------
+// Three looks for one card: accounts off, logged out (form), logged in.
+
+function renderAccount() {
+  const session = loadSession();
+  $('account-off').hidden = cloudIsOn();
+  $('account-form').hidden = !cloudIsOn() || Boolean(session);
+  $('account-in').hidden = !session;
+  $('account-who').textContent = session ? session.user.email : '';
+}
+
+// Both buttons read the same two boxes. isNew picks the password rule and
+// which cloud call to make.
+async function submitAccount(isNew) {
+  const email = $('account-email').value;
+  const password = $('account-password').value;
+  const problem = credentialsProblem(email, password, isNew);
+  if (problem) {
+    $('account-message').textContent = problem;
+    return;
+  }
+  // Disable the buttons while waiting so a double click doesn't send twice.
+  $('login-button').disabled = true;
+  $('signup-button').disabled = true;
+  $('account-message').textContent = isNew ? 'Creating your account...' : 'Logging in...';
+  const result = isNew ? await signUp(email, password) : await logIn(email, password);
+  $('login-button').disabled = false;
+  $('signup-button').disabled = false;
+  if (!result.ok) {
+    $('account-message').textContent = result.message;
+    return;
+  }
+  $('account-password').value = ''; // don't leave the password sitting in the page
+  $('account-message').textContent = result.needsConfirm
+    ? 'Almost done: open the email Supabase sent you, click the link, then come back and log in.'
+    : 'Logged in.';
+  renderAccount();
+}
+
+$('account-form').addEventListener('submit', (event) => {
+  event.preventDefault(); // stay on the page instead of sending the form away
+  submitAccount(false);
+});
+$('signup-button').addEventListener('click', () => submitAccount(true));
+$('logout-button').addEventListener('click', async () => {
+  await logOut();
+  $('account-message').textContent = 'Logged out. Your data on this device is still here.';
+  renderAccount();
+});
+
+// If the saved login is close to running out, renew it now, in the
+// background. If Supabase refuses it, the card switches back to the form.
+freshSession().then(renderAccount);
+
 renderRoutines();
 renderSplits();
 renderLog();
+renderAccount();
 // If a workout was going when the page was closed, open straight on it.
 if (state.active) showTab($('tab-log'));

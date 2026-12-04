@@ -19,6 +19,8 @@ node tests.js
 | `app.js` | forms, buttons, showing things |
 | `logic.js` | pure functions (math, copying, checks), tested in `tests.js` |
 | `storage.js` | the only file that saves or loads data |
+| `config.js` | your Supabase project URL and anon key (empty = accounts off) |
+| `cloud.js` | the requests to Supabase, only called by `storage.js` |
 | `data/exercises.js` | the exercise list (32 exercises) |
 | `data/splits.js` | starter routines |
 | `LEARNING.md` | study notes, one section per task |
@@ -28,5 +30,6 @@ See `PLAN.md` for what's built and what's next.
 ## Status
 Phases 0 to 3 are built: routines (create, edit, reorder, copy), workout
 logging with last-time numbers and a rest timer, history and a progress chart,
-backups, starter splits, progression hints and the Learn tab. Phase 4
-(accounts) waits on picking a backend: see "Task 4.0" in `LEARNING.md`.
+backups, starter splits, progression hints and the Learn tab. Phase 4 is in
+progress: optional email accounts (4.1). Accounts stay off until `config.js` is
+filled in (see the root `SETUP-NEEDED.md`).

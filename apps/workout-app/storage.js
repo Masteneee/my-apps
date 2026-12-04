@@ -90,3 +90,74 @@ function loadSettings() {
 function saveSettings(settings) {
   return saveValue(KEYS.settings, settings);
 }
+
+// ---------- Account (task 4.1) ----------
+// The login is saved in localStorage too, so a reload keeps you logged in.
+// cloud.js does the talking; this file decides what gets remembered.
+
+const SESSION_KEY = 'workout-app.v1.session';
+
+// null when config.js is empty: then the app stays 100% on this device.
+const cloud = (typeof CLOUD_CONFIG !== 'undefined' && isCloudConfig(CLOUD_CONFIG))
+  ? makeCloud(CLOUD_CONFIG, (url, options) => fetch(url, options))
+  : null;
+
+function cloudIsOn() {
+  return cloud !== null;
+}
+
+function loadSession() {
+  try {
+    const session = JSON.parse(localStorage.getItem(SESSION_KEY));
+    return isValidSession(session) ? session : null;
+  } catch (error) {
+    return null;
+  }
+}
+
+function saveSession(session) {
+  return saveValue(SESSION_KEY, session);
+}
+
+function clearSession() {
+  try {
+    localStorage.removeItem(SESSION_KEY);
+  } catch (error) {
+    console.warn('Could not clear the login', error);
+  }
+}
+
+async function logIn(email, password) {
+  const result = await cloud.signIn(email, password);
+  if (result.ok) saveSession(result.session);
+  return result;
+}
+
+async function signUp(email, password) {
+  const result = await cloud.signUp(email, password);
+  if (result.ok && result.session) saveSession(result.session);
+  return result;
+}
+
+async function logOut() {
+  const session = loadSession();
+  clearSession(); // forget it here first, even if the internet is down
+  if (session && cloud) await cloud.signOut(session.accessToken);
+}
+
+// A session whose pass is still good, refreshing it if needed.
+// Gives null when logged out, or when we can't refresh right now.
+async function freshSession() {
+  const session = loadSession();
+  if (!session || !cloud) return null;
+  if (!sessionNeedsRefresh(session, Date.now())) return session;
+  const result = await cloud.refresh(session.refreshToken);
+  if (result.ok) {
+    saveSession(result.session);
+    return result.session;
+  }
+  // Offline: keep the old login and try again later.
+  // Refused by Supabase (logged out elsewhere, too old): forget it.
+  if (!result.offline) clearSession();
+  return null;
+}

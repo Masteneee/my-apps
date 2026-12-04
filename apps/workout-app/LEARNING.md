@@ -291,3 +291,56 @@ Right now every function answers instantly (`loadRoutines()` returns the list). 
 
 ### What I need from you
 Pick one, then (for Supabase) make sure a project exists. If you followed the media-log setup guide, you already have it: I'll add the workout tables to it in 4.1. Nothing gets built until you choose.
+
+## Task 4.1: Sign up and log in (2026-12-04)
+
+### What we built
+An **Account** card at the bottom of the Log tab. If `config.js` is empty (it is, until you paste your Supabase project's URL and anon key), the card just says accounts are off and the app works exactly like before. Once it's filled, the card shows an email + password form with "Log in" and "Create account". After logging in it says "Logged in as ..." with a "Log out" button, and a reload keeps you logged in. Logged-out people still get the whole app. This task only does the login: your routines don't go online yet (that's 4.2).
+
+### Decisions (my calls, since you said to decide on the overnight run)
+- **No supabase-js library.** Task 4.0 said we'd load it from a CDN. I changed my mind: we only need 4 login calls (and 3 table calls in 4.2), and they're plain `fetch` requests. No CDN means one less outside script that could break or be tampered with, and you get to see exactly what goes over the wire. If phase 5 gets complicated, switching to the library later only touches `cloud.js`.
+- **The anon key goes in `config.js`, committed.** The repo rule is "never commit secrets", and this isn't one: GitHub Pages serves plain files, so every visitor's browser has to receive the URL and anon key anyway. What keeps data safe is Row Level Security (task 4.3). The `service_role` key is the real secret and must never go anywhere in this repo.
+- **New passwords need 8 characters** (Supabase's own minimum is 6). Logging in with an older, shorter password still works.
+
+### New concepts
+**fetch and async/await.** `fetch(url, options)` sends a request over the internet and gives back a *Promise*: a "your answer will arrive later" ticket. Inside a function marked `async`, `await` pauses that function until the answer comes, without freezing the page. That's why `submitAccount` can say "Logging in..." and the buttons stay drawn while it waits.
+
+**Tokens instead of passwords.** After you log in, Supabase gives back an **access token** (a pass that works for about an hour, sent with every request) and a **refresh token** (used once to get a new pass). We save those in localStorage, never your password. Logging out asks Supabase to cancel the refresh token, so a stolen copy stops working.
+
+**Passing fetch in (dependency injection).** `makeCloud(config, fetchFn)` doesn't use the browser's `fetch` directly: it uses whatever it's given. The page gives it the real one; `tests.js` gives it a fake that records requests and answers whatever the test wants. So we can test "wrong password" and "no internet" with no internet.
+
+**Async tests.** Our tiny test runner was built for instant functions. Cloud tests go in a separate `asyncTests` list and run one after another with `await` at the end of `tests.js`.
+
+### The important lines
+```js
+Authorization: 'Bearer ' + (opts.token || config.anonKey),
+```
+Every request says who's asking. Logged in, it's your own pass, so Row Level Security knows it's you. Logged out, it's the public anon key, which can only do what the rules allow strangers to do (nothing, for our tables).
+
+```js
+if (!result.offline) clearSession();
+```
+If renewing the login fails because the wifi is down, keep it and try later. If Supabase actually refuses it (you logged out on another device), forget it.
+
+```js
+/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/
+```
+The app only talks to a real `https://<something>.supabase.co` address. A typo or an `http://` link is treated as "accounts off" instead of sending your password somewhere wrong. The page's Content-Security-Policy says the same thing (`connect-src 'self' https://*.supabase.co`).
+
+### Files changed
+- `config.js` (new): your project URL and anon key, empty for now.
+- `cloud.js` (new): the requests to Supabase, plus small helpers (email check, error messages, sessions).
+- `storage.js`: saves, loads and renews the login.
+- `app.js`: the Account card.
+- `index.html`: the card, two new `<script>` tags, Supabase added to the CSP.
+- `style.css`: email and password boxes styled like the other inputs.
+- `tests.js`: 11 new tests with a fake fetch.
+
+### Quiz
+1. Why is it fine for the anon key to be public, but not the service_role key?
+2. What would happen if `freshSession` cleared the login every time refreshing failed, including when you're offline?
+
+Answers
+
+1. The anon key can only do what Row Level Security allows, and our rules only let you touch your own rows. The service_role key skips RLS entirely: anyone with it could read or delete everyone's data.
+2. Losing wifi on the bus would log you out, and you'd have to type your password again for no reason.

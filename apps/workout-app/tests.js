@@ -422,5 +422,147 @@ test('pound users get a 5 lb step, bodyweight users get a reps hint', () => {
   assert.deepStrictEqual(logic.progressionHint(bodyweight, 'push-up', 'kg'), { kind: 'reps' });
 });
 
-console.log(passed + ' passed, ' + failed + ' failed');
-if (failed > 0) process.exit(1); // a non-zero exit code makes GitHub show a red X
+
+// ---------- cloud.js (phase 4) ----------
+// The cloud functions are "async" (they wait for the internet), so their
+// tests are async too. They go in a list and run one after another at the end.
+const cloud = require('./cloud.js');
+const asyncTests = [];
+function testAsync(name, fn) {
+  asyncTests.push({ name, fn });
+}
+
+const GOOD_CONFIG = { url: 'https://abcdefgh.supabase.co', anonKey: 'anon-key-that-is-long-enough-123' };
+const USER_ID = '11111111-2222-3333-4444-555555555555';
+
+// A fake fetch: records every request and answers with whatever the test
+// says. No internet needed.
+function fakeFetch(answer) {
+  const calls = [];
+  const fn = async (url, options) => {
+    calls.push({ url, options, body: options.body ? JSON.parse(options.body) : undefined });
+    const reply = typeof answer === 'function' ? answer(url, options) : answer;
+    if (reply === 'offline') throw new TypeError('Failed to fetch');
+    return {
+      ok: reply.status >= 200 && reply.status < 300,
+      status: reply.status,
+      text: async () => (reply.body === undefined ? '' : JSON.stringify(reply.body)),
+    };
+  };
+  fn.calls = calls;
+  return fn;
+}
+
+function authBody() {
+  return { access_token: 'access-1', refresh_token: 'refresh-1', expires_in: 3600, user: { id: USER_ID, email: 'a@b.co' } };
+}
+
+test('isCloudConfig only accepts https supabase.co projects with a key', () => {
+  assert.strictEqual(cloud.isCloudConfig(GOOD_CONFIG), true);
+  assert.strictEqual(cloud.isCloudConfig({ url: '', anonKey: '' }), false);
+  assert.strictEqual(cloud.isCloudConfig({ ...GOOD_CONFIG, url: 'http://abcdefgh.supabase.co' }), false);
+  assert.strictEqual(cloud.isCloudConfig({ ...GOOD_CONFIG, url: 'https://evil.example.com' }), false);
+  assert.strictEqual(cloud.isCloudConfig({ ...GOOD_CONFIG, url: 'https://abc.supabase.co.evil.com' }), false);
+  assert.strictEqual(cloud.isCloudConfig(undefined), false);
+});
+
+test('credentialsProblem checks email and password before sending', () => {
+  assert.strictEqual(cloud.credentialsProblem('a@b.co', 'longpassword', true), null);
+  assert.match(cloud.credentialsProblem('not-an-email', 'x', false), /real email/);
+  assert.match(cloud.credentialsProblem('a@b.co', 'short', true), /8 characters/);
+  assert.strictEqual(cloud.credentialsProblem('a@b.co', 'short', false), null, 'old accounts may have 6-character passwords');
+  assert.match(cloud.credentialsProblem('a@b.co', '', false), /Type your password/);
+  assert.match(cloud.credentialsProblem('a@b.co', 'x'.repeat(73), false), /too long/);
+});
+
+test('friendlyCloudError never leaks the raw server message', () => {
+  assert.strictEqual(cloud.friendlyCloudError(400, { error_code: 'invalid_credentials', msg: 'Invalid login credentials' }), 'Wrong email or password.');
+  assert.strictEqual(cloud.friendlyCloudError(400, { error: 'invalid_grant' }), 'Wrong email or password.');
+  assert.match(cloud.friendlyCloudError(429, null), /Too many tries/);
+  assert.match(cloud.friendlyCloudError(422, { error_code: 'user_already_exists' }), /log in instead/);
+  const unknown = cloud.friendlyCloudError(500, { msg: 'secret internal detail' });
+  assert.ok(!unknown.includes('secret internal detail'));
+});
+
+test('sessionFromAuth keeps only what we need and computes when it runs out', () => {
+  const session = cloud.sessionFromAuth(authBody(), 1000);
+  assert.deepStrictEqual(session, {
+    accessToken: 'access-1', refreshToken: 'refresh-1', expiresAt: 1000 + 3600 * 1000, user: { id: USER_ID, email: 'a@b.co' },
+  });
+  assert.strictEqual(cloud.isValidSession(session), true);
+  assert.strictEqual(cloud.sessionFromAuth({ user: { id: USER_ID } }, 0), null);
+  assert.strictEqual(cloud.isValidSession({ ...session, user: { id: 'not-a-uuid' } }), false);
+  assert.strictEqual(cloud.isValidSession(null), false);
+});
+
+test('sessionNeedsRefresh is true in the last minute', () => {
+  const session = { expiresAt: 100000 };
+  assert.strictEqual(cloud.sessionNeedsRefresh(session, 0), false);
+  assert.strictEqual(cloud.sessionNeedsRefresh(session, 100000 - 59000), true);
+});
+
+testAsync('signIn sends the right request and returns a session', async () => {
+  const fetchFn = fakeFetch({ status: 200, body: authBody() });
+  const result = await cloud.makeCloud(GOOD_CONFIG, fetchFn, () => 0).signIn(' a@b.co ', 'longpassword');
+  assert.strictEqual(result.ok, true);
+  assert.strictEqual(result.session.user.id, USER_ID);
+  const call = fetchFn.calls[0];
+  assert.strictEqual(call.url, 'https://abcdefgh.supabase.co/auth/v1/token?grant_type=password');
+  assert.strictEqual(call.options.method, 'POST');
+  assert.strictEqual(call.options.headers.apikey, GOOD_CONFIG.anonKey);
+  assert.deepStrictEqual(call.body, { email: 'a@b.co', password: 'longpassword' });
+});
+
+testAsync('signIn turns a wrong password into a calm message', async () => {
+  const fetchFn = fakeFetch({ status: 400, body: { error_code: 'invalid_credentials' } });
+  const result = await cloud.makeCloud(GOOD_CONFIG, fetchFn).signIn('a@b.co', 'nope');
+  assert.deepStrictEqual(result, { ok: false, status: 400, message: 'Wrong email or password.' });
+});
+
+testAsync('no internet gives a message instead of a crash', async () => {
+  const result = await cloud.makeCloud(GOOD_CONFIG, fakeFetch('offline')).signIn('a@b.co', 'x');
+  assert.strictEqual(result.ok, false);
+  assert.strictEqual(result.offline, true);
+});
+
+testAsync('signUp without a session means "check your email"', async () => {
+  const fetchFn = fakeFetch({ status: 200, body: { id: USER_ID, email: 'a@b.co' } });
+  const result = await cloud.makeCloud(GOOD_CONFIG, fetchFn).signUp('a@b.co', 'longpassword');
+  assert.deepStrictEqual(result, { ok: true, session: null, needsConfirm: true });
+  assert.ok(fetchFn.calls[0].url.endsWith('/auth/v1/signup'));
+});
+
+testAsync('refresh and signOut use the right tokens', async () => {
+  const fetchFn = fakeFetch({ status: 200, body: authBody() });
+  const api = cloud.makeCloud(GOOD_CONFIG, fetchFn);
+  const refreshed = await api.refresh('refresh-0');
+  assert.strictEqual(refreshed.ok, true);
+  assert.deepStrictEqual(fetchFn.calls[0].body, { refresh_token: 'refresh-0' });
+  await api.signOut('access-1');
+  assert.strictEqual(fetchFn.calls[1].options.headers.Authorization, 'Bearer access-1');
+});
+
+testAsync('an empty config never sends anything', async () => {
+  const fetchFn = fakeFetch({ status: 200, body: authBody() });
+  const api = cloud.makeCloud({ url: '', anonKey: '' }, fetchFn);
+  assert.strictEqual(api.ready, false);
+  const result = await api.signIn('a@b.co', 'longpassword');
+  assert.strictEqual(result.ok, false);
+  assert.strictEqual(fetchFn.calls.length, 0);
+});
+
+// Runs the async tests in order, then prints the total.
+(async () => {
+  for (const { name, fn } of asyncTests) {
+    try {
+      await fn();
+      passed += 1;
+    } catch (error) {
+      failed += 1;
+      console.log('FAIL: ' + name);
+      console.log('   ' + error.message.split('\n').join('\n   '));
+    }
+  }
+  console.log(passed + ' passed, ' + failed + ' failed');
+  if (failed > 0) process.exit(1); // a non-zero exit code makes GitHub show a red X
+})();

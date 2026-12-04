@@ -57,7 +57,7 @@ How to start a session: "Read CLAUDE.md and PLAN.md. Do the next unchecked task 
   LEARNING.md: free tier, how login works, how to keep users from editing each
   other's data, and what changes in storage.js. Recommend one and STOP. I will
   choose and create the account myself before 4.1.
-- [ ] **4.1 Sign up and log in.** Email login. Logged-out users still see the app.
+- [x] **4.1 Sign up and log in.** Email login. Logged-out users still see the app.
 - [ ] **4.2 Move data online.** storage.js saves routines and workouts to the
   database for logged-in users. Offer to upload existing local data once.
 - [ ] **4.3 Security rules.** Users can only read and edit their own private data.

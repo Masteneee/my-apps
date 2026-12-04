@@ -7,7 +7,7 @@
        which places this page may load code and data from. If someone ever
        sneaked a <script> into a note or an imported file, the browser would
        refuse to run it, because inline scripts aren't on the list. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://*.supabase.co; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Rep Book</title>
   <link rel="stylesheet" href="style.css">
@@ -131,6 +131,31 @@
         <ul id="history-list" class="stack history-list"></ul>
       </div>
 
+      <!-- Task 4.1: optional account. app.js shows one of the three parts:
+           accounts off (config.js empty), the login form, or "logged in". -->
+      <div class="card" id="account-card">
+        <h2>Account</h2>
+        <p id="account-off" class="muted small">Online accounts aren't switched on for this copy of the app, so everything saves in this browser. That works fine: keep a backup now and then.</p>
+        <form id="account-form" novalidate hidden>
+          <p class="muted small">Optional. Log in to keep your routines and workouts online and open them on another device. Without an account, nothing changes.</p>
+          <label class="field"><span>Email</span>
+            <input type="email" id="account-email" autocomplete="email" maxlength="254"></label>
+          <label class="field"><span>Password</span>
+            <input type="password" id="account-password" autocomplete="current-password" maxlength="72"></label>
+          <div class="button-row">
+            <button type="submit" id="login-button" class="primary">Log in</button>
+            <button type="button" id="signup-button" class="secondary">Create account</button>
+          </div>
+        </form>
+        <div id="account-in" hidden>
+          <p>Logged in as <strong id="account-who"></strong>.</p>
+          <div class="button-row">
+            <button type="button" id="logout-button" class="secondary">Log out</button>
+          </div>
+        </div>
+        <p id="account-message" class="form-message" role="status"></p>
+      </div>
+
       <!-- Units and task 2.5: backup. -->
       <div class="card">
         <h2>Settings and backup</h2>
@@ -139,7 +164,7 @@
           <label><input type="radio" name="unit" value="kg"> kg</label>
           <label><input type="radio" name="unit" value="lb"> lb</label>
         </fieldset>
-        <p class="muted small">Your data stays in this browser. Download a backup now and then, or to move to another device.</p>
+        <p id="storage-note" class="muted small">Your data stays in this browser. Download a backup now and then, or to move to another device.</p>
         <div class="button-row">
           <button type="button" id="export-button" class="secondary">Download backup</button>
           <label class="secondary file-button">
@@ -211,6 +236,8 @@
   <script src="data/exercises.js"></script>
   <script src="data/splits.js"></script>
   <script src="logic.js"></script>
+  <script src="config.js"></script>
+  <script src="cloud.js"></script>
   <script src="storage.js"></script>
   <script src="app.js"></script>
 </body>

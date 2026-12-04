@@ -1,0 +1,175 @@
+// cloud.js: the phone line to Supabase (phase 4).
+// Only storage.js calls this file. app.js never talks to the internet itself.
+//
+// We don't use the official supabase-js library: this app has no npm and no
+// build step, and the few calls we need are plain web requests (fetch) to
+// Supabase's two services:
+//   /auth/v1/...  accounts: sign up, log in, refresh, log out
+//   /rest/v1/...  the database tables (added in task 4.2)
+//
+// makeCloud gets "fetch" passed in instead of using the global one. That way
+// tests.js can hand it a fake fetch and check every request without internet.
+
+// Only real Supabase project addresses, and only https. This also matches the
+// Content-Security-Policy in index.html, which only allows *.supabase.co.
+function isCloudConfig(config) {
+  return Boolean(
+    config &&
+    typeof config.url === 'string' &&
+    /^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(config.url) &&
+    typeof config.anonKey === 'string' &&
+    config.anonKey.length > 20
+  );
+}
+
+// Checked before sending, so obvious typos get a message right away.
+// isNew: creating an account (needs the longer password).
+function credentialsProblem(email, password, isNew) {
+  const cleanEmail = String(email || '').trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail) || cleanEmail.length > 254) {
+    return 'Type a real email address, like name@example.com.';
+  }
+  const pass = String(password || '');
+  if (isNew && pass.length < 8) return 'Pick a password with at least 8 characters.';
+  if (pass.length === 0) return 'Type your password.';
+  if (pass.length > 72) return 'That password is too long (72 characters max).';
+  return null;
+}
+
+// Supabase answers errors in a few shapes. This turns them into one calm
+// sentence. We never show the raw server text: it can be confusing, and on
+// a login form "this email exists" would tell strangers who has an account.
+function friendlyCloudError(status, data) {
+  const code = data && (data.error_code || data.code || data.error);
+  if (status === 429) return 'Too many tries in a row. Wait a minute, then try again.';
+  if (code === 'invalid_credentials' || code === 'invalid_grant') return 'Wrong email or password.';
+  if (code === 'email_not_confirmed') return 'Check your email and click the confirmation link first.';
+  if (code === 'weak_password') return 'Supabase says that password is too weak. Try a longer one.';
+  if (code === 'user_already_exists' || code === 'email_exists') return 'Could not create that account. If it is yours, log in instead.';
+  if (code === 'signup_disabled') return 'New accounts are turned off right now.';
+  if (status === 401 || status === 403) return 'Your login ran out. Please log in again.';
+  return 'Something went wrong online (code ' + status + '). Your data is still on this device.';
+}
+
+// What we keep about a login. The access token is a short-lived pass (about
+// an hour) sent with every request. The refresh token gets a new pass when it
+// runs out, so you don't have to type your password every hour.
+function sessionFromAuth(data, nowMs) {
+  if (!data || typeof data.access_token !== 'string' || typeof data.refresh_token !== 'string') return null;
+  if (!data.user || typeof data.user.id !== 'string') return null;
+  const seconds = Number(data.expires_in) > 0 ? Number(data.expires_in) : 3600;
+  return {
+    accessToken: data.access_token,
+    refreshToken: data.refresh_token,
+    expiresAt: nowMs + seconds * 1000,
+    user: { id: data.user.id, email: String(data.user.email || '') },
+  };
+}
+
+function isValidSession(session) {
+  return Boolean(
+    session &&
+    typeof session.accessToken === 'string' &&
+    typeof session.refreshToken === 'string' &&
+    Number.isFinite(session.expiresAt) &&
+    session.user &&
+    typeof session.user.id === 'string' &&
+    /^[0-9a-f-]{36}$/i.test(session.user.id)
+  );
+}
+
+// Refresh a minute early so a request never leaves with a pass that runs
+// out on the way.
+function sessionNeedsRefresh(session, nowMs) {
+  return session.expiresAt - nowMs < 60 * 1000;
+}
+
+function makeCloud(config, fetchFn, nowFn) {
+  const ready = isCloudConfig(config);
+  const base = ready ? config.url.replace(/\/+$/, '') : '';
+  const now = nowFn || Date.now;
+
+  // One request. Always answers { ok, data } or { ok: false, status, message },
+  // never throws, so the app can't crash because the wifi dropped.
+  async function call(path, options) {
+    if (!ready) return { ok: false, status: 0, message: 'Online accounts are not set up.' };
+    const opts = options || {};
+    const headers = {
+      apikey: config.anonKey,
+      // Logged in: our own pass. Logged out: the public anon key.
+      Authorization: 'Bearer ' + (opts.token || config.anonKey),
+      'Content-Type': 'application/json',
+    };
+    if (opts.prefer) headers.Prefer = opts.prefer;
+    let response;
+    try {
+      response = await fetchFn(base + path, {
+        method: opts.method || 'GET',
+        headers,
+        body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
+      });
+    } catch (error) {
+      return { ok: false, status: 0, offline: true, message: 'No connection right now. Your data is still on this device.' };
+    }
+    let data = null;
+    try {
+      const text = await response.text();
+      data = text ? JSON.parse(text) : null;
+    } catch (error) {
+      data = null;
+    }
+    if (!response.ok) return { ok: false, status: response.status, message: friendlyCloudError(response.status, data) };
+    return { ok: true, status: response.status, data };
+  }
+
+  async function signIn(email, password) {
+    const result = await call('/auth/v1/token?grant_type=password', {
+      method: 'POST',
+      body: { email: String(email).trim(), password: String(password) },
+    });
+    if (!result.ok) return result;
+    const session = sessionFromAuth(result.data, now());
+    return session ? { ok: true, session } : { ok: false, status: 0, message: 'Supabase sent back something odd. Try again.' };
+  }
+
+  // If "Confirm email" is on in Supabase, sign up gives no session yet: the
+  // person must click the link in their email, then log in.
+  async function signUp(email, password) {
+    const result = await call('/auth/v1/signup', {
+      method: 'POST',
+      body: { email: String(email).trim(), password: String(password) },
+    });
+    if (!result.ok) return result;
+    const session = sessionFromAuth(result.data, now());
+    return session ? { ok: true, session } : { ok: true, session: null, needsConfirm: true };
+  }
+
+  async function refresh(refreshToken) {
+    const result = await call('/auth/v1/token?grant_type=refresh_token', {
+      method: 'POST',
+      body: { refresh_token: refreshToken },
+    });
+    if (!result.ok) return result;
+    const session = sessionFromAuth(result.data, now());
+    return session ? { ok: true, session } : { ok: false, status: 401, message: 'Your login ran out. Please log in again.' };
+  }
+
+  // Tells Supabase to cancel the refresh token, so a copy of it is useless.
+  async function signOut(accessToken) {
+    return call('/auth/v1/logout', { method: 'POST', token: accessToken });
+  }
+
+  return { ready, signIn, signUp, refresh, signOut };
+}
+
+if (typeof module !== 'undefined') {
+  module.exports = {
+    isCloudConfig,
+    credentialsProblem,
+    friendlyCloudError,
+    sessionFromAuth,
+    isValidSession,
+    sessionNeedsRefresh,
+    makeCloud,
+  };
+}

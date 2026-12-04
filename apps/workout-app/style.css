@@ -153,7 +153,7 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 /* ---------- Forms ---------- */
 .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; font-weight: 600; }
 .field span { font-size: 0.9rem; }
-input[type="text"], input[type="search"], input[type="number"], select {
+input[type="text"], input[type="search"], input[type="number"], input[type="email"], input[type="password"], select {
   min-height: var(--tap);
   padding: 0 12px;
   border: 1px solid var(--line-strong);
