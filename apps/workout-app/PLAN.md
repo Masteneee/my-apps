@@ -60,7 +60,7 @@ How to start a session: "Read CLAUDE.md and PLAN.md. Do the next unchecked task 
 - [x] **4.1 Sign up and log in.** Email login. Logged-out users still see the app.
 - [x] **4.2 Move data online.** storage.js saves routines and workouts to the
   database for logged-in users. Offer to upload existing local data once.
-- [ ] **4.3 Security rules.** Users can only read and edit their own private data.
+- [x] **4.3 Security rules.** Users can only read and edit their own private data.
   Explain the rules in LEARNING.md and test them.
 
 ## Phase 5: The community

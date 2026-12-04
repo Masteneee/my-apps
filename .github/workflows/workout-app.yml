@@ -7,10 +7,12 @@ on:
     paths:
       - 'apps/workout-app/**'
       - '.github/workflows/workout-app.yml'
+      - 'tools/supabase-test/**'
   pull_request:
     paths:
       - 'apps/workout-app/**'
       - '.github/workflows/workout-app.yml'
+      - 'tools/supabase-test/**'
 
 jobs:
   test:
@@ -25,3 +27,13 @@ jobs:
           node-version: 22
       # No npm install: tests.js only uses Node's built-in "assert".
       - run: node tests.js
+      # Task 4.3: run the SQL migration and the security-rule tests on a
+      # throwaway Postgres (GitHub's Ubuntu machines come with it; install
+      # it if not).
+      - name: Database security rules
+        working-directory: .
+        run: |
+          if ! ls /usr/lib/postgresql/*/bin/initdb >/dev/null 2>&1; then
+            sudo apt-get update && sudo apt-get install -y postgresql
+          fi
+          tools/supabase-test/run.sh apps/workout-app

@@ -402,3 +402,64 @@ Answers
 
 1. `saveWorkouts` writes localStorage right away (safe on the phone), then `schedulePush` tries to send it. With no signal, the request fails, the snapshot isn't updated, and the card says it will be sent later. The next save, the "Sync now" button or the next page load runs the diff again, still sees the workout as new, and sends it.
 2. If we updated it first and the upload failed, the snapshot would say "the database has this" when it doesn't. The next diff would find no difference and the workout would never be sent.
+
+## Task 4.3: Security rules (2026-12-04)
+
+### What we built
+The rules that keep everyone's data private, and real tests for them. The rules themselves were written with the tables in 4.2 (a table should never be online without them); this task proves they work. `tools/supabase-test/run.sh` starts a throwaway Postgres database on the computer, adds a small imitation of Supabase (the `anon` and `authenticated` roles and `auth.uid()`), runs our migration, then runs `supabase/tests/rls.sql`. That file plays two people, Ana and Ben, and checks 12 things, like "Ben can't read, edit or delete Ana's routines" and "a logged-out visitor gets nothing". GitHub runs it on every push too. I also checked the tests catch a real mistake: with RLS switched off, the run fails right away.
+
+### The rules in plain words
+For both `workout_routines` and `workout_logs`:
+1. **Row Level Security is on.** Postgres hides every row unless a policy allows it. No policy = no access.
+2. **Read, add, edit, delete: only rows where `user_id` is you.** `auth.uid()` is the user id inside the login token that came with the request. Supabase checks the token's signature, so nobody can fake it.
+3. **Edits must stay yours** (`with check` on update). Without it, Ana could change `user_id` on her own row to Ben's id and plant data in his account.
+4. **Logged-out visitors get nothing.** `revoke all ... from anon`. Even if someone later adds a sloppy policy, the anon role still can't touch these tables.
+5. **Shape checks** (`check (...)` in the table): ids are short and plain, `data` is a JSON object under 50 KB, and `data.id` matches the row id.
+6. **A cap per account**: 500 routines and 20,000 workouts. Both apps share one free 500 MB database, so one account (or a bot that signs up) can't fill it. Edits still work at the cap.
+7. **Deleting an account deletes its rows** (`on delete cascade`).
+
+### New concepts
+**Policies: `using` vs `with check`.** `using (...)` decides which existing rows you can see, edit or delete. `with check (...)` decides what a new or edited row is allowed to look like. Inserts only have `with check`; updates have both, which is what stops rule 3's trick.
+
+**Roles.** Postgres runs each request as a role. Supabase uses `anon` for requests with just the public key and `authenticated` for logged-in ones. In the test, `set role authenticated;` plus `select test_login('<id>');` is the same as "a request from Ana".
+
+**Testing for errors on purpose.** A security test often expects a refusal. In SQL that's:
+```sql
+do $$ begin
+  insert into workout_routines (user_id, id, data) values ('<Ana''s id>', 'r2', '{"id": "r2"}');
+  raise exception 'Ben added a routine to Ana''s account';
+exception when insufficient_privilege then
+  raise notice 'ok - Ben cannot add rows to Ana''s account';
+end $$;
+```
+If the insert works (bad), the next line raises our own error and the run stops. If RLS refuses it, Postgres throws `insufficient_privilege`, we catch it and print "ok".
+
+**`(select auth.uid())` instead of `auth.uid()`.** Same answer, but wrapping it in `select` lets Postgres compute it once per request instead of once per row. Supabase recommends it for speed.
+
+**`security definer` vs not.** Our two trigger functions are normal ("invoker"): they run with the caller's rights, so even the row-count check only sees the caller's own rows. `set search_path = ''` stops anyone from tricking a function into calling a fake version of a built-in by creating it in another schema.
+
+### The important lines
+```sql
+create policy "Edit my routines" on public.workout_routines
+  for update to authenticated using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
+```
+Can only pick your own rows to edit, and the edited row must still be yours.
+
+```bash
+tools/supabase-test/run.sh apps/workout-app
+```
+The whole database test in one command. It needs PostgreSQL installed (GitHub's machines have it).
+
+### Files changed
+- `tools/supabase-test/run.sh` and `supabase-stub.sql` (new, repo root): the throwaway database and the Supabase imitation. Any app with `supabase/migrations` can use it.
+- `supabase/tests/rls.sql` (new): the 12 checks.
+- `.github/workflows/workout-app.yml`: runs them on every push.
+
+### Quiz
+1. If we deleted the `with check` part of "Edit my routines", which of the 12 checks would fail, and what could an attacker do?
+2. Why does the test file switch to `anon` and try to read, instead of only testing Ana and Ben?
+
+Answers
+
+1. "Ana cannot move a row to Ben" would fail. Someone could create rows and then move them into another person's account (spam or fake routines showing up in their list).
+2. A logged-out visitor is the easiest attacker: anyone on the internet has the public anon key from `config.js`. That check proves the key alone opens nothing.

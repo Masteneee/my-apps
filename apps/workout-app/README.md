@@ -9,6 +9,8 @@ Open `index.html` in a browser. That's it (it works straight from the file).
 ## Test it
 ```
 node tests.js
+# the database security rules (needs PostgreSQL installed), from the repo root:
+tools/supabase-test/run.sh apps/workout-app
 ```
 
 ## Files
@@ -28,9 +30,9 @@ node tests.js
 See `PLAN.md` for what's built and what's next.
 
 ## Status
-Phases 0 to 3 are built: routines (create, edit, reorder, copy), workout
+Phases 0 to 4 are built: routines (create, edit, reorder, copy), workout
 logging with last-time numbers and a rest timer, history and a progress chart,
-backups, starter splits, progression hints and the Learn tab. Phase 4 is in
-progress: optional email accounts (4.1) that save your routines and
-workouts online and sync them between devices (4.2). Accounts stay off until `config.js` is
-filled in (see the root `SETUP-NEEDED.md`).
+backups, starter splits, progression hints, the Learn tab, and optional email
+accounts that sync routines and workouts between devices, with security rules
+tested on a real database. Accounts stay off until `config.js` is filled in
+(see the root `SETUP-NEEDED.md`). Phase 5 (community) is next.
