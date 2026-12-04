@@ -227,7 +227,31 @@
     <section id="panel-community" role="tabpanel" aria-labelledby="tab-community" hidden>
       <div class="section-head">
         <h2>Community</h2>
-        <button type="button" id="community-refresh" class="secondary">Refresh</button>
+        <div class="button-row compact">
+          <!-- Task 5.5: only shown to admins. -->
+          <button type="button" id="reports-button" class="secondary" hidden>Reports</button>
+          <button type="button" id="community-refresh" class="secondary">Refresh</button>
+        </div>
+      </div>
+
+      <!-- Task 5.5: the community is 18+ for now. Shown until you join. -->
+      <div id="community-join" class="card" hidden>
+        <h3>Before you join</h3>
+        <p>For now, the community is for people 18 and older. People you don't know can comment here, and until there's a team to keep an eye on it, adults only is the safer choice. Everything else in Rep Book stays open to everyone.</p>
+        <p class="muted small">Be kind, no selling, and no advice that could hurt someone. You can report anything that breaks these rules.</p>
+        <label class="check-line"><input type="checkbox" id="join-adult"> I'm 18 or older</label>
+        <p id="join-message" class="form-message" role="status"></p>
+        <button type="button" id="join-button" class="primary">Join the community</button>
+      </div>
+
+      <!-- Task 5.5: admins only. What people reported, with Hide and Dismiss. -->
+      <div id="admin-reports" hidden>
+        <div class="filter-bar">
+          <p>Reports</p>
+          <button type="button" id="reports-back" class="secondary">Back to all posts</button>
+        </div>
+        <p id="reports-status" class="form-message" role="status"></p>
+        <ul id="report-list" class="stack"></ul>
       </div>
       <!-- Task 5.4: when looking at one post's forks (or its original). -->
       <div id="community-filter" class="filter-bar" hidden>

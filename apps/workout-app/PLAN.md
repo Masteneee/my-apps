@@ -71,7 +71,7 @@ How to start a session: "Read CLAUDE.md and PLAN.md. Do the next unchecked task 
 - [x] **5.3 Comments.** Comment on a public routine. Delete your own comments.
 - [x] **5.4 Public forks.** Copying a public routine records the lineage. Show
   "forked from X" and "12 forks", with a link to the forks.
-- [ ] **5.5 Moderation.** Report button, and an admin view for me to hide posts.
+- [x] **5.5 Moderation.** Report button, and an admin view for me to hide posts.
   Community is 18+ at first; explain why in LEARNING.md.
 
 ## Phase 6: The must-haves (approved 2026-12-04)

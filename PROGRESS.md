@@ -3,7 +3,7 @@
 Legend: `[ ]` to do, `[x]` done, `[?]` needs my choice, `[!]` failed (reason noted)
 
 ## Status
-Done: shorts-blocker (3/3), wondered-site (4/4), media-log (7/7), wellbeing-app (5/5), budget-app phases 0 to 4, workout-app phases 0 to 4, study-tools stages 1 and 2. Nothing is deployed, and media-log and wellbeing-app run in demo mode with sample data until Supabase/TMDB/IGDB keys exist.
+Done: shorts-blocker (3/3), wondered-site (4/4), media-log (7/7), wellbeing-app (5/5), budget-app phases 0 to 4, workout-app phases 0 to 5, study-tools stages 1 and 2. Nothing is deployed, and media-log and wellbeing-app run in demo mode with sample data until Supabase/TMDB/IGDB keys exist.
 Waiting on me: nothing is blocked. Optional: a free Finnhub key for live prices in budget-app's Practice tab.
 Best next thing for me to do: create one Supabase project and run the media-log migrations (SETUP-NEEDED.md), so the flagship app can be tested for real before deploying.
 
@@ -41,6 +41,7 @@ Group small tasks: one subagent per phase is fine for phases 0 to 2.
 - [x] Phase 2: See it (2.1 to 2.4)
 - [x] Phase 3: Goals without guilt (3.1 to 3.5)
 - [x] Phase 4: Learn investing (Finnhub with your own key, Claude's call on 2026-12-04)
+- [ ] Phase 5: Must-haves (fair vs last month, bills, bank CSV import...)
 
 ## 6. workout-app (plain HTML/JS, see its CLAUDE.md)
 Group small tasks: one subagent per phase is fine for phases 0 to 3.
@@ -49,10 +50,12 @@ Group small tasks: one subagent per phase is fine for phases 0 to 3.
 - [x] Phase 2: Log workouts (2.1 to 2.5)
 - [x] Phase 3: Beginner layer (3.1 to 3.4)
 - [x] Phase 4: Accounts (4.1 to 4.3; stays off until config.js has the shared Supabase project's URL and anon key)
-- [ ] Phase 5: Community (5.1 to 5.4 done: sharing, upvotes, comments, forks; 5.5 moderation next)
+- [x] Phase 5: Community (sharing, upvotes, comments, forks, moderation, 18+)
+- [ ] Phase 6: Must-haves (muscle map, food diary, reading cards...)
 
 ## 7. study-tools
 - [x] Stage 1: Courses + flashcards
 - [x] Stage 2: Spaced repetition + exam mode
 - [ ] Stage 3: Focus timer + anti-procrastination
 - [ ] Stage 4: Practice generators
+- [ ] Stage 5: Must-haves + explanation levels

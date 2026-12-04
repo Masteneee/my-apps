@@ -372,6 +372,12 @@ async function loadCommunity(sort, filter) {
   if (!cloud) return { ok: false, message: 'Sharing needs online accounts, which are not switched on in this copy of the app.' };
   const session = await freshSession();
   if (!session) return { ok: false, message: 'Log in (Log tab, Account card) to see routines other people shared, and to share yours.' };
+  // Task 5.5: the community is members-only (18+ confirmed). Not a member
+  // yet: the page shows the "join" card instead of posts.
+  const membership = await cloud.membership(session.accessToken);
+  if (!membership.ok) return membership;
+  if (!membership.member) return { ok: true, me: session.user.id, member: false, admin: false, posts: [] };
+  const adminCheck = await cloud.isAdmin(session.accessToken);
   const result = await cloud.listPosts(session.accessToken, sort === 'new' ? 'new' : 'top', filter || null);
   if (!result.ok) return result;
   const posts = result.rows.map(cleanPost).filter(Boolean);
@@ -391,6 +397,8 @@ async function loadCommunity(sort, filter) {
   return {
     ok: true,
     me: session.user.id,
+    member: true,
+    admin: adminCheck.admin,
     posts: posts.map((post) => ({
       ...post,
       voted: voted.has(post.id),
@@ -459,4 +467,55 @@ async function removeComment(commentId) {
   const session = cloud ? await freshSession() : null;
   if (!session) return { ok: false, message: 'Log in first (Log tab, Account card).' };
   return cloud.deleteComment(commentId, session.accessToken);
+}
+
+// ---------- Moderation (task 5.5) ----------
+
+async function joinCommunity() {
+  const session = cloud ? await freshSession() : null;
+  if (!session) return { ok: false, message: 'Log in first (Log tab, Account card).' };
+  return cloud.join(session.user.id, session.accessToken);
+}
+
+// target = { postId } or { commentId }; form = { reason, note }.
+async function sendReport(target, form) {
+  const problem = reportProblem(form);
+  if (problem) return { ok: false, message: problem };
+  const session = cloud ? await freshSession() : null;
+  if (!session) return { ok: false, message: 'Log in first (Log tab, Account card).' };
+  return cloud.report(target, form.reason, String(form.note || '').trim(), session.accessToken);
+}
+
+// For admins: each report with what it's about (the post's title or the
+// comment's words), so you can decide without hunting for it.
+async function loadReports() {
+  const session = cloud ? await freshSession() : null;
+  if (!session) return { ok: false, message: 'Log in first (Log tab, Account card).' };
+  const result = await cloud.listReports(session.accessToken);
+  if (!result.ok) return result;
+  const reports = result.rows.map(cleanReport).filter(Boolean);
+  const postIds = reports.filter((r) => r.kind === 'post').map((r) => r.targetId);
+  const commentIds = reports.filter((r) => r.kind === 'comment').map((r) => r.targetId);
+  const posts = await cloud.listPosts(session.accessToken, 'new', { ids: postIds });
+  const comments = await cloud.listCommentsById(commentIds, session.accessToken);
+  const about = {};
+  if (posts.ok) posts.rows.map(cleanPost).filter(Boolean).forEach((p) => { about[p.id] = { text: p.title, author: p.author, hidden: p.hidden }; });
+  if (comments.ok) comments.rows.map(cleanComment).filter(Boolean).forEach((c) => { about[c.id] = { text: c.body, author: c.author, hidden: c.hidden }; });
+  return {
+    ok: true,
+    // A report whose post or comment is gone (deleted) is dropped: nothing to do.
+    reports: reports.filter((r) => about[r.targetId]).map((r) => ({ ...r, about: about[r.targetId] })),
+  };
+}
+
+async function hideThing(kind, id, hide) {
+  const session = cloud ? await freshSession() : null;
+  if (!session) return { ok: false, message: 'Log in first (Log tab, Account card).' };
+  return cloud.setHidden(kind, id, hide, session.accessToken);
+}
+
+async function dismissOneReport(reportId) {
+  const session = cloud ? await freshSession() : null;
+  if (!session) return { ok: false, message: 'Log in first (Log tab, Account card).' };
+  return cloud.dismissReport(reportId, session.accessToken);
 }

@@ -54,6 +54,9 @@ function friendlyCloudError(status, data) {
   if (data && typeof data.message === 'string' && data.message.startsWith('Too many comments')) {
     return 'That is a lot of comments in a few minutes. Take a short break, then try again.';
   }
+  if (data && typeof data.message === 'string' && data.message.startsWith('Too many reports')) {
+    return 'You sent a lot of reports today. Thank you: an admin will look at them.';
+  }
   if (code === '23514') return 'The server refused that: something is too long, or the name has an @ in it.';
   if (status === 401 || status === 403) return 'Your login ran out. Please log in again.';
   return 'Something went wrong online (code ' + status + '). Your data is still on this device.';
@@ -215,7 +218,7 @@ function makeCloud(config, fetchFn, nowFn) {
   // One table, community_routines. Every logged-in
   // account can read it; Row Level Security only lets you change your own.
 
-  const POST_COLUMNS = 'id,user_id,source_id,title,description,author_name,routine,created_at,vote_count,comment_count,forked_from,fork_count';
+  const POST_COLUMNS = 'id,user_id,source_id,title,description,author_name,routine,created_at,vote_count,comment_count,forked_from,fork_count,hidden';
   const isUuid = (value) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(value));
 
   // 50 posts, "top" (most upvoted first) or "new" (newest first). Task 5.2.
@@ -227,6 +230,11 @@ function makeCloud(config, fetchFn, nowFn) {
     if (filter && filter.forksOf !== undefined) {
       if (!isUuid(filter.forksOf)) return { ok: false, status: 0, message: 'Unknown post.' };
       where = '&forked_from=eq.' + filter.forksOf;
+    } else if (filter && Array.isArray(filter.ids)) {
+      // Task 5.5: the posts a list of reports is about.
+      const ids = filter.ids.filter(isUuid);
+      if (ids.length === 0) return { ok: true, rows: [] };
+      where = '&id=in.(' + ids.join(',') + ')';
     } else if (filter && filter.id !== undefined) {
       if (!isUuid(filter.id)) return { ok: false, status: 0, message: 'Unknown post.' };
       where = '&id=eq.' + filter.id;
@@ -271,7 +279,7 @@ function makeCloud(config, fetchFn, nowFn) {
   }
 
   // ---------- Comments (task 5.3) ----------
-  const COMMENT_COLUMNS = 'id,post_id,user_id,author_name,body,created_at';
+  const COMMENT_COLUMNS = 'id,post_id,user_id,author_name,body,created_at,hidden';
 
   // A post's comments, oldest first (it reads like a conversation).
   async function listComments(postId, token) {
@@ -296,6 +304,69 @@ function makeCloud(config, fetchFn, nowFn) {
   async function deleteComment(commentId, token) {
     if (!isUuid(commentId)) return { ok: false, status: 0, message: 'Unknown comment.' };
     return call('/rest/v1/community_comments?id=eq.' + commentId, { method: 'DELETE', token, prefer: 'return=minimal' });
+  }
+
+  // ---------- Membership, reports, admins (task 5.5) ----------
+
+  // Are you in the community (did you confirm 18+)? RLS only shows your own row.
+  async function membership(token) {
+    const result = await call('/rest/v1/community_members?select=user_id', { token });
+    if (!result.ok) return result;
+    return { ok: true, member: Array.isArray(result.data) && result.data.length > 0 };
+  }
+
+  async function join(userId, token) {
+    const result = await call('/rest/v1/community_members', { method: 'POST', token, prefer: 'return=minimal', body: { user_id: userId } });
+    if (!result.ok && result.status === 409) return { ok: true }; // already a member
+    return result;
+  }
+
+  // "rpc" = call a database function by name (see the moderation migration).
+  async function rpc(name, args, token) {
+    return call('/rest/v1/rpc/' + name, { method: 'POST', token, body: args });
+  }
+
+  async function isAdmin(token) {
+    const result = await rpc('community_is_admin', {}, token);
+    return { ok: result.ok, admin: result.ok && result.data === true };
+  }
+
+  // target = { postId } or { commentId }. reason: one of REPORT_REASONS.
+  async function report(target, reason, note, token) {
+    const body = { reason, note };
+    if (target && isUuid(target.postId)) body.post_id = target.postId;
+    else if (target && isUuid(target.commentId)) body.comment_id = target.commentId;
+    else return { ok: false, status: 0, message: 'Unknown post.' };
+    const result = await call('/rest/v1/community_reports', { method: 'POST', token, prefer: 'return=minimal', body });
+    if (!result.ok && result.status === 409) return { ok: true, already: true };
+    return result;
+  }
+
+  // Admins only (RLS gives everyone else just their own reports).
+  async function listReports(token) {
+    const result = await call('/rest/v1/community_reports?select=id,post_id,comment_id,reason,note,created_at&order=created_at.desc&limit=100', { token });
+    if (!result.ok) return result;
+    return { ok: true, rows: Array.isArray(result.data) ? result.data : [] };
+  }
+
+  async function listCommentsById(commentIds, token) {
+    const ids = commentIds.filter(isUuid);
+    if (ids.length === 0) return { ok: true, rows: [] };
+    const result = await call('/rest/v1/community_comments?select=' + COMMENT_COLUMNS + '&id=in.(' + ids.join(',') + ')', { token });
+    if (!result.ok) return result;
+    return { ok: true, rows: Array.isArray(result.data) ? result.data : [] };
+  }
+
+  async function dismissReport(reportId, token) {
+    if (!isUuid(reportId)) return { ok: false, status: 0, message: 'Unknown report.' };
+    return call('/rest/v1/community_reports?id=eq.' + reportId, { method: 'DELETE', token, prefer: 'return=minimal' });
+  }
+
+  // kind: 'post' or 'comment'. The database checks you're an admin.
+  async function setHidden(kind, id, hide, token) {
+    if (!isUuid(id)) return { ok: false, status: 0, message: 'Unknown post.' };
+    const name = kind === 'comment' ? 'community_set_comment_hidden' : 'community_set_post_hidden';
+    return rpc(name, { target: id, hide: hide === true }, token);
   }
 
   // Share, or update what you shared: "on_conflict=user_id,source_id" means
@@ -323,7 +394,7 @@ function makeCloud(config, fetchFn, nowFn) {
     return call('/rest/v1/community_routines?id=eq.' + postId, { method: 'DELETE', token, prefer: 'return=minimal' });
   }
 
-  return { ready, signIn, signUp, refresh, signOut, listRows, upsertRows, deleteRows, listPosts, listTitles, listMyVotes, vote, unvote, publishPost, deletePost, listComments, addComment, deleteComment };
+  return { ready, signIn, signUp, refresh, signOut, listRows, upsertRows, deleteRows, listPosts, listTitles, listMyVotes, vote, unvote, publishPost, deletePost, listComments, addComment, deleteComment, membership, join, isAdmin, report, listReports, listCommentsById, dismissReport, setHidden };
 }
 
 if (typeof module !== 'undefined') {

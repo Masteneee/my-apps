@@ -655,3 +655,66 @@ Answers
 
 1. Cascade would delete everyone's forks when the original is deleted. Their posts are theirs: they should stay.
 2. The check `forked_from <> id` in the table, and `cleanPost` in the app ignores a post that points at itself.
+
+## Task 5.5: Moderation and the 18+ rule (2026-12-04)
+
+### What we built
+Before seeing the community, you now confirm "I'm 18 or older" once and press "Join the community". Every post and comment that isn't yours has a small **Report** button: pick a reason (spam, rude, unsafe advice, something else), add a note if you want, send. Admins (you, once you add yourself, see below) get a **Reports** button: each report shows the post or comment it's about, with **Hide it** / **Show it again** and **Dismiss report**. A hidden post or comment disappears for everyone except its author (who sees "Hidden by a moderator") and the admins.
+
+### Why the community is 18+ for now
+- **Strangers can talk to each other here.** Comments are the part of any app where young people meet adults they don't know. Keeping that space adults-only is the simplest way to avoid putting minors in that situation.
+- **One part-time moderator.** Right now the only admin is you. Big apps with teenagers have teams, filters and fast response times. Until there's more than one person watching, adults only is the honest choice.
+- **The law asks more for kids.** Rules like COPPA (United States, under 13) and Québec's Law 25 (under 14 needs a parent's consent for personal information) add work an app like this can't do properly yet.
+- **What it is not:** a real age check. Anyone can tick the box. It's a clear rule people agree to, which makes it fair to remove someone who lies, not a lock. Everything else in Rep Book (routines, logging, Learn) stays open to everyone.
+- **Later:** with more moderators and filters, it could open to 16+ with comments limited or off for younger accounts.
+
+### New concepts
+
+**Membership as a table.** Joining is one row in `community_members`. The read rule of posts, comments and votes now says "only if you're a member". So a logged-in person who didn't join gets an empty list from the database itself, not just a hidden screen.
+
+**Functions that answer a yes/no question.** `community_is_member()` and `community_is_admin()` look in tables the caller can't read (the admins list is invisible to everyone), and only ever answer about the caller. They're `security definer` for that reason, and `stable` (same answer within one request) so Postgres can reuse the answer.
+
+**A table nobody can write from the app.** `community_admins` has Row Level Security on and zero policies and zero grants. That means the app can't read or write it at all, not even with a bug. The only way in is the SQL Editor, which runs as the database owner. That's where you add yourself.
+
+**Admin actions as functions ("RPC").** Instead of letting admins update posts directly (which would need rules for every column), there are two tiny functions: `community_set_post_hidden` and `community_set_comment_hidden`. Each checks "are you an admin?" first and changes one column of one row. The app calls them at `/rest/v1/rpc/<name>`.
+
+**Unique per person.** `unique (user_id, post_id)` on reports: you can report a thing once. 50 reports from one angry person count as one. A daily cap (20) stops reports from being used to spam the admin.
+
+### The important lines
+```sql
+create policy "Members read posts" on public.community_routines
+  for select to authenticated using (
+    (select public.community_is_member())
+    and (not hidden or (select auth.uid()) = user_id or (select public.community_is_admin()))
+  );
+```
+Read it as: you must have joined, and the post must be visible, unless it's yours or you're an admin.
+
+```sql
+insert into public.community_admins (user_id)
+select id from auth.users where email = 'YOUR EMAIL HERE';
+```
+How you become admin, once, in the SQL Editor (also in SETUP-NEEDED.md).
+
+### Files changed
+- `supabase/migrations/20261204260000_community_moderation.sql` (new): members, admins, `hidden`, the members-only rules, reports with their rules and daily cap, the two admin functions.
+- `supabase/tests/moderation.sql` (new): 16 checks. The other community test files now make their pretend people members first.
+- `logic.js`: `REPORT_REASONS`, `reportReasonLabel`, `reportProblem`, `cleanReport`, `hidden` in posts and comments.
+- `cloud.js`: `membership`, `join`, `isAdmin`, `report`, `listReports`, `listCommentsById`, `dismissReport`, `setHidden`, an `ids` filter in `listPosts`.
+- `storage.js`: membership check in `loadCommunity`, `joinCommunity`, `sendReport`, `loadReports`, `hideThing`, `dismissOneReport`.
+- `app.js`, `index.html`, `style.css`: the join card, Report buttons and form, hidden badges, the admin Reports view.
+- `tests.js`: 6 new tests (101 in total).
+
+### Decisions
+- **Hide, don't delete.** A mistake can be undone ("Show it again"), and the author still sees what was hidden, so it isn't a mystery.
+- **Reports are anonymous to the person reported.** Only the reporter and admins see a report.
+- **No "leave the community" button yet.** Deleting your account removes everything; a softer "leave" can come later.
+
+### Quiz
+1. Max is logged in but never ticked the 18+ box. He sends a request straight to Supabase asking for all posts. What does he get, and which line decides it?
+2. Why is `community_admins` safe even though the app has the public anon key and every user has a login token?
+
+Answers
+
+1. An empty list. The "Members read posts" policy calls `community_is_member()`, which is false for him.
+2. It has no policies and no grants, so no request from the app (anon or logged in) can read or change it. Only the database owner can, in the SQL Editor.

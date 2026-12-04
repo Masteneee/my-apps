@@ -5,6 +5,8 @@ reset role;
 insert into auth.users (id, email) values
   ('33333333-0000-0000-0000-000000000009', 'ivy@test.co'),
   ('44444444-0000-0000-0000-000000000010', 'jo@test.co');
+-- Since task 5.5 the community is members-only (18+ confirmed).
+insert into community_members (user_id) values ('33333333-0000-0000-0000-000000000009'), ('44444444-0000-0000-0000-000000000010');
 
 set role authenticated;
 select test_login('33333333-0000-0000-0000-000000000009');

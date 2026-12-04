@@ -981,8 +981,9 @@ testAsync('storage: your upvotes are marked, and posts still show if that reques
   const tab = openTab(server, loggedInStorage());
   const result = plain(await tab.loadCommunity('new'));
   assert.deepStrictEqual(result.posts.map((p) => [p.votes, p.voted]), [[3, true], [0, false]]);
-  assert.match(server.fetchFn.calls[0].url, /order=created_at\.desc&/);
-  assert.match(server.fetchFn.calls[1].url, new RegExp('post_id=in\\.\\(' + POST_ID + ',' + other + '\\)'));
+  const urls = server.fetchFn.calls.map((call) => call.url);
+  assert.ok(urls.some((url) => /community_routines\?.*order=created_at\.desc&/.test(url)));
+  assert.ok(urls.some((url) => url.includes('post_id=in.(' + POST_ID + ',' + other + ')')));
   votesFail = true;
   const still = plain(await tab.loadCommunity('top'));
   assert.strictEqual(still.ok, true);
@@ -1005,7 +1006,7 @@ test('commentProblem: words and a nickname needed, 500 max, no email', () => {
 
 test('cleanComment keeps good comments and drops odd ones', () => {
   assert.deepStrictEqual(logic.cleanComment(sampleCommentRow()), {
-    id: COMMENT_ID, userId: USER_ID, author: 'Hana', body: 'Loved the rows.', createdAt: '2026-12-04T16:00:00+00:00',
+    id: COMMENT_ID, userId: USER_ID, postId: POST_ID, author: 'Hana', body: 'Loved the rows.', createdAt: '2026-12-04T16:00:00+00:00', hidden: false,
   });
   [null, sampleCommentRow({ id: 'x' }), sampleCommentRow({ body: '' }), sampleCommentRow({ body: 'x'.repeat(501) }),
     sampleCommentRow({ author_name: 42 }), sampleCommentRow({ created_at: 'soon' })]
@@ -1091,7 +1092,7 @@ testAsync('storage: "forked from" gets the original\'s title, even when it is no
   const tab = openTab(server, loggedInStorage());
   const result = plain(await tab.loadCommunity('top', null));
   assert.deepStrictEqual(result.posts[0].parent, { id: PARENT_ID, title: 'The original' });
-  assert.match(server.fetchFn.calls[2].url, /id=in\.\(dddddddd-1111-2222-3333-444444444444\)/);
+  assert.ok(server.fetchFn.calls.some((call) => call.url.includes('select=id,title&id=in.(dddddddd-1111-2222-3333-444444444444)')));
 });
 
 testAsync('storage: sharing a saved copy records where it came from', async () => {
@@ -1100,6 +1101,83 @@ testAsync('storage: sharing a saved copy records where it came from', async () =
   const saved = logic.routineFromPost(logic.cleanPost(samplePostRow({ id: PARENT_ID })), 'r7', '2026-12-04T16:00:00.000Z');
   await tab.shareRoutine(saved, { title: 'My version', description: '', author: 'Mo' });
   assert.strictEqual(server.fetchFn.calls[0].body[0].forked_from, PARENT_ID);
+});
+
+// ---------- Moderation (task 5.5) ----------
+const REPORT_ID = 'eeeeeeee-1111-2222-3333-444444444444';
+
+test('reportProblem: a listed reason is needed, the note is optional and short', () => {
+  assert.strictEqual(logic.reportProblem({ reason: 'spam', note: '' }), '');
+  assert.match(logic.reportProblem({ reason: '', note: '' }), /reason/);
+  assert.match(logic.reportProblem({ reason: 'because', note: '' }), /reason/);
+  assert.match(logic.reportProblem({ reason: 'rude', note: 'x'.repeat(301) }), /300/);
+  assert.deepStrictEqual(logic.REPORT_REASONS.map((r) => r.value), ['spam', 'rude', 'unsafe', 'other'], 'must match the database check');
+  assert.strictEqual(logic.reportReasonLabel('unsafe'), 'Unsafe advice');
+});
+
+test('cleanReport: about exactly one thing, with a known reason', () => {
+  const row = { id: REPORT_ID, post_id: POST_ID, comment_id: null, reason: 'spam', note: ' ads ', created_at: '2026-12-04T17:00:00Z' };
+  assert.deepStrictEqual(logic.cleanReport(row), { id: REPORT_ID, kind: 'post', targetId: POST_ID, reason: 'spam', note: 'ads', createdAt: '2026-12-04T17:00:00Z' });
+  assert.strictEqual(logic.cleanReport({ ...row, post_id: null, comment_id: COMMENT_ID }).kind, 'comment');
+  assert.strictEqual(logic.cleanReport({ ...row, comment_id: COMMENT_ID }), null, 'both a post and a comment');
+  assert.strictEqual(logic.cleanReport({ ...row, post_id: null }), null, 'about nothing');
+  assert.strictEqual(logic.cleanReport({ ...row, reason: 'meh' }), null);
+});
+
+test('hidden comes through for posts and comments, and only true counts', () => {
+  assert.strictEqual(logic.cleanPost(samplePostRow({ hidden: true })).hidden, true);
+  assert.strictEqual(logic.cleanPost(samplePostRow({ hidden: 'yes' })).hidden, false);
+  assert.strictEqual(logic.cleanComment(sampleCommentRow({ hidden: true })).hidden, true);
+});
+
+testAsync('cloud: joining, admin check, reports and hiding send the right requests', async () => {
+  const fetchFn = fakeFetch((url, options) => {
+    if (url.endsWith('/rpc/community_is_admin')) return { status: 200, body: true };
+    if (url.includes('community_reports') && options.method === 'POST') return { status: 409, body: { code: '23505' } };
+    return { status: 200, body: [{ user_id: USER_ID }] };
+  });
+  const api = cloud.makeCloud(GOOD_CONFIG, fetchFn);
+  assert.strictEqual((await api.membership('tok')).member, true);
+  await api.join(USER_ID, 'tok');
+  assert.deepStrictEqual(fetchFn.calls[1].body, { user_id: USER_ID });
+  assert.strictEqual((await api.isAdmin('tok')).admin, true);
+  const again = await api.report({ commentId: COMMENT_ID }, 'spam', '', 'tok');
+  assert.deepStrictEqual([again.ok, again.already], [true, true]);
+  assert.deepStrictEqual(fetchFn.calls[3].body, { reason: 'spam', note: '', comment_id: COMMENT_ID });
+  await api.setHidden('comment', COMMENT_ID, true, 'tok');
+  assert.match(fetchFn.calls[4].url, /rpc\/community_set_comment_hidden$/);
+  assert.deepStrictEqual(fetchFn.calls[4].body, { target: COMMENT_ID, hide: true });
+  await api.setHidden('post', POST_ID, false, 'tok');
+  assert.match(fetchFn.calls[5].url, /rpc\/community_set_post_hidden$/);
+  assert.strictEqual((await api.report({ postId: 'x' }, 'spam', '', 'tok')).ok, false);
+  assert.strictEqual((await api.setHidden('post', '1 or 1=1', true, 'tok')).ok, false);
+  assert.strictEqual(fetchFn.calls.length, 6, 'odd ids never reach the internet');
+});
+
+testAsync('storage: not joined yet means no posts are even asked for', async () => {
+  const server = { fetchFn: fakeFetch((url) => (url.includes('community_members') ? { status: 200, body: [] } : { status: 200, body: [samplePostRow()] })) };
+  const tab = openTab(server, loggedInStorage());
+  const result = plain(await tab.loadCommunity('top', null));
+  assert.deepStrictEqual([result.ok, result.member, result.posts.length], [true, false, 0]);
+  assert.strictEqual(server.fetchFn.calls.some((call) => call.url.includes('community_routines')), false);
+});
+
+testAsync('storage: admins get each report with what it is about; gone things are dropped', async () => {
+  const goneId = 'ffffffff-9999-2222-3333-444444444444';
+  const server = { fetchFn: fakeFetch((url) => {
+    if (url.includes('community_reports')) return { status: 200, body: [
+      { id: REPORT_ID, post_id: null, comment_id: COMMENT_ID, reason: 'spam', note: '', created_at: '2026-12-04T17:00:00Z' },
+      { id: 'abababab-1111-2222-3333-444444444444', post_id: goneId, comment_id: null, reason: 'rude', note: '', created_at: '2026-12-04T17:00:00Z' },
+    ] };
+    if (url.includes('community_comments')) return { status: 200, body: [sampleCommentRow({ body: 'Buy pills' })] };
+    return { status: 200, body: [] };
+  }) };
+  const tab = openTab(server, loggedInStorage());
+  const result = plain(await tab.loadReports());
+  assert.strictEqual(result.reports.length, 1);
+  assert.deepStrictEqual(result.reports[0].about, { text: 'Buy pills', author: 'Hana', hidden: false });
+  const refused = await tab.sendReport({ postId: POST_ID }, { reason: '', note: '' });
+  assert.strictEqual(refused.ok, false);
 });
 
 // Runs the async tests in order, then prints the total.

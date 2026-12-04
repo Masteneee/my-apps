@@ -35,7 +35,7 @@ logging with last-time numbers and a rest timer, history and a progress chart,
 backups, starter splits, progression hints, the Learn tab, and optional email
 accounts that sync routines and workouts between devices, with security rules
 tested on a real database. Accounts stay off until `config.js` is filled in
-(see the root `SETUP-NEEDED.md`). Phase 5 (community) has started: with an
-account you can share a routine, browse what others shared (Top or New),
-upvote, comment, save a copy and see its forks (tasks 5.1 to 5.4).
-Moderation comes next.
+(see the root `SETUP-NEEDED.md`). Phase 5 (community) is built: with an
+account and after confirming you're 18 or older, you can share a routine,
+browse (Top or New), upvote, comment, save a copy, see its forks and report
+anything; admins hide what breaks the rules.

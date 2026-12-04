@@ -933,6 +933,14 @@ const community = {
   comments: [],
   commentsStatus: '',
   commentDraft: { body: '', author: '' }, // kept here so a redraw doesn't erase what you typed
+  // Task 5.5
+  member: false,
+  admin: false,
+  reporting: null,       // { kind: 'post' | 'comment', id } while a report form is open
+  reportDraft: { reason: '', note: '' },
+  reportedIds: [],       // what you reported during this visit
+  showReports: false,    // admins: the reports view instead of the posts
+  reports: [],
 };
 
 function communityStatus(text) {
@@ -954,10 +962,17 @@ async function refreshCommunity() {
   } else {
     community.posts = result.posts;
     community.me = result.me;
-    communityStatus(result.posts.length === 0
-      ? 'Nothing shared yet. Be the first: press Share on one of your routines.'
+    community.member = result.member;
+    community.admin = result.admin;
+    communityStatus(!result.member ? ''
+      : result.posts.length === 0 ? 'Nothing shared yet. Be the first: press Share on one of your routines.'
       : '');
   }
+  // Task 5.5: not joined yet, the join card replaces the list.
+  const joining = result.ok && !result.member;
+  $('community-join').hidden = !joining;
+  document.querySelector('.sort-toggle').hidden = joining || Boolean(community.filter);
+  $('reports-button').hidden = !community.admin;
   renderCommunity();
 }
 
@@ -972,6 +987,8 @@ function renderCommunity() {
     list.append(el('li', { class: 'card', 'data-post': post.id }, [
       el('h3', {}, [post.title, mine ? el('span', { class: 'mine-badge' }, 'You') : null]),
       el('p', { class: 'post-meta' }, 'by ' + post.author + ' · ' + friendlyDate(localDateString(new Date(post.createdAt)), today)),
+      // Task 5.5: only the author and admins ever receive a hidden post.
+      post.hidden ? el('p', { class: 'hidden-badge' }, mine ? 'Hidden by a moderator: only you can see it' : 'Hidden') : null,
       // Task 5.4: where it came from, and how many shared posts came from it.
       (post.parent || post.forkCount > 0) ? el('p', { class: 'post-lineage' }, [
         post.parent ? el('button', { type: 'button', class: 'link-button', 'data-action': 'show-parent' }, '⑂ Forked from ' + post.parent.title) : null,
@@ -997,7 +1014,9 @@ function renderCommunity() {
           'aria-expanded': String(community.openComments === post.id),
         }, 'Comments (' + post.commentCount + ')'),
         mine ? el('button', { type: 'button', class: 'quiet', 'data-action': 'unshare' }, 'Unshare') : null,
+        !mine ? reportButton('post', post.id) : null,
       ]),
+      isReporting('post', post.id) ? renderReportForm() : null,
       community.openComments === post.id ? renderComments() : null,
       confirming ? el('div', { class: 'confirm', role: 'group', 'aria-label': 'Confirm unshare' }, [
         el('p', {}, 'Stop sharing "' + post.title + '"? Your own routine stays as it is.'),
@@ -1056,6 +1075,18 @@ $('community-list').addEventListener('click', async (event) => {
     showFiltered({ id: post.parent.id, title: 'The original of "' + post.title + '"' });
     return;
   }
+  if (action === 'report' || action === 'report-cancel') {
+    const kind = button.getAttribute('data-kind');
+    const id = button.getAttribute('data-id');
+    community.reporting = action === 'report' ? { kind, id } : null;
+    community.reportDraft = { reason: '', note: '' };
+    renderCommunity();
+    return;
+  }
+  if (action === 'report-send') {
+    submitReport(button);
+    return;
+  }
   if (action === 'comments') {
     toggleComments(post);
     return;
@@ -1089,9 +1120,11 @@ function renderComments() {
       el('li', { 'data-comment': comment.id }, [
         el('p', { class: 'post-meta' }, comment.author + ' · ' + friendlyDate(localDateString(new Date(comment.createdAt)), todayString())),
         el('p', { class: 'post-description' }, comment.body),
+        comment.hidden ? el('p', { class: 'hidden-badge' }, comment.userId === community.me ? 'Hidden by a moderator: only you can see it' : 'Hidden') : null,
         comment.userId === community.me
           ? el('button', { type: 'button', class: 'quiet small', 'data-action': 'delete-comment' }, 'Delete')
-          : null,
+          : reportButton('comment', comment.id),
+        isReporting('comment', comment.id) ? renderReportForm() : null,
       ]))),
     el('form', { class: 'comment-form', novalidate: true }, [
       el('label', { class: 'field' }, [
@@ -1175,6 +1208,138 @@ async function deleteOneComment(post, commentId) {
   await loadOpenComments(post.id);
 }
 
+// ---------- Moderation (task 5.5) ----------
+
+function isReporting(kind, id) {
+  return Boolean(community.reporting && community.reporting.kind === kind && community.reporting.id === id);
+}
+
+function reportButton(kind, id) {
+  const done = community.reportedIds.includes(id);
+  return el('button', {
+    type: 'button',
+    class: 'quiet small',
+    'data-action': 'report',
+    'data-kind': kind,
+    'data-id': id,
+    disabled: done,
+  }, done ? 'Reported' : 'Report');
+}
+
+// A small form inside the card: a reason (required) and a note (optional).
+function renderReportForm() {
+  const { kind, id } = community.reporting;
+  const reason = el('select', { name: 'report-reason', 'aria-label': 'Why are you reporting this?' }, [
+    el('option', { value: '' }, 'Pick a reason'),
+    ...REPORT_REASONS.map((r) => el('option', { value: r.value }, r.label)),
+  ]);
+  reason.value = community.reportDraft.reason;
+  const note = el('input', { type: 'text', name: 'report-note', maxlength: REPORT_NOTE_LENGTH, placeholder: 'Anything to add? (optional)', 'aria-label': 'Note for the admin' });
+  note.value = community.reportDraft.note;
+  return el('div', { class: 'report-form', role: 'group', 'aria-label': 'Report' }, [
+    el('p', { class: 'small' }, 'Only an admin sees reports. The person is not told who reported.'),
+    el('label', { class: 'field' }, [el('span', {}, 'Reason'), reason]),
+    el('label', { class: 'field' }, [el('span', {}, 'Note'), note]),
+    el('div', { class: 'button-row' }, [
+      el('button', { type: 'button', class: 'primary', 'data-action': 'report-send', 'data-kind': kind, 'data-id': id }, 'Send report'),
+      el('button', { type: 'button', class: 'secondary', 'data-action': 'report-cancel', 'data-kind': kind, 'data-id': id }, 'Cancel'),
+    ]),
+  ]);
+}
+
+$('community-list').addEventListener('change', (event) => {
+  if (event.target.name === 'report-reason') community.reportDraft.reason = event.target.value;
+});
+$('community-list').addEventListener('input', (event) => {
+  if (event.target.name === 'report-note') community.reportDraft.note = event.target.value;
+});
+
+async function submitReport(button) {
+  const { kind, id } = community.reporting;
+  const problem = reportProblem(community.reportDraft);
+  if (problem) {
+    communityStatus(problem);
+    return;
+  }
+  button.disabled = true;
+  const target = kind === 'comment' ? { commentId: id } : { postId: id };
+  const result = await sendReport(target, community.reportDraft);
+  button.disabled = false;
+  if (!result.ok) {
+    communityStatus(result.message);
+    return;
+  }
+  community.reporting = null;
+  community.reportedIds.push(id);
+  communityStatus(result.already ? 'You had already reported this. Thanks.' : 'Thanks. An admin will look at it.');
+  renderCommunity();
+}
+
+$('join-button').addEventListener('click', async () => {
+  if (!$('join-adult').checked) {
+    $('join-message').textContent = 'Tick the box to confirm you are 18 or older.';
+    return;
+  }
+  $('join-button').disabled = true;
+  const result = await joinCommunity();
+  $('join-button').disabled = false;
+  $('join-message').textContent = result.ok ? '' : result.message;
+  if (result.ok) await refreshCommunity();
+});
+
+// Admins: the list of reports, instead of the posts.
+async function showReports(on) {
+  community.showReports = on;
+  $('admin-reports').hidden = !on;
+  $('community-list').hidden = on;
+  document.querySelector('.sort-toggle').hidden = on || Boolean(community.filter);
+  if (!on) return refreshCommunity();
+  $('reports-status').textContent = 'Loading...';
+  const result = await loadReports();
+  community.reports = result.ok ? result.reports : [];
+  $('reports-status').textContent = !result.ok ? result.message
+    : result.reports.length === 0 ? 'No reports. All calm.' : '';
+  renderReports();
+}
+
+function renderReports() {
+  const list = $('report-list');
+  list.replaceChildren();
+  community.reports.forEach((report) => {
+    list.append(el('li', { class: 'card', 'data-report': report.id }, [
+      el('p', { class: 'post-meta' }, (report.kind === 'post' ? 'Post' : 'Comment') + ' by ' + report.about.author + ' · ' + reportReasonLabel(report.reason)),
+      el('p', { class: 'report-quote' }, report.about.text),
+      report.note ? el('p', { class: 'small' }, 'Note: ' + report.note) : null,
+      report.about.hidden ? el('p', { class: 'hidden-badge' }, 'Hidden') : null,
+      el('div', { class: 'button-row' }, [
+        el('button', { type: 'button', class: 'primary', 'data-action': report.about.hidden ? 'unhide' : 'hide' }, report.about.hidden ? 'Show it again' : 'Hide it'),
+        el('button', { type: 'button', class: 'secondary', 'data-action': 'dismiss' }, 'Dismiss report'),
+      ]),
+    ]));
+  });
+}
+
+$('report-list').addEventListener('click', async (event) => {
+  const button = event.target.closest('button[data-action]');
+  if (!button) return;
+  const report = community.reports.find((r) => r.id === button.closest('[data-report]').getAttribute('data-report'));
+  if (!report) return;
+  const action = button.getAttribute('data-action');
+  button.disabled = true;
+  const result = action === 'dismiss'
+    ? await dismissOneReport(report.id)
+    : await hideThing(report.kind, report.targetId, action === 'hide');
+  if (!result.ok) {
+    button.disabled = false;
+    $('reports-status').textContent = result.message;
+    return;
+  }
+  await showReports(true);
+});
+
+$('reports-button').addEventListener('click', () => showReports(true));
+$('reports-back').addEventListener('click', () => showReports(false));
+
 // Task 5.4: show only some posts (forks of one, or one original).
 function showFiltered(filter) {
   community.filter = filter;
@@ -1207,6 +1372,11 @@ async function openShareForm(routine) {
   $('publish-form').hidden = false;
   $('publish-title').focus();
   await refreshCommunity();
+  // Task 5.5: join first (the join card is showing), then press Share again.
+  if (!community.member) {
+    closeShareForm();
+    return;
+  }
   const existing = myPostFor(community.posts, community.me, routine.id);
   $('publish-heading').textContent = existing ? 'Update what you shared' : 'Share "' + routine.name + '"';
   $('publish-submit').textContent = existing ? 'Update' : 'Share';

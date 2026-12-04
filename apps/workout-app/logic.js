@@ -634,6 +634,7 @@ function cleanPost(row) {
     forkedFrom: UUID_PATTERN.test(String(row.forked_from)) && row.forked_from !== row.id ? row.forked_from : null, // task 5.4
     forkCount: isWholeIn(row.fork_count, 0, 1e9) ? row.fork_count : 0,
     parent: null, // { id, title } of the original, filled in by storage.js
+    hidden: row.hidden === true, // task 5.5: only its author and admins ever get a hidden post
     voted: false, // filled in by storage.js from your own votes
     routine: {
       name: shortText(routine.name, LIMITS.nameLength) ? routine.name.trim() : title.slice(0, LIMITS.nameLength),
@@ -682,7 +683,15 @@ function cleanComment(row) {
   if (!UUID_PATTERN.test(String(row.id)) || !UUID_PATTERN.test(String(row.user_id))) return null;
   if (!shortText(row.author_name, COMMUNITY.authorLength) || !shortText(row.body, COMMENT_LENGTH)) return null;
   if (typeof row.created_at !== 'string' || Number.isNaN(Date.parse(row.created_at))) return null;
-  return { id: row.id, userId: row.user_id, author: row.author_name.trim(), body: row.body.trim(), createdAt: row.created_at };
+  return {
+    id: row.id,
+    userId: row.user_id,
+    postId: UUID_PATTERN.test(String(row.post_id)) ? row.post_id : null,
+    author: row.author_name.trim(),
+    body: row.body.trim(),
+    createdAt: row.created_at,
+    hidden: row.hidden === true, // task 5.5
+  };
 }
 
 // Task 5.4: which community post a routine came from, if it's a copy saved
@@ -696,6 +705,45 @@ function lineageOf(routine) {
 // "1 fork", "12 forks".
 function forkCountText(count) {
   return plural(count, 'fork');
+}
+
+// ---------- Moderation (task 5.5) ----------
+// Same list as the check in the database migration.
+const REPORT_REASONS = [
+  { value: 'spam', label: 'Spam or ads' },
+  { value: 'rude', label: 'Rude or mean' },
+  { value: 'unsafe', label: 'Unsafe advice' },
+  { value: 'other', label: 'Something else' },
+];
+const REPORT_NOTE_LENGTH = 300;
+
+function reportReasonLabel(value) {
+  const found = REPORT_REASONS.find((reason) => reason.value === value);
+  return found ? found.label : 'Something else';
+}
+
+function reportProblem(form) {
+  if (!REPORT_REASONS.some((reason) => reason.value === form.reason)) return 'Pick a reason.';
+  if (String(form.note || '').trim().length > REPORT_NOTE_LENGTH) return 'Keep the note under ' + REPORT_NOTE_LENGTH + ' characters.';
+  return '';
+}
+
+// A report from the database (admins only see these), checked, or null.
+function cleanReport(row) {
+  if (!row || typeof row !== 'object' || !UUID_PATTERN.test(String(row.id))) return null;
+  const postId = UUID_PATTERN.test(String(row.post_id)) ? row.post_id : null;
+  const commentId = UUID_PATTERN.test(String(row.comment_id)) ? row.comment_id : null;
+  if ((postId === null) === (commentId === null)) return null; // about exactly one thing
+  if (!REPORT_REASONS.some((reason) => reason.value === row.reason)) return null;
+  if (typeof row.created_at !== 'string' || Number.isNaN(Date.parse(row.created_at))) return null;
+  return {
+    id: row.id,
+    kind: postId ? 'post' : 'comment',
+    targetId: postId || commentId,
+    reason: row.reason,
+    note: typeof row.note === 'string' ? row.note.trim().slice(0, REPORT_NOTE_LENGTH) : '',
+    createdAt: row.created_at,
+  };
 }
 
 // Your post for one of your routines, if you already shared it.
@@ -768,5 +816,10 @@ if (typeof module !== 'undefined') {
     cleanComment,
     lineageOf,
     forkCountText,
+    REPORT_REASONS,
+    REPORT_NOTE_LENGTH,
+    reportReasonLabel,
+    reportProblem,
+    cleanReport,
   };
 }

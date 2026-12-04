@@ -7,6 +7,8 @@ reset role;
 insert into auth.users (id, email) values
   ('cccccccc-0000-0000-0000-000000000003', 'cleo@test.co'),
   ('dddddddd-0000-0000-0000-000000000004', 'dan@test.co');
+-- Since task 5.5 the community is members-only (18+ confirmed).
+insert into community_members (user_id) values ('cccccccc-0000-0000-0000-000000000003'), ('dddddddd-0000-0000-0000-000000000004');
 
 -- ---------- Cleo shares a routine ----------
 set role authenticated;
