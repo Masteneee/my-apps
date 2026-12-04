@@ -73,6 +73,16 @@ Educational only. Fake money. No "buy this" advice anywhere.
   copies the goal's amount into the simulator as fake money, and shows what it
   would be worth over time. Clear label: past results don't predict the future.
 
+## Phase 5: The must-haves (approved 2026-12-04)
+
+See the research report for reasons and sources: https://claude.ai/artifact/TAAdBXL2sUujkyVNCUc5EH (approved by Mastene on 2026-12-04). One stage at a time, in this order.
+
+- [ ] **5.1 Fair vs last month (S).** Compare this month so far with the SAME days of last month (Dec 1 to 4 vs Nov 1 to 4), not with the whole of last month.
+- [ ] **5.2 Bills and subscriptions (M).** A list of what comes back every month or year: amount, next due date, a monthly/yearly flag and the total per year ("your subscriptions cost $312 a year").
+- [ ] **5.3 Calm month recap (S).** On the 1st, a small card about last month: where the money went, what went well. No red, no guilt.
+- [ ] **5.4 Bank CSV import (L).** Import a CSV downloaded from your bank: choose which column is the date, the amount and the description, preview, and skip lines already imported. No paid bank sync.
+- [ ] **5.5 Quick add from recent (S).** Tap one of your recent expenses to log it again (same name and category, new date), so a coffee takes 2 seconds.
+
 ## Later (not now)
 
 - Accounts and friend savings challenges, after the workout app teaches accounts.

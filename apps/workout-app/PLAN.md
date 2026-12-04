@@ -74,6 +74,18 @@ How to start a session: "Read CLAUDE.md and PLAN.md. Do the next unchecked task 
 - [ ] **5.5 Moderation.** Report button, and an admin view for me to hide posts.
   Community is 18+ at first; explain why in LEARNING.md.
 
+## Phase 6: The must-haves (approved 2026-12-04)
+
+See the research report for reasons and sources: https://claude.ai/artifact/TAAdBXL2sUujkyVNCUc5EH (approved by Mastene on 2026-12-04). One stage at a time, in this order.
+Nutrition defaults (proposed by Claude, not yet confirmed by Mastene): nutrients first, calories visible but never a red "over the limit" alarm, no streaks on food logging. Navy-ink theme.
+
+- [ ] **6.1 Muscle map (M).** A body drawing (body-highlighter, MIT licence, plain JS) coloured by sets done this week per muscle, with a 10-sets guide line. Each exercise gets primary and secondary muscles.
+- [ ] **6.2 Recently worked shading (S).** Muscles you trained recently are shaded, fading over about 6 days. Labelled as an estimate, not a recovery measurement.
+- [ ] **6.3 Food diary (L).** Search foods from the Canadian Nutrient File (bundled with the app, French names included) and log them by meal, with recent and favourite foods.
+- [ ] **6.4 Nutrient targets (M).** Calm bars for protein, fibre, calcium, iron and the others, compared with public guidelines.
+- [ ] **6.5 Copy a meal, save a recipe (S).** Copy yesterday's breakfast to today; save a group of foods as a recipe.
+- [ ] **6.6 Daily reading card (M).** About 30 short cards from public guidelines (training, sleep, food), one a day, each with a source link.
+
 ## Later (not now)
 
 - AI helper with the Claude API ("adapt this routine to 3 days"). Needs a small
