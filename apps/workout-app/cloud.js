@@ -47,6 +47,11 @@ function friendlyCloudError(status, data) {
   if (code === 'weak_password') return 'Supabase says that password is too weak. Try a longer one.';
   if (code === 'user_already_exists' || code === 'email_exists') return 'Could not create that account. If it is yours, log in instead.';
   if (code === 'signup_disabled') return 'New accounts are turned off right now.';
+  // Task 5.1: the community table's own refusals (see its migration).
+  if (data && typeof data.message === 'string' && data.message.startsWith('Too many shared routines')) {
+    return 'You already share 50 routines. Unshare one to share another.';
+  }
+  if (code === '23514') return 'The server refused that: something is too long, or the name has an @ in it.';
   if (status === 401 || status === 403) return 'Your login ran out. Please log in again.';
   return 'Something went wrong online (code ' + status + '). Your data is still on this device.';
 }
@@ -203,7 +208,44 @@ function makeCloud(config, fetchFn, nowFn) {
     return { ok: true };
   }
 
-  return { ready, signIn, signUp, refresh, signOut, listRows, upsertRows, deleteRows };
+  // ---------- Community (task 5.1) ----------
+  // One table, community_routines. Every logged-in
+  // account can read it; Row Level Security only lets you change your own.
+
+  const POST_COLUMNS = 'id,user_id,source_id,title,description,author_name,routine,created_at';
+
+  // The 50 newest posts. (Sorting by votes comes with task 5.2.)
+  async function listPosts(token) {
+    const result = await call('/rest/v1/community_routines?select=' + POST_COLUMNS + '&order=created_at.desc&limit=50', { token });
+    if (!result.ok) return result;
+    return { ok: true, rows: Array.isArray(result.data) ? result.data : [] };
+  }
+
+  // Share, or update what you shared: "on_conflict=user_id,source_id" means
+  // the same routine shared twice updates the post instead of copying it.
+  async function publishPost(userId, post, token) {
+    return call('/rest/v1/community_routines?on_conflict=user_id,source_id', {
+      method: 'POST',
+      token,
+      prefer: 'resolution=merge-duplicates,return=minimal',
+      body: [{
+        user_id: userId,
+        source_id: post.sourceId,
+        title: post.title,
+        description: post.description,
+        author_name: post.author,
+        routine: post.routine,
+      }],
+    });
+  }
+
+  // The id goes in the web address, so it must look exactly like a uuid.
+  async function deletePost(postId, token) {
+    if (!/^[0-9a-f-]{36}$/i.test(String(postId))) return { ok: false, status: 0, message: 'Unknown post.' };
+    return call('/rest/v1/community_routines?id=eq.' + postId, { method: 'DELETE', token, prefer: 'return=minimal' });
+  }
+
+  return { ready, signIn, signUp, refresh, signOut, listRows, upsertRows, deleteRows, listPosts, publishPost, deletePost };
 }
 
 if (typeof module !== 'undefined') {

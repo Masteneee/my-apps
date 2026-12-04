@@ -80,13 +80,15 @@ function renderRoutines() {
     const confirming = state.confirmDeleteId === routine.id;
     const card = el('li', { class: 'card routine-card', 'data-id': routine.id }, [
       el('h3', {}, routine.name),
-      routine.forkedFrom ? el('p', { class: 'forked' }, 'Forked from ' + routine.forkedFrom.name) : null,
+      routine.forkedFrom ? el('p', { class: 'forked' }, (routine.forkedFrom.community ? 'From the community: ' : 'Forked from ') + routine.forkedFrom.name) : null,
       el('p', { class: 'muted' }, routineSummary(routine)),
       el('p', { class: 'exercise-names' }, routine.exercises.map((ex) => ex.name).join(', ')),
       el('div', { class: 'button-row', hidden: confirming }, [
         el('button', { type: 'button', class: 'primary', 'data-action': 'start' }, 'Start'),
         el('button', { type: 'button', class: 'secondary', 'data-action': 'edit' }, 'Edit'),
         el('button', { type: 'button', class: 'secondary', 'data-action': 'fork' }, 'Make a copy'),
+        // Task 5.1: only when online accounts exist in this copy of the app.
+        cloudIsOn() ? el('button', { type: 'button', class: 'secondary', 'data-action': 'share' }, 'Share') : null,
         el('button', { type: 'button', class: 'quiet', 'data-action': 'delete' }, 'Delete'),
       ]),
       // Task 1.3: the confirm step lives inside the card, not in a browser
@@ -121,6 +123,7 @@ $('routine-list').addEventListener('click', (event) => {
 
   if (action === 'edit') openEditor(routine);
   if (action === 'start') startWorkoutFor(routine);
+  if (action === 'share') openShareForm(routine);
   if (action === 'fork') {
     const copy = forkRoutine(routine, makeId('r'), new Date().toISOString());
     // Put the copy right under the original so you can see it appear.
@@ -910,6 +913,155 @@ $('logout-anyway').addEventListener('click', () => doLogOut(true));
 // On page load: if logged in, fetch the latest from the account (another
 // device may have changed things). If that fails, the saved copy is shown.
 if (loadSession()) syncAndShow().then(renderAccount);
+
+
+// ---------- Community (task 5.1) ----------
+// The posts are other people's: they're only kept in memory while the page
+// is open, never in localStorage. Text goes in with el() (textContent), so a
+// post titled "<script>" just shows those characters.
+const community = {
+  posts: [],
+  me: null,              // your user id, to mark your own posts
+  sharing: null,         // the routine in the Share form, or null
+  confirmUnshareId: null, // which post shows "Unshare? Keep / Unshare"
+  savedIds: [],          // posts you saved a copy of during this visit
+};
+
+function communityStatus(text) {
+  $('community-status').textContent = text;
+}
+
+async function refreshCommunity() {
+  communityStatus('Loading...');
+  $('community-refresh').disabled = true;
+  const result = await loadCommunity();
+  $('community-refresh').disabled = false;
+  if (!result.ok) {
+    community.posts = [];
+    communityStatus(result.message);
+  } else {
+    community.posts = result.posts;
+    community.me = result.me;
+    communityStatus(result.posts.length === 0
+      ? 'Nothing shared yet. Be the first: press Share on one of your routines.'
+      : '');
+  }
+  renderCommunity();
+}
+
+function renderCommunity() {
+  const list = $('community-list');
+  list.replaceChildren();
+  const today = todayString();
+  community.posts.forEach((post) => {
+    const mine = post.userId === community.me;
+    const confirming = community.confirmUnshareId === post.id;
+    const saved = community.savedIds.includes(post.id);
+    list.append(el('li', { class: 'card', 'data-post': post.id }, [
+      el('h3', {}, [post.title, mine ? el('span', { class: 'mine-badge' }, 'You') : null]),
+      el('p', { class: 'post-meta' }, 'by ' + post.author + ' · ' + friendlyDate(localDateString(new Date(post.createdAt)), today)),
+      post.description ? el('p', { class: 'post-description' }, post.description) : null,
+      el('p', { class: 'muted' }, routineSummary(post.routine)),
+      el('p', { class: 'exercise-names' }, post.routine.exercises.map((ex) => ex.name).join(', ')),
+      el('div', { class: 'button-row', hidden: confirming }, [
+        el('button', { type: 'button', class: 'primary', 'data-action': 'save-copy', disabled: saved }, saved ? 'Saved to your routines' : 'Save a copy'),
+        mine ? el('button', { type: 'button', class: 'quiet', 'data-action': 'unshare' }, 'Unshare') : null,
+      ]),
+      confirming ? el('div', { class: 'confirm', role: 'group', 'aria-label': 'Confirm unshare' }, [
+        el('p', {}, 'Stop sharing "' + post.title + '"? Your own routine stays as it is.'),
+        el('div', { class: 'button-row' }, [
+          el('button', { type: 'button', class: 'secondary', 'data-action': 'keep-shared' }, 'Keep sharing'),
+          el('button', { type: 'button', class: 'danger', 'data-action': 'confirm-unshare' }, 'Unshare'),
+        ]),
+      ]) : null,
+    ]));
+  });
+  if (community.confirmUnshareId) {
+    const keep = list.querySelector('[data-action="keep-shared"]');
+    if (keep) keep.focus();
+  }
+}
+
+$('community-list').addEventListener('click', async (event) => {
+  const button = event.target.closest('button[data-action]');
+  if (!button) return;
+  const post = community.posts.find((p) => p.id === button.closest('[data-post]').getAttribute('data-post'));
+  if (!post) return;
+  const action = button.getAttribute('data-action');
+
+  if (action === 'save-copy') {
+    state.routines.push(routineFromPost(post, makeId('r'), new Date().toISOString()));
+    saveAllRoutines();
+    renderRoutines();
+    community.savedIds.push(post.id);
+    renderCommunity();
+  }
+  if (action === 'unshare') community.confirmUnshareId = post.id;
+  if (action === 'keep-shared') community.confirmUnshareId = null;
+  if (action === 'confirm-unshare') {
+    community.confirmUnshareId = null;
+    const result = await unshareRoutine(post.id);
+    if (!result.ok) {
+      communityStatus(result.message);
+      renderCommunity();
+      return;
+    }
+    await refreshCommunity();
+    return;
+  }
+  renderCommunity();
+});
+
+// Opens the Share form for one of your routines, filled with what you shared
+// last time if you already shared it (sharing again updates the same post).
+async function openShareForm(routine) {
+  showTab($('tab-community'));
+  community.sharing = routine;
+  $('publish-message').textContent = '';
+  $('publish-form').hidden = false;
+  $('publish-title').focus();
+  await refreshCommunity();
+  const existing = myPostFor(community.posts, community.me, routine.id);
+  $('publish-heading').textContent = existing ? 'Update what you shared' : 'Share "' + routine.name + '"';
+  $('publish-submit').textContent = existing ? 'Update' : 'Share';
+  $('publish-title').value = existing ? existing.title : routine.name;
+  $('publish-description').value = existing ? existing.description : '';
+  $('publish-author').value = existing ? existing.author : loadPublishName();
+}
+
+function closeShareForm() {
+  community.sharing = null;
+  $('publish-form').hidden = true;
+}
+
+$('publish-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (!community.sharing) return;
+  const form = {
+    title: $('publish-title').value,
+    description: $('publish-description').value,
+    author: $('publish-author').value,
+  };
+  const problem = publishProblem(form);
+  if (problem) {
+    $('publish-message').textContent = problem;
+    return;
+  }
+  $('publish-submit').disabled = true; // no double posts from a double click
+  $('publish-message').textContent = 'Sharing...';
+  const result = await shareRoutine(community.sharing, form);
+  $('publish-submit').disabled = false;
+  if (!result.ok) {
+    $('publish-message').textContent = result.message;
+    return;
+  }
+  closeShareForm();
+  await refreshCommunity();
+});
+$('publish-cancel').addEventListener('click', closeShareForm);
+$('community-refresh').addEventListener('click', refreshCommunity);
+// Opening the tab always shows the latest posts.
+$('tab-community').addEventListener('click', refreshCommunity);
 
 
 renderRoutines();

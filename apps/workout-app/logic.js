@@ -548,6 +548,111 @@ function itemsToUpload(local, account) {
   return local.filter((item) => !ids.has(item.id) && isSyncableId(item.id));
 }
 
+// ---------- Community (task 5.1) ----------
+// Shared routines are seen by OTHER people, so two rules: share as little as
+// possible (publicRoutine), and trust nothing that comes back (cleanPost).
+
+const COMMUNITY = { titleLength: 60, descriptionLength: 500, authorLength: 30 };
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// Checks the "Share" form. Same limits as the database, so the person gets a
+// clear sentence here instead of a refusal from the server.
+function publishProblem(form) {
+  const title = String(form.title || '').trim();
+  const description = String(form.description || '').trim();
+  const author = String(form.author || '').trim();
+  if (title === '') return 'Give your post a title.';
+  if (title.length > COMMUNITY.titleLength) return 'Keep the title under ' + COMMUNITY.titleLength + ' characters.';
+  if (description.length > COMMUNITY.descriptionLength) return 'Keep the description under ' + COMMUNITY.descriptionLength + ' characters.';
+  if (author === '') return 'Pick a name to show. A nickname is perfect.';
+  if (author.length > COMMUNITY.authorLength) return 'Keep the name under ' + COMMUNITY.authorLength + ' characters.';
+  // An email here would be public: refuse it, in case someone types theirs.
+  if (author.includes('@')) return 'Use a nickname, not an email address.';
+  return '';
+}
+
+// What goes public: only the plan. No device ids, no dates, no "forked from"
+// pointing at your private routines.
+function publicRoutine(routine) {
+  return {
+    name: String(routine.name).slice(0, LIMITS.nameLength),
+    exercises: routine.exercises.slice(0, LIMITS.maxExercises).map((ex) => ({
+      exerciseId: ex.exerciseId,
+      name: ex.name,
+      muscle: ex.muscle,
+      restSec: ex.restSec,
+      sets: ex.sets.slice(0, LIMITS.maxSets).map((set) => ({ reps: set.reps })),
+    })),
+  };
+}
+
+function isWholeIn(value, min, max) {
+  return Number.isInteger(value) && value >= min && value <= max;
+}
+
+function shortText(value, max) {
+  return typeof value === 'string' && value.trim() !== '' && value.length <= max;
+}
+
+// A post from the database, checked field by field. Returns a clean copy with
+// only what the page uses, or null. Someone could send odd data straight to
+// the database (skipping our app), so one strange post must not break the
+// list for everyone.
+function cleanPost(row) {
+  if (!row || typeof row !== 'object') return null;
+  if (!UUID_PATTERN.test(String(row.id)) || !UUID_PATTERN.test(String(row.user_id))) return null;
+  if (!shortText(row.title, COMMUNITY.titleLength) || !shortText(row.author_name, COMMUNITY.authorLength)) return null;
+  if (typeof row.created_at !== 'string' || Number.isNaN(Date.parse(row.created_at))) return null;
+  const routine = row.routine;
+  if (!routine || !Array.isArray(routine.exercises)) return null;
+  if (routine.exercises.length === 0 || routine.exercises.length > LIMITS.maxExercises) return null;
+  const exercises = [];
+  for (const ex of routine.exercises) {
+    if (!ex || !shortText(ex.name, 80) || !shortText(ex.exerciseId, 64)) return null;
+    if (!isWholeIn(ex.restSec, 0, LIMITS.maxRestSec)) return null;
+    if (!Array.isArray(ex.sets) || ex.sets.length === 0 || ex.sets.length > LIMITS.maxSets) return null;
+    if (!ex.sets.every((set) => set && isWholeIn(set.reps, 1, LIMITS.maxReps))) return null;
+    exercises.push({
+      exerciseId: ex.exerciseId,
+      name: ex.name.trim(),
+      muscle: typeof ex.muscle === 'string' ? ex.muscle.slice(0, 40) : '',
+      restSec: ex.restSec,
+      sets: ex.sets.map((set) => ({ reps: set.reps })),
+    });
+  }
+  const title = row.title.trim();
+  return {
+    id: row.id,
+    userId: row.user_id,
+    sourceId: typeof row.source_id === 'string' ? row.source_id : '',
+    title,
+    description: typeof row.description === 'string' ? row.description.trim().slice(0, COMMUNITY.descriptionLength) : '',
+    author: row.author_name.trim(),
+    createdAt: row.created_at,
+    routine: {
+      name: shortText(routine.name, LIMITS.nameLength) ? routine.name.trim() : title.slice(0, LIMITS.nameLength),
+      exercises,
+    },
+  };
+}
+
+// "Save a copy": a community routine becomes one of YOUR routines. forkedFrom
+// remembers the post, so the card says where it came from.
+function routineFromPost(post, newId, nowIso) {
+  return {
+    id: newId,
+    name: post.routine.name,
+    createdAt: nowIso,
+    forkedFrom: { id: post.id, name: post.title, community: true },
+    exercises: deepCopy(post.routine.exercises),
+  };
+}
+
+// Your post for one of your routines, if you already shared it.
+function myPostFor(posts, userId, routineId) {
+  return posts.find((post) => post.userId === userId && post.sourceId === routineId) || null;
+}
+
 if (typeof module !== 'undefined') {
   module.exports = {
     appName,
@@ -601,5 +706,11 @@ if (typeof module !== 'undefined') {
     snapshotOf,
     diffById,
     itemsToUpload,
+    COMMUNITY,
+    publishProblem,
+    publicRoutine,
+    cleanPost,
+    routineFromPost,
+    myPostFor,
   };
 }

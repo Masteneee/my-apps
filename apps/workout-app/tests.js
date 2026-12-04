@@ -789,6 +789,147 @@ testAsync('log out: tidies up when synced, refuses offline unless forced', async
   assert.strictEqual(storage.keys.some((key) => key.includes(USER_ID + '.routines')), true, 'kept for next time');
 });
 
+// ---------- Community (task 5.1) ----------
+const POST_ID = 'aaaaaaaa-1111-2222-3333-444444444444';
+function samplePostRow(overrides) {
+  return Object.assign({
+    id: POST_ID,
+    user_id: USER_ID,
+    source_id: 'r1',
+    title: 'Push day for beginners',
+    description: 'Twice a week.',
+    author_name: 'Mo',
+    created_at: '2026-12-04T15:00:00+00:00',
+    routine: logic.publicRoutine(sampleRoutine()),
+  }, overrides);
+}
+
+test('publishProblem: title and nickname needed, limits, no email as the name', () => {
+  const good = { title: 'Push', description: '', author: 'Mo' };
+  assert.strictEqual(logic.publishProblem(good), '');
+  assert.match(logic.publishProblem({ ...good, title: '   ' }), /title/);
+  assert.match(logic.publishProblem({ ...good, title: 'x'.repeat(61) }), /60/);
+  assert.match(logic.publishProblem({ ...good, description: 'x'.repeat(501) }), /500/);
+  assert.match(logic.publishProblem({ ...good, author: '' }), /name/);
+  assert.match(logic.publishProblem({ ...good, author: 'mo@mail.com' }), /nickname/);
+});
+
+test('publicRoutine shares only the plan (no ids, dates or private fork info)', () => {
+  const routine = { ...sampleRoutine(), forkedFrom: { id: 'r0', name: 'My secret plan' } };
+  const shared = logic.publicRoutine(routine);
+  assert.deepStrictEqual(Object.keys(shared), ['name', 'exercises']);
+  assert.deepStrictEqual(Object.keys(shared.exercises[0]), ['exerciseId', 'name', 'muscle', 'restSec', 'sets']);
+  assert.strictEqual(JSON.stringify(shared).includes('secret'), false);
+});
+
+test('cleanPost keeps a good post and only the fields the page uses', () => {
+  const post = logic.cleanPost({ ...samplePostRow(), extra: 'ignored' });
+  assert.strictEqual(post.title, 'Push day for beginners');
+  assert.strictEqual(post.author, 'Mo');
+  assert.strictEqual(post.routine.exercises.length, 2);
+  assert.strictEqual('extra' in post, false);
+});
+
+test('cleanPost drops posts that could break the page', () => {
+  const bad = [
+    null,
+    samplePostRow({ id: 'not-a-uuid' }),
+    samplePostRow({ title: '' }),
+    samplePostRow({ title: 'x'.repeat(61) }),
+    samplePostRow({ author_name: { toString: 'evil' } }),
+    samplePostRow({ created_at: 'whenever' }),
+    samplePostRow({ routine: { exercises: [] } }),
+    samplePostRow({ routine: { exercises: 'lots' } }),
+    samplePostRow({ routine: { exercises: [{ exerciseId: 'x', name: 'Squat', restSec: 60, sets: [{ reps: 1e9 }] }] } }),
+    samplePostRow({ routine: { exercises: [{ exerciseId: 'x', name: 'Squat', restSec: -5, sets: [{ reps: 5 }] }] } }),
+    samplePostRow({ routine: { exercises: Array(21).fill({ exerciseId: 'x', name: 'Squat', restSec: 60, sets: [{ reps: 5 }] }) } }),
+  ];
+  bad.forEach((row, i) => assert.strictEqual(logic.cleanPost(row), null, 'bad post #' + i + ' was kept'));
+});
+
+test('a title with HTML stays plain text data (the page shows it with textContent)', () => {
+  const post = logic.cleanPost(samplePostRow({ title: '<img src=x onerror=alert(1)>' }));
+  assert.strictEqual(post.title, '<img src=x onerror=alert(1)>');
+});
+
+test('routineFromPost makes a new routine of yours that remembers the post', () => {
+  const post = logic.cleanPost(samplePostRow());
+  const copy = logic.routineFromPost(post, 'r99', '2026-12-04T16:00:00.000Z');
+  assert.strictEqual(copy.id, 'r99');
+  assert.strictEqual(logic.isValidRoutine(copy), true);
+  assert.deepStrictEqual(copy.forkedFrom, { id: POST_ID, name: 'Push day for beginners', community: true });
+  copy.exercises[0].sets.push({ reps: 1 });
+  assert.strictEqual(post.routine.exercises[0].sets.length, 3, 'the copy must not share arrays with the post');
+});
+
+test('myPostFor finds your post for a routine, not someone else\'s', () => {
+  const posts = [logic.cleanPost(samplePostRow({ user_id: '99999999-2222-3333-4444-555555555555' })), logic.cleanPost(samplePostRow())];
+  assert.strictEqual(logic.myPostFor(posts, USER_ID, 'r1'), posts[1]);
+  assert.strictEqual(logic.myPostFor(posts, USER_ID, 'r2'), null);
+});
+
+testAsync('cloud: list, share (upsert on user + routine) and delete send the right requests', async () => {
+  const fetchFn = fakeFetch({ status: 200, body: [samplePostRow()] });
+  const api = cloud.makeCloud(GOOD_CONFIG, fetchFn);
+  const listed = await api.listPosts('tok');
+  assert.strictEqual(listed.rows.length, 1);
+  assert.match(fetchFn.calls[0].url, /community_routines\?select=.*&order=created_at\.desc&limit=50$/);
+  await api.publishPost(USER_ID, { sourceId: 'r1', title: 'T', description: '', author: 'Mo', routine: { name: 'x', exercises: [] } }, 'tok');
+  assert.match(fetchFn.calls[1].url, /on_conflict=user_id,source_id$/);
+  assert.strictEqual(fetchFn.calls[1].options.headers.Prefer, 'resolution=merge-duplicates,return=minimal');
+  assert.strictEqual(fetchFn.calls[1].body[0].author_name, 'Mo');
+  await api.deletePost(POST_ID, 'tok');
+  assert.match(fetchFn.calls[2].url, /community_routines\?id=eq\.aaaaaaaa-1111/);
+  const refused = await api.deletePost('1,2) or (true', 'tok');
+  assert.strictEqual(refused.ok, false);
+  assert.strictEqual(fetchFn.calls.length, 3, 'an odd id never reaches the internet');
+});
+
+testAsync('cloud: the 50-post limit and bad shapes get calm messages', async () => {
+  const api = cloud.makeCloud(GOOD_CONFIG, fakeFetch({ status: 400, body: { code: 'P0001', message: 'Too many shared routines for one account (limit 50)' } }));
+  const result = await api.publishPost(USER_ID, { sourceId: 'r1', title: 'T', description: '', author: 'Mo', routine: {} }, 'tok');
+  assert.match(result.message, /50 routines/);
+  assert.match(cloud.friendlyCloudError(400, { code: '23514' }), /too long/);
+});
+
+function loggedInStorage() {
+  const session = { accessToken: 'tok-' + USER_ID, refreshToken: 'ref', expiresAt: Date.now() + 3600 * 1000, user: { id: USER_ID, email: 'a@b.co' } };
+  return fakeLocalStorage({ 'workout-app.v1.session': JSON.stringify(session) });
+}
+
+testAsync('storage: logged out, the community gives a message and sends nothing', async () => {
+  const server = { fetchFn: fakeFetch({ status: 200, body: [] }) };
+  const tab = openTab(server, fakeLocalStorage());
+  const result = await tab.loadCommunity();
+  assert.strictEqual(result.ok, false);
+  assert.match(result.message, /Log in/);
+  assert.strictEqual(server.fetchFn.calls.length, 0);
+});
+
+testAsync('storage: posts are cleaned, bad ones dropped, and you are known', async () => {
+  const server = { fetchFn: fakeFetch({ status: 200, body: [samplePostRow(), samplePostRow({ id: 'bad' })] }) };
+  const tab = openTab(server, loggedInStorage());
+  const result = plain(await tab.loadCommunity());
+  assert.strictEqual(result.posts.length, 1);
+  assert.strictEqual(result.me, USER_ID);
+});
+
+testAsync('storage: sharing checks the form, sends only the plan, remembers the nickname', async () => {
+  const server = { fetchFn: fakeFetch({ status: 201 }) };
+  const storage = loggedInStorage();
+  const tab = openTab(server, storage);
+  const refused = await tab.shareRoutine(sampleRoutine(), { title: '', description: '', author: 'Mo' });
+  assert.strictEqual(refused.ok, false);
+  assert.strictEqual(server.fetchFn.calls.length, 0, 'a bad form never leaves the device');
+  const routine = { ...sampleRoutine(), forkedFrom: { id: 'r0', name: 'Private' } };
+  const shared = await tab.shareRoutine(routine, { title: ' Push day ', description: '', author: ' Mo ' });
+  assert.strictEqual(shared.ok, true);
+  const row = server.fetchFn.calls[0].body[0];
+  assert.deepStrictEqual([row.user_id, row.source_id, row.title, row.author_name], [USER_ID, 'r1', 'Push day', 'Mo']);
+  assert.strictEqual(JSON.stringify(row).includes('Private'), false);
+  assert.strictEqual(tab.loadPublishName(), 'Mo');
+});
+
 // Runs the async tests in order, then prints the total.
 (async () => {
   for (const { name, fn } of asyncTests) {

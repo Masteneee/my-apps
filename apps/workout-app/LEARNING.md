@@ -463,3 +463,62 @@ Answers
 
 1. "Ana cannot move a row to Ben" would fail. Someone could create rows and then move them into another person's account (spam or fake routines showing up in their list).
 2. A logged-out visitor is the easiest attacker: anyone on the internet has the public anon key from `config.js`. That check proves the key alone opens nothing.
+
+## Task 5.1: Share a routine (2026-12-04)
+
+### What we built
+A fourth tab, **Community**. On any of your routines, "Share" opens a small form: a title, an optional description and a nickname. The post shows up for everyone with an account, newest first. On someone else's post, "Save a copy" puts it in your routines with a "From the community: ..." line. Your own posts carry a "You" badge and an "Unshare" button (with the same "Keep / Unshare" confirm step as deleting a routine). Sharing the same routine again updates your post instead of making a second one, and the form fills itself with what you wrote last time.
+
+The plan for this task was:
+- a new public table `community_routines`, with rules that let everyone logged in read and only the owner change
+- three requests in `cloud.js` (list, share, delete) and three wrappers in `storage.js`
+- two safety functions in `logic.js`: `publicRoutine` (share as little as possible) and `cleanPost` (trust nothing that comes back)
+- the tab, the form and the post cards in `index.html` / `app.js`
+- tests for all of it, in JavaScript and in SQL
+
+### New concepts
+
+**Public data needs different rules.** Until now every table was private: "only you see your rows". A shared post is the opposite for reading (everyone logged in) but the same for writing (only you). So the read policy is `using (true)` and the three write policies still compare `auth.uid()` to `user_id`. Logged-out visitors still get nothing, because `anon` has no rights on the table at all.
+
+**Share as little as possible.** Whatever you put in a public table, assume strangers will read it. `publicRoutine` copies only the name, exercises, sets, reps and rest. Not your device's ids, not your dates, not the "forked from" of your private copies. The nickname refuses `@`, both in the app and in the database, so nobody publishes their email by accident.
+
+**Never trust what comes back.** Someone can skip our app and send anything straight to the database with the public key. The database checks some shapes, but `cleanPost` checks every field again before the page uses it: real uuids, text lengths, whole numbers in range, at most 20 exercises. A post that fails is simply not shown, so one weird post can't break the list for everybody. And titles still go into the page with `textContent`, so `<b>Full body</b>` shows those characters instead of bold text (see the test that checks it).
+
+**Triggers that overrule the client.** Without one, a post could send `created_at: 2030` and sit at the top of "New" forever. The trigger `community_routines_stamp` sets the dates itself and, on an edit, puts back the original `user_id` and `created_at`. A second trigger caps each account at 50 posts, so a bot can't flood the list. Editing a post you already have still works when you're at 50.
+
+**Upsert on a pair of columns.** `on_conflict=user_id,source_id` tells Supabase: "if this person already shared this routine, update that row". `source_id` is the routine's id on your device. That's why sharing twice gives an "Update" button instead of a duplicate.
+
+### The important lines
+```sql
+create policy "Everyone logged in reads posts" on public.community_routines
+  for select to authenticated using (true);
+```
+The one place where `using (true)` is on purpose: the whole point of the table is to be read.
+
+```js
+if (!ex.sets.every((set) => set && isWholeIn(set.reps, 1, LIMITS.maxReps))) return null;
+```
+From `cleanPost`: a post with a set of a billion reps (or reps written as text) is dropped instead of shown.
+
+### Files changed
+- `supabase/migrations/20261204220000_community_routines.sql` (new): the table, the two triggers, the rules.
+- `supabase/tests/community.sql` (new): 12 checks (Dan can read Cleo's post but not change it, no fake dates, no email as name, the 50 cap, logged-out sees nothing, deleting an account deletes its posts).
+- `logic.js`: `COMMUNITY`, `publishProblem`, `publicRoutine`, `cleanPost`, `routineFromPost`, `myPostFor`.
+- `cloud.js`: `listPosts`, `publishPost`, `deletePost`, and two calm messages for the table's refusals.
+- `storage.js`: `loadCommunity`, `shareRoutine`, `unshareRoutine`, and the remembered nickname.
+- `app.js`, `index.html`, `style.css`: the tab, the Share form, the post cards.
+- `tests.js`: 12 new tests (80 in total).
+
+### Decisions
+- **You need an account to browse**, not only to post. It keeps strangers and scrapers out while the community is small, and task 5.5 (moderation, 18+) builds on it.
+- **"Save a copy" is in 5.1**, not only 5.4: a list you can only read isn't useful. 5.4 will add the public part (the fork count and the link back).
+- **Newest first, 50 posts.** Sorting by votes comes with 5.2.
+
+### Quiz
+1. Why is the nickname checked for `@` in both `publishProblem` and the database?
+2. A post has a perfect title but one exercise with `restSec: -5`. What does the Community tab show?
+
+Answers
+
+1. The app check gives a friendly sentence right away. The database check is the real lock: someone could send a post without our app, and only the database sees every request.
+2. Every other post, but not that one. `cleanPost` returns `null` for it and `loadCommunity` filters it out.

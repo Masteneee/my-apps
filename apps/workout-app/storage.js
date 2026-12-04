@@ -344,3 +344,59 @@ function forgetAccountCopy(userId) {
     console.warn('Could not tidy up after log out', error);
   }
 }
+
+// ---------- Community (task 5.1) ----------
+// Shared routines live only online (they're other people's), so nothing here
+// is kept in localStorage except the nickname you used last time.
+
+const PUBLISH_NAME_KEY = 'workout-app.v1.publish-name';
+
+function loadPublishName() {
+  try {
+    const name = JSON.parse(localStorage.getItem(PUBLISH_NAME_KEY)); // saveValue stores JSON
+    return typeof name === 'string' ? name.slice(0, COMMUNITY.authorLength) : '';
+  } catch (error) {
+    return '';
+  }
+}
+
+function savePublishName(name) {
+  return saveValue(PUBLISH_NAME_KEY, name);
+}
+
+// The posts, cleaned (bad ones dropped), plus who you are so the page can
+// mark yours. Logged out: a message instead.
+async function loadCommunity() {
+  if (!cloud) return { ok: false, message: 'Sharing needs online accounts, which are not switched on in this copy of the app.' };
+  const session = await freshSession();
+  if (!session) return { ok: false, message: 'Log in (Log tab, Account card) to see routines other people shared, and to share yours.' };
+  const result = await cloud.listPosts(session.accessToken);
+  if (!result.ok) return result;
+  return { ok: true, me: session.user.id, posts: result.rows.map(cleanPost).filter(Boolean) };
+}
+
+// form = { title, description, author }. Checked again here, so nothing
+// unchecked can leave this file even if app.js forgets.
+async function shareRoutine(routine, form) {
+  const problem = publishProblem(form);
+  if (problem) return { ok: false, message: problem };
+  if (!isValidRoutine(routine) || !isSyncableId(routine.id)) return { ok: false, message: 'That routine looks broken. Edit and save it first.' };
+  const session = cloud ? await freshSession() : null;
+  if (!session) return { ok: false, message: 'Log in first (Log tab, Account card).' };
+  const author = String(form.author).trim();
+  const result = await cloud.publishPost(session.user.id, {
+    sourceId: routine.id,
+    title: String(form.title).trim(),
+    description: String(form.description || '').trim(),
+    author,
+    routine: publicRoutine(routine),
+  }, session.accessToken);
+  if (result.ok) savePublishName(author);
+  return result;
+}
+
+async function unshareRoutine(postId) {
+  const session = cloud ? await freshSession() : null;
+  if (!session) return { ok: false, message: 'Log in first (Log tab, Account card).' };
+  return cloud.deletePost(postId, session.accessToken);
+}

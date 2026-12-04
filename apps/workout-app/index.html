@@ -18,12 +18,13 @@
     <p class="tagline">Plan it, lift it, write it down.</p>
   </header>
 
-  <!-- The three tabs. Each button controls one <section> below.
+  <!-- The tabs. Each button controls one <section> below.
        aria-selected tells screen readers which tab is open. -->
   <nav class="tabs" role="tablist" aria-label="Sections">
     <button type="button" role="tab" id="tab-routines" aria-controls="panel-routines" aria-selected="true">Routines</button>
     <button type="button" role="tab" id="tab-log" aria-controls="panel-log" aria-selected="false">Log</button>
     <button type="button" role="tab" id="tab-learn" aria-controls="panel-learn" aria-selected="false">Learn</button>
+    <button type="button" role="tab" id="tab-community" aria-controls="panel-community" aria-selected="false">Community</button>
   </nav>
 
   <main>
@@ -221,6 +222,39 @@
         <h3>Sleep and food basics</h3>
         <p>Training is the signal; sleep and food are what let your body answer it. Aim for 8 to 10 hours of sleep as a teen, around 7 to 9 as an adult. Eat regular meals with some protein in each (eggs, milk, yogurt, beans, lentils, tofu, chicken, fish). Cheap staples work as well as supplements.</p>
       </article>
+    </section>
+    <!-- Task 5.1: routines people chose to share. Needs an account. -->
+    <section id="panel-community" role="tabpanel" aria-labelledby="tab-community" hidden>
+      <div class="section-head">
+        <h2>Community</h2>
+        <button type="button" id="community-refresh" class="secondary">Refresh</button>
+      </div>
+      <p id="community-status" class="form-message" role="status"></p>
+
+      <!-- The "Share" form opens here when you press Share on one of your routines. -->
+      <form id="publish-form" class="card" novalidate hidden>
+        <h2 id="publish-heading">Share a routine</h2>
+        <p class="muted small">Everyone with an account will see the exercises, sets, reps and rest times, plus the title, description and name below. Never your email, your workouts or your weights.</p>
+        <label class="field">
+          <span>Title</span>
+          <input id="publish-title" type="text" maxlength="60" autocomplete="off">
+        </label>
+        <label class="field">
+          <span>Description (optional): who is it for, how often</span>
+          <textarea id="publish-description" maxlength="500" rows="3"></textarea>
+        </label>
+        <label class="field">
+          <span>Name shown (a nickname)</span>
+          <input id="publish-author" type="text" maxlength="30" autocomplete="nickname">
+        </label>
+        <p id="publish-message" class="form-message" role="status"></p>
+        <div class="button-row">
+          <button type="submit" id="publish-submit" class="primary">Share</button>
+          <button type="button" id="publish-cancel" class="secondary">Cancel</button>
+        </div>
+      </form>
+
+      <ul id="community-list" class="stack"></ul>
     </section>
   </main>
 

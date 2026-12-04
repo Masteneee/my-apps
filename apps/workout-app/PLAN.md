@@ -65,7 +65,7 @@ How to start a session: "Read CLAUDE.md and PLAN.md. Do the next unchecked task 
 
 ## Phase 5: The community
 
-- [ ] **5.1 Publish a routine.** Make a routine public with a title and description.
+- [x] **5.1 Publish a routine.** Make a routine public with a title and description.
   A "Community" tab lists public routines.
 - [ ] **5.2 Upvotes and sorting.** One upvote per user per routine. Sort by Top and New.
 - [ ] **5.3 Comments.** Comment on a public routine. Delete your own comments.
