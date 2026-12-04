@@ -717,7 +717,8 @@ select:focus {
 .tabs button[aria-selected="true"] {
   background: var(--accent);
   border-color: var(--accent);
-  color: #fff;
+  /* --accent-ink comes with the navy theme (PR 1); white until then. */
+  color: var(--accent-ink, #fff);
 }
 
 /* ---------- Practice investing (phase 4) ---------- */
