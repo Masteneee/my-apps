@@ -7,7 +7,7 @@ describe("sampleCatalog", () => {
 
   it("has every media type", () => {
     const types = new Set(catalog.map((result) => result.type));
-    expect([...types].sort()).toEqual(["anime", "book", "game", "manga", "movie", "series"]);
+    expect([...types].sort()).toEqual(["album", "anime", "book", "game", "manga", "movie", "series"]);
   });
 
   it("merges duplicates like search does", () => {

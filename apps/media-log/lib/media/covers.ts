@@ -12,12 +12,15 @@
 // other host (someone could save any https address in media_items) is shown
 // as a plain image instead of failing.
 
-/** The 4 image hosts our sources use (see the cover URLs in lib/sources/*.ts). */
+/** The 5 image hosts our sources use (see the cover URLs in lib/sources/*.ts). */
 export const COVER_HOSTS = [
   "image.tmdb.org", // TMDB posters (movies, series)
   "s4.anilist.co", // AniList covers (anime, manga)
   "covers.openlibrary.org", // Open Library covers (books)
   "images.igdb.com", // IGDB covers (games)
+  // Cover Art Archive (albums). It answers with a redirect to archive.org; Next.js
+  // follows up to 3 redirects without checking this list again (images.maximumRedirects).
+  "coverartarchive.org",
 ] as const;
 
 /** True when `url` is an https address on one of COVER_HOSTS (no custom port). */

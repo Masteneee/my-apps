@@ -8,6 +8,8 @@ import { validateListInput } from "./lists";
 import { nextPosition, positionChanges, sortByPosition } from "./reorder";
 import {
   MEDIA_POOL_LIMIT,
+  RATINGS_LIMIT,
+  type RatingRow,
   type ListItemWithMedia,
   type ListWithItems,
   type Log,
@@ -436,6 +438,19 @@ export function createSupabaseMediaStore(supabase: SupabaseClient): MediaStore {
         .limit(MEDIA_POOL_LIMIT);
       if (error) throw new Error(friendlyMediaError(error));
       return data as MediaItem[];
+    },
+
+    async listRatings() {
+      // Only three small columns per row, so even 5000 rows stay light.
+      // Logs are public (RLS), so this is the same data anyone could read.
+      const { data, error } = await supabase
+        .from("logs")
+        .select("user_id, media_item_id, rating")
+        .not("rating", "is", null)
+        .order("created_at", { ascending: false })
+        .limit(RATINGS_LIMIT);
+      if (error) throw new Error(friendlyMediaError(error));
+      return data as RatingRow[];
     },
   };
 }

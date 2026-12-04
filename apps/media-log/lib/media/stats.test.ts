@@ -140,7 +140,7 @@ describe("yearlyRecap", () => {
     const recap = yearlyRecap(logs, 2026);
     expect(recap.entries).toBe(6);
     expect(recap.finished).toBe(4);
-    expect(recap.finishedByType).toEqual({ movie: 2, series: 0, anime: 1, manga: 0, book: 0, game: 1 });
+    expect(recap.finishedByType).toEqual({ movie: 2, series: 0, anime: 1, manga: 0, book: 0, game: 1, album: 0 });
     expect(recap.rated).toBe(4);
     expect(recap.averageRating).toBeCloseTo(18.5 / 4);
     // 5★ ties: the more recent (Frieren, October) first.
