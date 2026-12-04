@@ -1,8 +1,9 @@
 // storage.js: the ONLY file that reads or writes saved data.
-// Today that's localStorage: a small notebook the browser keeps for this
-// site. It only stores text, so we turn data into text with JSON.stringify
-// and back with JSON.parse. In phase 4 this becomes a real database, and
-// only this file has to change.
+// It uses localStorage: a small notebook the browser keeps for this site.
+// It only stores text, so we turn data into text with JSON.stringify and
+// back with JSON.parse. Since phase 4, when you're logged in, routines and
+// workouts are ALSO copied to the online database (see "Sync" below), but
+// app.js still just calls loadRoutines() / saveRoutines() like before.
 
 // "v1" in the key lets us change the data shape later without mixing old
 // and new data.
@@ -40,20 +41,33 @@ function saveValue(key, value) {
   }
 }
 
+// Logged out, routines and workouts live under the normal keys ("this
+// device"). Logged in, they live under keys with your user id in them: a
+// copy of your account's data. So two accounts on one computer, or your
+// account and your logged-out data, never mix.
+function dataKey(name) {
+  const session = loadSession();
+  return session ? 'workout-app.v1.u.' + session.user.id + '.' + name : KEYS[name];
+}
+
 function loadRoutines() {
-  return loadList(KEYS.routines, isValidRoutine);
+  return loadList(dataKey('routines'), isValidRoutine);
 }
 
 function saveRoutines(routines) {
-  return saveValue(KEYS.routines, routines);
+  const saved = saveValue(dataKey('routines'), routines);
+  schedulePush();
+  return saved;
 }
 
 function loadWorkouts() {
-  return loadList(KEYS.workouts, isValidWorkout);
+  return loadList(dataKey('workouts'), isValidWorkout);
 }
 
 function saveWorkouts(workouts) {
-  return saveValue(KEYS.workouts, workouts);
+  const saved = saveValue(dataKey('workouts'), workouts);
+  schedulePush();
+  return saved;
 }
 
 // The workout in progress is saved after every change, so closing the tab
@@ -106,7 +120,9 @@ function cloudIsOn() {
   return cloud !== null;
 }
 
+// With config.js empty, an old saved login is ignored: accounts are off.
 function loadSession() {
+  if (!cloud) return null;
   try {
     const session = JSON.parse(localStorage.getItem(SESSION_KEY));
     return isValidSession(session) ? session : null;
@@ -139,10 +155,18 @@ async function signUp(email, password) {
   return result;
 }
 
-async function logOut() {
+// Before logging out we try to send the last changes. If that fails
+// (offline), we don't log out unless you insist with force: true, and then
+// your account's copy stays on this device so it can sync at the next login.
+async function logOut(force) {
   const session = loadSession();
-  clearSession(); // forget it here first, even if the internet is down
-  if (session && cloud) await cloud.signOut(session.accessToken);
+  if (!session) return { ok: true };
+  const pushed = await pushChanges();
+  if (!pushed.ok && !force) return { ok: false, message: pushed.message };
+  clearSession();
+  if (pushed.ok) forgetAccountCopy(session.user.id); // nothing would be lost, so tidy up
+  if (cloud) await cloud.signOut(session.accessToken);
+  return { ok: true };
 }
 
 // A session whose pass is still good, refreshing it if needed.
@@ -160,4 +184,163 @@ async function freshSession() {
   // Refused by Supabase (logged out elsewhere, too old): forget it.
   if (!result.offline) clearSession();
   return null;
+}
+
+// ---------- Sync (task 4.2) ----------
+// "Local first": the page always reads and writes localStorage, which is
+// instant and works offline. In the background we copy changes to the
+// database. A "snapshot" remembers what the database already has, so we
+// only send what changed (see diffById in logic.js).
+
+const SYNC_TABLES = { routines: 'workout_routines', workouts: 'workout_logs' };
+const syncListeners = [];
+let pushTimer = null;
+let pushing = null;     // the push in progress (a Promise), or null
+let pushAgain = false;  // something changed during a push: go again after
+
+// app.js passes a function here to show "Saving..." / "Saved".
+function onSyncChange(listener) {
+  syncListeners.push(listener);
+}
+
+function tellSync(status, message) {
+  syncListeners.forEach((listener) => listener(status, message || ''));
+}
+
+function loadSnapshot(name) {
+  try {
+    const data = JSON.parse(localStorage.getItem(dataKey('synced-' + name)));
+    return data && typeof data === 'object' && !Array.isArray(data) ? data : {};
+  } catch (error) {
+    return {};
+  }
+}
+
+// Wait a moment before pushing: typing 3 sets in a row sends one request,
+// not three.
+function schedulePush() {
+  if (!cloud || !loadSession()) return;
+  clearTimeout(pushTimer);
+  pushTimer = setTimeout(pushChanges, 800);
+}
+
+async function pushChanges() {
+  if (!cloud || !loadSession()) return { ok: true };
+  if (pushing) {
+    pushAgain = true;
+    return pushing;
+  }
+  pushing = pushOnce();
+  let result = await pushing;
+  pushing = null;
+  if (pushAgain && result.ok) {
+    pushAgain = false;
+    result = await pushChanges();
+  }
+  return result;
+}
+
+async function pushOnce() {
+  const session = await freshSession();
+  if (!session) {
+    const message = 'Not saved online yet: no connection or your login ran out.';
+    tellSync('error', message);
+    return { ok: false, message };
+  }
+  tellSync('saving');
+  for (const name of Object.keys(SYNC_TABLES)) {
+    const list = name === 'routines' ? loadRoutines() : loadWorkouts();
+    const snapshot = loadSnapshot(name);
+    const diff = diffById(snapshot, list);
+    if (diff.upserts.length === 0 && diff.deleteIds.length === 0) continue;
+    const upserted = await cloud.upsertRows(SYNC_TABLES[name], session.user.id, diff.upserts, session.accessToken);
+    if (!upserted.ok) return pushFailed(upserted);
+    const deleted = await cloud.deleteRows(SYNC_TABLES[name], diff.deleteIds, session.accessToken);
+    if (!deleted.ok) return pushFailed(deleted);
+    // Only now does the database match the list, so only now update the snapshot.
+    saveValue(dataKey('synced-' + name), snapshotOf(list));
+  }
+  tellSync('saved');
+  return { ok: true };
+}
+
+function pushFailed(result) {
+  tellSync('error', result.message);
+  return { ok: false, message: result.message };
+}
+
+// Gets the account's data from the database into this device's copy.
+// Pending changes go up FIRST, so a pull can never erase what you just did.
+async function pullFromCloud() {
+  if (!cloud || !loadSession()) return { ok: false, message: '' };
+  const pushed = await pushChanges();
+  if (!pushed.ok) return pushed;
+  const session = await freshSession();
+  if (!session) return { ok: false, message: 'Your login ran out. Please log in again.' };
+  tellSync('saving');
+  for (const name of Object.keys(SYNC_TABLES)) {
+    const result = await cloud.listRows(SYNC_TABLES[name], session.accessToken);
+    if (!result.ok) return pushFailed(result);
+    const isValid = name === 'routines' ? isValidRoutine : isValidWorkout;
+    // Trust nothing: skip rows that don't look like our data.
+    const list = result.rows
+      .map((row) => row.data)
+      .filter((item) => isValid(item) && isSyncableId(item.id));
+    saveValue(dataKey(name), list);
+    saveValue(dataKey('synced-' + name), snapshotOf(list));
+  }
+  tellSync('saved');
+  return { ok: true };
+}
+
+// ---------- Upload this device's data, once (task 4.2) ----------
+
+function deviceData() {
+  return {
+    routines: loadList(KEYS.routines, isValidRoutine),
+    workouts: loadList(KEYS.workouts, isValidWorkout),
+  };
+}
+
+// What logged-out data the account doesn't have yet, or null if we already
+// asked about it on this device (we only ask once).
+function uploadOffer() {
+  const session = loadSession();
+  if (!session) return null;
+  try {
+    if (localStorage.getItem(dataKey('upload-offered'))) return null;
+  } catch (error) {
+    return null;
+  }
+  const device = deviceData();
+  const routines = itemsToUpload(device.routines, loadRoutines());
+  const workouts = itemsToUpload(device.workouts, loadWorkouts());
+  if (routines.length + workouts.length === 0) return null;
+  return { routines, workouts };
+}
+
+// yes: copy them into the account (mergeById never overwrites). Either way,
+// remember that we asked. The logged-out copy stays on this device.
+function answerUploadOffer(yes) {
+  const offer = uploadOffer();
+  saveValue(dataKey('upload-offered'), true);
+  if (!yes || !offer) return { routines: 0, workouts: 0 };
+  const routines = mergeById(loadRoutines(), offer.routines);
+  const workouts = mergeById(loadWorkouts(), offer.workouts);
+  saveRoutines(routines.list);
+  saveWorkouts(workouts.list);
+  return { routines: routines.added, workouts: workouts.added };
+}
+
+// After a normal log out, remove the account's copy from this device (it's
+// safe in the database), so the next person on this computer can't see it.
+function forgetAccountCopy(userId) {
+  const prefix = 'workout-app.v1.u.' + userId + '.';
+  try {
+    Object.keys(localStorage)
+      .filter((key) => key.startsWith(prefix) && !key.endsWith('upload-offered'))
+      .forEach((key) => localStorage.removeItem(key));
+  } catch (error) {
+    console.warn('Could not tidy up after log out', error);
+  }
 }

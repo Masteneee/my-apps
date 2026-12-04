@@ -5,7 +5,7 @@
 // build step, and the few calls we need are plain web requests (fetch) to
 // Supabase's two services:
 //   /auth/v1/...  accounts: sign up, log in, refresh, log out
-//   /rest/v1/...  the database tables (added in task 4.2)
+//   /rest/v1/...  the database tables (task 4.2)
 //
 // makeCloud gets "fetch" passed in instead of using the global one. That way
 // tests.js can hand it a fake fetch and check every request without internet.
@@ -159,7 +159,51 @@ function makeCloud(config, fetchFn, nowFn) {
     return call('/auth/v1/logout', { method: 'POST', token: accessToken });
   }
 
-  return { ready, signIn, signUp, refresh, signOut };
+  // ---------- Tables (task 4.2) ----------
+  // Each row is { user_id, id, data }: data is the whole routine or workout
+  // as JSON. The /rest/v1/ address is PostgREST, which turns web requests
+  // into SQL. Row Level Security still runs on every one of them.
+
+  const TABLES = ['workout_routines', 'workout_logs'];
+  const PAGE = 500; // Supabase sends at most 1000 rows per answer, so we ask page by page
+
+  async function listRows(table, token) {
+    if (!TABLES.includes(table)) return { ok: false, status: 0, message: 'Unknown table.' };
+    const rows = [];
+    for (let offset = 0; ; offset += PAGE) {
+      const result = await call('/rest/v1/' + table + '?select=id,data&order=id.asc&limit=' + PAGE + '&offset=' + offset, { token });
+      if (!result.ok) return result;
+      const page = Array.isArray(result.data) ? result.data : [];
+      rows.push(...page);
+      if (page.length < PAGE) return { ok: true, rows };
+    }
+  }
+
+  // "Upsert" = insert, or update if that (user_id, id) already exists.
+  async function upsertRows(table, userId, items, token) {
+    if (!TABLES.includes(table)) return { ok: false, status: 0, message: 'Unknown table.' };
+    if (items.length === 0) return { ok: true };
+    return call('/rest/v1/' + table + '?on_conflict=user_id,id', {
+      method: 'POST',
+      token,
+      prefer: 'resolution=merge-duplicates,return=minimal',
+      body: items.map((item) => ({ user_id: userId, id: item.id, data: item })),
+    });
+  }
+
+  // Deletes by id, 100 at a time so the web address never gets too long.
+  // Ids were checked with isSyncableId, so they're safe to put in the address.
+  async function deleteRows(table, ids, token) {
+    if (!TABLES.includes(table)) return { ok: false, status: 0, message: 'Unknown table.' };
+    for (let start = 0; start < ids.length; start += 100) {
+      const chunk = ids.slice(start, start + 100).map(encodeURIComponent).join(',');
+      const result = await call('/rest/v1/' + table + '?id=in.(' + chunk + ')', { method: 'DELETE', token, prefer: 'return=minimal' });
+      if (!result.ok) return result;
+    }
+    return { ok: true };
+  }
+
+  return { ready, signIn, signUp, refresh, signOut, listRows, upsertRows, deleteRows };
 }
 
 if (typeof module !== 'undefined') {

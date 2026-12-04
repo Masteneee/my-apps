@@ -551,6 +551,244 @@ testAsync('an empty config never sends anything', async () => {
   assert.strictEqual(fetchFn.calls.length, 0);
 });
 
+// ---------- Sync (task 4.2) ----------
+
+test('isSyncableId accepts our ids and refuses odd ones', () => {
+  assert.strictEqual(logic.isSyncableId('rmiq3k2abcde'), true);
+  assert.strictEqual(logic.isSyncableId('a,b'), false, 'a comma would break the delete address');
+  assert.strictEqual(logic.isSyncableId('x'.repeat(65)), false);
+  assert.strictEqual(logic.isSyncableId(5), false);
+});
+
+test('diffById finds new, changed and deleted items', () => {
+  const a = { id: 'a', name: 'A' };
+  const b = { id: 'b', name: 'B' };
+  const snapshot = logic.snapshotOf([a, b]);
+  assert.deepStrictEqual(logic.diffById(snapshot, [a, b]), { upserts: [], deleteIds: [] });
+  const changedB = { id: 'b', name: 'B2' };
+  const c = { id: 'c', name: 'C' };
+  assert.deepStrictEqual(logic.diffById(snapshot, [changedB, c]), { upserts: [changedB, c], deleteIds: ['a'] });
+  assert.deepStrictEqual(logic.diffById({}, [{ id: 'bad id', name: 'x' }]), { upserts: [], deleteIds: [] });
+});
+
+test('itemsToUpload only offers what the account does not have', () => {
+  const local = [{ id: 'a' }, { id: 'b' }, { id: 'odd id' }];
+  assert.deepStrictEqual(logic.itemsToUpload(local, [{ id: 'a' }]), [{ id: 'b' }]);
+});
+
+// A pretend Supabase that keeps rows in memory and applies the same rule
+// as our Row Level Security: a token only sees and changes its own rows.
+function fakeSupabase() {
+  const users = {
+    'a@b.co': { id: USER_ID, password: 'longpassword' },
+    'other@b.co': { id: '99999999-2222-3333-4444-555555555555', password: 'longpassword' },
+  };
+  const rows = { workout_routines: [], workout_logs: [] };
+  const state = { offline: false, requests: [] };
+  const reply = (status, body) => ({ ok: status < 300, status, text: async () => (body === undefined ? '' : JSON.stringify(body)) });
+  async function fetchFn(url, options) {
+    if (state.offline) throw new TypeError('Failed to fetch');
+    const u = new URL(url);
+    state.requests.push(options.method + ' ' + u.pathname);
+    const body = options.body ? JSON.parse(options.body) : null;
+    if (u.pathname === '/auth/v1/token') {
+      const user = users[body.email];
+      if (!user || user.password !== body.password) return reply(400, { error_code: 'invalid_credentials' });
+      return reply(200, { access_token: 'tok-' + user.id, refresh_token: 'ref', expires_in: 3600, user: { id: user.id, email: body.email } });
+    }
+    if (u.pathname === '/auth/v1/logout') return reply(204);
+    const table = u.pathname.replace('/rest/v1/', '');
+    const token = options.headers.Authorization.slice('Bearer '.length);
+    const me = token.startsWith('tok-') ? token.slice(4) : null;
+    if (!rows[table] || !me) return reply(401, { code: 'PGRST301' });
+    if (options.method === 'GET') {
+      const mine = rows[table].filter((row) => row.user_id === me).sort((x, y) => (x.id < y.id ? -1 : 1));
+      const offset = Number(u.searchParams.get('offset'));
+      const limit = Number(u.searchParams.get('limit'));
+      return reply(200, mine.slice(offset, offset + limit).map((row) => ({ id: row.id, data: row.data })));
+    }
+    if (options.method === 'POST') {
+      if (body.some((row) => row.user_id !== me)) return reply(403, { code: '42501' }); // RLS "with check"
+      body.forEach((row) => {
+        rows[table] = rows[table].filter((old) => !(old.user_id === me && old.id === row.id)).concat([row]);
+      });
+      return reply(201);
+    }
+    if (options.method === 'DELETE') {
+      const ids = decodeURIComponent(u.searchParams.get('id')).slice(4, -1).split(',');
+      rows[table] = rows[table].filter((row) => !(row.user_id === me && ids.includes(row.id)));
+      return reply(204);
+    }
+    return reply(405);
+  }
+  return { fetchFn, rows, state };
+}
+
+// Loads storage.js in its own little world (a "vm context") with a fake
+// localStorage and the fake Supabase, like a fresh browser tab.
+const vm = require('vm');
+// Objects made inside a vm context have their own Array/Object types, so we
+// copy them out through JSON before comparing.
+const plain = (value) => JSON.parse(JSON.stringify(value));
+const STORAGE_SOURCE = require('fs').readFileSync(__dirname + '/storage.js', 'utf8');
+function fakeLocalStorage(initial) {
+  const data = Object.assign({}, initial);
+  return {
+    data,
+    getItem: (key) => (key in data ? data[key] : null),
+    setItem: (key, value) => { data[key] = String(value); },
+    removeItem: (key) => { delete data[key]; },
+    // Object.keys(localStorage) in storage.js lists the saved keys:
+    get keys() { return Object.keys(data); },
+  };
+}
+function openTab(server, storage) {
+  const context = vm.createContext({
+    ...logic,
+    ...cloud,
+    CLOUD_CONFIG: GOOD_CONFIG,
+    localStorage: storage,
+    fetch: server.fetchFn,
+    setTimeout: () => 0, // no background pushes in tests: we call pushChanges ourselves
+    clearTimeout: () => {},
+    console: { warn: () => {} },
+    Object: { keys: (value) => (value === storage ? storage.keys : Object.keys(value)) },
+  });
+  vm.runInContext(STORAGE_SOURCE, context);
+  return context;
+}
+
+testAsync('logged out, saving never touches the internet', async () => {
+  const server = fakeSupabase();
+  const tab = openTab(server, fakeLocalStorage());
+  tab.saveRoutines([sampleRoutine()]);
+  assert.strictEqual((await tab.pushChanges()).ok, true);
+  assert.deepStrictEqual(server.state.requests, []);
+  assert.strictEqual(tab.loadRoutines().length, 1);
+});
+
+testAsync('pull reads page by page past the 1000-row limit', async () => {
+  const server = fakeSupabase();
+  for (let i = 0; i < 1200; i += 1) {
+    const id = 'w' + String(i).padStart(4, '0');
+    server.rows.workout_logs.push({ user_id: USER_ID, id, data: makeWorkout(id, '2026-12-01', 'bench-press', [[60, 8, true]]) });
+  }
+  const tab = openTab(server, fakeLocalStorage());
+  await tab.logIn('a@b.co', 'longpassword');
+  await tab.pullFromCloud();
+  assert.strictEqual(tab.loadWorkouts().length, 1200);
+});
+
+testAsync('logged in, changes go up once, edits and deletes follow', async () => {
+  const server = fakeSupabase();
+  const tab = openTab(server, fakeLocalStorage());
+  await tab.logIn('a@b.co', 'longpassword');
+  const routine = sampleRoutine();
+  tab.saveRoutines([routine]);
+  tab.saveWorkouts([makeWorkout('w1', '2026-12-01', 'bench-press', [[60, 8, true]])]);
+  assert.strictEqual((await tab.pushChanges()).ok, true);
+  assert.strictEqual(server.rows.workout_routines.length, 1);
+  assert.strictEqual(server.rows.workout_routines[0].user_id, USER_ID);
+  assert.strictEqual(server.rows.workout_logs.length, 1);
+
+  const before = server.state.requests.length;
+  await tab.pushChanges();
+  assert.strictEqual(server.state.requests.length, before, 'nothing changed, so nothing is sent');
+
+  tab.saveRoutines([{ ...routine, name: 'Push day 2' }]);
+  await tab.pushChanges();
+  assert.strictEqual(server.rows.workout_routines[0].data.name, 'Push day 2');
+
+  tab.saveRoutines([]);
+  await tab.pushChanges();
+  assert.strictEqual(server.rows.workout_routines.length, 0);
+});
+
+testAsync('offline changes wait on the device and go up later', async () => {
+  const server = fakeSupabase();
+  const tab = openTab(server, fakeLocalStorage());
+  await tab.logIn('a@b.co', 'longpassword');
+  server.state.offline = true;
+  tab.saveRoutines([sampleRoutine()]);
+  assert.strictEqual((await tab.pushChanges()).ok, false);
+  assert.strictEqual(tab.loadRoutines().length, 1, 'still on the device');
+  server.state.offline = false;
+  assert.strictEqual((await tab.pushChanges()).ok, true);
+  assert.strictEqual(server.rows.workout_routines.length, 1);
+});
+
+testAsync('pull brings in another device, without losing a pending change', async () => {
+  const server = fakeSupabase();
+  const phone = openTab(server, fakeLocalStorage());
+  const laptop = openTab(server, fakeLocalStorage());
+  await phone.logIn('a@b.co', 'longpassword');
+  await laptop.logIn('a@b.co', 'longpassword');
+  phone.saveRoutines([sampleRoutine()]);
+  await phone.pushChanges();
+  laptop.saveRoutines([{ ...sampleRoutine(), id: 'r2', name: 'Pull day' }]); // not pushed yet
+  assert.strictEqual((await laptop.pullFromCloud()).ok, true);
+  const names = plain(laptop.loadRoutines().map((r) => r.name).sort());
+  assert.deepStrictEqual(names, ['Pull day', 'Push day']);
+  assert.strictEqual(server.rows.workout_routines.length, 2);
+});
+
+testAsync('pull skips rows that are not valid routines', async () => {
+  const server = fakeSupabase();
+  server.rows.workout_routines.push({ user_id: USER_ID, id: 'bad', data: { id: 'bad', name: 5 } });
+  server.rows.workout_routines.push({ user_id: USER_ID, id: 'r1', data: sampleRoutine() });
+  const tab = openTab(server, fakeLocalStorage());
+  await tab.logIn('a@b.co', 'longpassword');
+  await tab.pullFromCloud();
+  assert.deepStrictEqual(plain(tab.loadRoutines().map((r) => r.id)), ['r1']);
+});
+
+testAsync('two accounts never see each other\'s rows', async () => {
+  const server = fakeSupabase();
+  const mine = openTab(server, fakeLocalStorage());
+  await mine.logIn('a@b.co', 'longpassword');
+  mine.saveRoutines([sampleRoutine()]);
+  await mine.pushChanges();
+  const theirs = openTab(server, fakeLocalStorage());
+  await theirs.logIn('other@b.co', 'longpassword');
+  await theirs.pullFromCloud();
+  assert.deepStrictEqual(plain(theirs.loadRoutines()), []);
+});
+
+testAsync('upload offer: asked once, adds logged-out data without duplicates', async () => {
+  const server = fakeSupabase();
+  server.rows.workout_routines.push({ user_id: USER_ID, id: 'r1', data: sampleRoutine() });
+  const storage = fakeLocalStorage();
+  const tab = openTab(server, storage);
+  tab.saveRoutines([sampleRoutine(), { ...sampleRoutine(), id: 'r9', name: 'Legs' }]); // logged out
+  await tab.logIn('a@b.co', 'longpassword');
+  await tab.pullFromCloud();
+  const offer = tab.uploadOffer();
+  assert.deepStrictEqual(plain(offer.routines.map((r) => r.id)), ['r9'], 'r1 is already in the account');
+  assert.deepStrictEqual(plain(tab.answerUploadOffer(true)), { routines: 1, workouts: 0 });
+  await tab.pushChanges();
+  assert.strictEqual(server.rows.workout_routines.length, 2);
+  assert.strictEqual(tab.uploadOffer(), null, 'only asked once');
+});
+
+testAsync('log out: tidies up when synced, refuses offline unless forced', async () => {
+  const server = fakeSupabase();
+  const storage = fakeLocalStorage();
+  const tab = openTab(server, storage);
+  await tab.logIn('a@b.co', 'longpassword');
+  tab.saveRoutines([sampleRoutine()]);
+  assert.strictEqual((await tab.logOut(false)).ok, true);
+  assert.strictEqual(storage.keys.some((key) => key.includes(USER_ID + '.routines')), false, 'account copy removed');
+  assert.strictEqual(tab.loadSession(), null);
+
+  await tab.logIn('a@b.co', 'longpassword');
+  tab.saveRoutines([{ ...sampleRoutine(), id: 'r5' }]);
+  server.state.offline = true;
+  assert.strictEqual((await tab.logOut(false)).ok, false, 'would lose r5');
+  assert.notStrictEqual(tab.loadSession(), null);
+  assert.strictEqual((await tab.logOut(true)).ok, true);
+  assert.strictEqual(storage.keys.some((key) => key.includes(USER_ID + '.routines')), true, 'kept for next time');
+});
+
 // Runs the async tests in order, then prints the total.
 (async () => {
   for (const { name, fn } of asyncTests) {

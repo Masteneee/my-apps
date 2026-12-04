@@ -782,7 +782,7 @@ function renderLog() {
   renderSettings();
 }
 
-// ---------- Account (task 4.1) ----------
+// ---------- Account (tasks 4.1 and 4.2) ----------
 // Three looks for one card: accounts off, logged out (form), logged in.
 
 function renderAccount() {
@@ -791,7 +791,65 @@ function renderAccount() {
   $('account-form').hidden = !cloudIsOn() || Boolean(session);
   $('account-in').hidden = !session;
   $('account-who').textContent = session ? session.user.email : '';
+  $('storage-note').textContent = session
+    ? 'Your data is saved to your account, with a copy in this browser so it works offline.'
+    : 'Your data stays in this browser. Download a backup now and then, or to move to another device.';
+  renderUploadOffer();
 }
+
+// Logging in or out switches which data storage.js hands us (your account's
+// copy or this device's), so reload everything and redraw.
+// switchedAccount: also close the routine editor, since the routine being
+// edited belongs to the other account's data.
+function reloadData(switchedAccount) {
+  state.routines = loadRoutines();
+  state.workouts = loadWorkouts();
+  state.confirmDeleteId = null;
+  if (switchedAccount) closeEditor();
+  renderRoutines();
+  renderLog();
+  renderAccount();
+}
+
+// storage.js calls this while it syncs.
+onSyncChange((status, message) => {
+  $('sync-status').textContent =
+    status === 'saving' ? 'Saving online...' :
+    status === 'saved' ? 'Everything is saved online.' :
+    message + ' Your changes are safe in this browser and will be sent later.';
+});
+
+// Get the account's data, then show it.
+// pulledOnce: the upload offer waits for this, so it compares with the
+// account's real data and not an empty copy.
+let pulledOnce = false;
+async function syncAndShow() {
+  const result = await pullFromCloud();
+  if (result.ok) {
+    pulledOnce = true;
+    reloadData(false);
+  }
+  return result;
+}
+
+function renderUploadOffer() {
+  const offer = loadSession() && pulledOnce ? uploadOffer() : null;
+  $('upload-offer').hidden = !offer;
+  if (offer) {
+    $('upload-text').textContent = 'This browser has ' + plural(offer.routines.length, 'routine') + ' and ' +
+      plural(offer.workouts.length, 'workout') + ' from before you logged in. Add them to your account?';
+  }
+}
+
+function answerOffer(yes) {
+  const added = answerUploadOffer(yes);
+  reloadData(false);
+  $('account-message').textContent = yes
+    ? 'Added ' + plural(added.routines, 'routine') + ' and ' + plural(added.workouts, 'workout') + ' to your account.'
+    : 'OK. They stay in this browser for when you are logged out.';
+}
+$('upload-yes').addEventListener('click', () => answerOffer(true));
+$('upload-no').addEventListener('click', () => answerOffer(false));
 
 // Both buttons read the same two boxes. isNew picks the password rule and
 // which cloud call to make.
@@ -818,7 +876,11 @@ async function submitAccount(isNew) {
   $('account-message').textContent = result.needsConfirm
     ? 'Almost done: open the email Supabase sent you, click the link, then come back and log in.'
     : 'Logged in.';
-  renderAccount();
+  if (result.session) {
+    pulledOnce = false;
+    reloadData(true); // switch to the account's copy right away
+    await syncAndShow();
+  }
 }
 
 $('account-form').addEventListener('submit', (event) => {
@@ -826,15 +888,29 @@ $('account-form').addEventListener('submit', (event) => {
   submitAccount(false);
 });
 $('signup-button').addEventListener('click', () => submitAccount(true));
-$('logout-button').addEventListener('click', async () => {
-  await logOut();
-  $('account-message').textContent = 'Logged out. Your data on this device is still here.';
-  renderAccount();
-});
+$('sync-button').addEventListener('click', syncAndShow);
 
-// If the saved login is close to running out, renew it now, in the
-// background. If Supabase refuses it, the card switches back to the form.
-freshSession().then(renderAccount);
+async function doLogOut(force) {
+  $('logout-button').disabled = true;
+  const result = await logOut(force);
+  $('logout-button').disabled = false;
+  $('logout-anyway').hidden = result.ok;
+  if (!result.ok) {
+    $('account-message').textContent = 'Your last changes are not online yet (' + result.message +
+      ') Connect to the internet and try again, or log out anyway: they will be sent next time you log in here.';
+    return;
+  }
+  $('account-message').textContent = 'Logged out. You are back to the data saved in this browser.';
+  pulledOnce = false;
+  reloadData(true);
+}
+$('logout-button').addEventListener('click', () => doLogOut(false));
+$('logout-anyway').addEventListener('click', () => doLogOut(true));
+
+// On page load: if logged in, fetch the latest from the account (another
+// device may have changed things). If that fails, the saved copy is shown.
+if (loadSession()) syncAndShow().then(renderAccount);
+
 
 renderRoutines();
 renderSplits();

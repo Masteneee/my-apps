@@ -344,3 +344,61 @@ Answers
 
 1. The anon key can only do what Row Level Security allows, and our rules only let you touch your own rows. The service_role key skips RLS entirely: anyone with it could read or delete everyone's data.
 2. Losing wifi on the bus would log you out, and you'd have to type your password again for no reason.
+
+## Task 4.2: Move data online (2026-12-04)
+
+### What we built
+When you're logged in, every routine and finished workout is also saved to two Supabase tables, `workout_routines` and `workout_logs`. The page still reads and writes localStorage first, so it stays instant and works with no signal at the gym; about a second after a change, the new or changed items go up in the background. The Account card says "Saving online..." then "Everything is saved online." The first time you log in on a browser that already has logged-out data, a box asks if you want to add it to your account (once). Log out normally and your account's copy is removed from that browser; if your last changes haven't reached the internet yet, it warns you first and offers "Log out anyway" (they'll go up next time you log in there). Logging in on a second device pulls everything down.
+
+### Decisions (my calls)
+- **Local first instead of "every function becomes async".** Task 4.0 said `loadRoutines()` would turn into `await loadRoutines()`. That would have meant changing dozens of places in `app.js` and the app freezing on bad wifi. Instead `storage.js` keeps answering instantly from localStorage and syncs behind the scenes. `app.js` barely changed.
+- **One row per routine/workout, with the whole thing as JSON.** The routine is stored exactly as the app already shapes it (`data` column). Splitting exercises and sets into their own tables would be more "proper" SQL, but it's a lot more code for no gain until phase 5 needs to search inside routines.
+- **The kg/lb setting and the workout in progress stay on the device.** They're small and per-device anyway.
+- **If two devices edit the same routine offline, the last one to sync wins.** Fine for one person; real conflict handling is a big topic for later.
+- **The tables and their security rules come in one SQL file.** Task 4.3 is about the rules, but a table must never exist online without RLS, not even for a minute, so they're created together. 4.3 tests them.
+
+### New concepts
+**Local first + background sync.** The device copy is the one the app uses; the database is the backup and the bridge between devices. A *snapshot* (`synced-routines` in localStorage) remembers what the database already has, as `id -> text`. `diffById` compares it with the current list: anything new or different gets sent (an *upsert*), anything missing gets deleted. The snapshot is only updated after the database said OK, so a failed upload is simply retried next time.
+
+**Upsert.** "Insert, or update if it already exists." `POST /rest/v1/workout_routines?on_conflict=user_id,id` with `Prefer: resolution=merge-duplicates` tells Supabase: if a row with this (user_id, id) exists, replace it. So the app doesn't need to know if an item is new or edited.
+
+**Debounce.** `schedulePush` waits 800 ms and restarts the wait on every save. Ticking 5 sets quickly sends one request, not five.
+
+**Pagination.** Supabase answers at most 1000 rows per request. `listRows` asks for 500 at a time (`limit=500&offset=0`, then `offset=500`...) until a page comes back short. A test checks 1200 workouts all arrive.
+
+**Testing with a pretend server.** `tests.js` has `fakeSupabase()`: an in-memory database that follows the same "you only see your own rows" rule. It loads `storage.js` in a separate sandbox (`vm.createContext`, like a fresh browser tab) and checks offline saving, two devices, two accounts, the upload offer and log out.
+
+### The important lines
+```js
+const pushed = await pushChanges();
+if (!pushed.ok) return pushed;
+```
+In `pullFromCloud`: send what you changed BEFORE downloading. Otherwise the download would replace your unsent changes with the older online version.
+
+```js
+saveValue(dataKey('synced-' + name), snapshotOf(list));
+```
+Only reached after both the upsert and the delete succeeded. That's the whole trick that makes retrying safe.
+
+```js
+return session ? 'workout-app.v1.u.' + session.user.id + '.' + name : KEYS[name];
+```
+Logged in, your data lives under keys with your user id. Your logged-out data and a sibling's account on the same laptop never mix.
+
+### Files changed
+- `logic.js`: `isSyncableId`, `snapshotOf`, `diffById`, `itemsToUpload`.
+- `cloud.js`: `listRows`, `upsertRows`, `deleteRows`.
+- `storage.js`: per-account keys, push, pull, the upload offer, safer log out.
+- `app.js`: sync status, "Sync now", the upload box, "Log out anyway".
+- `index.html` / `style.css`: those new bits.
+- `supabase/migrations/20261204200000_workout_tables.sql` (new): the two tables, size checks, a per-account row cap, and RLS.
+- `tests.js`: 12 new tests, including the pretend server.
+
+### Quiz
+1. You tick a set on the bus with no signal. Walk through what happens to it until it reaches the database.
+2. Why does the snapshot get updated only after the database answers OK, and not right when you save?
+
+Answers
+
+1. `saveWorkouts` writes localStorage right away (safe on the phone), then `schedulePush` tries to send it. With no signal, the request fails, the snapshot isn't updated, and the card says it will be sent later. The next save, the "Sync now" button or the next page load runs the diff again, still sees the workout as new, and sends it.
+2. If we updated it first and the upload failed, the snapshot would say "the database has this" when it doesn't. The next diff would find no difference and the workout would never be sent.

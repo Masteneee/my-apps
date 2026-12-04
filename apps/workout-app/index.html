@@ -149,8 +149,19 @@
         </form>
         <div id="account-in" hidden>
           <p>Logged in as <strong id="account-who"></strong>.</p>
+          <p id="sync-status" class="muted small" role="status"></p>
+          <!-- Task 4.2: asked once, if this browser has logged-out data. -->
+          <div id="upload-offer" class="offer" hidden>
+            <p id="upload-text"></p>
+            <div class="button-row">
+              <button type="button" id="upload-yes" class="primary">Add them to my account</button>
+              <button type="button" id="upload-no" class="secondary">No thanks</button>
+            </div>
+          </div>
           <div class="button-row">
+            <button type="button" id="sync-button" class="secondary">Sync now</button>
             <button type="button" id="logout-button" class="secondary">Log out</button>
+            <button type="button" id="logout-anyway" class="danger" hidden>Log out anyway</button>
           </div>
         </div>
         <p id="account-message" class="form-message" role="status"></p>

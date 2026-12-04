@@ -31,5 +31,6 @@ See `PLAN.md` for what's built and what's next.
 Phases 0 to 3 are built: routines (create, edit, reorder, copy), workout
 logging with last-time numbers and a rest timer, history and a progress chart,
 backups, starter splits, progression hints and the Learn tab. Phase 4 is in
-progress: optional email accounts (4.1). Accounts stay off until `config.js` is
+progress: optional email accounts (4.1) that save your routines and
+workouts online and sync them between devices (4.2). Accounts stay off until `config.js` is
 filled in (see the root `SETUP-NEEDED.md`).

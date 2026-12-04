@@ -508,6 +508,46 @@ function progressionText(hint, unit) {
 
 // Lets tests.js (which runs in Node, not a browser) use these functions.
 // In the browser, "module" doesn't exist, so this part is skipped.
+// ---------- Syncing with the online database (task 4.2) ----------
+
+// The database only accepts short, plain ids (the same rule is in the SQL
+// file). Ids made by this app always pass; a strange id from an edited
+// backup file stays on this device instead of breaking every upload.
+function isSyncableId(id) {
+  return typeof id === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(id);
+}
+
+// A "snapshot" remembers what the database has: id -> the item as text.
+// Comparing text is the simplest way to see if anything inside changed.
+function snapshotOf(list) {
+  const snapshot = {};
+  list.forEach((item) => {
+    if (isSyncableId(item.id)) snapshot[item.id] = JSON.stringify(item);
+  });
+  return snapshot;
+}
+
+// What to send so the database matches the list:
+// upserts: new or changed items, deleteIds: items that are gone from the list.
+function diffById(snapshot, list) {
+  const seen = new Set();
+  const upserts = [];
+  list.forEach((item) => {
+    if (!isSyncableId(item.id)) return;
+    seen.add(item.id);
+    if (snapshot[item.id] !== JSON.stringify(item)) upserts.push(item);
+  });
+  const deleteIds = Object.keys(snapshot).filter((id) => !seen.has(id));
+  return { upserts, deleteIds };
+}
+
+// The items of "local" whose id the account doesn't have yet: what the
+// "upload this device's data?" offer would add.
+function itemsToUpload(local, account) {
+  const ids = new Set(account.map((item) => item.id));
+  return local.filter((item) => !ids.has(item.id) && isSyncableId(item.id));
+}
+
 if (typeof module !== 'undefined') {
   module.exports = {
     appName,
@@ -557,5 +597,9 @@ if (typeof module !== 'undefined') {
     hitAllTargets,
     progressionHint,
     progressionText,
+    isSyncableId,
+    snapshotOf,
+    diffById,
+    itemsToUpload,
   };
 }
