@@ -1,24 +1,31 @@
 "use client";
 // Review mode: one card at a time. Space/Enter flips, 1-4 grades.
-// The session logic is pure (lib/study/review.ts); this file only shows it.
+// The session logic is pure (lib/study/review.ts) and so is the schedule
+// (lib/study/sm2.ts); this file only shows them.
+// Stage 2: by default only the cards due today (+ up to 20 new ones);
+// "all" reviews every card of the deck.
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import type { Card, Deck, Grade } from "@/lib/study";
+import type { Card, Deck, Grade, Review } from "@/lib/study";
 import { answer, currentCard, GRADE_LABELS, isFinished, keyAction, startSession, type Session } from "@/lib/study/review";
+import { localDate, NEW_CARD, newStartedToday, nextExam, nextState, planDeck, stateFromReviews, type CardState } from "@/lib/study/sm2";
 import { RichText } from "./RichText";
 import { buttonPrimary, card, link } from "./ui";
 import { useStudy } from "./useStudy";
 
 const GRADES: Grade[] = [1, 2, 3, 4];
 
-export function ReviewView({ deckId }: { deckId: string }) {
+export function ReviewView({ deckId, all = false }: { deckId: string; all?: boolean }) {
   const { ready, store } = useStudy();
   const [deck, setDeck] = useState<Deck | null | undefined>(undefined);
   const [cards, setCards] = useState<Map<string, Card>>(new Map());
   const [session, setSession] = useState<Session | null>(null);
   const [flipped, setFlipped] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Each card's SM-2 state, updated as you answer (a card answered twice in
+  // one session builds on its first answer).
+  const [states, setStates] = useState<Map<string, CardState>>(new Map());
 
   useEffect(() => {
     if (!store) return;
@@ -26,18 +33,24 @@ export function ReviewView({ deckId }: { deckId: string }) {
       const found = await store.getDeck(deckId);
       setDeck(found);
       if (!found) return;
-      const list = await store.listCards(deckId);
+      const [list, reviews, course] = await Promise.all([store.listCards(deckId), store.listReviews(deckId), store.getCourse(found.courseId)]);
       setCards(new Map(list.map((c) => [c.id, c])));
-      setSession(startSession(list.map((c) => c.id)));
+      setStates(statesFrom(list, reviews));
+      const today = localDate(new Date().toISOString());
+      const plan = planDeck(list.map((c) => c.id), reviews, today, nextExam(course?.examDates ?? [], today), newStartedToday(reviews, today));
+      // Due cards first (most overdue first), then new ones; shuffled inside each group.
+      setSession(all ? startSession(list.map((c) => c.id)) : { ...startSession([]), queue: [...startSession(plan.dueIds).queue, ...startSession(plan.newIds).queue] });
     })().catch((e: Error) => setError(e.message));
-  }, [store, deckId]);
+  }, [store, deckId, all]);
 
   function grade(g: Grade) {
     if (!session || !store) return;
     const id = currentCard(session);
     if (!id) return;
+    const next = nextState(states.get(id) ?? NEW_CARD, g, localDate(new Date().toISOString()));
+    setStates(new Map(states).set(id, next));
     // Saved in the background: the next card shows right away.
-    store.recordReview(id, g).catch((e: Error) => setError(e.message));
+    store.recordReview(id, g, { intervalDays: next.intervalDays, ease: next.ease }).catch((e: Error) => setError(e.message));
     setSession(answer(session, g));
     setFlipped(false);
   }
@@ -63,17 +76,31 @@ export function ReviewView({ deckId }: { deckId: string }) {
   const back = <Link href={`/paquet/${deck.id}`} className={`${link} text-sm`}>← {deck.name}</Link>;
 
   if (isFinished(session)) {
+    const nothingToDo = session.seen === 0;
     return (
       <div className="space-y-4">
         {back}
         <div className={card}>
-          <h1 className="text-xl font-semibold">Terminé !</h1>
-          <p className="mt-2 text-muted">{session.seen} réponses.</p>
-          <ul className="mt-3 space-y-1 text-sm">
-            {GRADES.map((g) => <li key={g}>{GRADE_LABELS[g]} : {session.counts[g]}</li>)}
-          </ul>
+          {nothingToDo ? (
+            <>
+              <h1 className="text-xl font-semibold">Rien à réviser aujourd&apos;hui</h1>
+              <p className="mt-2 text-muted">Tes cartes reviendront quand il sera temps de les revoir. C&apos;est ça, la répétition espacée.</p>
+            </>
+          ) : (
+            <>
+              <h1 className="text-xl font-semibold">Terminé !</h1>
+              <p className="mt-2 text-muted">{session.seen} réponses.</p>
+              <ul className="mt-3 space-y-1 text-sm">
+                {GRADES.map((g) => <li key={g}>{GRADE_LABELS[g]} : {session.counts[g]}</li>)}
+              </ul>
+            </>
+          )}
         </div>
-        <button type="button" className={buttonPrimary} onClick={() => setSession(startSession([...cards.keys()]))}>Recommencer</button>
+        {all ? (
+          <button type="button" className={buttonPrimary} onClick={() => setSession(startSession([...cards.keys()]))}>Recommencer</button>
+        ) : (
+          <Link href={`/paquet/${deck.id}/reviser?tout=1`} className={buttonPrimary}>Tout revoir quand même</Link>
+        )}
       </div>
     );
   }
@@ -109,4 +136,10 @@ export function ReviewView({ deckId }: { deckId: string }) {
       {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
     </div>
   );
+}
+
+function statesFrom(cards: Card[], reviews: Review[]): Map<string, CardState> {
+  const byCard = new Map<string, Review[]>();
+  for (const r of reviews) byCard.set(r.cardId, [...(byCard.get(r.cardId) ?? []), r]);
+  return new Map(cards.map((c) => [c.id, stateFromReviews(byCard.get(c.id) ?? [])]));
 }

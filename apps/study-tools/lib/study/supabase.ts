@@ -6,8 +6,8 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { friendlySupabaseError } from "../auth/supabase";
-import type { Card, Course, Deck, DeckWithCount, StudyStore } from "./types";
-import { checkCard, checkCourse, checkDeckName } from "./validation";
+import type { Card, Course, Deck, DeckWithCount, Grade, Review, StudyStore } from "./types";
+import { checkCard, checkCourse, checkDeckName, checkExamDates } from "./validation";
 
 // Rows as the database names them (snake_case), and how they become our types.
 type CourseRow = { id: string; name: string; code: string; exam_dates: string[]; created_at: string };
@@ -17,6 +17,11 @@ type CardRow = { id: string; deck_id: string; front: string; back: string; creat
 const toCourse = (r: CourseRow): Course => ({ id: r.id, name: r.name, code: r.code, examDates: r.exam_dates ?? [], createdAt: r.created_at });
 const toDeck = (r: DeckRow): Deck => ({ id: r.id, courseId: r.course_id, name: r.name, createdAt: r.created_at });
 const toCard = (r: CardRow): Card => ({ id: r.id, deckId: r.deck_id, front: r.front, back: r.back, createdAt: r.created_at, updatedAt: r.updated_at });
+
+type ReviewRow = { id: string; card_id: string; grade: number; reviewed_at: string; interval_days: number | null; ease: number | null };
+const toReview = (r: ReviewRow): Review => ({
+  id: r.id, cardId: r.card_id, grade: r.grade as Grade, reviewedAt: r.reviewed_at, intervalDays: r.interval_days, ease: r.ease,
+});
 
 const COURSE_COLUMNS = "id, name, code, exam_dates, created_at";
 const DECK_COLUMNS = "id, course_id, name, created_at";
@@ -51,6 +56,13 @@ export function createSupabaseStudyStore(supabase: SupabaseClient): StudyStore {
       const checked = checkCourse(input);
       if (!checked.ok) throw new Error(checked.error);
       const { data, error } = await supabase.from("study_courses").update(checked.value).eq("id", id).select(COURSE_COLUMNS).single();
+      fail(error);
+      return toCourse(data as CourseRow);
+    },
+    async setExamDates(id, dates) {
+      const checked = checkExamDates(dates);
+      if (!checked.ok) throw new Error(checked.error);
+      const { data, error } = await supabase.from("study_courses").update({ exam_dates: checked.value }).eq("id", id).select(COURSE_COLUMNS).single();
       fail(error);
       return toCourse(data as CourseRow);
     },
@@ -105,6 +117,14 @@ export function createSupabaseStudyStore(supabase: SupabaseClient): StudyStore {
       fail(error);
       return toCard(data as CardRow);
     },
+    async createCards(deckId, inputs) {
+      const rows = inputs.map(checkCard).flatMap((c) => (c.ok ? [{ deck_id: deckId, ...c.value }] : []));
+      // 500 at a time keeps each request a reasonable size.
+      for (let i = 0; i < rows.length; i += 500) {
+        fail((await supabase.from("study_cards").insert(rows.slice(i, i + 500))).error);
+      }
+      return rows.length;
+    },
     async updateCard(id, input) {
       const checked = checkCard(input);
       if (!checked.ok) throw new Error(checked.error);
@@ -121,8 +141,27 @@ export function createSupabaseStudyStore(supabase: SupabaseClient): StudyStore {
       fail((await supabase.from("study_cards").delete().eq("id", id)).error);
     },
 
-    async recordReview(cardId, grade) {
-      fail((await supabase.from("study_reviews").insert({ card_id: cardId, grade })).error);
+    async recordReview(cardId, grade, schedule) {
+      fail((await supabase.from("study_reviews").insert({
+        card_id: cardId, grade, interval_days: schedule?.intervalDays ?? null, ease: schedule?.ease ?? null,
+      })).error);
+    },
+    async listReviews(deckId) {
+      // "study_cards!inner(deck_id)" joins each review to its card, so we can
+      // filter on the card's deck. RLS still limits it to YOUR reviews.
+      const rows: ReviewRow[] = [];
+      for (let from = 0; ; from += 1000) {
+        const { data, error } = await supabase
+          .from("study_reviews")
+          .select("id, card_id, grade, reviewed_at, interval_days, ease, study_cards!inner(deck_id)")
+          .eq("study_cards.deck_id", deckId)
+          .order("reviewed_at")
+          .range(from, from + 999);
+        fail(error);
+        rows.push(...(data as unknown as ReviewRow[]));
+        if (!data || data.length < 1000) break;
+      }
+      return rows.map(toReview);
     },
   };
 }

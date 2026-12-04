@@ -4,7 +4,9 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import type { Card, Deck } from "@/lib/study";
+import type { Card, Course, Deck, Review } from "@/lib/study";
+import { MAX_IMPORT_BYTES, parseCardsCsv } from "@/lib/study/csv";
+import { localDate, newStartedToday, nextExam, planDeck } from "@/lib/study/sm2";
 import { RichText } from "./RichText";
 import { buttonPrimary, buttonSecondary, card, input, label, link } from "./ui";
 import { useStudy } from "./useStudy";
@@ -19,12 +21,18 @@ export function DeckView({ deckId }: { deckId: string }) {
   const [back, setBack] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [reviews, setReviews] = useState<Review[]>([]);
+  const [course, setCourse] = useState<Course | null>(null);
+  const [importText, setImportText] = useState("");
+  const [importMessage, setImportMessage] = useState<string | null>(null);
 
   // Same pattern as CourseView: fetch without touching state, then apply.
   const fetchAll = useCallback(async () => {
     if (!store) return null;
     const found = await store.getDeck(deckId);
-    return { found, cards: found ? await store.listCards(deckId) : [] };
+    if (!found) return { found, cards: [], reviews: [], course: null };
+    const [cards, reviews, course] = await Promise.all([store.listCards(deckId), store.listReviews(deckId), store.getCourse(found.courseId)]);
+    return { found, cards, reviews, course };
   }, [store, deckId]);
 
   const reload = async () => {
@@ -32,6 +40,8 @@ export function DeckView({ deckId }: { deckId: string }) {
     if (!result) return;
     setDeck(result.found);
     setCards(result.cards);
+    setReviews(result.reviews);
+    setCourse(result.course);
   };
 
   useEffect(() => {
@@ -41,6 +51,8 @@ export function DeckView({ deckId }: { deckId: string }) {
         if (cancelled || !result) return;
         setDeck(result.found);
         setCards(result.cards);
+        setReviews(result.reviews);
+        setCourse(result.course);
       })
       .catch((e: Error) => !cancelled && setError(e.message));
     return () => {
@@ -76,6 +88,31 @@ export function DeckView({ deckId }: { deckId: string }) {
     await reload();
   }
 
+  // Stage 2 import: preview first, then add.
+  const preview = importText ? parseCardsCsv(importText) : null;
+
+  async function readFile(file: File | undefined) {
+    if (!file) return;
+    if (file.size > MAX_IMPORT_BYTES) {
+      setImportMessage("Fichier trop gros (1 Mo maximum).");
+      return;
+    }
+    setImportMessage(null);
+    setImportText(await file.text());
+  }
+
+  async function runImport() {
+    if (!store || !preview || preview.cards.length === 0) return;
+    try {
+      const added = await store.createCards(deckId, preview.cards);
+      setImportText("");
+      setImportMessage(`${added} carte${added === 1 ? "" : "s"} ajoutée${added === 1 ? "" : "s"}.`);
+      await reload();
+    } catch (e) {
+      setImportMessage((e as Error).message);
+    }
+  }
+
   if (!ready || deck === undefined) return <p className="text-muted">Chargement...</p>;
   if (deck === null) return <p className={card}>Ce paquet n&apos;existe pas (ou n&apos;est pas à toi). <Link href="/" className={link}>Retour</Link></p>;
 
@@ -85,12 +122,8 @@ export function DeckView({ deckId }: { deckId: string }) {
         <Link href={`/cours/${deck.courseId}`} className={`${link} text-sm`}>← Retour au cours</Link>
         <div className="mt-2 flex items-center justify-between gap-3">
           <h1 className="text-2xl font-semibold">{deck.name}</h1>
-          {cards.length > 0 && (
-            <Link href={`/paquet/${deck.id}/reviser`} className="rounded-xl bg-accent px-4 py-3 text-sm font-medium text-accent-ink">
-              Réviser ({cards.length})
-            </Link>
-          )}
         </div>
+        {cards.length > 0 && <TodayPlan deckId={deckId} cards={cards} reviews={reviews} examDates={course?.examDates ?? []} />}
       </div>
 
       <form onSubmit={save} className={`${card} space-y-3`}>
@@ -118,6 +151,41 @@ export function DeckView({ deckId }: { deckId: string }) {
         <button type="submit" className={buttonPrimary}>{editing ? "Enregistrer" : "Ajouter la carte"}</button>
         {editing && <button type="button" className={buttonSecondary} onClick={() => startEdit(null)}>Annuler</button>}
       </form>
+
+      <details className={card}>
+        <summary className="cursor-pointer font-semibold">Importer des cartes (CSV ou Anki)</summary>
+        <div className="mt-3 space-y-3">
+          <p className="text-sm text-muted">
+            Deux colonnes : recto, verso. Séparées par une virgule, un point-virgule (Excel en français) ou une tabulation
+            (Anki : Fichier &gt; Exporter &gt; « Notes en texte brut »). Les lignes vides ou incomplètes sont ignorées.
+          </p>
+          <label className={label}>
+            Fichier
+            <input type="file" accept=".csv,.txt,text/csv,text/plain" className="mt-1 block w-full text-sm" onChange={(e) => readFile(e.target.files?.[0])} />
+          </label>
+          <label htmlFor="import-text" className={label}>ou colle le texte ici</label>
+          <textarea id="import-text" rows={4} value={importText} onChange={(e) => setImportText(e.target.value)} className={`${input} py-2 font-mono text-sm`} placeholder={"Dérivée de $x^2$ ?;$2x$\nCapitale du Québec ?;Québec"} />
+          {preview && (
+            <p className="text-sm" role="status">
+              {preview.cards.length} carte{preview.cards.length === 1 ? "" : "s"} trouvée{preview.cards.length === 1 ? "" : "s"}
+              {preview.skipped > 0 && `, ${preview.skipped} ligne${preview.skipped === 1 ? "" : "s"} ignorée${preview.skipped === 1 ? "" : "s"}`}.
+              {preview.error && <span className="block text-muted">{preview.error}</span>}
+            </p>
+          )}
+          {preview && preview.cards.length > 0 && (
+            <div className="rounded-xl border border-dashed border-line p-3 text-sm">
+              <p className="mb-1 text-xs font-medium text-muted">Première carte</p>
+              <RichText text={preview.cards[0].front} />
+              <hr className="my-2 border-line" />
+              <RichText text={preview.cards[0].back} />
+            </div>
+          )}
+          <button type="button" className={buttonPrimary} disabled={!preview || preview.cards.length === 0} onClick={runImport}>
+            Ajouter {preview?.cards.length ?? 0} carte{preview?.cards.length === 1 ? "" : "s"}
+          </button>
+          {importMessage && <p role="status" className="text-sm text-muted">{importMessage}</p>}
+        </div>
+      </details>
 
       <ul className="space-y-3">
         {cards.map((c) => (
@@ -150,6 +218,45 @@ export function DeckView({ deckId }: { deckId: string }) {
       ) : (
         <button type="button" className={`${link} text-sm text-muted`} onClick={() => setConfirmDelete(true)}>Supprimer ce paquet</button>
       )}
+    </div>
+  );
+}
+
+// "Today": what SM-2 says is due, plus up to 20 new cards.
+function TodayPlan({ deckId, cards, reviews, examDates }: { deckId: string; cards: Card[]; reviews: Review[]; examDates: string[] }) {
+  const today = localDate(new Date().toISOString());
+  const exam = nextExam(examDates, today);
+  const plan = planDeck(cards.map((c) => c.id), reviews, today, exam, newStartedToday(reviews, today));
+  const toDo = plan.dueIds.length + plan.newIds.length;
+  const nextText = plan.nextDue
+    ? new Date(`${plan.nextDue}T12:00:00`).toLocaleDateString("fr-CA", { weekday: "long", day: "numeric", month: "long" })
+    : null;
+  return (
+    <div className={`${card} mt-4 space-y-3`}>
+      <p>
+        {toDo > 0 ? (
+          <>
+            <strong>{toDo} carte{toDo === 1 ? "" : "s"} aujourd&apos;hui</strong>
+            <span className="text-muted"> · {plan.dueIds.length} à revoir, {plan.newIds.length} nouvelle{plan.newIds.length === 1 ? "" : "s"}</span>
+          </>
+        ) : (
+          <>
+            <strong>Rien à réviser aujourd&apos;hui.</strong>
+            {nextText && <span className="text-muted"> Prochaine carte : {nextText}.</span>}
+          </>
+        )}
+      </p>
+      <p className="text-sm text-muted">
+        {plan.learned} apprise{plan.learned === 1 ? "" : "s"}
+        {plan.newLeft > 0 && ` · ${plan.newLeft} nouvelle${plan.newLeft === 1 ? "" : "s"} pour les prochains jours`}
+        {exam && " · mode examen : tout sera revu avant l'examen"}
+      </p>
+      <div className="flex flex-col gap-2 sm:flex-row">
+        {toDo > 0 && (
+          <Link href={`/paquet/${deckId}/reviser`} className={buttonPrimary}>Réviser ({toDo})</Link>
+        )}
+        <Link href={`/paquet/${deckId}/reviser?tout=1`} className={buttonSecondary}>Tout revoir ({cards.length})</Link>
+      </div>
     </div>
   );
 }

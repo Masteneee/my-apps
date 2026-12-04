@@ -32,3 +32,17 @@ export function checkCard(input: CardInput): Checked<CardInput> {
   }
   return { ok: true, value: { front, back } };
 }
+
+export const MAX_EXAM_DATES = 20;
+
+/** Real calendar dates only, sorted, no duplicates, at most 20 (same as the database). */
+export function checkExamDates(dates: string[]): Checked<string[]> {
+  const clean = [...new Set(dates)].sort();
+  for (const d of clean) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || Number.isNaN(Date.parse(`${d}T00:00:00Z`)) || new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) !== d) {
+      return { ok: false, error: "Date d'examen invalide." };
+    }
+  }
+  if (clean.length > MAX_EXAM_DATES) return { ok: false, error: `Au plus ${MAX_EXAM_DATES} dates d'examen.` };
+  return { ok: true, value: clean };
+}

@@ -5,7 +5,7 @@
 
 import type { KeyValueStorage } from "../auth/mock";
 import type { Card, Course, Deck, Review, StudyStore } from "./types";
-import { checkCard, checkCourse, checkDeckName } from "./validation";
+import { checkCard, checkCourse, checkDeckName, checkExamDates } from "./validation";
 
 type Data = { courses: Course[]; decks: Deck[]; cards: Card[]; reviews: Review[] };
 const empty = (): Data => ({ courses: [], decks: [], cards: [], reviews: [] });
@@ -57,6 +57,15 @@ export function createMockStudyStore(
       const data = load();
       const course = mustFind(data.courses, id, "Cours");
       Object.assign(course, checked.value);
+      save(data);
+      return course;
+    },
+    async setExamDates(id, dates) {
+      const checked = checkExamDates(dates);
+      if (!checked.ok) throw new Error(checked.error);
+      const data = load();
+      const course = mustFind(data.courses, id, "Cours");
+      course.examDates = checked.value;
       save(data);
       return course;
     },
@@ -126,6 +135,20 @@ export function createMockStudyStore(
       save(data);
       return card;
     },
+    async createCards(deckId, inputs) {
+      const data = load();
+      mustFind(data.decks, deckId, "Paquet");
+      const time = now();
+      let added = 0;
+      for (const input of inputs) {
+        const checked = checkCard(input);
+        if (!checked.ok) continue;
+        data.cards.push({ id: makeId(), deckId, ...checked.value, createdAt: time, updatedAt: time });
+        added += 1;
+      }
+      save(data);
+      return added;
+    },
     async updateCard(id, input) {
       const checked = checkCard(input);
       if (!checked.ok) throw new Error(checked.error);
@@ -140,11 +163,16 @@ export function createMockStudyStore(
       save({ ...data, cards: data.cards.filter((c) => c.id !== id), reviews: data.reviews.filter((r) => r.cardId !== id) });
     },
 
-    async recordReview(cardId, grade) {
+    async recordReview(cardId, grade, schedule) {
       const data = load();
       mustFind(data.cards, cardId, "Carte");
-      data.reviews.push({ id: makeId(), cardId, grade, reviewedAt: now() });
+      data.reviews.push({ id: makeId(), cardId, grade, reviewedAt: now(), intervalDays: schedule?.intervalDays ?? null, ease: schedule?.ease ?? null });
       save(data);
+    },
+    async listReviews(deckId) {
+      const data = load();
+      const cardIds = new Set(data.cards.filter((c) => c.deckId === deckId).map((c) => c.id));
+      return data.reviews.filter((r) => cardIds.has(r.cardId));
     },
   };
 }

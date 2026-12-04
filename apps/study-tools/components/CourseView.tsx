@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import type { Course, DeckWithCount } from "@/lib/study";
+import { daysBetween, localDate, nextExam } from "@/lib/study/sm2";
 import { buttonPrimary, buttonSecondary, card, input, label, link } from "./ui";
 import { useStudy } from "./useStudy";
 
@@ -16,6 +17,8 @@ export function CourseView({ courseId }: { courseId: string }) {
   const [deckName, setDeckName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [examDate, setExamDate] = useState("");
+  const [examError, setExamError] = useState<string | null>(null);
 
   // Reads the course and its decks without touching the state, so both the
   // first load (effect) and later reloads (after a click) can use it.
@@ -59,6 +62,19 @@ export function CourseView({ courseId }: { courseId: string }) {
     }
   }
 
+  // Stage 2: exam dates. The review scheduler makes sure every card gets one
+  // last look before the next exam (see dueDate in lib/study/sm2.ts).
+  async function saveExamDates(dates: string[]) {
+    if (!store) return;
+    setExamError(null);
+    try {
+      setCourse(await store.setExamDates(courseId, dates));
+      setExamDate("");
+    } catch (e) {
+      setExamError((e as Error).message);
+    }
+  }
+
   async function deleteCourse() {
     if (!store) return;
     await store.deleteCourse(courseId);
@@ -75,6 +91,15 @@ export function CourseView({ courseId }: { courseId: string }) {
         <h1 className="mt-2 text-2xl font-semibold">{course.name}</h1>
         {course.code && <p className="text-muted">{course.code}</p>}
       </div>
+
+      <ExamDates
+        dates={course.examDates}
+        value={examDate}
+        onChange={setExamDate}
+        onAdd={() => examDate && saveExamDates([...course.examDates, examDate])}
+        onRemove={(d) => saveExamDates(course.examDates.filter((x) => x !== d))}
+        error={examError}
+      />
 
       {decks.length === 0 ? (
         <p className="text-muted">Pas encore de paquet. Un paquet = un chapitre ou un thème (ex. « Intégration par parties »).</p>
@@ -114,5 +139,56 @@ export function CourseView({ courseId }: { courseId: string }) {
         <button type="button" className={`${link} text-sm text-muted`} onClick={() => setConfirmDelete(true)}>Supprimer ce cours</button>
       )}
     </div>
+  );
+}
+
+const longDate = (d: string) =>
+  new Date(`${d}T12:00:00`).toLocaleDateString("fr-CA", { weekday: "long", day: "numeric", month: "long" });
+
+function ExamDates(props: {
+  dates: string[];
+  value: string;
+  onChange: (v: string) => void;
+  onAdd: () => void;
+  onRemove: (d: string) => void;
+  error: string | null;
+}) {
+  const today = localDate(new Date().toISOString());
+  const next = nextExam(props.dates, today);
+  const days = next ? daysBetween(today, next) : null;
+  return (
+    <section className={`${card} space-y-3`} aria-labelledby="exams-title">
+      <h2 id="exams-title" className="font-semibold">Examens</h2>
+      {next && days !== null ? (
+        <p className="text-accent">
+          {days === 0 ? "Examen aujourd'hui. Bonne chance !" : `Examen dans ${days} jour${days === 1 ? "" : "s"} (${longDate(next)}).`}{" "}
+          <span className="text-muted">Les révisions sont planifiées pour finir la veille.</span>
+        </p>
+      ) : (
+        <p className="text-sm text-muted">Ajoute la date de ton examen : les cartes seront planifiées pour que tu les revoies toutes avant.</p>
+      )}
+      {props.dates.length > 0 && (
+        <ul className="space-y-1 text-sm">
+          {props.dates.map((d) => (
+            <li key={d} className="flex items-center justify-between gap-3">
+              <span className={d < today ? "text-muted line-through" : ""}>{longDate(d)}</span>
+              <button type="button" className={`${link} text-muted`} onClick={() => props.onRemove(d)} aria-label={`Retirer l'examen du ${longDate(d)}`}>Retirer</button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <form
+        className="flex gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          props.onAdd();
+        }}
+      >
+        <label htmlFor="exam-date" className="sr-only">Date d&apos;examen</label>
+        <input id="exam-date" type="date" value={props.value} onChange={(e) => props.onChange(e.target.value)} className={`${input} mt-0`} />
+        <button type="submit" className={`${buttonSecondary} w-auto shrink-0`}>Ajouter</button>
+      </form>
+      {props.error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{props.error}</p>}
+    </section>
   );
 }

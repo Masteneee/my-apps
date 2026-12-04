@@ -31,10 +31,19 @@ export type Card = {
   updatedAt: string;
 };
 
-/** 1 = à revoir, 2 = difficile, 3 = bien, 4 = facile (same scale Stage 2's SM-2 will use). */
+/** 1 = à revoir, 2 = difficile, 3 = bien, 4 = facile (mapped to SM-2 in sm2.ts). */
 export type Grade = 1 | 2 | 3 | 4;
 
-export type Review = { id: string; cardId: string; grade: Grade; reviewedAt: string };
+export type Review = {
+  id: string;
+  cardId: string;
+  grade: Grade;
+  reviewedAt: string;
+  // What SM-2 decided after this answer (Stage 2). Kept for curiosity and
+  // debugging; the schedule itself is always recomputed from the grades.
+  intervalDays?: number | null;
+  ease?: number | null;
+};
 
 export type CourseInput = { name: string; code: string };
 export type CardInput = { front: string; back: string };
@@ -44,6 +53,8 @@ export interface StudyStore {
   getCourse(id: string): Promise<Course | null>;
   createCourse(input: CourseInput): Promise<Course>;
   updateCourse(id: string, input: CourseInput): Promise<Course>;
+  /** Stage 2: up to 20 exam dates, "YYYY-MM-DD". */
+  setExamDates(id: string, dates: string[]): Promise<Course>;
   /** Also deletes its decks, cards and reviews. */
   deleteCourse(id: string): Promise<void>;
 
@@ -55,8 +66,12 @@ export interface StudyStore {
 
   listCards(deckId: string): Promise<Card[]>;
   createCard(deckId: string, input: CardInput): Promise<Card>;
+  /** Stage 2 import: adds many cards at once, returns how many were added. */
+  createCards(deckId: string, inputs: CardInput[]): Promise<number>;
   updateCard(id: string, input: CardInput): Promise<Card>;
   deleteCard(id: string): Promise<void>;
 
-  recordReview(cardId: string, grade: Grade): Promise<void>;
+  recordReview(cardId: string, grade: Grade, schedule?: { intervalDays: number; ease: number }): Promise<void>;
+  /** Every answer ever given to the cards of this deck (Stage 2 scheduling). */
+  listReviews(deckId: string): Promise<Review[]>;
 }

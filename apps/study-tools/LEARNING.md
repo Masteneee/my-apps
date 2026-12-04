@@ -37,3 +37,66 @@ Two calls I made on my own (you said not to wait for questions): the app is call
 
 ### Exercise
 Add underline support: `__texte__` should show underlined. In `rich-text.ts`, add an `"underline"` token next to `"bold"`, draw it with `<u>` in `RichText.tsx`, and add a test in `study.test.ts` that checks `__a__` gives one underline token (and that `<u>` typed by hand still shows as text).
+
+## Stage 2: Spaced repetition + exam mode + import (2026-12-04)
+
+### What we built
+"Réviser" no longer shows every card every time. Each deck now has a plan for today: the cards that are due, plus up to 20 new ones. Cards you know well come back after days or weeks; cards you miss come back tomorrow. Each course can hold exam dates, and when an exam is coming, no card is allowed to wait past the day before it. You can also import a whole deck from a CSV file or an Anki "Notes in Plain Text" export, with a preview before anything is saved. If you want to cram anyway, "Tout revoir" reviews the whole deck.
+
+Calls I made on my own: 20 new cards a day (Anki's default), the 4 buttons map to SM-2 grades 1, 3, 4 and 5, and the ease is capped at 5 and the wait at 10 years so nothing grows forever (the database has the same limit on ease).
+
+### SM-2, step by step
+SM-2 is the algorithm behind SuperMemo and (a version of) Anki. It's in `lib/study/sm2.ts`, function `nextState`. Every card keeps three numbers: how many good answers in a row (`repetitions`), the current wait in days (`intervalDays`) and how easy the card is for you (`ease`, starts at 2.5).
+
+1. **Turn your button into a grade `q` from 0 to 5.** "À revoir" = 1, "Difficile" = 3, "Bien" = 4, "Facile" = 5.
+2. **Update the ease** with the formula `ease + (0.1 - (5 - q) × (0.08 + (5 - q) × 0.02))`. With q = 5 it adds 0.1, q = 4 keeps it, q = 3 removes 0.14, q = 1 removes 0.54. It never goes under 1.3, because below that a card would come back so often it gets annoying.
+3. **If q is below 3, it's a fail:** repetitions go back to 0 and the wait is 1 day.
+4. **Otherwise it's a pass:** the 1st pass waits 1 day, the 2nd waits 6 days, and after that the wait is the old wait × ease (rounded).
+
+A card answered "Bien" every time (ease stays 2.5):
+
+    review 1: wait 1 day
+    review 2: wait 6 days
+    review 3: 6 × 2.5 = 15 days
+    review 4: 15 × 2.5 = 37.5 ≈ 38 days
+
+We don't store the state of each card. We store every answer (`study_reviews`), and `stateFromReviews` replays them in order to get today's state. The history is never lost, and the rules can change later without breaking old data.
+
+### New concepts
+
+**Pure functions with "today" passed in.** Nothing in `sm2.ts` reads the clock. Every function takes `today` as a `"YYYY-MM-DD"` string, which is what lets the tests jump 40 days into the future in one line. `addDays` works in UTC so a time zone change can't move a day, and `localDate` turns a review's timestamp into YOUR date, so a review at 11 PM in Québec counts for that day.
+
+**Exam mode (`dueDate`).** Normally a card is due on `last review + wait`. If an exam is coming, the due date is capped at the day before the exam, so every card gets one last look. Two edge rules: never the same day you just reviewed it, and once the exam is past, the normal schedule comes back. The exam used is the first one on or after today (`nextExam`).
+
+**A daily plan (`planDeck`).** It takes all the deck's cards and reviews and sorts them into: due today (most overdue first), new (up to 20, minus the new ones you already started today), learned (waiting), and the date the next card comes back. The deck page and the review page both use it, so they always agree.
+
+**Parsing CSV by hand (`lib/study/csv.ts`).** A CSV line can't just be split on commas, because `"a, b",c` is two cells, not three. `parseRows` reads one character at a time and remembers whether it's inside quotes (`""` inside quotes means one `"`). `detectDelimiter` looks at the first lines and picks tab, `;` or `,` (Anki uses tabs, Excel in French uses `;`). Lines starting with `#` (Anki's settings) and a header row like `recto,verso` are skipped. No library: the job is small and this way you can read every line of it.
+
+**Removing only known HTML tags.** Anki exports contain bits of HTML like `<b>` or `<div>`. A first version removed everything between `<` and `>`, and a test caught that it ate math like `x < 3 et y > 2`. Now only a fixed list of formatting tags is removed, `<br>` and `</div>` become line breaks, and entities like `&lt;` are decoded. The text still goes through the safe renderer from Stage 1, so even an import full of `<script>` only shows as letters.
+
+**Limits on imports.** At most 2000 cards and 1 MB per file, each card goes through `checkCard` (same rules as typing one), and the inserts go 500 rows at a time. A bad file can't freeze the page or send a giant request.
+
+### Files
+- `lib/study/sm2.ts` (new): SM-2, exam mode, the daily plan.
+- `lib/study/csv.ts` (new): CSV and Anki import.
+- `lib/study/sm2.test.ts` (new): tests for both (ease, waits, fails, caps, exam edge cases, the daily limit, quotes in CSV, the `x < 3` case).
+- `lib/study/types.ts`: `Review` gained `intervalDays` and `ease`; the store gained `setExamDates`, `createCards`, `recordReview(..., schedule)` and `listReviews`.
+- `lib/study/validation.ts`: `checkExamDates` (real dates only, no duplicates, at most 20, same as the database).
+- `lib/study/mock.ts`, `lib/study/supabase.ts`: the new store methods for demo mode and Supabase. `listReviews` joins reviews to their cards (`study_cards!inner(deck_id)`) and reads them 1000 at a time.
+- `components/CourseView.tsx`: the "Examens" section.
+- `components/DeckView.tsx`: today's plan and the import box with its preview.
+- `components/ReviewView.tsx`: the queue now comes from `planDeck`; each answer saves the new wait and ease.
+- `app/paquet/[id]/reviser/page.tsx`: `?tout=1` reviews every card.
+- No database change: Stage 1 already had `exam_dates`, `interval_days` and `ease`.
+
+### Quiz
+1. A card has ease 2.5, 3 good answers in a row and a wait of 15 days. You press "Difficile" (q = 3). What are the new ease and wait?
+2. Your exam is on 2026-12-20. A card was reviewed on 2026-12-10 with a wait of 38 days. When is it due?
+
+Answers
+
+1. Ease: 2.5 - 0.14 = 2.36. Wait: 15 × 2.36 = 35.4, rounded to 35 days.
+2. Normally 2027-01-17, but the exam caps it at the day before: 2026-12-19.
+
+### Exercise
+Add a "Facile" bonus like Anki's: when q = 5, multiply the new wait by 1.3. Change `nextState` in `sm2.ts`, then add a test in `sm2.test.ts` that checks a card with 2 good answers, a wait of 6 and ease 2.5, answered "Facile", gets `Math.round(6 × 2.6 × 1.3)` = 20 days. Run `npx vitest run` and look at which old tests change, and why.
