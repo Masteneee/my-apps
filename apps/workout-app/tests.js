@@ -1046,6 +1046,62 @@ testAsync('storage: comments are cleaned, a bad form never leaves, the nickname 
   assert.strictEqual(tab.loadPublishName(), 'Kim');
 });
 
+// ---------- Public forks (task 5.4) ----------
+const PARENT_ID = 'dddddddd-1111-2222-3333-444444444444';
+
+test('cleanPost reads lineage, and ignores odd or self links', () => {
+  const post = logic.cleanPost(samplePostRow({ forked_from: PARENT_ID, fork_count: 12 }));
+  assert.deepStrictEqual([post.forkedFrom, post.forkCount, post.parent], [PARENT_ID, 12, null]);
+  assert.strictEqual(logic.cleanPost(samplePostRow({ forked_from: 'nope' })).forkedFrom, null);
+  assert.strictEqual(logic.cleanPost(samplePostRow({ forked_from: POST_ID })).forkedFrom, null);
+  assert.strictEqual(logic.cleanPost(samplePostRow({ fork_count: -1 })).forkCount, 0);
+});
+
+test('lineageOf: only a "Save a copy" from the community counts', () => {
+  const saved = logic.routineFromPost(logic.cleanPost(samplePostRow()), 'r5', '2026-12-04T16:00:00.000Z');
+  assert.strictEqual(logic.lineageOf(saved), POST_ID);
+  assert.strictEqual(logic.lineageOf(sampleRoutine()), null);
+  assert.strictEqual(logic.lineageOf(logic.forkRoutine(sampleRoutine(), 'r6', '2026-12-04T16:00:00.000Z')), null);
+  assert.strictEqual(logic.lineageOf({ forkedFrom: { id: 'x', community: true } }), null);
+  assert.strictEqual(logic.forkCountText(1), '1 fork');
+  assert.strictEqual(logic.forkCountText(12), '12 forks');
+});
+
+testAsync('cloud: forks of a post and one post use checked ids in the address', async () => {
+  const fetchFn = fakeFetch({ status: 200, body: [] });
+  const api = cloud.makeCloud(GOOD_CONFIG, fetchFn);
+  await api.listPosts('tok', 'top', { forksOf: PARENT_ID });
+  assert.match(fetchFn.calls[0].url, /&forked_from=eq\.dddddddd-1111-2222-3333-444444444444&/);
+  await api.listPosts('tok', 'top', { id: PARENT_ID });
+  assert.match(fetchFn.calls[1].url, /&id=eq\.dddddddd-1111/);
+  assert.strictEqual((await api.listPosts('tok', 'top', { forksOf: 'x)' })).ok, false);
+  assert.strictEqual(fetchFn.calls.length, 2);
+  await api.publishPost(USER_ID, { sourceId: 'r1', title: 'T', description: '', author: 'Mo', routine: {}, forkedFrom: PARENT_ID }, 'tok');
+  assert.strictEqual(fetchFn.calls[2].body[0].forked_from, PARENT_ID);
+  await api.publishPost(USER_ID, { sourceId: 'r2', title: 'T', description: '', author: 'Mo', routine: {} }, 'tok');
+  assert.strictEqual(fetchFn.calls[3].body[0].forked_from, null);
+});
+
+testAsync('storage: "forked from" gets the original\'s title, even when it is not on screen', async () => {
+  const server = { fetchFn: fakeFetch((url) => {
+    if (url.includes('community_votes')) return { status: 200, body: [] };
+    if (url.includes('select=id,title&')) return { status: 200, body: [{ id: PARENT_ID, title: 'The original' }] };
+    return { status: 200, body: [samplePostRow({ forked_from: PARENT_ID })] };
+  }) };
+  const tab = openTab(server, loggedInStorage());
+  const result = plain(await tab.loadCommunity('top', null));
+  assert.deepStrictEqual(result.posts[0].parent, { id: PARENT_ID, title: 'The original' });
+  assert.match(server.fetchFn.calls[2].url, /id=in\.\(dddddddd-1111-2222-3333-444444444444\)/);
+});
+
+testAsync('storage: sharing a saved copy records where it came from', async () => {
+  const server = { fetchFn: fakeFetch({ status: 201 }) };
+  const tab = openTab(server, loggedInStorage());
+  const saved = logic.routineFromPost(logic.cleanPost(samplePostRow({ id: PARENT_ID })), 'r7', '2026-12-04T16:00:00.000Z');
+  await tab.shareRoutine(saved, { title: 'My version', description: '', author: 'Mo' });
+  assert.strictEqual(server.fetchFn.calls[0].body[0].forked_from, PARENT_ID);
+});
+
 // Runs the async tests in order, then prints the total.
 (async () => {
   for (const { name, fn } of asyncTests) {

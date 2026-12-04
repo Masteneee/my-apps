@@ -215,13 +215,32 @@ function makeCloud(config, fetchFn, nowFn) {
   // One table, community_routines. Every logged-in
   // account can read it; Row Level Security only lets you change your own.
 
-  const POST_COLUMNS = 'id,user_id,source_id,title,description,author_name,routine,created_at,vote_count,comment_count';
+  const POST_COLUMNS = 'id,user_id,source_id,title,description,author_name,routine,created_at,vote_count,comment_count,forked_from,fork_count';
   const isUuid = (value) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(value));
 
   // 50 posts, "top" (most upvoted first) or "new" (newest first). Task 5.2.
-  async function listPosts(token, sort) {
+  // filter (task 5.4): { forksOf: id } = only the forks of one post,
+  // { id } = just that one post. Ids are checked before going in the address.
+  async function listPosts(token, sort, filter) {
     const order = sort === 'new' ? 'created_at.desc' : 'vote_count.desc,created_at.desc';
-    const result = await call('/rest/v1/community_routines?select=' + POST_COLUMNS + '&order=' + order + '&limit=50', { token });
+    let where = '';
+    if (filter && filter.forksOf !== undefined) {
+      if (!isUuid(filter.forksOf)) return { ok: false, status: 0, message: 'Unknown post.' };
+      where = '&forked_from=eq.' + filter.forksOf;
+    } else if (filter && filter.id !== undefined) {
+      if (!isUuid(filter.id)) return { ok: false, status: 0, message: 'Unknown post.' };
+      where = '&id=eq.' + filter.id;
+    }
+    const result = await call('/rest/v1/community_routines?select=' + POST_COLUMNS + where + '&order=' + order + '&limit=50', { token });
+    if (!result.ok) return result;
+    return { ok: true, rows: Array.isArray(result.data) ? result.data : [] };
+  }
+
+  // Just the titles of some posts: for "Forked from X" when X isn't on screen.
+  async function listTitles(postIds, token) {
+    const ids = postIds.filter(isUuid);
+    if (ids.length === 0) return { ok: true, rows: [] };
+    const result = await call('/rest/v1/community_routines?select=id,title&id=in.(' + ids.join(',') + ')', { token });
     if (!result.ok) return result;
     return { ok: true, rows: Array.isArray(result.data) ? result.data : [] };
   }
@@ -293,6 +312,7 @@ function makeCloud(config, fetchFn, nowFn) {
         description: post.description,
         author_name: post.author,
         routine: post.routine,
+        forked_from: post.forkedFrom || null, // task 5.4: the post this one came from
       }],
     });
   }
@@ -303,7 +323,7 @@ function makeCloud(config, fetchFn, nowFn) {
     return call('/rest/v1/community_routines?id=eq.' + postId, { method: 'DELETE', token, prefer: 'return=minimal' });
   }
 
-  return { ready, signIn, signUp, refresh, signOut, listRows, upsertRows, deleteRows, listPosts, listMyVotes, vote, unvote, publishPost, deletePost, listComments, addComment, deleteComment };
+  return { ready, signIn, signUp, refresh, signOut, listRows, upsertRows, deleteRows, listPosts, listTitles, listMyVotes, vote, unvote, publishPost, deletePost, listComments, addComment, deleteComment };
 }
 
 if (typeof module !== 'undefined') {

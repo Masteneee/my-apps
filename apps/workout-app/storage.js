@@ -364,21 +364,39 @@ function savePublishName(name) {
   return saveValue(PUBLISH_NAME_KEY, name);
 }
 
-// The posts, cleaned (bad ones dropped), each marked if you upvoted it, plus
-// who you are so the page can mark yours. Logged out: a message instead.
-// sort: 'top' or 'new' (task 5.2).
-async function loadCommunity(sort) {
+// The posts, cleaned (bad ones dropped), each marked if you upvoted it and
+// with the title of the post it was forked from, plus who you are so the page
+// can mark yours. Logged out: a message instead.
+// sort: 'top' or 'new' (task 5.2). filter: see listPosts in cloud.js (5.4).
+async function loadCommunity(sort, filter) {
   if (!cloud) return { ok: false, message: 'Sharing needs online accounts, which are not switched on in this copy of the app.' };
   const session = await freshSession();
   if (!session) return { ok: false, message: 'Log in (Log tab, Account card) to see routines other people shared, and to share yours.' };
-  const result = await cloud.listPosts(session.accessToken, sort === 'new' ? 'new' : 'top');
+  const result = await cloud.listPosts(session.accessToken, sort === 'new' ? 'new' : 'top', filter || null);
   if (!result.ok) return result;
   const posts = result.rows.map(cleanPost).filter(Boolean);
-  // If this second request fails, the posts still show, just without your
-  // upvotes highlighted. Not worth an error message.
+  // These two extra requests only decorate the list. If they fail, the posts
+  // still show, just without your upvotes highlighted or the "forked from".
   const mine = await cloud.listMyVotes(posts.map((post) => post.id), session.accessToken);
   const voted = new Set(mine.ok ? mine.postIds : []);
-  return { ok: true, me: session.user.id, posts: posts.map((post) => ({ ...post, voted: voted.has(post.id) })) };
+  const titles = {};
+  posts.forEach((post) => { titles[post.id] = post.title; });
+  const missing = [...new Set(posts.map((post) => post.forkedFrom).filter((id) => id && !(id in titles)))];
+  const found = await cloud.listTitles(missing, session.accessToken);
+  if (found.ok) {
+    found.rows.forEach((row) => {
+      if (row && typeof row.title === 'string' && row.title.trim()) titles[row.id] = row.title.trim().slice(0, COMMUNITY.titleLength);
+    });
+  }
+  return {
+    ok: true,
+    me: session.user.id,
+    posts: posts.map((post) => ({
+      ...post,
+      voted: voted.has(post.id),
+      parent: post.forkedFrom && titles[post.forkedFrom] ? { id: post.forkedFrom, title: titles[post.forkedFrom] } : null,
+    })),
+  };
 }
 
 // on = true to upvote, false to take it back.
@@ -403,6 +421,7 @@ async function shareRoutine(routine, form) {
     description: String(form.description || '').trim(),
     author,
     routine: publicRoutine(routine),
+    forkedFrom: lineageOf(routine),
   }, session.accessToken);
   if (result.ok) savePublishName(author);
   return result;

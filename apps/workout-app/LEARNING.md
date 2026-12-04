@@ -620,3 +620,38 @@ Answers
 
 1. A spammer doesn't use our app: they send requests straight to Supabase with the public key. Only the database sees every request.
 2. Each key press saved it in `community.commentDraft`, and `renderComments` puts it back in the new textarea after the redraw.
+
+## Task 5.4: Public forks (2026-12-04)
+
+### What we built
+When you "Save a copy" of a community routine, change it and share it, your post now says "⑂ Forked from <the original>". The original shows "1 fork", "12 forks"... Pressing that shows only its forks; pressing "Forked from" shows the original. "Back to all posts" returns to the full list.
+
+### New concepts
+
+**A table that points at itself.** `forked_from` is a column of `community_routines` that holds the id of another row of the same table (a "self-reference"). The foreign key makes sure it points at a post that really exists, and a check stops a post from being its own parent.
+
+**`on delete set null`.** If the original is deleted, its forks shouldn't vanish with it (they belong to other people). So instead of `cascade`, the link is just cleared: the fork stays, without its "Forked from" line.
+
+**Counting on update too.** Votes and comments are only added or removed. A fork's link can also change (sharing the same routine again with a different parent), so the `fork_count` trigger also runs `after update of forked_from`: minus one on the old parent, plus one on the new one.
+
+**Filters in the web address.** `?forked_from=eq.<id>` asks for only the forks of one post. The id is checked to be a real uuid before it goes in the address, so nobody can slip extra conditions in.
+
+### Files changed
+- `supabase/migrations/20261204250000_community_forks.sql` (new): `forked_from`, `fork_count`, the trigger, the index, the grants.
+- `supabase/tests/forks.sql` (new): 7 checks (counted once, can't set the count by hand, no self-fork, no fork of a missing post, unsharing lowers the count, deleting the original keeps the forks).
+- `logic.js`: lineage in `cleanPost`, `lineageOf`, `forkCountText`. `cloud.js`: filters in `listPosts`, `listTitles`, `forked_from` when sharing. `storage.js`: the original's title for each fork.
+- `app.js`, `index.html`, `style.css`: the lineage links and the "Forks of ..." view.
+- `tests.js`: 5 new tests (95 in total).
+
+### Decisions
+- **Only public forks count.** "12 forks" means 12 shared posts came from this one. Saving a private copy doesn't count: nobody else can see it, and counting it would need another table.
+- **The link only follows "Save a copy".** If you then "Make a copy" of that copy, the new one has no public lineage. Simple to explain, and it's rare.
+
+### Quiz
+1. Why `on delete set null` and not `on delete cascade` for `forked_from`?
+2. What stops someone from sending `forked_from` = the id of their own post?
+
+Answers
+
+1. Cascade would delete everyone's forks when the original is deleted. Their posts are theirs: they should stay.
+2. The check `forked_from <> id` in the table, and `cleanPost` in the app ignores a post that points at itself.

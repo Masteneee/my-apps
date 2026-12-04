@@ -631,6 +631,9 @@ function cleanPost(row) {
     createdAt: row.created_at,
     votes: isWholeIn(row.vote_count, 0, 1e9) ? row.vote_count : 0, // task 5.2
     commentCount: isWholeIn(row.comment_count, 0, 1e9) ? row.comment_count : 0, // task 5.3
+    forkedFrom: UUID_PATTERN.test(String(row.forked_from)) && row.forked_from !== row.id ? row.forked_from : null, // task 5.4
+    forkCount: isWholeIn(row.fork_count, 0, 1e9) ? row.fork_count : 0,
+    parent: null, // { id, title } of the original, filled in by storage.js
     voted: false, // filled in by storage.js from your own votes
     routine: {
       name: shortText(routine.name, LIMITS.nameLength) ? routine.name.trim() : title.slice(0, LIMITS.nameLength),
@@ -680,6 +683,19 @@ function cleanComment(row) {
   if (!shortText(row.author_name, COMMUNITY.authorLength) || !shortText(row.body, COMMENT_LENGTH)) return null;
   if (typeof row.created_at !== 'string' || Number.isNaN(Date.parse(row.created_at))) return null;
   return { id: row.id, userId: row.user_id, author: row.author_name.trim(), body: row.body.trim(), createdAt: row.created_at };
+}
+
+// Task 5.4: which community post a routine came from, if it's a copy saved
+// with "Save a copy". Sharing it then records the lineage. Only a real post
+// id counts; a copy of one of your own routines has no public lineage.
+function lineageOf(routine) {
+  const from = routine && routine.forkedFrom;
+  return from && from.community === true && UUID_PATTERN.test(String(from.id)) ? from.id : null;
+}
+
+// "1 fork", "12 forks".
+function forkCountText(count) {
+  return plural(count, 'fork');
 }
 
 // Your post for one of your routines, if you already shared it.
@@ -750,5 +766,7 @@ if (typeof module !== 'undefined') {
     COMMENT_LENGTH,
     commentProblem,
     cleanComment,
+    lineageOf,
+    forkCountText,
   };
 }

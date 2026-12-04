@@ -926,6 +926,7 @@ const community = {
   confirmUnshareId: null, // which post shows "Unshare? Keep / Unshare"
   savedIds: [],          // posts you saved a copy of during this visit
   sort: 'top',           // task 5.2: 'top' or 'new'
+  filter: null,          // task 5.4: null (all posts), or { forksOf, title } / { id, title }
   voting: [],            // posts whose vote is on its way (ignore extra clicks)
   // Task 5.3: one post's comments are open at a time.
   openComments: null,    // the post id, or null
@@ -941,7 +942,11 @@ function communityStatus(text) {
 async function refreshCommunity() {
   communityStatus('Loading...');
   $('community-refresh').disabled = true;
-  const result = await loadCommunity(community.sort);
+  // Task 5.4: a bar says what you're looking at, and the sort hides.
+  $('community-filter').hidden = !community.filter;
+  $('community-filter-title').textContent = community.filter ? community.filter.title : '';
+  document.querySelector('.sort-toggle').hidden = Boolean(community.filter);
+  const result = await loadCommunity(community.sort, community.filter);
   $('community-refresh').disabled = false;
   if (!result.ok) {
     community.posts = [];
@@ -967,6 +972,11 @@ function renderCommunity() {
     list.append(el('li', { class: 'card', 'data-post': post.id }, [
       el('h3', {}, [post.title, mine ? el('span', { class: 'mine-badge' }, 'You') : null]),
       el('p', { class: 'post-meta' }, 'by ' + post.author + ' · ' + friendlyDate(localDateString(new Date(post.createdAt)), today)),
+      // Task 5.4: where it came from, and how many shared posts came from it.
+      (post.parent || post.forkCount > 0) ? el('p', { class: 'post-lineage' }, [
+        post.parent ? el('button', { type: 'button', class: 'link-button', 'data-action': 'show-parent' }, '⑂ Forked from ' + post.parent.title) : null,
+        post.forkCount > 0 ? el('button', { type: 'button', class: 'link-button', 'data-action': 'show-forks' }, forkCountText(post.forkCount)) : null,
+      ]) : null,
       post.description ? el('p', { class: 'post-description' }, post.description) : null,
       el('p', { class: 'muted' }, routineSummary(post.routine)),
       el('p', { class: 'exercise-names' }, post.routine.exercises.map((ex) => ex.name).join(', ')),
@@ -1036,6 +1046,14 @@ $('community-list').addEventListener('click', async (event) => {
       communityStatus(result.message);
       renderCommunity();
     }
+    return;
+  }
+  if (action === 'show-forks') {
+    showFiltered({ forksOf: post.id, title: 'Forks of "' + post.title + '"' });
+    return;
+  }
+  if (action === 'show-parent' && post.parent) {
+    showFiltered({ id: post.parent.id, title: 'The original of "' + post.title + '"' });
     return;
   }
   if (action === 'comments') {
@@ -1156,6 +1174,15 @@ async function deleteOneComment(post, commentId) {
   replacePost({ ...post, commentCount: Math.max(0, post.commentCount - 1) });
   await loadOpenComments(post.id);
 }
+
+// Task 5.4: show only some posts (forks of one, or one original).
+function showFiltered(filter) {
+  community.filter = filter;
+  community.openComments = null;
+  refreshCommunity();
+  window.scrollTo(0, 0);
+}
+$('community-back').addEventListener('click', () => showFiltered(null));
 
 function replacePost(post) {
   community.posts = community.posts.map((p) => (p.id === post.id ? post : p));
