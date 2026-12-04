@@ -359,3 +359,23 @@ textarea { padding: 10px 12px; resize: vertical; line-height: 1.4; }
 .post-meta { color: var(--muted); font-size: 0.85rem; margin: 2px 0 8px; }
 .post-description { white-space: pre-line; margin: 0 0 8px; } /* keeps the line breaks people typed */
 .mine-badge { display: inline-block; margin-left: 6px; padding: 0 8px; border: 1px solid var(--line-strong); border-radius: 999px; font-size: 0.75rem; font-weight: 600; vertical-align: middle; }
+
+/* ---------- Upvotes and sorting (task 5.2) ---------- */
+.sort-toggle { display: flex; gap: 8px; margin: 0 0 12px; }
+.sort-toggle button, .vote-button {
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--page);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.sort-toggle button[aria-pressed="true"], .vote-button[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink, #fff);
+}
+.vote-button { min-height: var(--tap); font-variant-numeric: tabular-nums; }

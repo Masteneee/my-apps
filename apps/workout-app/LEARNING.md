@@ -522,3 +522,53 @@ Answers
 
 1. The app check gives a friendly sentence right away. The database check is the real lock: someone could send a post without our app, and only the database sees every request.
 2. Every other post, but not that one. `cleanPost` returns `null` for it and `loadCommunity` filters it out.
+
+## Task 5.2: Upvotes and sorting (2026-12-04)
+
+### What we built
+Each post now has an upvote button (▲ and the total). Press it once to upvote, again to take it back; it turns navy when it's yours. Above the list, **Top** shows the most upvoted first and **New** the newest first. One upvote per person per post, and nobody can see who voted, only the total.
+
+### New concepts
+
+**A primary key made of two columns.** `community_votes` has `primary key (post_id, user_id)`. A table can't hold two rows with the same key, so the second upvote from the same person on the same post is refused by the database itself (error `23505`, "unique violation"). The app treats that answer (HTTP 409) as "already done", which is exactly right if you voted from your phone earlier.
+
+**A stored total, kept by a trigger.** Counting every vote of every post at each page load gets slow as the app grows. Instead each post has a `vote_count` column, and a trigger adds 1 when a vote row appears and removes 1 when it goes away (also when an account is deleted, through `on delete cascade`). "Top" is then just `order=vote_count.desc`.
+
+**`security definer`, carefully.** The trigger has to change someone else's post (yours, when I vote on it), which the rules forbid for me. So that one function runs with its owner's rights. That's powerful, so it does one single `update` of one column, with `search_path = ''` so it can't be tricked into calling a fake function.
+
+**Column privileges.** With a stored total, a new hole appears: the owner of a post could `update ... set vote_count = 9999`. Row Level Security is about WHICH rows you can touch; `grant update (title, description, ...)` is about WHICH COLUMNS. `vote_count` isn't in the list, so changing it by hand gives "permission denied", even on your own post. The same trick means a post can't be created with votes already on it, and a vote can only send `post_id` (who voted comes from the login).
+
+**Optimistic updates.** When you press ▲, the number changes right away and the request goes out after. If the internet says no, `withVote` kept the old post as it was, so we put it back and show the reason. A second click while the first is still on its way is ignored, so an "unvote" can never overtake its "vote".
+
+### The important lines
+```sql
+grant update (user_id, source_id, title, description, author_name, routine) on public.community_routines to authenticated;
+```
+Everything an owner may change. `vote_count` is missing on purpose.
+
+```js
+if (!result.ok && result.status === 409) return { ok: true };
+```
+From `cloud.js`: "you already upvoted this" is a success, not an error.
+
+### Files changed
+- `supabase/migrations/20261204230000_community_votes.sql` (new): the votes table and its rules, `vote_count` with its trigger and index, the column grants, and the date trigger updated so a vote doesn't count as an edit.
+- `supabase/tests/votes.sql` (new): 10 checks (one vote each, no voting in someone's name, no fake totals, votes are private, editing keeps votes, deleted accounts lose their votes). `community.sql` now expects sending your own date to be refused outright.
+- `logic.js`: `cleanPost` reads `votes`, new `withVote`.
+- `cloud.js`: `listPosts(token, sort)`, `listMyVotes`, `vote`, `unvote`.
+- `storage.js`: `loadCommunity(sort)` marks your votes, new `setVote`.
+- `app.js`, `index.html`, `style.css`: the Top / New toggle and the vote button.
+- `tests.js`: 5 new tests (85 in total).
+
+### Decisions
+- **Top is the default**, and it's "most upvotes ever" (with the newest first on a tie). Reddit's "Hot" mixes votes and age; with a small community, plain Top is easier to understand. Easy to change later.
+- **You can upvote your own post.** Reddit does it automatically; blocking it would add a rule for little gain.
+
+### Quiz
+1. Row Level Security already says "only the owner can update a post". Why wasn't that enough to protect `vote_count`?
+2. You press ▲ and your wifi drops. What do you see?
+
+Answers
+
+1. RLS chooses rows, not columns. The owner IS allowed to update their own row, so they could have set their own `vote_count`. The column grant closes that.
+2. The count goes up for a moment, then goes back to what it was, with the message "No connection right now. Your data is still on this device."

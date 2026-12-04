@@ -12,15 +12,25 @@ insert into auth.users (id, email) values
 set role authenticated;
 select test_login('cccccccc-0000-0000-0000-000000000003');
 
-insert into community_routines (source_id, title, author_name, routine, created_at)
-values ('r1', 'Push day for beginners', 'Cleo', '{"name": "Push", "exercises": []}', '2030-01-01');
+-- Sending your own date (to stay on top of "New" forever) is refused: since
+-- task 5.2 the app may only send the columns it really uses.
+do $$ begin
+  insert into community_routines (source_id, title, author_name, routine, created_at)
+  values ('r1', 'Push day for beginners', 'Cleo', '{"name": "Push", "exercises": []}', '2030-01-01');
+  raise exception 'Cleo picked her own created_at';
+exception when insufficient_privilege then
+  raise notice 'ok - Cleo cannot choose the date of her post';
+end $$;
+
+insert into community_routines (source_id, title, author_name, routine)
+values ('r1', 'Push day for beginners', 'Cleo', '{"name": "Push", "exercises": []}');
 
 do $$ begin
   if (select user_id from community_routines where source_id = 'r1') <> 'cccccccc-0000-0000-0000-000000000003' then
     raise exception 'user_id should be Cleo automatically';
   end if;
   if (select created_at from community_routines where source_id = 'r1') > now() + interval '1 minute' then
-    raise exception 'Cleo picked her own created_at (2030) to stay on top of "New"';
+    raise exception 'the date should come from the database';
   end if;
   raise notice 'ok - Cleo can share, and the date comes from the database';
 end $$;

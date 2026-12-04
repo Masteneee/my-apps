@@ -36,5 +36,6 @@ backups, starter splits, progression hints, the Learn tab, and optional email
 accounts that sync routines and workouts between devices, with security rules
 tested on a real database. Accounts stay off until `config.js` is filled in
 (see the root `SETUP-NEEDED.md`). Phase 5 (community) has started: with an
-account you can share a routine, browse what others shared and save a copy
-(task 5.1). Upvotes, comments, public forks and moderation come next.
+account you can share a routine, browse what others shared (Top or New),
+upvote and save a copy (tasks 5.1, 5.2). Comments, public forks and
+moderation come next.

@@ -364,15 +364,28 @@ function savePublishName(name) {
   return saveValue(PUBLISH_NAME_KEY, name);
 }
 
-// The posts, cleaned (bad ones dropped), plus who you are so the page can
-// mark yours. Logged out: a message instead.
-async function loadCommunity() {
+// The posts, cleaned (bad ones dropped), each marked if you upvoted it, plus
+// who you are so the page can mark yours. Logged out: a message instead.
+// sort: 'top' or 'new' (task 5.2).
+async function loadCommunity(sort) {
   if (!cloud) return { ok: false, message: 'Sharing needs online accounts, which are not switched on in this copy of the app.' };
   const session = await freshSession();
   if (!session) return { ok: false, message: 'Log in (Log tab, Account card) to see routines other people shared, and to share yours.' };
-  const result = await cloud.listPosts(session.accessToken);
+  const result = await cloud.listPosts(session.accessToken, sort === 'new' ? 'new' : 'top');
   if (!result.ok) return result;
-  return { ok: true, me: session.user.id, posts: result.rows.map(cleanPost).filter(Boolean) };
+  const posts = result.rows.map(cleanPost).filter(Boolean);
+  // If this second request fails, the posts still show, just without your
+  // upvotes highlighted. Not worth an error message.
+  const mine = await cloud.listMyVotes(posts.map((post) => post.id), session.accessToken);
+  const voted = new Set(mine.ok ? mine.postIds : []);
+  return { ok: true, me: session.user.id, posts: posts.map((post) => ({ ...post, voted: voted.has(post.id) })) };
+}
+
+// on = true to upvote, false to take it back.
+async function setVote(postId, on) {
+  const session = cloud ? await freshSession() : null;
+  if (!session) return { ok: false, message: 'Log in first (Log tab, Account card).' };
+  return on ? cloud.vote(postId, session.accessToken) : cloud.unvote(postId, session.accessToken);
 }
 
 // form = { title, description, author }. Checked again here, so nothing

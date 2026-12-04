@@ -925,6 +925,8 @@ const community = {
   sharing: null,         // the routine in the Share form, or null
   confirmUnshareId: null, // which post shows "Unshare? Keep / Unshare"
   savedIds: [],          // posts you saved a copy of during this visit
+  sort: 'top',           // task 5.2: 'top' or 'new'
+  voting: [],            // posts whose vote is on its way (ignore extra clicks)
 };
 
 function communityStatus(text) {
@@ -934,7 +936,7 @@ function communityStatus(text) {
 async function refreshCommunity() {
   communityStatus('Loading...');
   $('community-refresh').disabled = true;
-  const result = await loadCommunity();
+  const result = await loadCommunity(community.sort);
   $('community-refresh').disabled = false;
   if (!result.ok) {
     community.posts = [];
@@ -964,6 +966,14 @@ function renderCommunity() {
       el('p', { class: 'muted' }, routineSummary(post.routine)),
       el('p', { class: 'exercise-names' }, post.routine.exercises.map((ex) => ex.name).join(', ')),
       el('div', { class: 'button-row', hidden: confirming }, [
+        // Task 5.2: one button that switches on and off, like the set ticks.
+        el('button', {
+          type: 'button',
+          class: 'vote-button',
+          'data-action': 'vote',
+          'aria-pressed': String(post.voted),
+          'aria-label': (post.voted ? 'Remove your upvote' : 'Upvote') + ' (' + plural(post.votes, 'upvote') + ')',
+        }, '▲ ' + post.votes),
         el('button', { type: 'button', class: 'primary', 'data-action': 'save-copy', disabled: saved }, saved ? 'Saved to your routines' : 'Save a copy'),
         mine ? el('button', { type: 'button', class: 'quiet', 'data-action': 'unshare' }, 'Unshare') : null,
       ]),
@@ -996,6 +1006,26 @@ $('community-list').addEventListener('click', async (event) => {
     community.savedIds.push(post.id);
     renderCommunity();
   }
+  if (action === 'vote') {
+    // "Optimistic": show the new count right away, then tell the database.
+    // If that fails, put the old post back and say why.
+    // A second click while the first is still travelling is ignored, so an
+    // "unvote" can never arrive before its "vote".
+    if (community.voting.includes(post.id)) return;
+    community.voting.push(post.id);
+    const before = post;
+    const after = withVote(post, !post.voted);
+    replacePost(after);
+    renderCommunity();
+    const result = await setVote(post.id, after.voted);
+    community.voting = community.voting.filter((id) => id !== post.id);
+    if (!result.ok) {
+      replacePost(before);
+      communityStatus(result.message);
+      renderCommunity();
+    }
+    return;
+  }
   if (action === 'unshare') community.confirmUnshareId = post.id;
   if (action === 'keep-shared') community.confirmUnshareId = null;
   if (action === 'confirm-unshare') {
@@ -1011,6 +1041,20 @@ $('community-list').addEventListener('click', async (event) => {
   }
   renderCommunity();
 });
+
+function replacePost(post) {
+  community.posts = community.posts.map((p) => (p.id === post.id ? post : p));
+}
+
+// Top / New. The list is fetched again in the new order.
+function setSort(sort) {
+  community.sort = sort;
+  $('sort-top').setAttribute('aria-pressed', String(sort === 'top'));
+  $('sort-new').setAttribute('aria-pressed', String(sort === 'new'));
+  refreshCommunity();
+}
+$('sort-top').addEventListener('click', () => setSort('top'));
+$('sort-new').addEventListener('click', () => setSort('new'));
 
 // Opens the Share form for one of your routines, filled with what you shared
 // last time if you already shared it (sharing again updates the same post).

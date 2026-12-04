@@ -49,7 +49,7 @@ Group small tasks: one subagent per phase is fine for phases 0 to 3.
 - [x] Phase 2: Log workouts (2.1 to 2.5)
 - [x] Phase 3: Beginner layer (3.1 to 3.4)
 - [x] Phase 4: Accounts (4.1 to 4.3; stays off until config.js has the shared Supabase project's URL and anon key)
-- [ ] Phase 5: Community (5.1 sharing done; 5.2 to 5.5 next)
+- [ ] Phase 5: Community (5.1 sharing and 5.2 upvotes done; 5.3 to 5.5 next)
 
 ## 7. study-tools
 - [x] Stage 1: Courses + flashcards

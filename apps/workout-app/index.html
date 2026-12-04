@@ -229,6 +229,11 @@
         <h2>Community</h2>
         <button type="button" id="community-refresh" class="secondary">Refresh</button>
       </div>
+      <!-- Task 5.2: aria-pressed tells screen readers which sort is on. -->
+      <div class="sort-toggle" role="group" aria-label="Sort posts">
+        <button type="button" id="sort-top" aria-pressed="true">Top</button>
+        <button type="button" id="sort-new" aria-pressed="false">New</button>
+      </div>
       <p id="community-status" class="form-message" role="status"></p>
 
       <!-- The "Share" form opens here when you press Share on one of your routines. -->

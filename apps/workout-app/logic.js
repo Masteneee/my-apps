@@ -629,6 +629,8 @@ function cleanPost(row) {
     description: typeof row.description === 'string' ? row.description.trim().slice(0, COMMUNITY.descriptionLength) : '',
     author: row.author_name.trim(),
     createdAt: row.created_at,
+    votes: isWholeIn(row.vote_count, 0, 1e9) ? row.vote_count : 0, // task 5.2
+    voted: false, // filled in by storage.js from your own votes
     routine: {
       name: shortText(routine.name, LIMITS.nameLength) ? routine.name.trim() : title.slice(0, LIMITS.nameLength),
       exercises,
@@ -646,6 +648,13 @@ function routineFromPost(post, newId, nowIso) {
     forkedFrom: { id: post.id, name: post.title, community: true },
     exercises: deepCopy(post.routine.exercises),
   };
+}
+
+// Task 5.2: the post after you press the upvote button. A new object, so the
+// page can keep the old one and put it back if the internet says no.
+function withVote(post, on) {
+  if (post.voted === on) return post;
+  return { ...post, voted: on, votes: Math.max(0, post.votes + (on ? 1 : -1)) };
 }
 
 // Your post for one of your routines, if you already shared it.
@@ -712,5 +721,6 @@ if (typeof module !== 'undefined') {
     cleanPost,
     routineFromPost,
     myPostFor,
+    withVote,
   };
 }

@@ -873,7 +873,7 @@ testAsync('cloud: list, share (upsert on user + routine) and delete send the rig
   const api = cloud.makeCloud(GOOD_CONFIG, fetchFn);
   const listed = await api.listPosts('tok');
   assert.strictEqual(listed.rows.length, 1);
-  assert.match(fetchFn.calls[0].url, /community_routines\?select=.*&order=created_at\.desc&limit=50$/);
+  assert.match(fetchFn.calls[0].url, /community_routines\?select=.*&order=.*&limit=50$/);
   await api.publishPost(USER_ID, { sourceId: 'r1', title: 'T', description: '', author: 'Mo', routine: { name: 'x', exercises: [] } }, 'tok');
   assert.match(fetchFn.calls[1].url, /on_conflict=user_id,source_id$/);
   assert.strictEqual(fetchFn.calls[1].options.headers.Prefer, 'resolution=merge-duplicates,return=minimal');
@@ -928,6 +928,65 @@ testAsync('storage: sharing checks the form, sends only the plan, remembers the 
   assert.deepStrictEqual([row.user_id, row.source_id, row.title, row.author_name], [USER_ID, 'r1', 'Push day', 'Mo']);
   assert.strictEqual(JSON.stringify(row).includes('Private'), false);
   assert.strictEqual(tab.loadPublishName(), 'Mo');
+});
+
+// ---------- Upvotes (task 5.2) ----------
+test('cleanPost reads the vote total, and refuses odd ones as 0', () => {
+  assert.strictEqual(logic.cleanPost(samplePostRow({ vote_count: 12 })).votes, 12);
+  assert.strictEqual(logic.cleanPost(samplePostRow({ vote_count: -3 })).votes, 0);
+  assert.strictEqual(logic.cleanPost(samplePostRow({ vote_count: '999' })).votes, 0);
+  assert.strictEqual(logic.cleanPost(samplePostRow()).voted, false);
+});
+
+test('withVote adds or removes one, never below 0, and leaves the old post alone', () => {
+  const post = logic.cleanPost(samplePostRow({ vote_count: 4 }));
+  const up = logic.withVote(post, true);
+  assert.deepStrictEqual([up.votes, up.voted], [5, true]);
+  assert.deepStrictEqual([post.votes, post.voted], [4, false], 'the old post must stay as it was (to put it back)');
+  assert.strictEqual(logic.withVote(up, true), up, 'voting twice changes nothing');
+  assert.strictEqual(logic.withVote(up, false).votes, 4);
+  assert.strictEqual(logic.withVote({ ...post, votes: 0, voted: true }, false).votes, 0);
+});
+
+testAsync('cloud: Top and New ask for different orders', async () => {
+  const fetchFn = fakeFetch({ status: 200, body: [] });
+  const api = cloud.makeCloud(GOOD_CONFIG, fetchFn);
+  await api.listPosts('tok', 'top');
+  await api.listPosts('tok', 'new');
+  assert.match(fetchFn.calls[0].url, /order=vote_count\.desc,created_at\.desc/);
+  assert.match(fetchFn.calls[1].url, /order=created_at\.desc&/);
+  assert.match(fetchFn.calls[0].url, /vote_count/);
+});
+
+testAsync('cloud: vote sends only the post id, a double vote (409) is fine, unvote deletes', async () => {
+  const fetchFn = fakeFetch((url, options) => (options.method === 'POST' ? { status: 409, body: { code: '23505' } } : { status: 204 }));
+  const api = cloud.makeCloud(GOOD_CONFIG, fetchFn);
+  assert.strictEqual((await api.vote(POST_ID, 'tok')).ok, true);
+  assert.deepStrictEqual(fetchFn.calls[0].body, { post_id: POST_ID });
+  assert.strictEqual((await api.unvote(POST_ID, 'tok')).ok, true);
+  assert.match(fetchFn.calls[1].url, /community_votes\?post_id=eq\.aaaaaaaa-1111/);
+  assert.strictEqual((await api.vote('x) or (1=1', 'tok')).ok, false);
+  assert.strictEqual(fetchFn.calls.length, 2, 'an odd id never reaches the internet');
+});
+
+testAsync('storage: your upvotes are marked, and posts still show if that request fails', async () => {
+  const other = 'bbbbbbbb-1111-2222-3333-444444444444';
+  let votesFail = false;
+  const server = {
+    fetchFn: fakeFetch((url) => {
+      if (url.includes('community_votes')) return votesFail ? 'offline' : { status: 200, body: [{ post_id: POST_ID }, { post_id: 'junk' }] };
+      return { status: 200, body: [samplePostRow({ vote_count: 3 }), samplePostRow({ id: other })] };
+    }),
+  };
+  const tab = openTab(server, loggedInStorage());
+  const result = plain(await tab.loadCommunity('new'));
+  assert.deepStrictEqual(result.posts.map((p) => [p.votes, p.voted]), [[3, true], [0, false]]);
+  assert.match(server.fetchFn.calls[0].url, /order=created_at\.desc&/);
+  assert.match(server.fetchFn.calls[1].url, new RegExp('post_id=in\\.\\(' + POST_ID + ',' + other + '\\)'));
+  votesFail = true;
+  const still = plain(await tab.loadCommunity('top'));
+  assert.strictEqual(still.ok, true);
+  assert.strictEqual(still.posts.every((p) => p.voted === false), true);
 });
 
 // Runs the async tests in order, then prints the total.

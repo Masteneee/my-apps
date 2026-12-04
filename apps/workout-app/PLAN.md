@@ -67,7 +67,7 @@ How to start a session: "Read CLAUDE.md and PLAN.md. Do the next unchecked task 
 
 - [x] **5.1 Publish a routine.** Make a routine public with a title and description.
   A "Community" tab lists public routines.
-- [ ] **5.2 Upvotes and sorting.** One upvote per user per routine. Sort by Top and New.
+- [x] **5.2 Upvotes and sorting.** One upvote per user per routine. Sort by Top and New.
 - [ ] **5.3 Comments.** Comment on a public routine. Delete your own comments.
 - [ ] **5.4 Public forks.** Copying a public routine records the lineage. Show
   "forked from X" and "12 forks", with a link to the forks.

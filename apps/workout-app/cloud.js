@@ -212,13 +212,40 @@ function makeCloud(config, fetchFn, nowFn) {
   // One table, community_routines. Every logged-in
   // account can read it; Row Level Security only lets you change your own.
 
-  const POST_COLUMNS = 'id,user_id,source_id,title,description,author_name,routine,created_at';
+  const POST_COLUMNS = 'id,user_id,source_id,title,description,author_name,routine,created_at,vote_count';
+  const isUuid = (value) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(value));
 
-  // The 50 newest posts. (Sorting by votes comes with task 5.2.)
-  async function listPosts(token) {
-    const result = await call('/rest/v1/community_routines?select=' + POST_COLUMNS + '&order=created_at.desc&limit=50', { token });
+  // 50 posts, "top" (most upvoted first) or "new" (newest first). Task 5.2.
+  async function listPosts(token, sort) {
+    const order = sort === 'new' ? 'created_at.desc' : 'vote_count.desc,created_at.desc';
+    const result = await call('/rest/v1/community_routines?select=' + POST_COLUMNS + '&order=' + order + '&limit=50', { token });
     if (!result.ok) return result;
     return { ok: true, rows: Array.isArray(result.data) ? result.data : [] };
+  }
+
+  // Which of these posts YOU upvoted. Row Level Security only ever returns
+  // your own votes, so we just ask for the posts on screen.
+  async function listMyVotes(postIds, token) {
+    const ids = postIds.filter(isUuid);
+    if (ids.length === 0) return { ok: true, postIds: [] };
+    const result = await call('/rest/v1/community_votes?select=post_id&post_id=in.(' + ids.join(',') + ')', { token });
+    if (!result.ok) return result;
+    const rows = Array.isArray(result.data) ? result.data : [];
+    return { ok: true, postIds: rows.map((row) => row && row.post_id).filter(isUuid) };
+  }
+
+  // Only post_id is sent: the database fills in who voted from the login.
+  async function vote(postId, token) {
+    if (!isUuid(postId)) return { ok: false, status: 0, message: 'Unknown post.' };
+    const result = await call('/rest/v1/community_votes', { method: 'POST', token, prefer: 'return=minimal', body: { post_id: postId } });
+    // 409 = "already there": you had already upvoted (maybe on another device). Fine.
+    if (!result.ok && result.status === 409) return { ok: true };
+    return result;
+  }
+
+  async function unvote(postId, token) {
+    if (!isUuid(postId)) return { ok: false, status: 0, message: 'Unknown post.' };
+    return call('/rest/v1/community_votes?post_id=eq.' + postId, { method: 'DELETE', token, prefer: 'return=minimal' });
   }
 
   // Share, or update what you shared: "on_conflict=user_id,source_id" means
@@ -241,11 +268,11 @@ function makeCloud(config, fetchFn, nowFn) {
 
   // The id goes in the web address, so it must look exactly like a uuid.
   async function deletePost(postId, token) {
-    if (!/^[0-9a-f-]{36}$/i.test(String(postId))) return { ok: false, status: 0, message: 'Unknown post.' };
+    if (!isUuid(postId)) return { ok: false, status: 0, message: 'Unknown post.' };
     return call('/rest/v1/community_routines?id=eq.' + postId, { method: 'DELETE', token, prefer: 'return=minimal' });
   }
 
-  return { ready, signIn, signUp, refresh, signOut, listRows, upsertRows, deleteRows, listPosts, publishPost, deletePost };
+  return { ready, signIn, signUp, refresh, signOut, listRows, upsertRows, deleteRows, listPosts, listMyVotes, vote, unvote, publishPost, deletePost };
 }
 
 if (typeof module !== 'undefined') {
