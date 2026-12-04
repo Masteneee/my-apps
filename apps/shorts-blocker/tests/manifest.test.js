@@ -44,14 +44,27 @@ describe('manifest.json', () => {
     }
   });
 
+  // sites/revise.js is not a blocker (it only listens to Révise), so it
+  // doesn't need the shared engine. Every other entry does.
+  const blockers = manifest.content_scripts.filter((entry) => !entry.js.includes('sites/revise.js'));
+
   it('loads the shared files before each site script (order matters)', () => {
-    for (const entry of manifest.content_scripts) {
+    for (const entry of blockers) {
       const siteScript = entry.js[entry.js.length - 1];
       expect(siteScript.startsWith('sites/')).toBe(true);
       expect(entry.js.indexOf('src/blocker-core.js')).toBe(entry.js.length - 2);
       expect(entry.js.indexOf('src/settings.js')).toBeLessThan(entry.js.indexOf('src/blocker-core.js'));
       expect(entry.js.indexOf('src/settings.js')).toBeGreaterThanOrEqual(0);
+      expect(entry.js.indexOf('src/focus.js')).toBeGreaterThan(entry.js.indexOf('src/settings.js'));
+      expect(entry.js.indexOf('src/focus.js')).toBeLessThan(entry.js.indexOf('src/blocker-core.js'));
     }
+  });
+
+  it('runs the Révise listener alone, only on Révise', () => {
+    const revise = manifest.content_scripts.filter((entry) => entry.js.includes('sites/revise.js'));
+    expect(revise).toHaveLength(1);
+    expect(revise[0].js).toEqual(['sites/revise.js']);
+    expect(revise[0].matches.every((m) => !m.includes('*.') && !m.startsWith('<all'))).toBe(true);
   });
 
   it('only asks for the "storage" permission', () => {

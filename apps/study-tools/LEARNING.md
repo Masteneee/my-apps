@@ -100,3 +100,44 @@ Answers
 
 ### Exercise
 Add a "Facile" bonus like Anki's: when q = 5, multiply the new wait by 1.3. Change `nextState` in `sm2.ts`, then add a test in `sm2.test.ts` that checks a card with 2 good answers, a wait of 6 and ease 2.5, answered "Facile", gets `Math.round(6 × 2.6 × 1.3)` = 20 days. Run `npx vitest run` and look at which old tests change, and why.
+
+## Stage 3: Focus timer + anti-procrastination (2026-12-04)
+
+### What we built
+A "Concentration" page (`/concentration`, link at the top once you're logged in). You pick a course (or none) and start one of two timers. "Juste 5 minutes" is the main button: the hardest part of studying is starting, and five minutes feels easy. When the 5 minutes end, the page offers 20 more, which makes one full pomodoro. "Pomodoro" is the classic 25 minutes, then a 5-minute break message. "Arrêter" saves the whole minutes you did, so stopping early still counts. Under the timer, "Ta semaine" shows minutes per course since Monday as bars, and your streak: days in a row with at least one session, plus your record. Each course page also shows this week's focus time and a "Juste 5 minutes" button for that course. Finally, the Shorts blocker extension (apps/shorts-blocker) hears when a session runs and blocks every site until it ends.
+
+Calls I made on my own: sessions under a minute are not saved; a session is capped at 180 minutes (the database has the same check); weeks start on Monday; a streak stays alive until the end of today (if you studied yesterday but not yet today, it still counts); the streak text never scolds: with no streak it says "Une session aujourd'hui en commence une."
+
+### New concepts
+
+**Time from an end date, not from ticking.** A tempting timer is "every second, subtract 1". But browsers slow down timers in background tabs, so after 25 real minutes that counter might say 21. Instead we save the end time (`endsAt`) once, and every second we compute `endsAt - now` (`msLeft` in `lib/study/focus.ts`). The tick only decides how often the screen updates, never the time itself. The clock rounds up (`formatClock`), so it shows 0:00 only at the real end.
+
+**Saving the timer in localStorage.** The running timer (kind, course, start, end) is saved in the browser under `study-tools:focus-timer:<your id>`. Refresh the page or close the tab by accident, and the timer comes back. If it ended while the tab was closed, the page saves the session on its next load. What we read back goes through `cleanTimer`, which refuses anything odd (wrong kind, a 10-hour "pomodoro", a start in the future): a broken value must never block the page.
+
+**Week stats and streaks.** `minutesThisWeek` adds the minutes per course from Monday to today, biggest first. `focusStreak` makes a sorted list of the days you studied, then walks through it: if a day is exactly one day after the previous one, the run grows; otherwise it restarts at 1. The longest run is the record. All of it uses your local date (`localDate` from Stage 2), so a session at 11 PM counts for that day.
+
+**Talking to a browser extension (postMessage).** A web page can't call an extension directly. But an extension's content script runs inside the page and shares its `window`. So Révise does `window.postMessage({ source: "revise-focus", until }, location.origin)` (`lib/study/focus-signal.ts`), and the extension's script listens for it. The page also writes the end time on `<html data-revise-focus="...">` in case the extension loads after the message was sent, and repeats the message every 20 seconds. If the extension isn't installed, nobody listens and nothing happens.
+
+**A database rule with no "update".** Sessions can be read, added and deleted by their owner, but never changed (`grant select, insert, delete`, no `update`). A session is a record of something that happened; nothing in the app needs to edit one, so the database doesn't allow it. Supabase gives new tables every right by default, which is why the migration starts with `revoke all ... from anon, authenticated` (a test caught that update was still allowed before that line).
+
+### Files
+- `supabase/migrations/20261204300000_study_focus.sql` (new): the `study_focus_sessions` table, its checks (1 to 180 minutes, no start in the future) and its 3 rules (read, add, delete your own; a course you name must be yours).
+- `supabase/tests/focus.sql` (new): 9 checks of those rules with two pretend people, run by `tools/supabase-test/run.sh apps/study-tools`.
+- `lib/study/focus.ts` (new): the timer and the stats, pure functions only.
+- `lib/study/focus.test.ts` (new): tests for the timer, saving, `cleanTimer`, the week, the streak, the demo store and the migration's rules.
+- `lib/study/focus-signal.ts` (new): the message to the Shorts blocker.
+- `lib/study/types.ts`, `validation.ts`, `mock.ts`, `supabase.ts`: the store gained `recordFocusSession` and `listFocusSessions`; `checkFocusSession` has the same limits as the database; deleting a course in demo mode deletes its sessions (the database does it with `on delete cascade`).
+- `components/FocusView.tsx`, `app/concentration/page.tsx` (new): the page.
+- `components/NavBar.tsx`: the "Concentration" link. `components/CourseView.tsx`: this week's focus time for the course.
+
+### Quiz
+1. You start a pomodoro at 14:00, switch tabs, and Chrome slows the page's timer to one tick a minute. What does the clock show when you come back at 14:10, and why?
+2. You studied on Monday, Tuesday and Thursday. It's Friday morning and you haven't studied yet. What are your current streak and your record?
+
+Answers
+
+1. 15:00. The clock is `endsAt - now` = 14:25 - 14:10, computed fresh at each tick; how many ticks happened doesn't matter.
+2. Current 1 (Thursday, still alive because Friday isn't over), record 2 (Monday and Tuesday).
+
+### Exercise
+Add a "long break": after 4 completed pomodoros in the same day, the end message should say to take 15 minutes instead of 5. Write a pure function `breakMinutes(sessions, today)` in `focus.ts` that counts today's completed sessions of 25 minutes or more and returns 15 every 4th one, else 5. Test it in `focus.test.ts` first, then use it in `EndedMessage` in `FocusView.tsx`.

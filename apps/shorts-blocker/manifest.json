@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Short-Form Blocker",
-  "version": "0.3.0",
-  "description": "Hides YouTube Shorts, Instagram Reels, Facebook Reels and Snapchat Spotlight, and blocks TikTok. One switch per site.",
+  "version": "0.4.0",
+  "description": "Hides YouTube Shorts, Instagram Reels, Facebook Reels and Snapchat Spotlight, and blocks TikTok. One switch per site. Blocks everything during a Révise focus session.",
   "icons": {
     "16": "icons/icon-16.png",
     "32": "icons/icon-32.png",
@@ -33,6 +33,7 @@
       "js": [
         "src/url-logic.js",
         "src/settings.js",
+        "src/focus.js",
         "src/blocker-core.js",
         "sites/youtube.js"
       ],
@@ -48,6 +49,7 @@
       "js": [
         "src/url-logic.js",
         "src/settings.js",
+        "src/focus.js",
         "src/blocker-core.js",
         "sites/instagram.js"
       ],
@@ -62,6 +64,7 @@
       ],
       "js": [
         "src/settings.js",
+        "src/focus.js",
         "src/blocker-core.js",
         "sites/tiktok.js"
       ],
@@ -77,6 +80,7 @@
       "js": [
         "src/url-logic.js",
         "src/settings.js",
+        "src/focus.js",
         "src/blocker-core.js",
         "sites/facebook.js"
       ],
@@ -92,6 +96,7 @@
       "js": [
         "src/url-logic.js",
         "src/settings.js",
+        "src/focus.js",
         "src/blocker-core.js",
         "sites/snapchat.js"
       ],
@@ -99,6 +104,15 @@
         "sites/snapchat.css"
       ],
       "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "http://localhost:3002/*"
+      ],
+      "js": [
+        "sites/revise.js"
+      ],
+      "run_at": "document_idle"
     }
   ],
   "web_accessible_resources": [

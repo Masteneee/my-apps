@@ -7,7 +7,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { friendlySupabaseError } from "../auth/supabase";
 import type { Card, Course, Deck, DeckWithCount, Grade, Review, StudyStore } from "./types";
-import { checkCard, checkCourse, checkDeckName, checkExamDates } from "./validation";
+import type { FocusSession } from "./focus";
+import { checkCard, checkCourse, checkDeckName, checkExamDates, checkFocusSession } from "./validation";
 
 // Rows as the database names them (snake_case), and how they become our types.
 type CourseRow = { id: string; name: string; code: string; exam_dates: string[]; created_at: string };
@@ -22,6 +23,9 @@ type ReviewRow = { id: string; card_id: string; grade: number; reviewed_at: stri
 const toReview = (r: ReviewRow): Review => ({
   id: r.id, cardId: r.card_id, grade: r.grade as Grade, reviewedAt: r.reviewed_at, intervalDays: r.interval_days, ease: r.ease,
 });
+
+type FocusRow = { id: string; course_id: string | null; started_at: string; minutes: number; completed: boolean };
+const toFocus = (r: FocusRow): FocusSession => ({ id: r.id, courseId: r.course_id, startedAt: r.started_at, minutes: r.minutes, completed: r.completed });
 
 const COURSE_COLUMNS = "id, name, code, exam_dates, created_at";
 const DECK_COLUMNS = "id, course_id, name, created_at";
@@ -162,6 +166,24 @@ export function createSupabaseStudyStore(supabase: SupabaseClient): StudyStore {
         if (!data || data.length < 1000) break;
       }
       return rows.map(toReview);
+    },
+
+    async recordFocusSession(input) {
+      const checked = checkFocusSession(input);
+      if (!checked.ok) throw new Error(checked.error);
+      const { courseId, startedAt, minutes, completed } = checked.value;
+      fail((await supabase.from("study_focus_sessions").insert({ course_id: courseId, started_at: startedAt, minutes, completed })).error);
+    },
+    async listFocusSessions(sinceIso) {
+      // A year of sessions is at most a few thousand rows; 2000 is plenty for the stats.
+      const { data, error } = await supabase
+        .from("study_focus_sessions")
+        .select("id, course_id, started_at, minutes, completed")
+        .gte("started_at", sinceIso)
+        .order("started_at", { ascending: false })
+        .limit(2000);
+      fail(error);
+      return (data as FocusRow[]).map(toFocus);
     },
   };
 }

@@ -5,10 +5,11 @@
 
 import type { KeyValueStorage } from "../auth/mock";
 import type { Card, Course, Deck, Review, StudyStore } from "./types";
-import { checkCard, checkCourse, checkDeckName, checkExamDates } from "./validation";
+import type { FocusSession } from "./focus";
+import { checkCard, checkCourse, checkDeckName, checkExamDates, checkFocusSession } from "./validation";
 
-type Data = { courses: Course[]; decks: Deck[]; cards: Card[]; reviews: Review[] };
-const empty = (): Data => ({ courses: [], decks: [], cards: [], reviews: [] });
+type Data = { courses: Course[]; decks: Deck[]; cards: Card[]; reviews: Review[]; focus: FocusSession[] };
+const empty = (): Data => ({ courses: [], decks: [], cards: [], reviews: [], focus: [] });
 
 export const dataKey = (userId: string) => `study-tools:data:${userId}`;
 
@@ -78,6 +79,7 @@ export function createMockStudyStore(
         decks: data.decks.filter((d) => !deckIds.has(d.id)),
         cards: data.cards.filter((c) => !cardIds.has(c.id)),
         reviews: data.reviews.filter((r) => !cardIds.has(r.cardId)),
+        focus: data.focus.filter((f) => f.courseId !== id), // like "on delete cascade"
       });
     },
 
@@ -173,6 +175,20 @@ export function createMockStudyStore(
       const data = load();
       const cardIds = new Set(data.cards.filter((c) => c.deckId === deckId).map((c) => c.id));
       return data.reviews.filter((r) => cardIds.has(r.cardId));
+    },
+
+    async recordFocusSession(input) {
+      const checked = checkFocusSession(input, Date.parse(now()));
+      if (!checked.ok) throw new Error(checked.error);
+      const data = load();
+      if (checked.value.courseId !== null) mustFind(data.courses, checked.value.courseId, "Cours");
+      data.focus.push({ id: makeId(), ...checked.value });
+      save(data);
+    },
+    async listFocusSessions(sinceIso) {
+      return load()
+        .focus.filter((f) => f.startedAt >= sinceIso)
+        .sort((a, b) => b.startedAt.localeCompare(a.startedAt));
     },
   };
 }

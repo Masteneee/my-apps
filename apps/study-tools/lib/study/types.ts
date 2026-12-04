@@ -45,6 +45,9 @@ export type Review = {
   ease?: number | null;
 };
 
+export type { FocusSession, FocusSessionInput } from "./focus";
+import type { FocusSession, FocusSessionInput } from "./focus";
+
 export type CourseInput = { name: string; code: string };
 export type CardInput = { front: string; back: string };
 
@@ -74,4 +77,9 @@ export interface StudyStore {
   recordReview(cardId: string, grade: Grade, schedule?: { intervalDays: number; ease: number }): Promise<void>;
   /** Every answer ever given to the cards of this deck (Stage 2 scheduling). */
   listReviews(deckId: string): Promise<Review[]>;
+
+  /** Stage 3: a finished focus session (the timer). */
+  recordFocusSession(input: FocusSessionInput): Promise<void>;
+  /** Sessions that started on or after `sinceIso`, newest first. */
+  listFocusSessions(sinceIso: string): Promise<FocusSession[]>;
 }

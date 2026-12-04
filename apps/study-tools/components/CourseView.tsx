@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import type { Course, DeckWithCount } from "@/lib/study";
+import { formatDuration, minutesThisWeek, weekStart } from "@/lib/study/focus";
 import { daysBetween, localDate, nextExam } from "@/lib/study/sm2";
 import { buttonPrimary, buttonSecondary, card, input, label, link } from "./ui";
 import { useStudy } from "./useStudy";
@@ -19,19 +20,26 @@ export function CourseView({ courseId }: { courseId: string }) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [examDate, setExamDate] = useState("");
   const [examError, setExamError] = useState<string | null>(null);
+  const [focusMinutes, setFocusMinutes] = useState<number | null>(null);
 
   // Reads the course and its decks without touching the state, so both the
   // first load (effect) and later reloads (after a click) can use it.
   const fetchAll = useCallback(async () => {
     if (!store) return null;
     const found = await store.getCourse(courseId);
-    return { found, decks: found ? await store.listDecks(courseId) : [] };
+    if (!found) return { found, decks: [], focus: 0 };
+    // Stage 3: this week's focus minutes for this course (from Monday).
+    const today = localDate(new Date().toISOString());
+    const sessions = await store.listFocusSessions(new Date(`${weekStart(today)}T00:00:00`).toISOString());
+    const mine = minutesThisWeek(sessions, today).find((w) => w.courseId === courseId);
+    return { found, decks: await store.listDecks(courseId), focus: mine?.minutes ?? 0 };
   }, [store, courseId]);
 
   const apply = (result: Awaited<ReturnType<typeof fetchAll>>) => {
     if (!result) return;
     setCourse(result.found);
     setDecks(result.decks);
+    setFocusMinutes(result.focus);
   };
   const reload = async () => apply(await fetchAll());
 
@@ -42,6 +50,7 @@ export function CourseView({ courseId }: { courseId: string }) {
         if (cancelled || !result) return;
         setCourse(result.found);
         setDecks(result.decks);
+        setFocusMinutes(result.focus);
       })
       .catch((e: Error) => !cancelled && setError(e.message));
     return () => {
@@ -100,6 +109,19 @@ export function CourseView({ courseId }: { courseId: string }) {
         onRemove={(d) => saveExamDates(course.examDates.filter((x) => x !== d))}
         error={examError}
       />
+
+      <section className={`${card} flex items-center justify-between gap-3`} aria-label="Concentration">
+        <p className="text-sm">
+          {focusMinutes ? (
+            <><span className="font-semibold">{formatDuration(focusMinutes)}</span> de concentration cette semaine</>
+          ) : (
+            <span className="text-muted">Pas encore de session cette semaine.</span>
+          )}
+        </p>
+        <Link href={`/concentration?cours=${course.id}`} className={`${buttonSecondary} w-auto shrink-0 px-4 text-sm`}>
+          Juste 5 minutes
+        </Link>
+      </section>
 
       {decks.length === 0 ? (
         <p className="text-muted">Pas encore de paquet. Un paquet = un chapitre ou un thème (ex. « Intégration par parties »).</p>

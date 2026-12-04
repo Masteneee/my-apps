@@ -2,7 +2,7 @@
 
 Flashcards for cégep courses, in French. Make a course (Calcul 2, Chimie générale...), put decks of cards in it, and review them with the keyboard. Cards understand a little Markdown (`**gras**`, `*italique*`, `` `code` ``) and LaTeX math (`$\int x\,dx$` or `$$...$$` on its own line).
 
-Stages 1 and 2 of 4 are done (see `PLAN.md`): flashcards, spaced repetition (SM-2), exam mode and CSV/Anki import. The focus timer and the exercise generators come later.
+Stages 1 to 3 are done (see `PLAN.md`): flashcards, spaced repetition (SM-2), exam mode, CSV/Anki import, and a focus timer ("Juste 5 minutes" and pomodoro) with weekly stats per course and a streak. The exercise generators come next.
 
 ## Run it
 
@@ -16,7 +16,7 @@ npm run lint
 
 Without Supabase keys the app runs in **demo mode**: accounts and cards are saved only in this browser (a yellow strip says so). Don't use a real password in demo mode.
 
-With keys: copy `.env.example` to `.env.local`, use the **same Supabase project as media-log**, and run `supabase/migrations/20261204100000_study_tables.sql` in its SQL Editor (see the root `SETUP-NEEDED.md`).
+With keys: copy `.env.example` to `.env.local`, use the **same Supabase project as media-log**, and run the two files in `supabase/migrations/` in its SQL Editor, in filename order (see the root `SETUP-NEEDED.md`).
 
 ## Test it by hand
 
@@ -29,10 +29,16 @@ With keys: copy `.env.example` to `.env.local`, use the **same Supabase project 
 7. In the course, add an exam date 3 days from now: the deck page says "mode examen", and no card will wait past the day before.
 8. In the deck, open "Importer des cartes" and paste `recto,verso` then `"2 + 2, en mots",quatre`: the preview shows 1 card, with the comma kept in the front.
 9. Type `<b>test</b>` on a card: it must show as plain text, not bold (that's the XSS protection working).
+10. Click "Concentration" at the top. Pick a course, press "Juste 5 minutes": a 5:00 clock counts down and the tab title shows it. Refresh the page: the clock keeps going.
+11. Press "Arrêter" after a minute or two: it says how many minutes were saved, and "Ta semaine" shows them under the course, with "1 jour de suite".
+12. Start "Juste 5 minutes" again and wait until the end: it offers "Continuer 20 minutes".
+13. Open the course page: it shows this week's focus time and a "Juste 5 minutes" button that starts on that course.
+14. Optional, with the Shorts blocker loaded in Chrome: switch YouTube off in its popup, start a pomodoro here, and open youtube.com: Shorts are hidden anyway, and the popup says "Focus session until ...". Press "Arrêter": your switch is back to off.
 
 ## How it's built
 
 - `lib/auth/`: login, with a Supabase version and a demo version behind one interface (same idea as media-log).
 - `lib/study/`: the data (courses, decks, cards, reviews), the card text renderer, the review session, SM-2 spaced repetition (`sm2.ts`) and the CSV import (`csv.ts`). Pure functions, tested in `study.test.ts` and `sm2.test.ts`.
-- `components/`: the screens. `app/`: the URLs (`/cours/[id]`, `/paquet/[id]`, `/paquet/[id]/reviser`).
-- `supabase/migrations/`: the 4 `study_` tables with Row Level Security (each person sees only their own data).
+- `lib/study/focus.ts`: the focus timer and its stats (week per course, streak), tested in `focus.test.ts`. `focus-signal.ts` tells the Shorts blocker extension a session is running.
+- `components/`: the screens. `app/`: the URLs (`/cours/[id]`, `/paquet/[id]`, `/paquet/[id]/reviser`, `/concentration`).
+- `supabase/migrations/`: the `study_` tables with Row Level Security (each person sees only their own data). `supabase/tests/` checks those rules on a throwaway database: `tools/supabase-test/run.sh apps/study-tools` from the repo root.

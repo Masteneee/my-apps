@@ -14,9 +14,12 @@ export function NavBar() {
         </Link>
         {status === "signed-out" && <Link href="/connexion" className={`${link} px-2 py-3`}>Connexion</Link>}
         {status === "signed-in" && (
-          <button type="button" className={`${link} px-2 py-3`} onClick={() => getAuthService().signOut()}>
-            Déconnexion
-          </button>
+          <div className="flex items-center gap-1">
+            <Link href="/concentration" className={`${link} px-2 py-3`}>Concentration</Link>
+            <button type="button" className={`${link} px-2 py-3 text-muted`} onClick={() => getAuthService().signOut()}>
+              Déconnexion
+            </button>
+          </div>
         )}
       </nav>
     </header>

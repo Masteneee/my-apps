@@ -9,6 +9,8 @@
 (function () {
   const { SITES, STORAGE_KEY, withDefaults, setSiteEnabled } = globalThis.BlockerSettings;
   const { COUNTS_KEY, localDayKey, countsForDay } = globalThis.BlockerCounter;
+  const { FOCUS_KEY, isFocusActive } = globalThis.BlockerFocus;
+  const focusNote = document.getElementById('focus-note');
   const list = document.getElementById('site-list');
   const todayNumber = document.getElementById('count-today');
   const allTimeNumber = document.getElementById('count-all-time');
@@ -48,14 +50,28 @@
     allTimeNumber.textContent = counts.allTime.toLocaleString();
   }
 
+  // Focus mode: say so, with the end time, so a switch that's "off" but
+  // still blocking isn't a mystery.
+  function showFocus(until) {
+    if (!isFocusActive(until, Date.now())) {
+      focusNote.hidden = true;
+      return;
+    }
+    const end = new Date(until).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    focusNote.textContent = `Focus session until ${end}: every site is blocked.`;
+    focusNote.hidden = false;
+  }
+
   chrome.storage.sync.get(STORAGE_KEY, (result) => {
     render(withDefaults(result[STORAGE_KEY]));
   });
+  chrome.storage.local.get(FOCUS_KEY, (result) => showFocus(result[FOCUS_KEY]));
 
   chrome.storage.local.get(COUNTS_KEY, (result) => showCounts(result[COUNTS_KEY]));
 
   // Keep the numbers live if something gets blocked while the popup is open.
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === 'local' && changes[COUNTS_KEY]) showCounts(changes[COUNTS_KEY].newValue);
+    if (area === 'local' && changes[FOCUS_KEY]) showFocus(changes[FOCUS_KEY].newValue);
   });
 })();

@@ -26,6 +26,9 @@
       </div>
     </section>
 
+    <!-- Shown by popup.js while a Révise focus session runs (src/focus.js). -->
+    <p class="focus-note" id="focus-note" hidden></p>
+
     <h2>Block on</h2>
     <!-- popup.js fills this list with one switch per site from src/settings.js. -->
     <ul id="site-list"></ul>
@@ -36,6 +39,7 @@
          code (Chrome's security rule), so the code is always in separate files. -->
     <script src="../src/settings.js"></script>
     <script src="../src/counter.js"></script>
+    <script src="../src/focus.js"></script>
     <script src="popup.js"></script>
   </body>
 </html>
