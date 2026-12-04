@@ -1,0 +1,118 @@
+"use client";
+// One course: its decks, add a deck, rename or delete the course.
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useState } from "react";
+import type { Course, DeckWithCount } from "@/lib/study";
+import { buttonPrimary, buttonSecondary, card, input, label, link } from "./ui";
+import { useStudy } from "./useStudy";
+
+export function CourseView({ courseId }: { courseId: string }) {
+  const router = useRouter();
+  const { ready, store } = useStudy();
+  const [course, setCourse] = useState<Course | null | undefined>(undefined);
+  const [decks, setDecks] = useState<DeckWithCount[]>([]);
+  const [deckName, setDeckName] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  // Reads the course and its decks without touching the state, so both the
+  // first load (effect) and later reloads (after a click) can use it.
+  const fetchAll = useCallback(async () => {
+    if (!store) return null;
+    const found = await store.getCourse(courseId);
+    return { found, decks: found ? await store.listDecks(courseId) : [] };
+  }, [store, courseId]);
+
+  const apply = (result: Awaited<ReturnType<typeof fetchAll>>) => {
+    if (!result) return;
+    setCourse(result.found);
+    setDecks(result.decks);
+  };
+  const reload = async () => apply(await fetchAll());
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchAll()
+      .then((result) => {
+        if (cancelled || !result) return;
+        setCourse(result.found);
+        setDecks(result.decks);
+      })
+      .catch((e: Error) => !cancelled && setError(e.message));
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchAll]);
+
+  async function addDeck(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!store) return;
+    setError(null);
+    try {
+      await store.createDeck(courseId, deckName);
+      setDeckName("");
+      await reload();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
+  async function deleteCourse() {
+    if (!store) return;
+    await store.deleteCourse(courseId);
+    router.push("/");
+  }
+
+  if (!ready || course === undefined) return <p className="text-muted">Chargement...</p>;
+  if (course === null) return <p className={card}>Ce cours n&apos;existe pas (ou n&apos;est pas à toi). <Link href="/" className={link}>Retour</Link></p>;
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <Link href="/" className={`${link} text-sm`}>← Mes cours</Link>
+        <h1 className="mt-2 text-2xl font-semibold">{course.name}</h1>
+        {course.code && <p className="text-muted">{course.code}</p>}
+      </div>
+
+      {decks.length === 0 ? (
+        <p className="text-muted">Pas encore de paquet. Un paquet = un chapitre ou un thème (ex. « Intégration par parties »).</p>
+      ) : (
+        <ul className="space-y-3">
+          {decks.map((deck) => (
+            <li key={deck.id} className={`${card} flex items-center justify-between gap-3`}>
+              <Link href={`/paquet/${deck.id}`} className="min-w-0 flex-1">
+                <span className="block font-semibold">{deck.name}</span>
+                <span className="text-sm text-muted">{deck.cardCount} carte{deck.cardCount === 1 ? "" : "s"}</span>
+              </Link>
+              {deck.cardCount > 0 && (
+                <Link href={`/paquet/${deck.id}/reviser`} className="rounded-xl bg-accent px-4 py-3 text-sm font-medium text-accent-ink">
+                  Réviser
+                </Link>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <form onSubmit={addDeck} className={`${card} space-y-3`}>
+        <label htmlFor="deck-name" className={label}>Nouveau paquet</label>
+        <input id="deck-name" required maxLength={80} value={deckName} onChange={(e) => setDeckName(e.target.value)} placeholder="Intégration par parties" className={input} />
+        {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+        <button type="submit" className={buttonPrimary}>Créer le paquet</button>
+      </form>
+
+      {/* Delete asks first, inside the page; the safe choice comes first. */}
+      {confirmDelete ? (
+        <div className={`${card} space-y-3`}>
+          <p>Supprimer « {course.name} » avec tous ses paquets et cartes ? C&apos;est définitif.</p>
+          <button type="button" className={buttonSecondary} onClick={() => setConfirmDelete(false)} autoFocus>Garder le cours</button>
+          <button type="button" className={`${buttonSecondary} text-red-600 dark:text-red-400`} onClick={deleteCourse}>Supprimer</button>
+        </div>
+      ) : (
+        <button type="button" className={`${link} text-sm text-muted`} onClick={() => setConfirmDelete(true)}>Supprimer ce cours</button>
+      )}
+    </div>
+  );
+}

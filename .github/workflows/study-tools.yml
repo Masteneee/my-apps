@@ -1,0 +1,33 @@
+# Checks study-tools on GitHub's computers on every push and pull request,
+# but only when something inside apps/study-tools (or this file) changed.
+name: study-tools
+
+on:
+  push:
+    paths:
+      - 'apps/study-tools/**'
+      - '.github/workflows/study-tools.yml'
+  pull_request:
+    paths:
+      - 'apps/study-tools/**'
+      - '.github/workflows/study-tools.yml'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        # Every "run:" step below starts inside the app folder.
+        working-directory: apps/study-tools
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/study-tools/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      # No Supabase keys on GitHub, so this builds the demo-mode version.
+      - run: npm run build

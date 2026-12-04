@@ -1,0 +1,56 @@
+/* Loads Tailwind. Every class like "px-4" or "rounded-2xl" comes from here. */
+@import "tailwindcss";
+
+/* Our palette, in ONE place. It comes from design/theme.css at the root of the
+   repo: the same navy-ink colours every app uses (white + navy in light mode,
+   black + navy in dark mode). Each colour is a CSS variable that changes in
+   dark mode (below). The @theme block turns them into Tailwind classes:
+   --color-page becomes bg-page / text-page / border-page, and so on.
+   Copied from apps/wellbeing-app. */
+:root {
+  color-scheme: light dark; /* the browser draws form fields and scrollbars to match */
+  --page: #ffffff;
+  --card: #f5f7fa;
+  --ink: #1f2f4a; /* navy ink: main text */
+  --muted: #55627a; /* secondary text */
+  --line: #dde2ea; /* borders */
+  --accent: #1f2f4a; /* navy ink: buttons and links */
+  --accent-ink: #ffffff; /* text ON an accent button */
+  --accent-soft: #e8edf5; /* light navy tint for highlights */
+}
+
+/* The phone or computer is set to dark mode: swap the colours. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #0b0c0f; /* near-black */
+    --card: #121722;
+    --ink: #f2f4f8;
+    --muted: #a3adbf;
+    --line: #222b3b;
+    /* Navy ink is too dark to read on black, so buttons flip to light navy
+       with navy text on them. */
+    --accent: #a9bee0;
+    --accent-ink: #1f2f4a;
+    --accent-soft: #1a2540;
+  }
+}
+
+/* "inline" makes Tailwind use var(--page) directly, so the dark-mode swap above works. */
+@theme inline {
+  --color-page: var(--page);
+  --color-card: var(--card);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-soft: var(--accent-soft);
+}
+
+body {
+  /* System fonts: fast (nothing to download, also works offline) and look native. */
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* No grey flash when tapping buttons on phones. */
+  -webkit-tap-highlight-color: transparent;
+}
+
