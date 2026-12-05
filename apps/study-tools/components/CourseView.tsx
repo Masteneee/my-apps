@@ -184,7 +184,7 @@ function ExamDates(props: {
       {next && days !== null ? (
         <p className="text-accent">
           {days === 0 ? "Examen aujourd'hui. Bonne chance !" : `Examen dans ${days} jour${days === 1 ? "" : "s"} (${longDate(next)}).`}{" "}
-          <span className="text-muted">Les révisions sont planifiées pour finir la veille.</span>
+          <span className="text-muted">Plus l&apos;examen approche, plus les cartes reviennent souvent, jusqu&apos;à la veille.</span>
         </p>
       ) : (
         <p className="text-sm text-muted">Ajoute la date de ton examen : les cartes seront planifiées pour que tu les revoies toutes avant.</p>

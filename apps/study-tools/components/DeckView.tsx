@@ -249,7 +249,7 @@ function TodayPlan({ deckId, cards, reviews, examDates }: { deckId: string; card
       <p className="text-sm text-muted">
         {plan.learned} apprise{plan.learned === 1 ? "" : "s"}
         {plan.newLeft > 0 && ` · ${plan.newLeft} nouvelle${plan.newLeft === 1 ? "" : "s"} pour les prochains jours`}
-        {exam && " · mode examen : tout sera revu avant l'examen"}
+        {exam && " · mode examen : les cartes reviennent plus souvent jusqu'à la veille"}
       </p>
       <div className="flex flex-col gap-2 sm:flex-row">
         {toDo > 0 && (

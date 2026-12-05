@@ -219,3 +219,29 @@ Answers
 
 ### Exercise
 Make `normalizeAnswer` also ignore a starting "le", "la", "les" or "l'" so question 1 matches. Write the test first in `study.test.ts`, then change the function.
+
+## Stage 5.2: Exam-aware spacing (2026-12-05)
+
+### What we built
+Before, exam mode only promised one last look the day before the exam. Now, as the exam gets close, cards come back more and more often. The rule is one line: **never wait more than half the days left before the eve of the exam.** A card you know well (normal wait 30 days), reviewed on December 1 for an exam on December 18, now comes back on Dec 9, 13, 15, 16 and 17. A card you just learned keeps its own short wait. After the exam, SM-2's normal schedule comes back, because we never changed the wait SM-2 saved; we only change the date it's due.
+
+### New concept
+
+**Halving the gap.** Each time you review, the days left before the eve get cut in half: 16, 8, 4, 2, 1. That's why the number of extra reviews stays small (about one more per halving), even with an exam far away, and why they bunch up at the end, which is when they help most. `Math.ceil` rounds half-days up (9 days left gives 5, not 4), and `Math.max(1, ...)` makes sure a card never comes back the same day.
+
+### Files
+- `lib/study/sm2.ts`: `dueDate` has the new rule (5 lines).
+- `lib/study/sm2.test.ts`: the Dec 9, 13, 15, 16, 17 walk-through, and a short-wait card that isn't changed.
+- `components/CourseView.tsx`, `components/DeckView.tsx`: the exam-mode sentence says what happens now.
+
+### Quiz
+1. A card was reviewed on Dec 10, its exam is Dec 18, and SM-2 says wait 3 days. When is it due?
+2. Same card, but SM-2 says wait 20 days?
+
+Answers
+
+1. Dec 13. The eve is Dec 17 (7 days away), half is 4 (rounded up), so the cap is Dec 14; SM-2's Dec 13 comes first.
+2. Dec 14 (the cap).
+
+### Exercise
+Some teachers say "the last review should be 2 days before, not the eve, so you sleep well". Add an optional `lastDay` parameter to `dueDate` (default: the eve) and a test with exams on Dec 18 and `lastDay` Dec 16.

@@ -78,17 +78,21 @@ export function nextExam(examDates: string[], today: string): string | null {
 }
 
 /**
- * When the card should come back. Normally last review + wait. With an exam
- * coming, never later than the day before the exam (so every card gets one
- * last look), and never the same day you just reviewed it.
+ * When the card should come back. Normally last review + wait.
+ * With an exam coming (PLAN 5.2, exam-aware spacing): never wait more than
+ * HALF the days left before the eve of the exam. So the gaps shrink as the
+ * exam gets close (for example 5, 2, 1, 1 days) and every card is seen a few
+ * times in the last days, not only once. Never the same day you just
+ * reviewed it. SM-2's own wait is not changed: after the exam, the normal
+ * schedule comes back.
  */
 export function dueDate(state: CardState, exam: string | null): string | null {
   if (state.lastReviewed === null) return null; // new card
   const normal = addDays(state.lastReviewed, state.intervalDays);
   if (!exam || exam <= state.lastReviewed) return normal;
-  const lastChance = addDays(exam, -1);
-  const earliest = addDays(state.lastReviewed, 1);
-  const capped = lastChance < earliest ? earliest : lastChance;
+  const daysToEve = daysBetween(state.lastReviewed, addDays(exam, -1));
+  const maxWait = Math.max(1, Math.ceil(daysToEve / 2));
+  const capped = addDays(state.lastReviewed, maxWait);
   return normal < capped ? normal : capped;
 }
 

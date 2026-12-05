@@ -69,10 +69,29 @@ describe("exam mode", () => {
     expect(nextExam(["2026-11-01"], "2026-12-04")).toBeNull();
   });
 
-  it("brings a card back the day before the exam if it would come after", () => {
+  it("with an exam coming, never waits more than half the days left before the eve (5.2)", () => {
     expect(dueDate(learned, null)).toBe("2026-12-23");
-    expect(dueDate(learned, "2026-12-18")).toBe("2026-12-17");
+    // Reviewed Dec 8, eve of the exam Dec 17: 9 days left, half = 5 (rounded up).
+    expect(dueDate(learned, "2026-12-18")).toBe("2026-12-13");
     expect(dueDate(learned, "2027-02-01")).toBe("2026-12-23"); // exam far away: no change
+  });
+
+  it("the gaps shrink as the exam gets close, ending on the eve", () => {
+    // A well-known card (wait 30 days), reviewed "Bien" every time it comes back.
+    let state: CardState = { repetitions: 5, intervalDays: 30, ease: 2.5, lastReviewed: "2026-12-01" };
+    const seen: string[] = [];
+    for (let i = 0; i < 10; i++) {
+      const day = dueDate(state, "2026-12-18")!;
+      if (day >= "2026-12-18") break;
+      seen.push(day);
+      state = nextState(state, 3, day);
+    }
+    expect(seen).toEqual(["2026-12-09", "2026-12-13", "2026-12-15", "2026-12-16", "2026-12-17"]);
+  });
+
+  it("a card with a short wait keeps its own schedule", () => {
+    const young: CardState = { repetitions: 1, intervalDays: 1, ease: 2.5, lastReviewed: "2026-12-08" };
+    expect(dueDate(young, "2026-12-18")).toBe("2026-12-09");
   });
 
   it("never schedules the same day, even on the eve of the exam", () => {
