@@ -142,3 +142,13 @@ h2 {
   font-size: 12px;
   color: var(--muted);
 }
+
+/* Focus mode notice (a Révise focus session is running). */
+.focus-note {
+  margin: 0 0 12px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--green-soft);
+  color: var(--green);
+  font-size: 13px;
+}

@@ -1,0 +1,1197 @@
+// tests.js: checks the pure functions in logic.js. Run it with: node tests.js
+// Node's built-in "assert" throws an error when something isn't what we expected.
+const assert = require('assert');
+const logic = require('./logic.js');
+const { EXERCISES } = require('./data/exercises.js');
+const { STARTER_SPLITS } = require('./data/splits.js');
+
+let passed = 0;
+let failed = 0;
+
+// A tiny test runner: a name plus a function. If the function throws, the
+// test failed. We keep going so we see every failure at once.
+function test(name, fn) {
+  try {
+    fn();
+    passed += 1;
+  } catch (error) {
+    failed += 1;
+    console.log('FAIL: ' + name);
+    console.log('   ' + error.message.split('\n').join('\n   '));
+  }
+}
+
+// A small routine for tests.
+function sampleRoutine() {
+  return {
+    id: 'r1',
+    name: 'Push day',
+    createdAt: '2026-12-01T10:00:00.000Z',
+    forkedFrom: null,
+    exercises: [
+      logic.makeRoutineExercise(EXERCISES.find((e) => e.id === 'bench-press'), 3, 8, 120),
+      logic.makeRoutineExercise(EXERCISES.find((e) => e.id === 'lateral-raise'), 2, 12, 60),
+    ],
+  };
+}
+
+// ---------- 0.1 ----------
+test('the app has a name', () => {
+  assert.strictEqual(logic.appName(), 'Rep Book');
+});
+
+// ---------- 1.1 Exercise list ----------
+test('exercise list has about 30 exercises with unique ids', () => {
+  assert.ok(EXERCISES.length >= 28 && EXERCISES.length <= 35);
+  const ids = new Set(EXERCISES.map((e) => e.id));
+  assert.strictEqual(ids.size, EXERCISES.length);
+});
+
+test('search ignores case and accents', () => {
+  const list = [{ id: 'a', name: 'Développé couché', muscle: 'Chest', equipment: 'Barbell' }];
+  assert.strictEqual(logic.searchExercises(list, 'DEVELOPPE').length, 1);
+});
+
+test('search matches every word, in any order, also in muscle and equipment', () => {
+  const names = logic.searchExercises(EXERCISES, 'row dumbbell').map((e) => e.id);
+  assert.deepStrictEqual(names, ['db-row']);
+});
+
+test('empty search returns everything', () => {
+  assert.strictEqual(logic.searchExercises(EXERCISES, '   ').length, EXERCISES.length);
+});
+
+// ---------- 1.2 Create a routine ----------
+test('makeRoutineExercise builds one set object per set', () => {
+  const ex = logic.makeRoutineExercise(EXERCISES[0], 3, 10, 90);
+  assert.deepStrictEqual(ex.sets, [{ reps: 10 }, { reps: 10 }, { reps: 10 }]);
+  assert.strictEqual(ex.restSec, 90);
+});
+
+test('withSetsAndReps returns a new exercise and leaves the old one alone', () => {
+  const before = logic.makeRoutineExercise(EXERCISES[0], 3, 10, 90);
+  const after = logic.withSetsAndReps(before, 5, 5);
+  assert.strictEqual(after.sets.length, 5);
+  assert.strictEqual(before.sets.length, 3);
+});
+
+test('parseWholeNumber accepts whole numbers in range only', () => {
+  assert.strictEqual(logic.parseWholeNumber(' 08 ', 1, 10), 8);
+  assert.strictEqual(logic.parseWholeNumber('8.5', 1, 10), null);
+  assert.strictEqual(logic.parseWholeNumber('0', 1, 10), null);
+  assert.strictEqual(logic.parseWholeNumber('abc', 1, 10), null);
+});
+
+test('routineProblem asks for a name, then for an exercise', () => {
+  assert.strictEqual(logic.routineProblem({ name: ' ', exercises: [] }), 'Give the routine a name.');
+  assert.strictEqual(logic.routineProblem({ name: 'Legs', exercises: [] }), 'Add at least one exercise.');
+  assert.strictEqual(logic.routineProblem(sampleRoutine()), '');
+});
+
+test('isValidRoutine accepts a good routine and refuses junk', () => {
+  assert.ok(logic.isValidRoutine(sampleRoutine()));
+  assert.ok(!logic.isValidRoutine({ id: 'x', name: 'x', exercises: [{ name: 'a' }] }));
+  assert.ok(!logic.isValidRoutine(null));
+});
+
+// ---------- 1.3 Edit, reorder, delete ----------
+test('moveItem swaps with the neighbour and stops at the ends', () => {
+  assert.deepStrictEqual(logic.moveItem(['a', 'b', 'c'], 1, -1), ['b', 'a', 'c']);
+  assert.deepStrictEqual(logic.moveItem(['a', 'b', 'c'], 2, 1), ['a', 'b', 'c']);
+  assert.deepStrictEqual(logic.moveItem(['a', 'b', 'c'], 0, -1), ['a', 'b', 'c']);
+});
+
+test('removeAt and upsertById return new lists', () => {
+  const list = [{ id: 'a' }, { id: 'b' }];
+  assert.deepStrictEqual(logic.removeAt(list, 0), [{ id: 'b' }]);
+  assert.strictEqual(list.length, 2);
+  assert.deepStrictEqual(logic.upsertById(list, { id: 'b', x: 1 }), [{ id: 'a' }, { id: 'b', x: 1 }]);
+  assert.strictEqual(logic.upsertById(list, { id: 'c' }).length, 3);
+});
+
+// ---------- 1.4 Fork ----------
+test('a fork gets a new id, a "(copy)" name and remembers the original', () => {
+  const original = sampleRoutine();
+  const copy = logic.forkRoutine(original, 'r2', '2026-12-02T00:00:00.000Z');
+  assert.strictEqual(copy.id, 'r2');
+  assert.strictEqual(copy.name, 'Push day (copy)');
+  assert.deepStrictEqual(copy.forkedFrom, { id: 'r1', name: 'Push day' });
+});
+
+test('changing the original after forking does not change the copy', () => {
+  const original = sampleRoutine();
+  const copy = logic.forkRoutine(original, 'r2', '2026-12-02T00:00:00.000Z');
+  original.name = 'Renamed';
+  original.exercises[0].sets[0].reps = 99;
+  original.exercises.push(original.exercises[1]);
+  assert.strictEqual(copy.exercises.length, 2);
+  assert.strictEqual(copy.exercises[0].sets[0].reps, 8);
+  assert.strictEqual(copy.forkedFrom.name, 'Push day');
+});
+
+test('copy names stay under the length limit', () => {
+  const long = 'x'.repeat(40);
+  assert.ok(logic.copyName(long).length <= logic.LIMITS.nameLength);
+});
+
+test('routineSummary and formatSeconds read nicely', () => {
+  assert.strictEqual(logic.routineSummary(sampleRoutine()), '2 exercises · 5 sets');
+  assert.strictEqual(logic.formatSeconds(90), '1:30');
+  assert.strictEqual(logic.formatSeconds(5), '0:05');
+});
+
+// ---------- Phase 2 helpers ----------
+// A finished workout for tests: sets is a list of [weightKg, reps, done].
+function makeWorkout(id, date, exerciseId, sets, finishedAt) {
+  return {
+    id,
+    routineId: 'r1',
+    routineName: 'Push day',
+    date,
+    startedAt: date + 'T10:00:00.000Z',
+    finishedAt: finishedAt || date + 'T11:00:00.000Z',
+    exercises: [{
+      exerciseId,
+      name: exerciseId,
+      restSec: 90,
+      sets: sets.map(([weightKg, reps, done]) => ({ targetReps: 8, weightKg, reps, done })),
+    }],
+  };
+}
+
+// ---------- Units ----------
+test('kg and lb convert both ways and round nicely', () => {
+  assert.strictEqual(logic.formatWeight(60, 'kg'), '60 kg');
+  assert.strictEqual(logic.formatWeight(60, 'lb'), '132.3 lb');
+  assert.strictEqual(logic.unitToKg(135, 'lb'), 61.235);
+  assert.strictEqual(logic.formatWeight(logic.unitToKg(135, 'lb'), 'lb'), '135 lb');
+  assert.strictEqual(logic.formatWeight(0, 'kg'), 'Bodyweight');
+});
+
+test('parseWeight accepts commas, blanks (bodyweight) and refuses junk', () => {
+  assert.strictEqual(logic.parseWeight('62,5'), 62.5);
+  assert.strictEqual(logic.parseWeight(' 60 '), 60);
+  assert.strictEqual(logic.parseWeight(''), 0);
+  assert.strictEqual(logic.parseWeight('abc'), null);
+  assert.strictEqual(logic.parseWeight('-5'), null);
+  assert.strictEqual(logic.parseWeight('5000'), null);
+});
+
+test('formatSet shows weight × reps, or just reps for bodyweight', () => {
+  assert.strictEqual(logic.formatSet({ weightKg: 60, reps: 8 }, 'kg'), '60 kg × 8');
+  assert.strictEqual(logic.formatSet({ weightKg: 0, reps: 1 }, 'kg'), '1 rep');
+});
+
+// ---------- Dates ----------
+test('friendlyDate says Today, Yesterday, or a short date', () => {
+  assert.strictEqual(logic.friendlyDate('2026-12-01', '2026-12-01'), 'Today');
+  assert.strictEqual(logic.friendlyDate('2026-11-30', '2026-12-01'), 'Yesterday');
+  assert.strictEqual(logic.friendlyDate('2026-11-03', '2026-12-01'), 'Nov 3');
+  assert.strictEqual(logic.friendlyDate('2025-12-31', '2026-01-01'), 'Yesterday');
+  assert.strictEqual(logic.friendlyDate('2025-06-10', '2026-01-01'), 'Jun 10, 2025');
+});
+
+test('localDateString uses the local calendar date', () => {
+  assert.strictEqual(logic.localDateString(new Date(2026, 0, 5, 23, 30)), '2026-01-05');
+});
+
+// ---------- 2.1 Start a workout ----------
+test('startWorkout copies the routine with one empty set per planned set', () => {
+  const workout = logic.startWorkout(sampleRoutine(), [], 'w1', '2026-12-01', 'now');
+  assert.strictEqual(workout.routineName, 'Push day');
+  assert.strictEqual(workout.exercises.length, 2);
+  assert.deepStrictEqual(workout.exercises[0].sets[0], { targetReps: 8, weightKg: 0, reps: 8, done: false });
+  assert.strictEqual(workout.exercises[1].sets.length, 2);
+});
+
+test('a workout needs at least one ticked set, and the summary adds up', () => {
+  const empty = makeWorkout('w1', '2026-12-01', 'bench-press', [[60, 8, false]]);
+  assert.strictEqual(logic.workoutProblem(empty), 'Tick at least one set before finishing.');
+  const done = makeWorkout('w2', '2026-12-01', 'bench-press', [[60, 8, true], [60, 6, true], [60, 5, false]]);
+  assert.strictEqual(logic.workoutProblem(done), '');
+  assert.deepStrictEqual(logic.workoutSummary(done), { setsDone: 2, volumeKg: 840 });
+});
+
+test('isValidWorkout accepts a good workout and refuses junk', () => {
+  assert.ok(logic.isValidWorkout(makeWorkout('w1', '2026-12-01', 'bench-press', [[60, 8, true]])));
+  assert.ok(!logic.isValidWorkout({ id: 'w', routineName: 'x', date: 'yesterday', exercises: [] }));
+});
+
+// ---------- 2.2 Last time ----------
+test('lastTimeFor finds the newest workout with a ticked set of that exercise', () => {
+  const workouts = [
+    makeWorkout('old', '2026-11-20', 'bench-press', [[55, 8, true]]),
+    makeWorkout('new', '2026-11-27', 'bench-press', [[60, 8, true], [60, 7, true]]),
+    makeWorkout('skipped', '2026-11-29', 'bench-press', [[65, 8, false]]),
+    makeWorkout('other', '2026-11-30', 'deadlift', [[100, 5, true]]),
+  ];
+  const last = logic.lastTimeFor(workouts, 'bench-press');
+  assert.strictEqual(last.date, '2026-11-27');
+  assert.strictEqual(last.sets.length, 2);
+  assert.strictEqual(logic.lastTimeFor(workouts, 'squat'), null);
+});
+
+test('two workouts on the same day: the later finish counts as last', () => {
+  const workouts = [
+    makeWorkout('pm', '2026-11-27', 'bench-press', [[62.5, 8, true]], '2026-11-27T20:00:00.000Z'),
+    makeWorkout('am', '2026-11-27', 'bench-press', [[60, 8, true]], '2026-11-27T08:00:00.000Z'),
+  ];
+  assert.strictEqual(logic.lastTimeFor(workouts, 'bench-press').sets[0].weightKg, 62.5);
+});
+
+test('lastSetText reads well for first times and missing sets', () => {
+  const last = { date: '2026-11-27', sets: [{ weightKg: 60, reps: 8 }] };
+  assert.strictEqual(logic.lastSetText(null, 0, 'kg'), 'First time');
+  assert.strictEqual(logic.lastSetText(last, 0, 'kg'), 'Last: 60 kg × 8');
+  assert.strictEqual(logic.lastSetText(last, 1, 'kg'), 'Last: no set 2');
+});
+
+test('a new workout pre-fills last time\'s weights (extra sets reuse the last one)', () => {
+  const routine = sampleRoutine();
+  const past = [makeWorkout('w0', '2026-11-27', 'bench-press', [[60, 8, true], [62.5, 6, true]])];
+  const workout = logic.startWorkout(routine, past, 'w1', '2026-12-01', 'now');
+  assert.deepStrictEqual(workout.exercises[0].sets.map((s) => s.weightKg), [60, 62.5, 62.5]);
+  assert.deepStrictEqual(workout.exercises[1].sets.map((s) => s.weightKg), [0, 0]);
+});
+
+// ---------- 2.3 Rest timer ----------
+test('secondsLeft rounds up and never goes below zero', () => {
+  assert.strictEqual(logic.secondsLeft(10000, 0), 10);
+  assert.strictEqual(logic.secondsLeft(10000, 9001), 1);
+  assert.strictEqual(logic.secondsLeft(10000, 12000), 0);
+});
+
+// ---------- 2.4 History and progress ----------
+test('bestWeightHistory keeps the heaviest ticked set per day, oldest first', () => {
+  const workouts = [
+    makeWorkout('b', '2026-11-27', 'bench-press', [[60, 8, true], [70, 3, false]]),
+    makeWorkout('a', '2026-11-20', 'bench-press', [[55, 8, true], [57.5, 5, true]]),
+    makeWorkout('c', '2026-11-27', 'bench-press', [[62.5, 5, true]]),
+    makeWorkout('d', '2026-11-29', 'bench-press', [[0, 10, true]]),
+  ];
+  assert.deepStrictEqual(logic.bestWeightHistory(workouts, 'bench-press'), [
+    { date: '2026-11-20', weightKg: 57.5 },
+    { date: '2026-11-27', weightKg: 62.5 },
+  ]);
+});
+
+test('loggedExercises lists each exercise once, A to Z, only if a set was ticked', () => {
+  const workouts = [
+    makeWorkout('a', '2026-11-20', 'squat', [[80, 5, true]]),
+    makeWorkout('b', '2026-11-21', 'bench-press', [[60, 5, true]]),
+    makeWorkout('c', '2026-11-22', 'squat', [[85, 5, true]]),
+    makeWorkout('d', '2026-11-23', 'curl', [[10, 5, false]]),
+  ];
+  assert.deepStrictEqual(logic.loggedExercises(workouts).map((e) => e.exerciseId), ['bench-press', 'squat']);
+});
+
+// ---------- 2.5 Export and import ----------
+test('a backup survives the round trip', () => {
+  const data = { routines: [sampleRoutine()], workouts: [makeWorkout('w1', '2026-12-01', 'bench-press', [[60, 8, true]])], settings: { unit: 'lb' } };
+  const result = logic.readBackup(JSON.stringify(logic.makeBackup(data, 'now')));
+  assert.ok(result.ok);
+  assert.deepStrictEqual(result.routines, data.routines);
+  assert.deepStrictEqual(result.workouts, data.workouts);
+  assert.deepStrictEqual(result.settings, { unit: 'lb' });
+  assert.strictEqual(result.skipped, 0);
+});
+
+test('readBackup refuses broken JSON, other apps and newer versions', () => {
+  assert.ok(!logic.readBackup('{oops').ok);
+  assert.ok(!logic.readBackup('{"app":"pocket-budget","version":1}').ok);
+  assert.ok(!logic.readBackup('{"app":"rep-book","version":2}').ok);
+  assert.ok(!logic.readBackup('null').ok);
+});
+
+test('readBackup leaves out broken items and counts them', () => {
+  const text = JSON.stringify({ app: 'rep-book', version: 1, routines: [sampleRoutine(), { id: 5 }], workouts: ['x'] });
+  const result = logic.readBackup(text);
+  assert.strictEqual(result.routines.length, 1);
+  assert.strictEqual(result.skipped, 2);
+  assert.deepStrictEqual(result.settings, { unit: 'kg' });
+});
+
+test('mergeById adds only new ids, so importing twice changes nothing', () => {
+  const here = [{ id: 'a', v: 'here' }];
+  const first = logic.mergeById(here, [{ id: 'a', v: 'file' }, { id: 'b' }]);
+  assert.deepStrictEqual(first.list, [{ id: 'a', v: 'here' }, { id: 'b' }]);
+  assert.strictEqual(first.added, 1);
+  assert.strictEqual(logic.mergeById(first.list, [{ id: 'a' }, { id: 'b' }]).added, 0);
+});
+
+// ---------- 3.1 Starter splits ----------
+test('there are 4 starter splits, and every exercise in them exists', () => {
+  assert.strictEqual(STARTER_SPLITS.length, 4);
+  STARTER_SPLITS.forEach((split) => {
+    split.days.forEach((day) => {
+      day.exercises.forEach(([exerciseId]) => {
+        assert.ok(EXERCISES.some((e) => e.id === exerciseId), split.name + ' uses unknown exercise ' + exerciseId);
+      });
+    });
+  });
+});
+
+test('the home split needs no equipment', () => {
+  const home = STARTER_SPLITS.find((s) => s.id === 'starter-home');
+  home.days.forEach((day) => day.exercises.forEach(([exerciseId]) => {
+    assert.strictEqual(EXERCISES.find((e) => e.id === exerciseId).equipment, 'Bodyweight', exerciseId);
+  }));
+});
+
+test('copying a split makes one valid routine per day, forked from the split', () => {
+  const split = STARTER_SPLITS[0];
+  const routines = logic.copySplit(split, EXERCISES, ['a', 'b'], 'now');
+  assert.strictEqual(routines.length, split.days.length);
+  assert.deepStrictEqual(routines.map((r) => r.id), ['a', 'b']);
+  assert.ok(routines.every(logic.isValidRoutine));
+  assert.ok(routines.every((r) => logic.routineProblem(r) === ''));
+  assert.strictEqual(routines[0].forkedFrom.id, split.id);
+  assert.strictEqual(routines[0].exercises[0].sets.length, split.days[0].exercises[0][1]);
+});
+
+test('a copied split does not change when the split data changes', () => {
+  const split = logic.deepCopy(STARTER_SPLITS[3]);
+  const [routine] = logic.copySplit(split, EXERCISES, ['x'], 'now');
+  split.days[0].exercises[0][2] = 99;
+  assert.notStrictEqual(routine.exercises[0].sets[0].reps, 99);
+});
+
+// ---------- 3.2 Why this split ----------
+test('each "why this split" card is 100 words or fewer', () => {
+  STARTER_SPLITS.forEach((split) => {
+    const c = split.card;
+    const text = [split.daysPerWeek, split.sessionLength, c.who, c.week, c.progress].join(' ');
+    assert.ok(logic.wordCount(text) <= 100, split.name + ' card has ' + logic.wordCount(text) + ' words');
+  });
+});
+
+// ---------- 3.3 Progression hints ----------
+// sets: [weightKg, reps, done]; makeWorkout uses targetReps 8.
+test('hint after two sessions in a row with every target hit', () => {
+  const workouts = [
+    makeWorkout('a', '2026-11-24', 'bench-press', [[60, 8, true], [60, 8, true]]),
+    makeWorkout('b', '2026-11-27', 'bench-press', [[60, 9, true], [60, 8, true]]),
+  ];
+  assert.deepStrictEqual(logic.progressionHint(workouts, 'bench-press', 'kg'), { kind: 'weight', fromKg: 60, toKg: 62.5 });
+  assert.strictEqual(
+    logic.progressionText(logic.progressionHint(workouts, 'bench-press', 'kg'), 'kg'),
+    'You hit every rep at 60 kg two sessions in a row. If it felt good, you could try 62.5 kg today.'
+  );
+});
+
+test('no hint after only one good session', () => {
+  const workouts = [makeWorkout('a', '2026-11-27', 'bench-press', [[60, 8, true]])];
+  assert.strictEqual(logic.progressionHint(workouts, 'bench-press', 'kg'), null);
+  assert.strictEqual(logic.progressionText(null, 'kg'), '');
+});
+
+test('no hint if a rep was missed or a set was skipped in either session', () => {
+  const missedRep = [
+    makeWorkout('a', '2026-11-24', 'bench-press', [[60, 8, true], [60, 7, true]]),
+    makeWorkout('b', '2026-11-27', 'bench-press', [[60, 8, true], [60, 8, true]]),
+  ];
+  assert.strictEqual(logic.progressionHint(missedRep, 'bench-press', 'kg'), null);
+  const skippedSet = [
+    makeWorkout('a', '2026-11-24', 'bench-press', [[60, 8, true], [60, 8, true]]),
+    makeWorkout('b', '2026-11-27', 'bench-press', [[60, 8, true], [60, 8, false]]),
+  ];
+  assert.strictEqual(logic.progressionHint(skippedSet, 'bench-press', 'kg'), null);
+});
+
+test('only the last two sessions count (an old bad day does not block the hint)', () => {
+  const workouts = [
+    makeWorkout('old', '2026-11-20', 'bench-press', [[60, 5, true]]),
+    makeWorkout('a', '2026-11-24', 'bench-press', [[60, 8, true]]),
+    makeWorkout('b', '2026-11-27', 'bench-press', [[60, 8, true]]),
+  ];
+  assert.ok(logic.progressionHint(workouts, 'bench-press', 'kg'));
+});
+
+test('pound users get a 5 lb step, bodyweight users get a reps hint', () => {
+  const lb = logic.unitToKg(135, 'lb');
+  const weighted = [
+    makeWorkout('a', '2026-11-24', 'bench-press', [[lb, 8, true]]),
+    makeWorkout('b', '2026-11-27', 'bench-press', [[lb, 8, true]]),
+  ];
+  const hint = logic.progressionHint(weighted, 'bench-press', 'lb');
+  assert.strictEqual(logic.formatWeight(hint.toKg, 'lb'), '140 lb');
+  const bodyweight = [
+    makeWorkout('a', '2026-11-24', 'push-up', [[0, 8, true]]),
+    makeWorkout('b', '2026-11-27', 'push-up', [[0, 10, true]]),
+  ];
+  assert.deepStrictEqual(logic.progressionHint(bodyweight, 'push-up', 'kg'), { kind: 'reps' });
+});
+
+
+// ---------- cloud.js (phase 4) ----------
+// The cloud functions are "async" (they wait for the internet), so their
+// tests are async too. They go in a list and run one after another at the end.
+const cloud = require('./cloud.js');
+const asyncTests = [];
+function testAsync(name, fn) {
+  asyncTests.push({ name, fn });
+}
+
+const GOOD_CONFIG = { url: 'https://abcdefgh.supabase.co', anonKey: 'anon-key-that-is-long-enough-123' };
+const USER_ID = '11111111-2222-3333-4444-555555555555';
+
+// A fake fetch: records every request and answers with whatever the test
+// says. No internet needed.
+function fakeFetch(answer) {
+  const calls = [];
+  const fn = async (url, options) => {
+    calls.push({ url, options, body: options.body ? JSON.parse(options.body) : undefined });
+    const reply = typeof answer === 'function' ? answer(url, options) : answer;
+    if (reply === 'offline') throw new TypeError('Failed to fetch');
+    return {
+      ok: reply.status >= 200 && reply.status < 300,
+      status: reply.status,
+      text: async () => (reply.body === undefined ? '' : JSON.stringify(reply.body)),
+    };
+  };
+  fn.calls = calls;
+  return fn;
+}
+
+function authBody() {
+  return { access_token: 'access-1', refresh_token: 'refresh-1', expires_in: 3600, user: { id: USER_ID, email: 'a@b.co' } };
+}
+
+test('isCloudConfig only accepts https supabase.co projects with a key', () => {
+  assert.strictEqual(cloud.isCloudConfig(GOOD_CONFIG), true);
+  assert.strictEqual(cloud.isCloudConfig({ url: '', anonKey: '' }), false);
+  assert.strictEqual(cloud.isCloudConfig({ ...GOOD_CONFIG, url: 'http://abcdefgh.supabase.co' }), false);
+  assert.strictEqual(cloud.isCloudConfig({ ...GOOD_CONFIG, url: 'https://evil.example.com' }), false);
+  assert.strictEqual(cloud.isCloudConfig({ ...GOOD_CONFIG, url: 'https://abc.supabase.co.evil.com' }), false);
+  assert.strictEqual(cloud.isCloudConfig(undefined), false);
+});
+
+test('credentialsProblem checks email and password before sending', () => {
+  assert.strictEqual(cloud.credentialsProblem('a@b.co', 'longpassword', true), null);
+  assert.match(cloud.credentialsProblem('not-an-email', 'x', false), /real email/);
+  assert.match(cloud.credentialsProblem('a@b.co', 'short', true), /8 characters/);
+  assert.strictEqual(cloud.credentialsProblem('a@b.co', 'short', false), null, 'old accounts may have 6-character passwords');
+  assert.match(cloud.credentialsProblem('a@b.co', '', false), /Type your password/);
+  assert.match(cloud.credentialsProblem('a@b.co', 'x'.repeat(73), false), /too long/);
+});
+
+test('friendlyCloudError never leaks the raw server message', () => {
+  assert.strictEqual(cloud.friendlyCloudError(400, { error_code: 'invalid_credentials', msg: 'Invalid login credentials' }), 'Wrong email or password.');
+  assert.strictEqual(cloud.friendlyCloudError(400, { error: 'invalid_grant' }), 'Wrong email or password.');
+  assert.match(cloud.friendlyCloudError(429, null), /Too many tries/);
+  assert.match(cloud.friendlyCloudError(422, { error_code: 'user_already_exists' }), /log in instead/);
+  const unknown = cloud.friendlyCloudError(500, { msg: 'secret internal detail' });
+  assert.ok(!unknown.includes('secret internal detail'));
+});
+
+test('sessionFromAuth keeps only what we need and computes when it runs out', () => {
+  const session = cloud.sessionFromAuth(authBody(), 1000);
+  assert.deepStrictEqual(session, {
+    accessToken: 'access-1', refreshToken: 'refresh-1', expiresAt: 1000 + 3600 * 1000, user: { id: USER_ID, email: 'a@b.co' },
+  });
+  assert.strictEqual(cloud.isValidSession(session), true);
+  assert.strictEqual(cloud.sessionFromAuth({ user: { id: USER_ID } }, 0), null);
+  assert.strictEqual(cloud.isValidSession({ ...session, user: { id: 'not-a-uuid' } }), false);
+  assert.strictEqual(cloud.isValidSession(null), false);
+});
+
+test('sessionNeedsRefresh is true in the last minute', () => {
+  const session = { expiresAt: 100000 };
+  assert.strictEqual(cloud.sessionNeedsRefresh(session, 0), false);
+  assert.strictEqual(cloud.sessionNeedsRefresh(session, 100000 - 59000), true);
+});
+
+testAsync('signIn sends the right request and returns a session', async () => {
+  const fetchFn = fakeFetch({ status: 200, body: authBody() });
+  const result = await cloud.makeCloud(GOOD_CONFIG, fetchFn, () => 0).signIn(' a@b.co ', 'longpassword');
+  assert.strictEqual(result.ok, true);
+  assert.strictEqual(result.session.user.id, USER_ID);
+  const call = fetchFn.calls[0];
+  assert.strictEqual(call.url, 'https://abcdefgh.supabase.co/auth/v1/token?grant_type=password');
+  assert.strictEqual(call.options.method, 'POST');
+  assert.strictEqual(call.options.headers.apikey, GOOD_CONFIG.anonKey);
+  assert.deepStrictEqual(call.body, { email: 'a@b.co', password: 'longpassword' });
+});
+
+testAsync('signIn turns a wrong password into a calm message', async () => {
+  const fetchFn = fakeFetch({ status: 400, body: { error_code: 'invalid_credentials' } });
+  const result = await cloud.makeCloud(GOOD_CONFIG, fetchFn).signIn('a@b.co', 'nope');
+  assert.deepStrictEqual(result, { ok: false, status: 400, message: 'Wrong email or password.' });
+});
+
+testAsync('no internet gives a message instead of a crash', async () => {
+  const result = await cloud.makeCloud(GOOD_CONFIG, fakeFetch('offline')).signIn('a@b.co', 'x');
+  assert.strictEqual(result.ok, false);
+  assert.strictEqual(result.offline, true);
+});
+
+testAsync('signUp without a session means "check your email"', async () => {
+  const fetchFn = fakeFetch({ status: 200, body: { id: USER_ID, email: 'a@b.co' } });
+  const result = await cloud.makeCloud(GOOD_CONFIG, fetchFn).signUp('a@b.co', 'longpassword');
+  assert.deepStrictEqual(result, { ok: true, session: null, needsConfirm: true });
+  assert.ok(fetchFn.calls[0].url.endsWith('/auth/v1/signup'));
+});
+
+testAsync('refresh and signOut use the right tokens', async () => {
+  const fetchFn = fakeFetch({ status: 200, body: authBody() });
+  const api = cloud.makeCloud(GOOD_CONFIG, fetchFn);
+  const refreshed = await api.refresh('refresh-0');
+  assert.strictEqual(refreshed.ok, true);
+  assert.deepStrictEqual(fetchFn.calls[0].body, { refresh_token: 'refresh-0' });
+  await api.signOut('access-1');
+  assert.strictEqual(fetchFn.calls[1].options.headers.Authorization, 'Bearer access-1');
+});
+
+testAsync('an empty config never sends anything', async () => {
+  const fetchFn = fakeFetch({ status: 200, body: authBody() });
+  const api = cloud.makeCloud({ url: '', anonKey: '' }, fetchFn);
+  assert.strictEqual(api.ready, false);
+  const result = await api.signIn('a@b.co', 'longpassword');
+  assert.strictEqual(result.ok, false);
+  assert.strictEqual(fetchFn.calls.length, 0);
+});
+
+// ---------- Sync (task 4.2) ----------
+
+test('isSyncableId accepts our ids and refuses odd ones', () => {
+  assert.strictEqual(logic.isSyncableId('rmiq3k2abcde'), true);
+  assert.strictEqual(logic.isSyncableId('a,b'), false, 'a comma would break the delete address');
+  assert.strictEqual(logic.isSyncableId('x'.repeat(65)), false);
+  assert.strictEqual(logic.isSyncableId(5), false);
+});
+
+test('diffById finds new, changed and deleted items', () => {
+  const a = { id: 'a', name: 'A' };
+  const b = { id: 'b', name: 'B' };
+  const snapshot = logic.snapshotOf([a, b]);
+  assert.deepStrictEqual(logic.diffById(snapshot, [a, b]), { upserts: [], deleteIds: [] });
+  const changedB = { id: 'b', name: 'B2' };
+  const c = { id: 'c', name: 'C' };
+  assert.deepStrictEqual(logic.diffById(snapshot, [changedB, c]), { upserts: [changedB, c], deleteIds: ['a'] });
+  assert.deepStrictEqual(logic.diffById({}, [{ id: 'bad id', name: 'x' }]), { upserts: [], deleteIds: [] });
+});
+
+test('itemsToUpload only offers what the account does not have', () => {
+  const local = [{ id: 'a' }, { id: 'b' }, { id: 'odd id' }];
+  assert.deepStrictEqual(logic.itemsToUpload(local, [{ id: 'a' }]), [{ id: 'b' }]);
+});
+
+// A pretend Supabase that keeps rows in memory and applies the same rule
+// as our Row Level Security: a token only sees and changes its own rows.
+function fakeSupabase() {
+  const users = {
+    'a@b.co': { id: USER_ID, password: 'longpassword' },
+    'other@b.co': { id: '99999999-2222-3333-4444-555555555555', password: 'longpassword' },
+  };
+  const rows = { workout_routines: [], workout_logs: [] };
+  const state = { offline: false, requests: [] };
+  const reply = (status, body) => ({ ok: status < 300, status, text: async () => (body === undefined ? '' : JSON.stringify(body)) });
+  async function fetchFn(url, options) {
+    if (state.offline) throw new TypeError('Failed to fetch');
+    const u = new URL(url);
+    state.requests.push(options.method + ' ' + u.pathname);
+    const body = options.body ? JSON.parse(options.body) : null;
+    if (u.pathname === '/auth/v1/token') {
+      const user = users[body.email];
+      if (!user || user.password !== body.password) return reply(400, { error_code: 'invalid_credentials' });
+      return reply(200, { access_token: 'tok-' + user.id, refresh_token: 'ref', expires_in: 3600, user: { id: user.id, email: body.email } });
+    }
+    if (u.pathname === '/auth/v1/logout') return reply(204);
+    const table = u.pathname.replace('/rest/v1/', '');
+    const token = options.headers.Authorization.slice('Bearer '.length);
+    const me = token.startsWith('tok-') ? token.slice(4) : null;
+    if (!rows[table] || !me) return reply(401, { code: 'PGRST301' });
+    if (options.method === 'GET') {
+      const mine = rows[table].filter((row) => row.user_id === me).sort((x, y) => (x.id < y.id ? -1 : 1));
+      const offset = Number(u.searchParams.get('offset'));
+      const limit = Number(u.searchParams.get('limit'));
+      return reply(200, mine.slice(offset, offset + limit).map((row) => ({ id: row.id, data: row.data })));
+    }
+    if (options.method === 'POST') {
+      if (body.some((row) => row.user_id !== me)) return reply(403, { code: '42501' }); // RLS "with check"
+      body.forEach((row) => {
+        rows[table] = rows[table].filter((old) => !(old.user_id === me && old.id === row.id)).concat([row]);
+      });
+      return reply(201);
+    }
+    if (options.method === 'DELETE') {
+      const ids = decodeURIComponent(u.searchParams.get('id')).slice(4, -1).split(',');
+      rows[table] = rows[table].filter((row) => !(row.user_id === me && ids.includes(row.id)));
+      return reply(204);
+    }
+    return reply(405);
+  }
+  return { fetchFn, rows, state };
+}
+
+// Loads storage.js in its own little world (a "vm context") with a fake
+// localStorage and the fake Supabase, like a fresh browser tab.
+const vm = require('vm');
+// Objects made inside a vm context have their own Array/Object types, so we
+// copy them out through JSON before comparing.
+const plain = (value) => JSON.parse(JSON.stringify(value));
+const STORAGE_SOURCE = require('fs').readFileSync(__dirname + '/storage.js', 'utf8');
+function fakeLocalStorage(initial) {
+  const data = Object.assign({}, initial);
+  return {
+    data,
+    getItem: (key) => (key in data ? data[key] : null),
+    setItem: (key, value) => { data[key] = String(value); },
+    removeItem: (key) => { delete data[key]; },
+    // Object.keys(localStorage) in storage.js lists the saved keys:
+    get keys() { return Object.keys(data); },
+  };
+}
+function openTab(server, storage) {
+  const context = vm.createContext({
+    ...logic,
+    ...cloud,
+    CLOUD_CONFIG: GOOD_CONFIG,
+    localStorage: storage,
+    fetch: server.fetchFn,
+    setTimeout: () => 0, // no background pushes in tests: we call pushChanges ourselves
+    clearTimeout: () => {},
+    console: { warn: () => {} },
+    Object: { keys: (value) => (value === storage ? storage.keys : Object.keys(value)) },
+  });
+  vm.runInContext(STORAGE_SOURCE, context);
+  return context;
+}
+
+testAsync('logged out, saving never touches the internet', async () => {
+  const server = fakeSupabase();
+  const tab = openTab(server, fakeLocalStorage());
+  tab.saveRoutines([sampleRoutine()]);
+  assert.strictEqual((await tab.pushChanges()).ok, true);
+  assert.deepStrictEqual(server.state.requests, []);
+  assert.strictEqual(tab.loadRoutines().length, 1);
+});
+
+testAsync('pull reads page by page past the 1000-row limit', async () => {
+  const server = fakeSupabase();
+  for (let i = 0; i < 1200; i += 1) {
+    const id = 'w' + String(i).padStart(4, '0');
+    server.rows.workout_logs.push({ user_id: USER_ID, id, data: makeWorkout(id, '2026-12-01', 'bench-press', [[60, 8, true]]) });
+  }
+  const tab = openTab(server, fakeLocalStorage());
+  await tab.logIn('a@b.co', 'longpassword');
+  await tab.pullFromCloud();
+  assert.strictEqual(tab.loadWorkouts().length, 1200);
+});
+
+testAsync('logged in, changes go up once, edits and deletes follow', async () => {
+  const server = fakeSupabase();
+  const tab = openTab(server, fakeLocalStorage());
+  await tab.logIn('a@b.co', 'longpassword');
+  const routine = sampleRoutine();
+  tab.saveRoutines([routine]);
+  tab.saveWorkouts([makeWorkout('w1', '2026-12-01', 'bench-press', [[60, 8, true]])]);
+  assert.strictEqual((await tab.pushChanges()).ok, true);
+  assert.strictEqual(server.rows.workout_routines.length, 1);
+  assert.strictEqual(server.rows.workout_routines[0].user_id, USER_ID);
+  assert.strictEqual(server.rows.workout_logs.length, 1);
+
+  const before = server.state.requests.length;
+  await tab.pushChanges();
+  assert.strictEqual(server.state.requests.length, before, 'nothing changed, so nothing is sent');
+
+  tab.saveRoutines([{ ...routine, name: 'Push day 2' }]);
+  await tab.pushChanges();
+  assert.strictEqual(server.rows.workout_routines[0].data.name, 'Push day 2');
+
+  tab.saveRoutines([]);
+  await tab.pushChanges();
+  assert.strictEqual(server.rows.workout_routines.length, 0);
+});
+
+testAsync('offline changes wait on the device and go up later', async () => {
+  const server = fakeSupabase();
+  const tab = openTab(server, fakeLocalStorage());
+  await tab.logIn('a@b.co', 'longpassword');
+  server.state.offline = true;
+  tab.saveRoutines([sampleRoutine()]);
+  assert.strictEqual((await tab.pushChanges()).ok, false);
+  assert.strictEqual(tab.loadRoutines().length, 1, 'still on the device');
+  server.state.offline = false;
+  assert.strictEqual((await tab.pushChanges()).ok, true);
+  assert.strictEqual(server.rows.workout_routines.length, 1);
+});
+
+testAsync('pull brings in another device, without losing a pending change', async () => {
+  const server = fakeSupabase();
+  const phone = openTab(server, fakeLocalStorage());
+  const laptop = openTab(server, fakeLocalStorage());
+  await phone.logIn('a@b.co', 'longpassword');
+  await laptop.logIn('a@b.co', 'longpassword');
+  phone.saveRoutines([sampleRoutine()]);
+  await phone.pushChanges();
+  laptop.saveRoutines([{ ...sampleRoutine(), id: 'r2', name: 'Pull day' }]); // not pushed yet
+  assert.strictEqual((await laptop.pullFromCloud()).ok, true);
+  const names = plain(laptop.loadRoutines().map((r) => r.name).sort());
+  assert.deepStrictEqual(names, ['Pull day', 'Push day']);
+  assert.strictEqual(server.rows.workout_routines.length, 2);
+});
+
+testAsync('pull skips rows that are not valid routines', async () => {
+  const server = fakeSupabase();
+  server.rows.workout_routines.push({ user_id: USER_ID, id: 'bad', data: { id: 'bad', name: 5 } });
+  server.rows.workout_routines.push({ user_id: USER_ID, id: 'r1', data: sampleRoutine() });
+  const tab = openTab(server, fakeLocalStorage());
+  await tab.logIn('a@b.co', 'longpassword');
+  await tab.pullFromCloud();
+  assert.deepStrictEqual(plain(tab.loadRoutines().map((r) => r.id)), ['r1']);
+});
+
+testAsync('two accounts never see each other\'s rows', async () => {
+  const server = fakeSupabase();
+  const mine = openTab(server, fakeLocalStorage());
+  await mine.logIn('a@b.co', 'longpassword');
+  mine.saveRoutines([sampleRoutine()]);
+  await mine.pushChanges();
+  const theirs = openTab(server, fakeLocalStorage());
+  await theirs.logIn('other@b.co', 'longpassword');
+  await theirs.pullFromCloud();
+  assert.deepStrictEqual(plain(theirs.loadRoutines()), []);
+});
+
+testAsync('upload offer: asked once, adds logged-out data without duplicates', async () => {
+  const server = fakeSupabase();
+  server.rows.workout_routines.push({ user_id: USER_ID, id: 'r1', data: sampleRoutine() });
+  const storage = fakeLocalStorage();
+  const tab = openTab(server, storage);
+  tab.saveRoutines([sampleRoutine(), { ...sampleRoutine(), id: 'r9', name: 'Legs' }]); // logged out
+  await tab.logIn('a@b.co', 'longpassword');
+  await tab.pullFromCloud();
+  const offer = tab.uploadOffer();
+  assert.deepStrictEqual(plain(offer.routines.map((r) => r.id)), ['r9'], 'r1 is already in the account');
+  assert.deepStrictEqual(plain(tab.answerUploadOffer(true)), { routines: 1, workouts: 0 });
+  await tab.pushChanges();
+  assert.strictEqual(server.rows.workout_routines.length, 2);
+  assert.strictEqual(tab.uploadOffer(), null, 'only asked once');
+});
+
+testAsync('log out: tidies up when synced, refuses offline unless forced', async () => {
+  const server = fakeSupabase();
+  const storage = fakeLocalStorage();
+  const tab = openTab(server, storage);
+  await tab.logIn('a@b.co', 'longpassword');
+  tab.saveRoutines([sampleRoutine()]);
+  assert.strictEqual((await tab.logOut(false)).ok, true);
+  assert.strictEqual(storage.keys.some((key) => key.includes(USER_ID + '.routines')), false, 'account copy removed');
+  assert.strictEqual(tab.loadSession(), null);
+
+  await tab.logIn('a@b.co', 'longpassword');
+  tab.saveRoutines([{ ...sampleRoutine(), id: 'r5' }]);
+  server.state.offline = true;
+  assert.strictEqual((await tab.logOut(false)).ok, false, 'would lose r5');
+  assert.notStrictEqual(tab.loadSession(), null);
+  assert.strictEqual((await tab.logOut(true)).ok, true);
+  assert.strictEqual(storage.keys.some((key) => key.includes(USER_ID + '.routines')), true, 'kept for next time');
+});
+
+// ---------- Community (task 5.1) ----------
+const POST_ID = 'aaaaaaaa-1111-2222-3333-444444444444';
+function samplePostRow(overrides) {
+  return Object.assign({
+    id: POST_ID,
+    user_id: USER_ID,
+    source_id: 'r1',
+    title: 'Push day for beginners',
+    description: 'Twice a week.',
+    author_name: 'Mo',
+    created_at: '2026-12-04T15:00:00+00:00',
+    routine: logic.publicRoutine(sampleRoutine()),
+  }, overrides);
+}
+
+test('publishProblem: title and nickname needed, limits, no email as the name', () => {
+  const good = { title: 'Push', description: '', author: 'Mo' };
+  assert.strictEqual(logic.publishProblem(good), '');
+  assert.match(logic.publishProblem({ ...good, title: '   ' }), /title/);
+  assert.match(logic.publishProblem({ ...good, title: 'x'.repeat(61) }), /60/);
+  assert.match(logic.publishProblem({ ...good, description: 'x'.repeat(501) }), /500/);
+  assert.match(logic.publishProblem({ ...good, author: '' }), /name/);
+  assert.match(logic.publishProblem({ ...good, author: 'mo@mail.com' }), /nickname/);
+});
+
+test('publicRoutine shares only the plan (no ids, dates or private fork info)', () => {
+  const routine = { ...sampleRoutine(), forkedFrom: { id: 'r0', name: 'My secret plan' } };
+  const shared = logic.publicRoutine(routine);
+  assert.deepStrictEqual(Object.keys(shared), ['name', 'exercises']);
+  assert.deepStrictEqual(Object.keys(shared.exercises[0]), ['exerciseId', 'name', 'muscle', 'restSec', 'sets']);
+  assert.strictEqual(JSON.stringify(shared).includes('secret'), false);
+});
+
+test('cleanPost keeps a good post and only the fields the page uses', () => {
+  const post = logic.cleanPost({ ...samplePostRow(), extra: 'ignored' });
+  assert.strictEqual(post.title, 'Push day for beginners');
+  assert.strictEqual(post.author, 'Mo');
+  assert.strictEqual(post.routine.exercises.length, 2);
+  assert.strictEqual('extra' in post, false);
+});
+
+test('cleanPost drops posts that could break the page', () => {
+  const bad = [
+    null,
+    samplePostRow({ id: 'not-a-uuid' }),
+    samplePostRow({ title: '' }),
+    samplePostRow({ title: 'x'.repeat(61) }),
+    samplePostRow({ author_name: { toString: 'evil' } }),
+    samplePostRow({ created_at: 'whenever' }),
+    samplePostRow({ routine: { exercises: [] } }),
+    samplePostRow({ routine: { exercises: 'lots' } }),
+    samplePostRow({ routine: { exercises: [{ exerciseId: 'x', name: 'Squat', restSec: 60, sets: [{ reps: 1e9 }] }] } }),
+    samplePostRow({ routine: { exercises: [{ exerciseId: 'x', name: 'Squat', restSec: -5, sets: [{ reps: 5 }] }] } }),
+    samplePostRow({ routine: { exercises: Array(21).fill({ exerciseId: 'x', name: 'Squat', restSec: 60, sets: [{ reps: 5 }] }) } }),
+  ];
+  bad.forEach((row, i) => assert.strictEqual(logic.cleanPost(row), null, 'bad post #' + i + ' was kept'));
+});
+
+test('a title with HTML stays plain text data (the page shows it with textContent)', () => {
+  const post = logic.cleanPost(samplePostRow({ title: '<img src=x onerror=alert(1)>' }));
+  assert.strictEqual(post.title, '<img src=x onerror=alert(1)>');
+});
+
+test('routineFromPost makes a new routine of yours that remembers the post', () => {
+  const post = logic.cleanPost(samplePostRow());
+  const copy = logic.routineFromPost(post, 'r99', '2026-12-04T16:00:00.000Z');
+  assert.strictEqual(copy.id, 'r99');
+  assert.strictEqual(logic.isValidRoutine(copy), true);
+  assert.deepStrictEqual(copy.forkedFrom, { id: POST_ID, name: 'Push day for beginners', community: true });
+  copy.exercises[0].sets.push({ reps: 1 });
+  assert.strictEqual(post.routine.exercises[0].sets.length, 3, 'the copy must not share arrays with the post');
+});
+
+test('myPostFor finds your post for a routine, not someone else\'s', () => {
+  const posts = [logic.cleanPost(samplePostRow({ user_id: '99999999-2222-3333-4444-555555555555' })), logic.cleanPost(samplePostRow())];
+  assert.strictEqual(logic.myPostFor(posts, USER_ID, 'r1'), posts[1]);
+  assert.strictEqual(logic.myPostFor(posts, USER_ID, 'r2'), null);
+});
+
+testAsync('cloud: list, share (upsert on user + routine) and delete send the right requests', async () => {
+  const fetchFn = fakeFetch({ status: 200, body: [samplePostRow()] });
+  const api = cloud.makeCloud(GOOD_CONFIG, fetchFn);
+  const listed = await api.listPosts('tok');
+  assert.strictEqual(listed.rows.length, 1);
+  assert.match(fetchFn.calls[0].url, /community_routines\?select=.*&order=.*&limit=50$/);
+  await api.publishPost(USER_ID, { sourceId: 'r1', title: 'T', description: '', author: 'Mo', routine: { name: 'x', exercises: [] } }, 'tok');
+  assert.match(fetchFn.calls[1].url, /on_conflict=user_id,source_id$/);
+  assert.strictEqual(fetchFn.calls[1].options.headers.Prefer, 'resolution=merge-duplicates,return=minimal');
+  assert.strictEqual(fetchFn.calls[1].body[0].author_name, 'Mo');
+  await api.deletePost(POST_ID, 'tok');
+  assert.match(fetchFn.calls[2].url, /community_routines\?id=eq\.aaaaaaaa-1111/);
+  const refused = await api.deletePost('1,2) or (true', 'tok');
+  assert.strictEqual(refused.ok, false);
+  assert.strictEqual(fetchFn.calls.length, 3, 'an odd id never reaches the internet');
+});
+
+testAsync('cloud: the 50-post limit and bad shapes get calm messages', async () => {
+  const api = cloud.makeCloud(GOOD_CONFIG, fakeFetch({ status: 400, body: { code: 'P0001', message: 'Too many shared routines for one account (limit 50)' } }));
+  const result = await api.publishPost(USER_ID, { sourceId: 'r1', title: 'T', description: '', author: 'Mo', routine: {} }, 'tok');
+  assert.match(result.message, /50 routines/);
+  assert.match(cloud.friendlyCloudError(400, { code: '23514' }), /too long/);
+});
+
+function loggedInStorage() {
+  const session = { accessToken: 'tok-' + USER_ID, refreshToken: 'ref', expiresAt: Date.now() + 3600 * 1000, user: { id: USER_ID, email: 'a@b.co' } };
+  return fakeLocalStorage({ 'workout-app.v1.session': JSON.stringify(session) });
+}
+
+testAsync('storage: logged out, the community gives a message and sends nothing', async () => {
+  const server = { fetchFn: fakeFetch({ status: 200, body: [] }) };
+  const tab = openTab(server, fakeLocalStorage());
+  const result = await tab.loadCommunity();
+  assert.strictEqual(result.ok, false);
+  assert.match(result.message, /Log in/);
+  assert.strictEqual(server.fetchFn.calls.length, 0);
+});
+
+testAsync('storage: posts are cleaned, bad ones dropped, and you are known', async () => {
+  const server = { fetchFn: fakeFetch({ status: 200, body: [samplePostRow(), samplePostRow({ id: 'bad' })] }) };
+  const tab = openTab(server, loggedInStorage());
+  const result = plain(await tab.loadCommunity());
+  assert.strictEqual(result.posts.length, 1);
+  assert.strictEqual(result.me, USER_ID);
+});
+
+testAsync('storage: sharing checks the form, sends only the plan, remembers the nickname', async () => {
+  const server = { fetchFn: fakeFetch({ status: 201 }) };
+  const storage = loggedInStorage();
+  const tab = openTab(server, storage);
+  const refused = await tab.shareRoutine(sampleRoutine(), { title: '', description: '', author: 'Mo' });
+  assert.strictEqual(refused.ok, false);
+  assert.strictEqual(server.fetchFn.calls.length, 0, 'a bad form never leaves the device');
+  const routine = { ...sampleRoutine(), forkedFrom: { id: 'r0', name: 'Private' } };
+  const shared = await tab.shareRoutine(routine, { title: ' Push day ', description: '', author: ' Mo ' });
+  assert.strictEqual(shared.ok, true);
+  const row = server.fetchFn.calls[0].body[0];
+  assert.deepStrictEqual([row.user_id, row.source_id, row.title, row.author_name], [USER_ID, 'r1', 'Push day', 'Mo']);
+  assert.strictEqual(JSON.stringify(row).includes('Private'), false);
+  assert.strictEqual(tab.loadPublishName(), 'Mo');
+});
+
+// ---------- Upvotes (task 5.2) ----------
+test('cleanPost reads the vote total, and refuses odd ones as 0', () => {
+  assert.strictEqual(logic.cleanPost(samplePostRow({ vote_count: 12 })).votes, 12);
+  assert.strictEqual(logic.cleanPost(samplePostRow({ vote_count: -3 })).votes, 0);
+  assert.strictEqual(logic.cleanPost(samplePostRow({ vote_count: '999' })).votes, 0);
+  assert.strictEqual(logic.cleanPost(samplePostRow()).voted, false);
+});
+
+test('withVote adds or removes one, never below 0, and leaves the old post alone', () => {
+  const post = logic.cleanPost(samplePostRow({ vote_count: 4 }));
+  const up = logic.withVote(post, true);
+  assert.deepStrictEqual([up.votes, up.voted], [5, true]);
+  assert.deepStrictEqual([post.votes, post.voted], [4, false], 'the old post must stay as it was (to put it back)');
+  assert.strictEqual(logic.withVote(up, true), up, 'voting twice changes nothing');
+  assert.strictEqual(logic.withVote(up, false).votes, 4);
+  assert.strictEqual(logic.withVote({ ...post, votes: 0, voted: true }, false).votes, 0);
+});
+
+testAsync('cloud: Top and New ask for different orders', async () => {
+  const fetchFn = fakeFetch({ status: 200, body: [] });
+  const api = cloud.makeCloud(GOOD_CONFIG, fetchFn);
+  await api.listPosts('tok', 'top');
+  await api.listPosts('tok', 'new');
+  assert.match(fetchFn.calls[0].url, /order=vote_count\.desc,created_at\.desc/);
+  assert.match(fetchFn.calls[1].url, /order=created_at\.desc&/);
+  assert.match(fetchFn.calls[0].url, /vote_count/);
+});
+
+testAsync('cloud: vote sends only the post id, a double vote (409) is fine, unvote deletes', async () => {
+  const fetchFn = fakeFetch((url, options) => (options.method === 'POST' ? { status: 409, body: { code: '23505' } } : { status: 204 }));
+  const api = cloud.makeCloud(GOOD_CONFIG, fetchFn);
+  assert.strictEqual((await api.vote(POST_ID, 'tok')).ok, true);
+  assert.deepStrictEqual(fetchFn.calls[0].body, { post_id: POST_ID });
+  assert.strictEqual((await api.unvote(POST_ID, 'tok')).ok, true);
+  assert.match(fetchFn.calls[1].url, /community_votes\?post_id=eq\.aaaaaaaa-1111/);
+  assert.strictEqual((await api.vote('x) or (1=1', 'tok')).ok, false);
+  assert.strictEqual(fetchFn.calls.length, 2, 'an odd id never reaches the internet');
+});
+
+testAsync('storage: your upvotes are marked, and posts still show if that request fails', async () => {
+  const other = 'bbbbbbbb-1111-2222-3333-444444444444';
+  let votesFail = false;
+  const server = {
+    fetchFn: fakeFetch((url) => {
+      if (url.includes('community_votes')) return votesFail ? 'offline' : { status: 200, body: [{ post_id: POST_ID }, { post_id: 'junk' }] };
+      return { status: 200, body: [samplePostRow({ vote_count: 3 }), samplePostRow({ id: other })] };
+    }),
+  };
+  const tab = openTab(server, loggedInStorage());
+  const result = plain(await tab.loadCommunity('new'));
+  assert.deepStrictEqual(result.posts.map((p) => [p.votes, p.voted]), [[3, true], [0, false]]);
+  const urls = server.fetchFn.calls.map((call) => call.url);
+  assert.ok(urls.some((url) => /community_routines\?.*order=created_at\.desc&/.test(url)));
+  assert.ok(urls.some((url) => url.includes('post_id=in.(' + POST_ID + ',' + other + ')')));
+  votesFail = true;
+  const still = plain(await tab.loadCommunity('top'));
+  assert.strictEqual(still.ok, true);
+  assert.strictEqual(still.posts.every((p) => p.voted === false), true);
+});
+
+// ---------- Comments (task 5.3) ----------
+const COMMENT_ID = 'cccccccc-1111-2222-3333-444444444444';
+function sampleCommentRow(overrides) {
+  return Object.assign({ id: COMMENT_ID, post_id: POST_ID, user_id: USER_ID, author_name: 'Hana', body: 'Loved the rows.', created_at: '2026-12-04T16:00:00+00:00' }, overrides);
+}
+
+test('commentProblem: words and a nickname needed, 500 max, no email', () => {
+  assert.strictEqual(logic.commentProblem({ body: 'Nice!', author: 'Mo' }), '');
+  assert.match(logic.commentProblem({ body: '  ', author: 'Mo' }), /Write/);
+  assert.match(logic.commentProblem({ body: 'x'.repeat(501), author: 'Mo' }), /500/);
+  assert.match(logic.commentProblem({ body: 'Nice', author: '' }), /name/);
+  assert.match(logic.commentProblem({ body: 'Nice', author: 'a@b.co' }), /nickname/);
+});
+
+test('cleanComment keeps good comments and drops odd ones', () => {
+  assert.deepStrictEqual(logic.cleanComment(sampleCommentRow()), {
+    id: COMMENT_ID, userId: USER_ID, postId: POST_ID, author: 'Hana', body: 'Loved the rows.', createdAt: '2026-12-04T16:00:00+00:00', hidden: false,
+  });
+  [null, sampleCommentRow({ id: 'x' }), sampleCommentRow({ body: '' }), sampleCommentRow({ body: 'x'.repeat(501) }),
+    sampleCommentRow({ author_name: 42 }), sampleCommentRow({ created_at: 'soon' })]
+    .forEach((row, i) => assert.strictEqual(logic.cleanComment(row), null, 'bad comment #' + i + ' was kept'));
+});
+
+test('cleanPost reads the comment count', () => {
+  assert.strictEqual(logic.cleanPost(samplePostRow({ comment_count: 3 })).commentCount, 3);
+  assert.strictEqual(logic.cleanPost(samplePostRow({ comment_count: null })).commentCount, 0);
+});
+
+testAsync('cloud: comments are listed oldest first, added with 3 fields only, deleted by id', async () => {
+  const fetchFn = fakeFetch({ status: 200, body: [sampleCommentRow()] });
+  const api = cloud.makeCloud(GOOD_CONFIG, fetchFn);
+  assert.strictEqual((await api.listComments(POST_ID, 'tok')).rows.length, 1);
+  assert.match(fetchFn.calls[0].url, /community_comments\?select=.*&post_id=eq\.aaaaaaaa-1111.*&order=created_at\.asc/);
+  await api.addComment(POST_ID, 'Mo', 'Nice', 'tok');
+  assert.deepStrictEqual(Object.keys(fetchFn.calls[1].body).sort(), ['author_name', 'body', 'post_id']);
+  await api.deleteComment(COMMENT_ID, 'tok');
+  assert.match(fetchFn.calls[2].url, /community_comments\?id=eq\.cccccccc-1111/);
+  assert.strictEqual((await api.deleteComment('1 or 1=1', 'tok')).ok, false);
+  assert.strictEqual((await api.listComments('*', 'tok')).ok, false);
+  assert.strictEqual(fetchFn.calls.length, 3, 'odd ids never reach the internet');
+  assert.match(cloud.friendlyCloudError(400, { message: 'Too many comments, slow down' }), /break/);
+});
+
+testAsync('storage: comments are cleaned, a bad form never leaves, the nickname is remembered', async () => {
+  const server = { fetchFn: fakeFetch((url, options) => (options.method === 'GET'
+    ? { status: 200, body: [sampleCommentRow(), sampleCommentRow({ id: 'bad' })] }
+    : { status: 201 })) };
+  const tab = openTab(server, loggedInStorage());
+  assert.strictEqual(plain(await tab.loadComments(POST_ID)).comments.length, 1);
+  const refused = await tab.postComment(POST_ID, { body: '', author: 'Mo' });
+  assert.strictEqual(refused.ok, false);
+  assert.strictEqual(server.fetchFn.calls.length, 1);
+  assert.strictEqual((await tab.postComment(POST_ID, { body: ' Nice! ', author: ' Kim ' })).ok, true);
+  assert.deepStrictEqual(server.fetchFn.calls[1].body, { post_id: POST_ID, author_name: 'Kim', body: 'Nice!' });
+  assert.strictEqual(tab.loadPublishName(), 'Kim');
+});
+
+// ---------- Public forks (task 5.4) ----------
+const PARENT_ID = 'dddddddd-1111-2222-3333-444444444444';
+
+test('cleanPost reads lineage, and ignores odd or self links', () => {
+  const post = logic.cleanPost(samplePostRow({ forked_from: PARENT_ID, fork_count: 12 }));
+  assert.deepStrictEqual([post.forkedFrom, post.forkCount, post.parent], [PARENT_ID, 12, null]);
+  assert.strictEqual(logic.cleanPost(samplePostRow({ forked_from: 'nope' })).forkedFrom, null);
+  assert.strictEqual(logic.cleanPost(samplePostRow({ forked_from: POST_ID })).forkedFrom, null);
+  assert.strictEqual(logic.cleanPost(samplePostRow({ fork_count: -1 })).forkCount, 0);
+});
+
+test('lineageOf: only a "Save a copy" from the community counts', () => {
+  const saved = logic.routineFromPost(logic.cleanPost(samplePostRow()), 'r5', '2026-12-04T16:00:00.000Z');
+  assert.strictEqual(logic.lineageOf(saved), POST_ID);
+  assert.strictEqual(logic.lineageOf(sampleRoutine()), null);
+  assert.strictEqual(logic.lineageOf(logic.forkRoutine(sampleRoutine(), 'r6', '2026-12-04T16:00:00.000Z')), null);
+  assert.strictEqual(logic.lineageOf({ forkedFrom: { id: 'x', community: true } }), null);
+  assert.strictEqual(logic.forkCountText(1), '1 fork');
+  assert.strictEqual(logic.forkCountText(12), '12 forks');
+});
+
+testAsync('cloud: forks of a post and one post use checked ids in the address', async () => {
+  const fetchFn = fakeFetch({ status: 200, body: [] });
+  const api = cloud.makeCloud(GOOD_CONFIG, fetchFn);
+  await api.listPosts('tok', 'top', { forksOf: PARENT_ID });
+  assert.match(fetchFn.calls[0].url, /&forked_from=eq\.dddddddd-1111-2222-3333-444444444444&/);
+  await api.listPosts('tok', 'top', { id: PARENT_ID });
+  assert.match(fetchFn.calls[1].url, /&id=eq\.dddddddd-1111/);
+  assert.strictEqual((await api.listPosts('tok', 'top', { forksOf: 'x)' })).ok, false);
+  assert.strictEqual(fetchFn.calls.length, 2);
+  await api.publishPost(USER_ID, { sourceId: 'r1', title: 'T', description: '', author: 'Mo', routine: {}, forkedFrom: PARENT_ID }, 'tok');
+  assert.strictEqual(fetchFn.calls[2].body[0].forked_from, PARENT_ID);
+  await api.publishPost(USER_ID, { sourceId: 'r2', title: 'T', description: '', author: 'Mo', routine: {} }, 'tok');
+  assert.strictEqual(fetchFn.calls[3].body[0].forked_from, null);
+});
+
+testAsync('storage: "forked from" gets the original\'s title, even when it is not on screen', async () => {
+  const server = { fetchFn: fakeFetch((url) => {
+    if (url.includes('community_votes')) return { status: 200, body: [] };
+    if (url.includes('select=id,title&')) return { status: 200, body: [{ id: PARENT_ID, title: 'The original' }] };
+    return { status: 200, body: [samplePostRow({ forked_from: PARENT_ID })] };
+  }) };
+  const tab = openTab(server, loggedInStorage());
+  const result = plain(await tab.loadCommunity('top', null));
+  assert.deepStrictEqual(result.posts[0].parent, { id: PARENT_ID, title: 'The original' });
+  assert.ok(server.fetchFn.calls.some((call) => call.url.includes('select=id,title&id=in.(dddddddd-1111-2222-3333-444444444444)')));
+});
+
+testAsync('storage: sharing a saved copy records where it came from', async () => {
+  const server = { fetchFn: fakeFetch({ status: 201 }) };
+  const tab = openTab(server, loggedInStorage());
+  const saved = logic.routineFromPost(logic.cleanPost(samplePostRow({ id: PARENT_ID })), 'r7', '2026-12-04T16:00:00.000Z');
+  await tab.shareRoutine(saved, { title: 'My version', description: '', author: 'Mo' });
+  assert.strictEqual(server.fetchFn.calls[0].body[0].forked_from, PARENT_ID);
+});
+
+// ---------- Moderation (task 5.5) ----------
+const REPORT_ID = 'eeeeeeee-1111-2222-3333-444444444444';
+
+test('reportProblem: a listed reason is needed, the note is optional and short', () => {
+  assert.strictEqual(logic.reportProblem({ reason: 'spam', note: '' }), '');
+  assert.match(logic.reportProblem({ reason: '', note: '' }), /reason/);
+  assert.match(logic.reportProblem({ reason: 'because', note: '' }), /reason/);
+  assert.match(logic.reportProblem({ reason: 'rude', note: 'x'.repeat(301) }), /300/);
+  assert.deepStrictEqual(logic.REPORT_REASONS.map((r) => r.value), ['spam', 'rude', 'unsafe', 'other'], 'must match the database check');
+  assert.strictEqual(logic.reportReasonLabel('unsafe'), 'Unsafe advice');
+});
+
+test('cleanReport: about exactly one thing, with a known reason', () => {
+  const row = { id: REPORT_ID, post_id: POST_ID, comment_id: null, reason: 'spam', note: ' ads ', created_at: '2026-12-04T17:00:00Z' };
+  assert.deepStrictEqual(logic.cleanReport(row), { id: REPORT_ID, kind: 'post', targetId: POST_ID, reason: 'spam', note: 'ads', createdAt: '2026-12-04T17:00:00Z' });
+  assert.strictEqual(logic.cleanReport({ ...row, post_id: null, comment_id: COMMENT_ID }).kind, 'comment');
+  assert.strictEqual(logic.cleanReport({ ...row, comment_id: COMMENT_ID }), null, 'both a post and a comment');
+  assert.strictEqual(logic.cleanReport({ ...row, post_id: null }), null, 'about nothing');
+  assert.strictEqual(logic.cleanReport({ ...row, reason: 'meh' }), null);
+});
+
+test('hidden comes through for posts and comments, and only true counts', () => {
+  assert.strictEqual(logic.cleanPost(samplePostRow({ hidden: true })).hidden, true);
+  assert.strictEqual(logic.cleanPost(samplePostRow({ hidden: 'yes' })).hidden, false);
+  assert.strictEqual(logic.cleanComment(sampleCommentRow({ hidden: true })).hidden, true);
+});
+
+testAsync('cloud: joining, admin check, reports and hiding send the right requests', async () => {
+  const fetchFn = fakeFetch((url, options) => {
+    if (url.endsWith('/rpc/community_is_admin')) return { status: 200, body: true };
+    if (url.includes('community_reports') && options.method === 'POST') return { status: 409, body: { code: '23505' } };
+    return { status: 200, body: [{ user_id: USER_ID }] };
+  });
+  const api = cloud.makeCloud(GOOD_CONFIG, fetchFn);
+  assert.strictEqual((await api.membership('tok')).member, true);
+  await api.join(USER_ID, 'tok');
+  assert.deepStrictEqual(fetchFn.calls[1].body, { user_id: USER_ID });
+  assert.strictEqual((await api.isAdmin('tok')).admin, true);
+  const again = await api.report({ commentId: COMMENT_ID }, 'spam', '', 'tok');
+  assert.deepStrictEqual([again.ok, again.already], [true, true]);
+  assert.deepStrictEqual(fetchFn.calls[3].body, { reason: 'spam', note: '', comment_id: COMMENT_ID });
+  await api.setHidden('comment', COMMENT_ID, true, 'tok');
+  assert.match(fetchFn.calls[4].url, /rpc\/community_set_comment_hidden$/);
+  assert.deepStrictEqual(fetchFn.calls[4].body, { target: COMMENT_ID, hide: true });
+  await api.setHidden('post', POST_ID, false, 'tok');
+  assert.match(fetchFn.calls[5].url, /rpc\/community_set_post_hidden$/);
+  assert.strictEqual((await api.report({ postId: 'x' }, 'spam', '', 'tok')).ok, false);
+  assert.strictEqual((await api.setHidden('post', '1 or 1=1', true, 'tok')).ok, false);
+  assert.strictEqual(fetchFn.calls.length, 6, 'odd ids never reach the internet');
+});
+
+testAsync('storage: not joined yet means no posts are even asked for', async () => {
+  const server = { fetchFn: fakeFetch((url) => (url.includes('community_members') ? { status: 200, body: [] } : { status: 200, body: [samplePostRow()] })) };
+  const tab = openTab(server, loggedInStorage());
+  const result = plain(await tab.loadCommunity('top', null));
+  assert.deepStrictEqual([result.ok, result.member, result.posts.length], [true, false, 0]);
+  assert.strictEqual(server.fetchFn.calls.some((call) => call.url.includes('community_routines')), false);
+});
+
+testAsync('storage: admins get each report with what it is about; gone things are dropped', async () => {
+  const goneId = 'ffffffff-9999-2222-3333-444444444444';
+  const server = { fetchFn: fakeFetch((url) => {
+    if (url.includes('community_reports')) return { status: 200, body: [
+      { id: REPORT_ID, post_id: null, comment_id: COMMENT_ID, reason: 'spam', note: '', created_at: '2026-12-04T17:00:00Z' },
+      { id: 'abababab-1111-2222-3333-444444444444', post_id: goneId, comment_id: null, reason: 'rude', note: '', created_at: '2026-12-04T17:00:00Z' },
+    ] };
+    if (url.includes('community_comments')) return { status: 200, body: [sampleCommentRow({ body: 'Buy pills' })] };
+    return { status: 200, body: [] };
+  }) };
+  const tab = openTab(server, loggedInStorage());
+  const result = plain(await tab.loadReports());
+  assert.strictEqual(result.reports.length, 1);
+  assert.deepStrictEqual(result.reports[0].about, { text: 'Buy pills', author: 'Hana', hidden: false });
+  const refused = await tab.sendReport({ postId: POST_ID }, { reason: '', note: '' });
+  assert.strictEqual(refused.ok, false);
+});
+
+// Runs the async tests in order, then prints the total.
+(async () => {
+  for (const { name, fn } of asyncTests) {
+    try {
+      await fn();
+      passed += 1;
+    } catch (error) {
+      failed += 1;
+      console.log('FAIL: ' + name);
+      console.log('   ' + error.message.split('\n').join('\n   '));
+    }
+  }
+  console.log(passed + ' passed, ' + failed + ' failed');
+  if (failed > 0) process.exit(1); // a non-zero exit code makes GitHub show a red X
+})();

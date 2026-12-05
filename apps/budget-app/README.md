@@ -36,6 +36,10 @@ It prints `All tests passed (N tests)`. GitHub Actions runs the same command on 
 15. Budget style: tap **50/30/20**. The rule is explained and three bars show Needs, Wants and Savings against 50/30/20 of your money in. Reload: still 50/30/20.
 16. Rollover: add a Fun entry dated last month (e.g. $30), set Fun to $50, tick **Roll unspent budget over**: this month's Fun becomes $70 with "Includes $20 not spent in October". Untick: back to $50.
 17. Backup: export, then import in a private window: entries, goals, budgets and settings all come back. An old backup from before Phase 3 still imports (entries and wage).
+18. Practice tab: tap **Practice investing**. Look up `spy`: "SPY $500.00, sample price". Type 3 shares, **Buy**: it says you can buy up to 2. Buy 2: cash $0.00, total $1,000.00. **Start over with $1,000** > **Start over**: back to $1,000.
+19. Live prices: paste your free Finnhub key in **Live prices**, **Save key** (the box empties). Look up `TSLA`: a live price with the time. A made-up ticker like `ZZZZQ` says no price was found. Export a backup and search the file for your key: it isn't there.
+20. Lessons: open each of the 6 cards.
+21. Savings link: make a goal "New bike" for $300, press **Practice investing this amount**. The Practice tab opens with a table ($401.47 after 5 years at 6%). **Add it to my practice wallet**: cash goes from $1,000.00 to $1,300.00.
 
 ## Files
 
@@ -44,5 +48,7 @@ It prints `All tests passed (N tests)`. GitHub Actions runs the same command on 
 - `app.js` the UI: form, list, buttons
 - `logic.js` pure functions (money parsing, totals, dates), tested
 - `storage.js` the only file that touches localStorage
+- `practice.js` the Practice investing tab (phase 4)
+- `prices.js` the Finnhub price request, the only file that uses the internet
 - `tests.js` tests for `logic.js`
 - `LEARNING.md` study notes for each task

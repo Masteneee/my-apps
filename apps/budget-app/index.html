@@ -4,6 +4,11 @@
   <meta charset="utf-8">
   <!-- Tells phones to use the real screen width instead of pretending to be a
        980px-wide desktop and zooming out (see LEARNING.md, task 1.6). -->
+  <!-- Security (2026-12-04): Content-Security-Policy. It tells the browser
+       which places this page may load code and data from. If someone ever
+       sneaked a <script> into a note or an imported file, the browser would
+       refuse to run it, because inline scripts aren't on the list. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://finnhub.io; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Pocket Budget</title>
   <link rel="stylesheet" href="style.css">
@@ -14,7 +19,14 @@
     <p class="tagline">Log money in seconds. No guilt, just a clear picture.</p>
   </header>
 
+  <!-- Task 4.1: two tabs. practice.js shows one panel and hides the other. -->
+  <nav class="tabs" role="tablist" aria-label="Sections">
+    <button type="button" role="tab" id="tab-budget" aria-controls="panel-budget" aria-selected="true">Budget</button>
+    <button type="button" role="tab" id="tab-practice" aria-controls="panel-practice" aria-selected="false">Practice investing</button>
+  </nav>
+
   <main>
+    <div id="panel-budget" role="tabpanel" aria-labelledby="tab-budget">
     <!-- Task 0.1 / 1.4: the month summary at the top. -->
     <section id="this-month" class="card" aria-labelledby="month-title">
       <h2 id="month-title"><span id="month-heading">This month</span> <span id="month-label" class="muted"></span></h2>
@@ -223,6 +235,127 @@
       <input type="file" id="import-file" accept=".json,application/json" hidden>
       <p id="backup-message" class="form-message" role="status" aria-live="polite"></p>
     </section>
+    </div>
+
+    <!-- Phase 4: practice investing with fake money. -->
+    <div id="panel-practice" role="tabpanel" aria-labelledby="tab-practice" hidden>
+      <!-- Task 4.4: opened from a savings goal's "Practice investing this amount". -->
+      <section id="whatif-card" class="card" aria-labelledby="whatif-title" hidden>
+        <h2 id="whatif-title">What could <span id="whatif-amount"></span> become?</h2>
+        <p id="whatif-goal" class="muted hint"></p>
+        <table class="whatif-table">
+          <thead><tr><th scope="col">After</th><th scope="col">At 3% a year</th><th scope="col">At 6% a year</th></tr></thead>
+          <tbody id="whatif-rows"></tbody>
+        </table>
+        <p class="muted hint">These are examples, not predictions. 3% is roughly a high-interest savings account; 6% is a cautious long-run guess for a broad stock fund after inflation. Real years jump around: some lose 30% or more. Past results don't predict the future.</p>
+        <div class="form-actions">
+          <button type="button" id="whatif-add" class="primary-button">Add it to my practice wallet</button>
+          <button type="button" id="whatif-close" class="secondary-button">Close</button>
+        </div>
+        <p id="whatif-message" class="form-message" role="status" aria-live="polite"></p>
+      </section>
+
+      <section class="card" aria-labelledby="wallet-title">
+        <h2 id="wallet-title">Practice wallet</h2>
+        <p class="muted hint">Pretend money to learn how investing works. No real money moves, and nothing here is advice to buy anything.</p>
+        <div class="summary">
+          <div class="summary-item"><span class="summary-label">Cash</span><span id="wallet-cash" class="summary-value"></span></div>
+          <div class="summary-item"><span class="summary-label">Invested (worth now)</span><span id="wallet-invested" class="summary-value"></span></div>
+          <div class="summary-item summary-left"><span class="summary-label">Total</span><span id="wallet-total" class="summary-value"></span><span id="wallet-since" class="muted"></span></div>
+        </div>
+        <p id="wallet-note" class="muted hint"></p>
+      </section>
+
+      <section class="card" aria-labelledby="quote-title">
+        <h2 id="quote-title">Look up a price</h2>
+        <form id="quote-form" novalidate>
+          <label for="ticker" class="field-label">Ticker <span class="muted">(like SPY or AAPL)</span></label>
+          <input id="ticker" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="10">
+          <div class="form-actions">
+            <button type="submit" id="quote-button" class="primary-button">Get price</button>
+          </div>
+        </form>
+        <p id="quote-message" class="form-message" role="status" aria-live="polite"></p>
+        <div id="quote-result" class="quote-result" hidden>
+          <p class="quote-line"><strong id="quote-symbol"></strong> <span id="quote-price"></span> <span id="quote-change" class="muted"></span></p>
+          <p id="quote-source" class="muted hint"></p>
+          <!-- Task 4.2: buy or sell the ticker shown above. -->
+          <form id="trade-form" novalidate>
+            <label for="shares" class="field-label">Shares <span class="muted">(whole shares)</span></label>
+            <input id="shares" type="text" inputmode="numeric" autocomplete="off" maxlength="6">
+            <p id="trade-cost" class="muted hint"></p>
+            <div class="form-actions">
+              <button type="button" id="buy-button" class="primary-button">Buy</button>
+              <button type="button" id="sell-button" class="secondary-button">Sell</button>
+            </div>
+          </form>
+          <p id="trade-message" class="form-message" role="status" aria-live="polite"></p>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="holdings-title">
+        <h2 id="holdings-title">What you own</h2>
+        <p id="holdings-empty" class="muted">Nothing yet. Look up a ticker above and buy a share or two.</p>
+        <ul id="holdings-list" class="holdings-list"></ul>
+        <div class="form-actions">
+          <button type="button" id="refresh-prices" class="secondary-button">Refresh prices</button>
+        </div>
+        <p id="holdings-message" class="form-message" role="status" aria-live="polite"></p>
+        <div class="delete-area">
+          <button type="button" id="reset-wallet" class="quiet-button">Start over with $1,000</button>
+          <div id="reset-confirm" class="delete-confirm" hidden>
+            <p>Sell nothing, just wipe the practice wallet and start again with $1,000?</p>
+            <div class="form-actions">
+              <button type="button" id="keep-wallet" class="secondary-button">Keep it</button>
+              <button type="button" id="confirm-reset" class="secondary-button">Start over</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Task 4.3: six short lessons, max 80 words each (tests.js checks). -->
+      <section class="card" aria-labelledby="lessons-title">
+        <h2 id="lessons-title">Lessons</h2>
+        <details class="lesson">
+          <summary>What is a stock?</summary>
+          <p>A stock is a tiny piece of a company. If the company grows and makes more money, people are willing to pay more for that piece, so the price can go up. If the company struggles, the price can drop. Some companies also share part of their profit with owners, called a dividend. Owning one share of a big company makes you a part owner, just a very, very small one.</p>
+        </details>
+        <details class="lesson">
+          <summary>What is an ETF?</summary>
+          <p>An ETF (exchange-traded fund) is a basket of many stocks you buy in one go. One share of a fund that follows a whole market holds a little bit of hundreds of companies. If one company does badly, it's only a small part of the basket. That's why many beginners start with broad ETFs instead of picking single companies.</p>
+        </details>
+        <details class="lesson">
+          <summary>Diversification</summary>
+          <p>Diversification means not putting all your eggs in one basket. If all your money is in one company and it has a bad year, your whole wallet has a bad year. Spread across many companies, countries and types of business, one bad apple hurts much less. Try it here: put the whole $1,000 in one ticker, then try splitting it, and watch how much each one moves.</p>
+        </details>
+        <details class="lesson">
+          <summary>Fees add up</summary>
+          <p>Every fund charges a yearly fee, shown as a percentage called the MER or expense ratio. 2% sounds small, but it's taken every year, on all your money, whether the fund did well or not. Over 30 years, a 2% fee can eat more than a third of what you would have had with a fund charging 0.2%. Some apps also charge a fee per trade. Always check fees before you buy.</p>
+        </details>
+        <details class="lesson">
+          <summary>Risk and time</summary>
+          <p>Prices go up and down, sometimes a lot in one year. Over many years, a broad market has usually gone up, but there's no promise, and drops of 30% or more have happened. Money you need soon (rent, school next fall) shouldn't be invested: you might have to sell at a bad moment. Money you won't touch for 10 years or more has time to ride out the bumps.</p>
+        </details>
+        <details class="lesson">
+          <summary>Why "get rich quick" fails</summary>
+          <p>If someone online promises you'll double your money fast, ask who wins if you believe them. Often they're selling a course, earning from your clicks, or already own what they hype. Big quick gains mean big risk: most people who trade a lot do worse than people who buy a broad fund and wait. Boring, slow and cheap is how most people actually build money.</p>
+        </details>
+      </section>
+
+      <section class="card" aria-labelledby="key-title">
+        <h2 id="key-title">Live prices <span class="muted">(optional)</span></h2>
+        <p class="muted hint">Without a key you can practice with a few made-up sample prices (SPY, VTI, QQQ, AAPL, MSFT). For real prices, make a free account at finnhub.io, copy your API key and paste it here. It stays in this browser only: it's never in the code or in your backups. Prices may be delayed.</p>
+        <form id="key-form" novalidate>
+          <label for="finnhub-key" class="field-label">Your Finnhub key</label>
+          <input id="finnhub-key" type="password" autocomplete="off" spellcheck="false" maxlength="80">
+          <div class="form-actions">
+            <button type="submit" class="primary-button">Save key</button>
+            <button type="button" id="remove-key" class="secondary-button">Remove key</button>
+          </div>
+        </form>
+        <p id="key-message" class="form-message" role="status" aria-live="polite"></p>
+      </section>
+    </div>
   </main>
 
   <!-- Task 2.1: Chart.js, a library someone else wrote, loaded from a CDN
@@ -241,5 +374,7 @@
   <script src="logic.js"></script>
   <script src="storage.js"></script>
   <script src="app.js"></script>
+  <script src="prices.js"></script>
+  <script src="practice.js"></script>
 </body>
 </html>

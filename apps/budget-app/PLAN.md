@@ -59,19 +59,29 @@ Goal: adding an expense takes under 5 seconds.
 
 Educational only. Fake money. No "buy this" advice anywhere.
 
-- [ ] **4.0 Choose a data source.** Research free stock-price APIs. Compare 2 or 3
+- [x] **4.0 Choose a data source.** Research free stock-price APIs. Compare 2 or 3
   options in LEARNING.md: free limits, whether it needs a key, whether it can be
   called from a browser, and the risk of putting a key in public code.
   Recommend one and STOP. I will choose before 4.1.
-- [ ] **4.1 Simulator wallet.** A separate "Practice" tab with $1,000 of fake money.
+- [x] **4.1 Simulator wallet.** A separate "Practice" tab with $1,000 of fake money.
   Search a stock or ETF by ticker and show its latest (possibly delayed) price.
-- [ ] **4.2 Buy and sell.** Buy and sell fake shares. Track holdings, average cost,
+- [x] **4.2 Buy and sell.** Buy and sell fake shares. Track holdings, average cost,
   current value and gain or loss. All math in logic.js with tests.
-- [ ] **4.3 Lesson cards.** 6 short cards: stock, ETF, diversification, fees,
+- [x] **4.3 Lesson cards.** 6 short cards: stock, ETF, diversification, fees,
   risk vs time, why "get rich quick" fails. Max 80 words each, plain language.
-- [ ] **4.4 Savings link.** On a savings goal: "Practice investing this amount"
+- [x] **4.4 Savings link.** On a savings goal: "Practice investing this amount"
   copies the goal's amount into the simulator as fake money, and shows what it
   would be worth over time. Clear label: past results don't predict the future.
+
+## Phase 5: The must-haves (approved 2026-12-04)
+
+See the research report for reasons and sources: https://claude.ai/artifact/TAAdBXL2sUujkyVNCUc5EH (approved by Mastene on 2026-12-04). One stage at a time, in this order.
+
+- [ ] **5.1 Fair vs last month (S).** Compare this month so far with the SAME days of last month (Dec 1 to 4 vs Nov 1 to 4), not with the whole of last month.
+- [ ] **5.2 Bills and subscriptions (M).** A list of what comes back every month or year: amount, next due date, a monthly/yearly flag and the total per year ("your subscriptions cost $312 a year").
+- [ ] **5.3 Calm month recap (S).** On the 1st, a small card about last month: where the money went, what went well. No red, no guilt.
+- [ ] **5.4 Bank CSV import (L).** Import a CSV downloaded from your bank: choose which column is the date, the amount and the description, preview, and skip lines already imported. No paid bank sync.
+- [ ] **5.5 Quick add from recent (S).** Tap one of your recent expenses to log it again (same name and category, new date), so a coffee takes 2 seconds.
 
 ## Later (not now)
 

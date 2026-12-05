@@ -1,0 +1,825 @@
+// logic.js: pure functions only. They take inputs and return an output, and
+// never touch the page or storage. That's what makes them easy to test.
+// Weights are always stored in kilograms; the display unit is a setting.
+
+function appName() {
+  return 'Rep Book';
+}
+
+// ---------- Exercises (task 1.1) ----------
+
+// Lowercase and strip accents, so "Développé" matches "developpe" and
+// "SQUAT" matches "squat". normalize('NFD') splits "é" into "e" + an accent
+// mark, and the regex removes the accent marks.
+function simplify(text) {
+  return String(text).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
+}
+
+// Exercises that contain every word typed, in any order. We search the name,
+// the muscle and the equipment together, so "row dumbbell" finds
+// "One-arm dumbbell row" and "chest" finds every chest exercise.
+// An empty search gives the whole list.
+function searchExercises(exercises, query) {
+  const words = simplify(query).split(/\s+/).filter(Boolean);
+  if (words.length === 0) return exercises.slice();
+  return exercises.filter((exercise) => {
+    const haystack = simplify(exercise.name + ' ' + exercise.muscle + ' ' + exercise.equipment);
+    return words.every((word) => haystack.includes(word));
+  });
+}
+
+// ---------- Routines (tasks 1.2 to 1.4) ----------
+// A routine holds exercises, and each exercise holds sets:
+// { id, name, createdAt, forkedFrom, exercises: [
+//     { exerciseId, name, muscle, restSec, sets: [ { reps: 10 }, { reps: 10 } ] }
+// ] }
+
+const LIMITS = {
+  nameLength: 40,
+  maxSets: 10,
+  maxReps: 100,
+  maxRestSec: 600,
+  maxExercises: 20,
+};
+
+// Builds one routine exercise from a library exercise. The name is copied
+// (not just the id) so the routine still reads right if the list changes.
+function makeRoutineExercise(exercise, setCount, reps, restSec) {
+  const sets = [];
+  for (let i = 0; i < setCount; i += 1) sets.push({ reps });
+  return {
+    exerciseId: exercise.id,
+    name: exercise.name,
+    muscle: exercise.muscle,
+    restSec,
+    sets,
+  };
+}
+
+// Sets "sets × reps" on an exercise, returning a NEW exercise object.
+// We never change the original: app.js keeps the old one until Save.
+function withSetsAndReps(routineExercise, setCount, reps) {
+  const sets = [];
+  for (let i = 0; i < setCount; i += 1) sets.push({ reps });
+  return { ...routineExercise, sets };
+}
+
+// Reads a whole number from a text box. Returns null if it isn't one, or is
+// outside [min, max]. "08" is fine, "8.5" and "abc" are not.
+function parseWholeNumber(text, min, max) {
+  const trimmed = String(text).trim();
+  if (!/^\d+$/.test(trimmed)) return null;
+  const value = Number(trimmed);
+  if (value < min || value > max) return null;
+  return value;
+}
+
+// Checks a routine before saving. Returns '' when it's fine, or a short
+// friendly sentence saying what to fix.
+function routineProblem(routine) {
+  const name = String(routine.name || '').trim();
+  if (name === '') return 'Give the routine a name.';
+  if (name.length > LIMITS.nameLength) return 'Keep the name under ' + LIMITS.nameLength + ' characters.';
+  if (!Array.isArray(routine.exercises) || routine.exercises.length === 0) return 'Add at least one exercise.';
+  if (routine.exercises.length > LIMITS.maxExercises) return 'That is a lot of exercises: keep it to ' + LIMITS.maxExercises + '.';
+  return '';
+}
+
+// A light shape check, used when loading saved data or importing a file,
+// so one broken routine can't crash the page.
+function isValidRoutine(routine) {
+  return Boolean(
+    routine && typeof routine === 'object' &&
+    typeof routine.id === 'string' &&
+    typeof routine.name === 'string' &&
+    Array.isArray(routine.exercises) &&
+    routine.exercises.every((ex) =>
+      ex && typeof ex.name === 'string' && typeof ex.exerciseId === 'string' &&
+      Number.isFinite(ex.restSec) && Array.isArray(ex.sets) &&
+      ex.sets.every((set) => set && Number.isFinite(set.reps)))
+  );
+}
+
+// Moves one item up (direction -1) or down (+1). Returns a NEW list; moving
+// past either end returns an unchanged copy.
+function moveItem(list, index, direction) {
+  const copy = list.slice();
+  const target = index + direction;
+  if (index < 0 || index >= copy.length || target < 0 || target >= copy.length) return copy;
+  const item = copy[index];
+  copy[index] = copy[target];
+  copy[target] = item;
+  return copy;
+}
+
+// Removes the item at index. Returns a NEW list.
+function removeAt(list, index) {
+  return list.filter((_, i) => i !== index);
+}
+
+// Replaces the routine with the same id, or adds it at the end if it's new.
+function upsertById(list, item) {
+  const index = list.findIndex((other) => other.id === item.id);
+  if (index === -1) return list.concat([item]);
+  const copy = list.slice();
+  copy[index] = item;
+  return copy;
+}
+
+// A "deep copy": a copy all the way down, so the nested exercises and sets
+// are new objects too. A plain { ...routine } would share the same exercises
+// array, and editing the copy would secretly edit the original.
+function deepCopy(value) {
+  return JSON.parse(JSON.stringify(value));
+}
+
+// Task 1.4: "Make a copy". The copy remembers where it came from.
+function forkRoutine(original, newId, nowIso) {
+  const copy = deepCopy(original);
+  copy.id = newId;
+  copy.name = copyName(original.name);
+  copy.createdAt = nowIso;
+  copy.forkedFrom = { id: original.id, name: original.name };
+  return copy;
+}
+
+// "Push day" -> "Push day (copy)", trimmed so it stays under the name limit.
+function copyName(name) {
+  const suffix = ' (copy)';
+  return String(name).slice(0, LIMITS.nameLength - suffix.length) + suffix;
+}
+
+// One line under a routine's name: "4 exercises · 12 sets".
+function routineSummary(routine) {
+  const exerciseCount = routine.exercises.length;
+  const setCount = routine.exercises.reduce((sum, ex) => sum + ex.sets.length, 0);
+  return plural(exerciseCount, 'exercise') + ' · ' + plural(setCount, 'set');
+}
+
+function plural(count, word) {
+  return count + ' ' + word + (count === 1 ? '' : 's');
+}
+
+// 90 -> "1:30", 45 -> "0:45". Used for rest times and the timer.
+function formatSeconds(totalSeconds) {
+  const safe = Math.max(0, Math.round(totalSeconds));
+  const minutes = Math.floor(safe / 60);
+  const seconds = safe % 60;
+  return minutes + ':' + String(seconds).padStart(2, '0');
+}
+
+// ---------- Units (kg is stored, kg or lb is shown) ----------
+
+const KG_PER_LB = 0.45359237; // the exact official value
+
+// Rounds to 1 decimal and drops a useless ".0": 60 -> "60", 132.28 -> "132.3".
+function roundForDisplay(value) {
+  return String(Math.round(value * 10) / 10);
+}
+
+function kgToUnit(kg, unit) {
+  return unit === 'lb' ? kg / KG_PER_LB : kg;
+}
+
+// What you type (in your unit) -> kilograms for storage. Rounded to 3
+// decimals so 135 lb -> 61.235 kg -> shows as 135 lb again.
+function unitToKg(value, unit) {
+  const kg = unit === 'lb' ? value * KG_PER_LB : value;
+  return Math.round(kg * 1000) / 1000;
+}
+
+// "60 kg", "132.3 lb". 0 means bodyweight (push-ups, pull-ups...).
+function formatWeight(kg, unit) {
+  if (!kg) return 'Bodyweight';
+  return roundForDisplay(kgToUnit(kg, unit)) + ' ' + unit;
+}
+
+// One set as text: "60 kg × 8", or "8 reps" when there's no added weight.
+function formatSet(set, unit) {
+  if (!set.weightKg) return plural(set.reps, 'rep');
+  return roundForDisplay(kgToUnit(set.weightKg, unit)) + ' ' + unit + ' × ' + set.reps;
+}
+
+// Reads a weight from a text box. Accepts "60", "62.5" and "62,5" (Quebec
+// keyboards). Empty means 0 (bodyweight). Returns null if it's not a number
+// or is over 1000 (surely a typo).
+function parseWeight(text) {
+  const trimmed = String(text).trim().replace(',', '.');
+  if (trimmed === '') return 0;
+  if (!/^\d+(\.\d+)?$/.test(trimmed)) return null;
+  const value = Number(trimmed);
+  return value <= 1000 ? value : null;
+}
+
+// ---------- Dates ----------
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+// A Date -> "2026-12-01" in the person's own time zone. (toISOString would
+// use UTC, which can be tomorrow already at 9 pm in Montreal.)
+function localDateString(date) {
+  return date.getFullYear() + '-' +
+    String(date.getMonth() + 1).padStart(2, '0') + '-' +
+    String(date.getDate()).padStart(2, '0');
+}
+
+// "2026-12-01" -> "Today", "Yesterday", or "Dec 1" (with the year if it's
+// not this year).
+function friendlyDate(dateString, todayString) {
+  if (dateString === todayString) return 'Today';
+  const [y, m, d] = dateString.split('-').map(Number);
+  const [ty, tm, td] = todayString.split('-').map(Number);
+  // Date.UTC avoids daylight-saving surprises when subtracting days.
+  const days = Math.round((Date.UTC(ty, tm - 1, td) - Date.UTC(y, m - 1, d)) / 86400000);
+  if (days === 1) return 'Yesterday';
+  return MONTHS[m - 1] + ' ' + d + (y === ty ? '' : ', ' + y);
+}
+
+// ---------- Workouts (task 2.1) ----------
+// A workout is a dated copy of a routine where each set gets what you
+// actually did:
+// { id, routineId, routineName, date: '2026-12-01', startedAt, finishedAt,
+//   exercises: [ { exerciseId, name, restSec,
+//     sets: [ { targetReps: 8, weightKg: 60, reps: 8, done: true } ] } ] }
+
+// Builds a fresh workout from a routine. Weights are pre-filled with what you
+// did last time (task 2.2) so logging is mostly ticking boxes.
+function startWorkout(routine, pastWorkouts, id, dateString, nowIso) {
+  return {
+    id,
+    routineId: routine.id,
+    routineName: routine.name,
+    date: dateString,
+    startedAt: nowIso,
+    finishedAt: null,
+    exercises: routine.exercises.map((ex) => {
+      const last = lastTimeFor(pastWorkouts, ex.exerciseId);
+      return {
+        exerciseId: ex.exerciseId,
+        name: ex.name,
+        restSec: ex.restSec,
+        sets: ex.sets.map((set, index) => ({
+          targetReps: set.reps,
+          weightKg: last ? lastWeightForSet(last, index) : 0,
+          reps: set.reps,
+          done: false,
+        })),
+      };
+    }),
+  };
+}
+
+// The weight for set number `index` last time. If last time had fewer sets,
+// use its last set (you probably want the same weight for the extra one).
+function lastWeightForSet(last, index) {
+  const set = last.sets[Math.min(index, last.sets.length - 1)];
+  return set ? set.weightKg : 0;
+}
+
+// Counts the ticked sets and the total weight moved (weight × reps added up).
+function workoutSummary(workout) {
+  let setsDone = 0;
+  let volumeKg = 0;
+  workout.exercises.forEach((ex) => {
+    ex.sets.forEach((set) => {
+      if (!set.done) return;
+      setsDone += 1;
+      volumeKg += set.weightKg * set.reps;
+    });
+  });
+  return { setsDone, volumeKg: Math.round(volumeKg) };
+}
+
+// '' if the workout can be saved, or what to do first.
+function workoutProblem(workout) {
+  return workoutSummary(workout).setsDone === 0 ? 'Tick at least one set before finishing.' : '';
+}
+
+function isValidWorkout(workout) {
+  return Boolean(
+    workout && typeof workout === 'object' &&
+    typeof workout.id === 'string' &&
+    typeof workout.routineName === 'string' &&
+    /^\d{4}-\d{2}-\d{2}$/.test(workout.date) &&
+    Array.isArray(workout.exercises) &&
+    workout.exercises.every((ex) =>
+      ex && typeof ex.exerciseId === 'string' && typeof ex.name === 'string' &&
+      Array.isArray(ex.sets) &&
+      ex.sets.every((set) => set && Number.isFinite(set.weightKg) && Number.isFinite(set.reps) && typeof set.done === 'boolean'))
+  );
+}
+
+// Newest first: by date, then by finish time for two workouts on one day.
+function sortNewestFirst(workouts) {
+  return workouts.slice().sort((a, b) => {
+    if (a.date !== b.date) return a.date < b.date ? 1 : -1;
+    return String(b.finishedAt || '').localeCompare(String(a.finishedAt || ''));
+  });
+}
+
+// ---------- Last time (task 2.2) ----------
+
+// The most recent workout where you did at least one set of this exercise.
+// Returns { date, sets: [only the ticked sets] } or null for a first time.
+function lastTimeFor(workouts, exerciseId) {
+  for (const workout of sortNewestFirst(workouts)) {
+    const ex = workout.exercises.find((e) => e.exerciseId === exerciseId);
+    if (!ex) continue;
+    const doneSets = ex.sets.filter((set) => set.done);
+    if (doneSets.length > 0) return { date: workout.date, sets: doneSets };
+  }
+  return null;
+}
+
+// The little grey text next to a set: "Last: 60 kg × 8".
+function lastSetText(last, index, unit) {
+  if (!last) return 'First time';
+  const set = last.sets[index];
+  return set ? 'Last: ' + formatSet(set, unit) : 'Last: no set ' + (index + 1);
+}
+
+// ---------- Rest timer (task 2.3) ----------
+
+// Seconds left, rounded UP so the timer shows 0:01 until it's really over.
+function secondsLeft(endsAtMs, nowMs) {
+  return Math.max(0, Math.ceil((endsAtMs - nowMs) / 1000));
+}
+
+// ---------- History and progress (task 2.4) ----------
+
+// Every exercise you've ever ticked a set of, for the progress dropdown.
+function loggedExercises(workouts) {
+  const seen = new Map();
+  sortNewestFirst(workouts).forEach((workout) => {
+    workout.exercises.forEach((ex) => {
+      if (!seen.has(ex.exerciseId) && ex.sets.some((set) => set.done)) {
+        seen.set(ex.exerciseId, { exerciseId: ex.exerciseId, name: ex.name });
+      }
+    });
+  });
+  return Array.from(seen.values()).sort((a, b) => a.name.localeCompare(b.name));
+}
+
+// The heaviest ticked set of an exercise per day, oldest first, for the
+// chart. Bodyweight-only days (0 kg) are left out: there's no weight to show.
+function bestWeightHistory(workouts, exerciseId) {
+  const bestByDate = {};
+  workouts.forEach((workout) => {
+    const ex = workout.exercises.find((e) => e.exerciseId === exerciseId);
+    if (!ex) return;
+    ex.sets.forEach((set) => {
+      if (!set.done || set.weightKg <= 0) return;
+      if (!(workout.date in bestByDate) || set.weightKg > bestByDate[workout.date]) {
+        bestByDate[workout.date] = set.weightKg;
+      }
+    });
+  });
+  return Object.keys(bestByDate).sort().map((date) => ({ date, weightKg: bestByDate[date] }));
+}
+
+// ---------- Export and import (task 2.5) ----------
+
+const BACKUP_APP = 'rep-book';
+const BACKUP_VERSION = 1;
+const DEFAULT_SETTINGS = { unit: 'kg' };
+
+function cleanSettings(settings) {
+  const unit = settings && settings.unit === 'lb' ? 'lb' : 'kg';
+  return { unit };
+}
+
+function makeBackup(data, nowIso) {
+  return {
+    app: BACKUP_APP,
+    version: BACKUP_VERSION,
+    exportedAt: nowIso,
+    routines: data.routines,
+    workouts: data.workouts,
+    settings: data.settings,
+  };
+}
+
+// Reads a backup file's text. Never throws: returns { ok: false, message }
+// for anything that isn't our own backup, or the good parts plus how many
+// broken items were left out.
+function readBackup(text) {
+  let data;
+  try {
+    data = JSON.parse(text);
+  } catch (error) {
+    return { ok: false, message: 'That file isn\'t a backup (it\'s not valid JSON).' };
+  }
+  if (!data || data.app !== BACKUP_APP) {
+    return { ok: false, message: 'That file isn\'t a Rep Book backup.' };
+  }
+  if (data.version !== BACKUP_VERSION) {
+    return { ok: false, message: 'That backup is from a newer version of the app.' };
+  }
+  const routines = Array.isArray(data.routines) ? data.routines : [];
+  const workouts = Array.isArray(data.workouts) ? data.workouts : [];
+  const goodRoutines = routines.filter(isValidRoutine);
+  const goodWorkouts = workouts.filter(isValidWorkout);
+  return {
+    ok: true,
+    routines: goodRoutines,
+    workouts: goodWorkouts,
+    settings: cleanSettings(data.settings),
+    skipped: routines.length - goodRoutines.length + workouts.length - goodWorkouts.length,
+  };
+}
+
+// Adds the incoming items whose id isn't here yet. What's already here wins,
+// so importing the same file twice changes nothing, and nothing is deleted.
+function mergeById(current, incoming) {
+  const ids = new Set(current.map((item) => item.id));
+  const added = incoming.filter((item) => !ids.has(item.id));
+  return { list: current.concat(added), added: added.length };
+}
+
+// ---------- Starter splits (task 3.1) ----------
+
+// Turns one day of a split into a normal routine. The split stores short
+// [id, sets, reps, rest] lists; we look each id up in the exercise list.
+function splitDayToRoutine(split, day, exercises, id, nowIso) {
+  return {
+    id,
+    name: day.name,
+    createdAt: nowIso,
+    forkedFrom: { id: split.id, name: 'Starter: ' + split.name },
+    exercises: day.exercises.map(([exerciseId, sets, reps, restSec]) => {
+      const exercise = exercises.find((e) => e.id === exerciseId);
+      return makeRoutineExercise(exercise, sets, reps, restSec);
+    }),
+  };
+}
+
+// Copying a split = one routine per day. ids is a list with one new id per day.
+function copySplit(split, exercises, ids, nowIso) {
+  return split.days.map((day, index) => splitDayToRoutine(split, day, exercises, ids[index], nowIso));
+}
+
+// Counts words the way a person would: anything between spaces.
+function wordCount(text) {
+  return String(text).trim().split(/\s+/).filter(Boolean).length;
+}
+
+// ---------- Progression hints (task 3.3) ----------
+
+// Did you do every set of this exercise, each with at least the target reps?
+function hitAllTargets(exerciseLog) {
+  return exerciseLog.sets.length > 0 &&
+    exerciseLog.sets.every((set) => set.done && set.reps >= set.targetReps);
+}
+
+// Looks at the last two sessions of an exercise. If both hit every target,
+// returns a suggestion; otherwise null (no hint, no pressure).
+//   { kind: 'weight', fromKg, toKg }  for weighted exercises
+//   { kind: 'reps' }                  for bodyweight ones
+// The step is 2.5 kg, or 5 lb for people who think in pounds (the smallest
+// pair of plates in most gyms).
+function progressionHint(workouts, exerciseId, unit) {
+  const sessions = [];
+  for (const workout of sortNewestFirst(workouts)) {
+    const ex = workout.exercises.find((e) => e.exerciseId === exerciseId);
+    if (ex && ex.sets.some((set) => set.done)) sessions.push(ex);
+    if (sessions.length === 2) break;
+  }
+  if (sessions.length < 2 || !sessions.every(hitAllTargets)) return null;
+
+  const fromKg = Math.max(...sessions[0].sets.map((set) => set.weightKg));
+  if (fromKg <= 0) return { kind: 'reps' };
+  if (unit === 'lb') {
+    // Work in pounds so the suggestion is a round number on the bar.
+    const fromLb = Math.round(kgToUnit(fromKg, 'lb') * 10) / 10;
+    return { kind: 'weight', fromKg, toKg: unitToKg(fromLb + 5, 'lb') };
+  }
+  return { kind: 'weight', fromKg, toKg: Math.round((fromKg + 2.5) * 1000) / 1000 };
+}
+
+// Neutral wording: a suggestion, never an order, and no judgement either way.
+function progressionText(hint, unit) {
+  if (!hint) return '';
+  if (hint.kind === 'reps') {
+    return 'You hit every rep two sessions in a row. If it felt easy, try one or two more reps per set.';
+  }
+  return 'You hit every rep at ' + formatWeight(hint.fromKg, unit) +
+    ' two sessions in a row. If it felt good, you could try ' + formatWeight(hint.toKg, unit) + ' today.';
+}
+
+// Lets tests.js (which runs in Node, not a browser) use these functions.
+// In the browser, "module" doesn't exist, so this part is skipped.
+// ---------- Syncing with the online database (task 4.2) ----------
+
+// The database only accepts short, plain ids (the same rule is in the SQL
+// file). Ids made by this app always pass; a strange id from an edited
+// backup file stays on this device instead of breaking every upload.
+function isSyncableId(id) {
+  return typeof id === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(id);
+}
+
+// A "snapshot" remembers what the database has: id -> the item as text.
+// Comparing text is the simplest way to see if anything inside changed.
+function snapshotOf(list) {
+  const snapshot = {};
+  list.forEach((item) => {
+    if (isSyncableId(item.id)) snapshot[item.id] = JSON.stringify(item);
+  });
+  return snapshot;
+}
+
+// What to send so the database matches the list:
+// upserts: new or changed items, deleteIds: items that are gone from the list.
+function diffById(snapshot, list) {
+  const seen = new Set();
+  const upserts = [];
+  list.forEach((item) => {
+    if (!isSyncableId(item.id)) return;
+    seen.add(item.id);
+    if (snapshot[item.id] !== JSON.stringify(item)) upserts.push(item);
+  });
+  const deleteIds = Object.keys(snapshot).filter((id) => !seen.has(id));
+  return { upserts, deleteIds };
+}
+
+// The items of "local" whose id the account doesn't have yet: what the
+// "upload this device's data?" offer would add.
+function itemsToUpload(local, account) {
+  const ids = new Set(account.map((item) => item.id));
+  return local.filter((item) => !ids.has(item.id) && isSyncableId(item.id));
+}
+
+// ---------- Community (task 5.1) ----------
+// Shared routines are seen by OTHER people, so two rules: share as little as
+// possible (publicRoutine), and trust nothing that comes back (cleanPost).
+
+const COMMUNITY = { titleLength: 60, descriptionLength: 500, authorLength: 30 };
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// Checks the "Share" form. Same limits as the database, so the person gets a
+// clear sentence here instead of a refusal from the server.
+function publishProblem(form) {
+  const title = String(form.title || '').trim();
+  const description = String(form.description || '').trim();
+  const author = String(form.author || '').trim();
+  if (title === '') return 'Give your post a title.';
+  if (title.length > COMMUNITY.titleLength) return 'Keep the title under ' + COMMUNITY.titleLength + ' characters.';
+  if (description.length > COMMUNITY.descriptionLength) return 'Keep the description under ' + COMMUNITY.descriptionLength + ' characters.';
+  if (author === '') return 'Pick a name to show. A nickname is perfect.';
+  if (author.length > COMMUNITY.authorLength) return 'Keep the name under ' + COMMUNITY.authorLength + ' characters.';
+  // An email here would be public: refuse it, in case someone types theirs.
+  if (author.includes('@')) return 'Use a nickname, not an email address.';
+  return '';
+}
+
+// What goes public: only the plan. No device ids, no dates, no "forked from"
+// pointing at your private routines.
+function publicRoutine(routine) {
+  return {
+    name: String(routine.name).slice(0, LIMITS.nameLength),
+    exercises: routine.exercises.slice(0, LIMITS.maxExercises).map((ex) => ({
+      exerciseId: ex.exerciseId,
+      name: ex.name,
+      muscle: ex.muscle,
+      restSec: ex.restSec,
+      sets: ex.sets.slice(0, LIMITS.maxSets).map((set) => ({ reps: set.reps })),
+    })),
+  };
+}
+
+function isWholeIn(value, min, max) {
+  return Number.isInteger(value) && value >= min && value <= max;
+}
+
+function shortText(value, max) {
+  return typeof value === 'string' && value.trim() !== '' && value.length <= max;
+}
+
+// A post from the database, checked field by field. Returns a clean copy with
+// only what the page uses, or null. Someone could send odd data straight to
+// the database (skipping our app), so one strange post must not break the
+// list for everyone.
+function cleanPost(row) {
+  if (!row || typeof row !== 'object') return null;
+  if (!UUID_PATTERN.test(String(row.id)) || !UUID_PATTERN.test(String(row.user_id))) return null;
+  if (!shortText(row.title, COMMUNITY.titleLength) || !shortText(row.author_name, COMMUNITY.authorLength)) return null;
+  if (typeof row.created_at !== 'string' || Number.isNaN(Date.parse(row.created_at))) return null;
+  const routine = row.routine;
+  if (!routine || !Array.isArray(routine.exercises)) return null;
+  if (routine.exercises.length === 0 || routine.exercises.length > LIMITS.maxExercises) return null;
+  const exercises = [];
+  for (const ex of routine.exercises) {
+    if (!ex || !shortText(ex.name, 80) || !shortText(ex.exerciseId, 64)) return null;
+    if (!isWholeIn(ex.restSec, 0, LIMITS.maxRestSec)) return null;
+    if (!Array.isArray(ex.sets) || ex.sets.length === 0 || ex.sets.length > LIMITS.maxSets) return null;
+    if (!ex.sets.every((set) => set && isWholeIn(set.reps, 1, LIMITS.maxReps))) return null;
+    exercises.push({
+      exerciseId: ex.exerciseId,
+      name: ex.name.trim(),
+      muscle: typeof ex.muscle === 'string' ? ex.muscle.slice(0, 40) : '',
+      restSec: ex.restSec,
+      sets: ex.sets.map((set) => ({ reps: set.reps })),
+    });
+  }
+  const title = row.title.trim();
+  return {
+    id: row.id,
+    userId: row.user_id,
+    sourceId: typeof row.source_id === 'string' ? row.source_id : '',
+    title,
+    description: typeof row.description === 'string' ? row.description.trim().slice(0, COMMUNITY.descriptionLength) : '',
+    author: row.author_name.trim(),
+    createdAt: row.created_at,
+    votes: isWholeIn(row.vote_count, 0, 1e9) ? row.vote_count : 0, // task 5.2
+    commentCount: isWholeIn(row.comment_count, 0, 1e9) ? row.comment_count : 0, // task 5.3
+    forkedFrom: UUID_PATTERN.test(String(row.forked_from)) && row.forked_from !== row.id ? row.forked_from : null, // task 5.4
+    forkCount: isWholeIn(row.fork_count, 0, 1e9) ? row.fork_count : 0,
+    parent: null, // { id, title } of the original, filled in by storage.js
+    hidden: row.hidden === true, // task 5.5: only its author and admins ever get a hidden post
+    voted: false, // filled in by storage.js from your own votes
+    routine: {
+      name: shortText(routine.name, LIMITS.nameLength) ? routine.name.trim() : title.slice(0, LIMITS.nameLength),
+      exercises,
+    },
+  };
+}
+
+// "Save a copy": a community routine becomes one of YOUR routines. forkedFrom
+// remembers the post, so the card says where it came from.
+function routineFromPost(post, newId, nowIso) {
+  return {
+    id: newId,
+    name: post.routine.name,
+    createdAt: nowIso,
+    forkedFrom: { id: post.id, name: post.title, community: true },
+    exercises: deepCopy(post.routine.exercises),
+  };
+}
+
+// Task 5.2: the post after you press the upvote button. A new object, so the
+// page can keep the old one and put it back if the internet says no.
+function withVote(post, on) {
+  if (post.voted === on) return post;
+  return { ...post, voted: on, votes: Math.max(0, post.votes + (on ? 1 : -1)) };
+}
+
+// ---------- Comments (task 5.3) ----------
+const COMMENT_LENGTH = 500;
+
+// The comment form: some words, and a nickname (same rules as posts).
+function commentProblem(form) {
+  const body = String(form.body || '').trim();
+  if (body === '') return 'Write something first.';
+  if (body.length > COMMENT_LENGTH) return 'Keep it under ' + COMMENT_LENGTH + ' characters.';
+  const author = String(form.author || '').trim();
+  if (author === '') return 'Pick a name to show. A nickname is perfect.';
+  if (author.length > COMMUNITY.authorLength) return 'Keep the name under ' + COMMUNITY.authorLength + ' characters.';
+  if (author.includes('@')) return 'Use a nickname, not an email address.';
+  return '';
+}
+
+// Like cleanPost: a comment from the database, checked, or null.
+function cleanComment(row) {
+  if (!row || typeof row !== 'object') return null;
+  if (!UUID_PATTERN.test(String(row.id)) || !UUID_PATTERN.test(String(row.user_id))) return null;
+  if (!shortText(row.author_name, COMMUNITY.authorLength) || !shortText(row.body, COMMENT_LENGTH)) return null;
+  if (typeof row.created_at !== 'string' || Number.isNaN(Date.parse(row.created_at))) return null;
+  return {
+    id: row.id,
+    userId: row.user_id,
+    postId: UUID_PATTERN.test(String(row.post_id)) ? row.post_id : null,
+    author: row.author_name.trim(),
+    body: row.body.trim(),
+    createdAt: row.created_at,
+    hidden: row.hidden === true, // task 5.5
+  };
+}
+
+// Task 5.4: which community post a routine came from, if it's a copy saved
+// with "Save a copy". Sharing it then records the lineage. Only a real post
+// id counts; a copy of one of your own routines has no public lineage.
+function lineageOf(routine) {
+  const from = routine && routine.forkedFrom;
+  return from && from.community === true && UUID_PATTERN.test(String(from.id)) ? from.id : null;
+}
+
+// "1 fork", "12 forks".
+function forkCountText(count) {
+  return plural(count, 'fork');
+}
+
+// ---------- Moderation (task 5.5) ----------
+// Same list as the check in the database migration.
+const REPORT_REASONS = [
+  { value: 'spam', label: 'Spam or ads' },
+  { value: 'rude', label: 'Rude or mean' },
+  { value: 'unsafe', label: 'Unsafe advice' },
+  { value: 'other', label: 'Something else' },
+];
+const REPORT_NOTE_LENGTH = 300;
+
+function reportReasonLabel(value) {
+  const found = REPORT_REASONS.find((reason) => reason.value === value);
+  return found ? found.label : 'Something else';
+}
+
+function reportProblem(form) {
+  if (!REPORT_REASONS.some((reason) => reason.value === form.reason)) return 'Pick a reason.';
+  if (String(form.note || '').trim().length > REPORT_NOTE_LENGTH) return 'Keep the note under ' + REPORT_NOTE_LENGTH + ' characters.';
+  return '';
+}
+
+// A report from the database (admins only see these), checked, or null.
+function cleanReport(row) {
+  if (!row || typeof row !== 'object' || !UUID_PATTERN.test(String(row.id))) return null;
+  const postId = UUID_PATTERN.test(String(row.post_id)) ? row.post_id : null;
+  const commentId = UUID_PATTERN.test(String(row.comment_id)) ? row.comment_id : null;
+  if ((postId === null) === (commentId === null)) return null; // about exactly one thing
+  if (!REPORT_REASONS.some((reason) => reason.value === row.reason)) return null;
+  if (typeof row.created_at !== 'string' || Number.isNaN(Date.parse(row.created_at))) return null;
+  return {
+    id: row.id,
+    kind: postId ? 'post' : 'comment',
+    targetId: postId || commentId,
+    reason: row.reason,
+    note: typeof row.note === 'string' ? row.note.trim().slice(0, REPORT_NOTE_LENGTH) : '',
+    createdAt: row.created_at,
+  };
+}
+
+// Your post for one of your routines, if you already shared it.
+function myPostFor(posts, userId, routineId) {
+  return posts.find((post) => post.userId === userId && post.sourceId === routineId) || null;
+}
+
+if (typeof module !== 'undefined') {
+  module.exports = {
+    appName,
+    simplify,
+    searchExercises,
+    LIMITS,
+    makeRoutineExercise,
+    withSetsAndReps,
+    parseWholeNumber,
+    routineProblem,
+    isValidRoutine,
+    moveItem,
+    removeAt,
+    upsertById,
+    deepCopy,
+    forkRoutine,
+    copyName,
+    routineSummary,
+    plural,
+    formatSeconds,
+    KG_PER_LB,
+    kgToUnit,
+    unitToKg,
+    formatWeight,
+    formatSet,
+    parseWeight,
+    localDateString,
+    friendlyDate,
+    startWorkout,
+    workoutSummary,
+    workoutProblem,
+    isValidWorkout,
+    sortNewestFirst,
+    lastTimeFor,
+    lastSetText,
+    secondsLeft,
+    loggedExercises,
+    bestWeightHistory,
+    DEFAULT_SETTINGS,
+    cleanSettings,
+    makeBackup,
+    readBackup,
+    mergeById,
+    splitDayToRoutine,
+    copySplit,
+    wordCount,
+    hitAllTargets,
+    progressionHint,
+    progressionText,
+    isSyncableId,
+    snapshotOf,
+    diffById,
+    itemsToUpload,
+    COMMUNITY,
+    publishProblem,
+    publicRoutine,
+    cleanPost,
+    routineFromPost,
+    myPostFor,
+    withVote,
+    COMMENT_LENGTH,
+    commentProblem,
+    cleanComment,
+    lineageOf,
+    forkCountText,
+    REPORT_REASONS,
+    REPORT_NOTE_LENGTH,
+    reportReasonLabel,
+    reportProblem,
+    cleanReport,
+  };
+}

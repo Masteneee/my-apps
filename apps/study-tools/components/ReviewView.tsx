@@ -1,0 +1,222 @@
+"use client";
+// Review mode: one card at a time. Space/Enter flips, 1-4 grades.
+// The session logic is pure (lib/study/review.ts) and so is the schedule
+// (lib/study/sm2.ts); this file only shows them.
+// Stage 2: by default only the cards due today (+ up to 20 new ones);
+// "all" reviews every card of the deck.
+// PLAN 5.4: a "mixed" review takes several decks of one course and shuffles
+// their cards together (interleaving), instead of one deck at a time.
+
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import type { Card, Grade, Review, StudyStore } from "@/lib/study";
+import { answer, currentCard, GRADE_LABELS, isFinished, keyAction, mixedQueue, sameAnswer, startSession, type Session } from "@/lib/study/review";
+import { localDate, NEW_CARD, newStartedToday, nextExam, nextState, planDeck, stateFromReviews, type CardState } from "@/lib/study/sm2";
+import { RichText } from "./RichText";
+import { buttonPrimary, card, input, link } from "./ui";
+import { useStudy } from "./useStudy";
+
+const GRADES: Grade[] = [1, 2, 3, 4];
+
+/** One deck, or several decks of one course mixed together (5.4). */
+export type ReviewSource = { kind: "deck"; deckId: string } | { kind: "mixed"; courseId: string; deckIds: string[] };
+
+/** What the page needs to know about what it reviews: a name and where "back" goes. */
+type Target = { name: string; backHref: string; againHref: string };
+
+export function ReviewView({ source, all = false, max = null }: { source: ReviewSource; all?: boolean; max?: number | null }) {
+  const { ready, store } = useStudy();
+  const [target, setTarget] = useState<Target | null | undefined>(undefined);
+  const [cards, setCards] = useState<Map<string, Card>>(new Map());
+  const [session, setSession] = useState<Session | null>(null);
+  const [flipped, setFlipped] = useState(false);
+  // 5.1: what you typed before flipping (optional), shown next to the answer.
+  const [attempt, setAttempt] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  // Each card's SM-2 state, updated as you answer (a card answered twice in
+  // one session builds on its first answer).
+  const [states, setStates] = useState<Map<string, CardState>>(new Map());
+
+  // The source as text, so the effect below only re-runs when it really changes
+  // (a new array of deck ids on every render would otherwise restart it).
+  const sourceKey = JSON.stringify(source);
+
+  useEffect(() => {
+    if (!store) return;
+    (async () => {
+      const loaded = await loadSource(store, JSON.parse(sourceKey) as ReviewSource);
+      setTarget(loaded?.target ?? null);
+      if (!loaded) return;
+      const list = loaded.decks.flatMap((d) => d.cards);
+      setCards(new Map(list.map((c) => [c.id, c])));
+      setStates(statesFrom(list, loaded.decks.flatMap((d) => d.reviews)));
+      const today = localDate(new Date().toISOString());
+      const exam = nextExam(loaded.examDates, today);
+      // Each deck plans its own day (so each keeps its 20-new-cards limit),
+      // then the due cards of every deck are shuffled together, then the new ones.
+      const plans = loaded.decks.map((d) => planDeck(d.cards.map((c) => c.id), d.reviews, today, exam, newStartedToday(d.reviews, today)));
+      const queue = all
+        ? startSession(list.map((c) => c.id)).queue
+        : mixedQueue(plans);
+      // ?max=N (from the home screen's plan): due cards come first, so cutting the end only leaves new cards for later.
+      setSession({ ...startSession([]), queue: max ? queue.slice(0, max) : queue });
+    })().catch((e: Error) => setError(e.message));
+  }, [store, sourceKey, all, max]);
+
+  function grade(g: Grade) {
+    if (!session || !store) return;
+    const id = currentCard(session);
+    if (!id) return;
+    const next = nextState(states.get(id) ?? NEW_CARD, g, localDate(new Date().toISOString()));
+    setStates(new Map(states).set(id, next));
+    // Saved in the background: the next card shows right away.
+    store.recordReview(id, g, { intervalDays: next.intervalDays, ease: next.ease }).catch((e: Error) => setError(e.message));
+    setSession(answer(session, g));
+    setFlipped(false);
+    setAttempt("");
+  }
+
+  // Keyboard shortcuts. The listener is re-attached when the state changes,
+  // so it always sees the current card.
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (!session || isFinished(session)) return;
+      // Typing in the answer box: Space is a space, not "flip".
+      if (event.target instanceof HTMLElement && event.target.closest("input, textarea")) return;
+      const action = keyAction(event.key, flipped);
+      if (!action) return;
+      event.preventDefault(); // Space would otherwise scroll the page
+      if (action.kind === "flip") setFlipped(true);
+      else grade(action.grade);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
+  if (!ready || target === undefined || (target && !session)) return <p className="text-muted">Chargement...</p>;
+  if (target === null || !session) return <p className={card}>Ces cartes n&apos;existent pas (ou ne sont pas à toi). <Link href="/" className={link}>Retour</Link></p>;
+
+  const back = <Link href={target.backHref} className={`${link} text-sm`}>← {target.name}</Link>;
+
+  if (isFinished(session)) {
+    const nothingToDo = session.seen === 0;
+    return (
+      <div className="space-y-4">
+        {back}
+        <div className={card}>
+          {nothingToDo ? (
+            <>
+              <h1 className="text-xl font-semibold">Rien à réviser aujourd&apos;hui</h1>
+              <p className="mt-2 text-muted">Tes cartes reviendront quand il sera temps de les revoir. C&apos;est ça, la répétition espacée.</p>
+            </>
+          ) : (
+            <>
+              <h1 className="text-xl font-semibold">Terminé !</h1>
+              <p className="mt-2 text-muted">{session.seen} réponses.</p>
+              <ul className="mt-3 space-y-1 text-sm">
+                {GRADES.map((g) => <li key={g}>{GRADE_LABELS[g]} : {session.counts[g]}</li>)}
+              </ul>
+            </>
+          )}
+        </div>
+        {all ? (
+          <button type="button" className={buttonPrimary} onClick={() => setSession(startSession([...cards.keys()]))}>Recommencer</button>
+        ) : (
+          <Link href={target.againHref} className={buttonPrimary}>Tout revoir quand même</Link>
+        )}
+      </div>
+    );
+  }
+
+  const shown = cards.get(currentCard(session)!);
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        {back}
+        <span className="text-sm text-muted">{session.queue.length} restante{session.queue.length === 1 ? "" : "s"}</span>
+      </div>
+      <div className={`${card} min-h-48 text-lg`} aria-live="polite">
+        {shown && <RichText text={shown.front} />}
+        {flipped && shown && (
+          <div className="mt-4 space-y-3 border-t border-line pt-4">
+            {attempt.trim() && (
+              <p className="text-base">
+                <span className="text-sm text-muted">Ta réponse : </span>
+                {attempt}
+                {sameAnswer(attempt, shown.back) && <span className="ml-2 text-sm font-semibold">· Même réponse que la carte</span>}
+              </p>
+            )}
+            <RichText text={shown.back} />
+          </div>
+        )}
+      </div>
+      {!flipped ? (
+        // 5.1: commit to an answer first (in your head, or typed), then flip.
+        <form
+          className="space-y-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            setFlipped(true);
+          }}
+        >
+          <label htmlFor="attempt" className="sr-only">Ta réponse (facultatif)</label>
+          <input
+            id="attempt"
+            value={attempt}
+            onChange={(e) => setAttempt(e.target.value)}
+            autoComplete="off"
+            placeholder="Ta réponse (facultatif)"
+            className={`${input} mt-0`}
+          />
+          <button type="submit" className={buttonPrimary}>
+            J&apos;ai ma réponse <span className="ml-2 text-xs opacity-70">(Entrée)</span>
+          </button>
+        </form>
+      ) : (
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {GRADES.map((g) => (
+            <button key={g} type="button" onClick={() => grade(g)} className="min-h-12 rounded-xl border border-line px-3 font-medium hover:bg-accent-soft">
+              {GRADE_LABELS[g]} <span className="text-xs text-muted">({g})</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+    </div>
+  );
+}
+
+function statesFrom(cards: Card[], reviews: Review[]): Map<string, CardState> {
+  const byCard = new Map<string, Review[]>();
+  for (const r of reviews) byCard.set(r.cardId, [...(byCard.get(r.cardId) ?? []), r]);
+  return new Map(cards.map((c) => [c.id, stateFromReviews(byCard.get(c.id) ?? [])]));
+}
+
+/** Loads the decks to review, or null if they don't exist (or aren't yours). */
+async function loadSource(store: StudyStore, source: ReviewSource) {
+  const loadDeck = async (deckId: string) => {
+    const [cards, reviews] = await Promise.all([store.listCards(deckId), store.listReviews(deckId)]);
+    return { cards, reviews };
+  };
+  if (source.kind === "deck") {
+    const deck = await store.getDeck(source.deckId);
+    if (!deck) return null;
+    const course = await store.getCourse(deck.courseId);
+    return {
+      target: { name: deck.name, backHref: `/paquet/${deck.id}`, againHref: `/paquet/${deck.id}/reviser?tout=1` },
+      examDates: course?.examDates ?? [],
+      decks: [await loadDeck(deck.id)],
+    };
+  }
+  const course = await store.getCourse(source.courseId);
+  if (!course) return null;
+  // Only decks of THIS course: an id from another course in the address is ignored.
+  const decks = (await store.listDecks(course.id)).filter((d) => source.deckIds.length === 0 || source.deckIds.includes(d.id));
+  if (decks.length === 0) return null;
+  const query = source.deckIds.length ? `&paquets=${source.deckIds.join(",")}` : "";
+  return {
+    target: { name: `${course.name} (mélangé)`, backHref: `/cours/${course.id}`, againHref: `/cours/${course.id}/reviser?tout=1${query}` },
+    examDates: course.examDates,
+    decks: await Promise.all(decks.map((d) => loadDeck(d.id))),
+  };
+}

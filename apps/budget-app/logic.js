@@ -999,6 +999,267 @@ function rolloverText(rolledOverCents, previousKey) {
   return 'Includes ' + formatCentsShort(rolledOverCents) + ' not spent in ' + monthName;
 }
 
+// ---------- Practice investing (phase 4) ----------
+// Fake money only. These functions never fetch anything: prices.js gets the
+// price, and these do the math, so every rule here is tested in tests.js.
+
+const PRACTICE_START_CENTS = 100000; // $1,000 of pretend money (task 4.1)
+const QUOTE_MAX_AGE_MS = 5 * 60 * 1000; // reuse a price for 5 minutes (gentle on the free limit)
+const MAX_SHARES_PER_TRADE = 100000;
+
+// Prices to practice with when there's no Finnhub key. Round, made-up
+// numbers: the app always labels them "sample", never as real prices.
+const SAMPLE_PRICES_CENTS = {
+  SPY: 50000,
+  VTI: 25000,
+  QQQ: 45000,
+  AAPL: 20000,
+  MSFT: 40000,
+};
+
+// "spy " -> "SPY". Tickers are 1 to 10 letters, digits, dots or dashes
+// (BRK.B, BF-B) and start with a letter. Anything else -> null.
+function cleanTicker(text) {
+  const ticker = String(text || '').trim().toUpperCase();
+  return /^[A-Z][A-Z0-9.-]{0,9}$/.test(ticker) ? ticker : null;
+}
+
+// Finnhub keys are a few dozen letters and digits. Checking the shape stops
+// a pasted sentence or a space from being saved as a key.
+function cleanApiKey(text) {
+  const key = String(text || '').trim();
+  return /^[A-Za-z0-9_-]{10,80}$/.test(key) ? key : null;
+}
+
+// Finnhub's /quote answer looks like { c: 512.34, d: 2.1, dp: 0.41, pc: 510.24, t: 1733300000 }.
+// c = current price, dp = change today in %, pc = yesterday's close.
+// An unknown ticker comes back as all zeros, so c must be above 0.
+function quoteFromFinnhub(data, symbol, nowMs) {
+  if (!data || typeof data.c !== 'number' || !(data.c > 0)) return null;
+  return {
+    symbol,
+    priceCents: Math.round(data.c * 100),
+    changePercent: typeof data.dp === 'number' ? Math.round(data.dp * 100) / 100 : null,
+    at: nowMs,
+    sample: false,
+  };
+}
+
+function sampleQuote(symbol, nowMs) {
+  if (!SAMPLE_PRICES_CENTS[symbol]) return null;
+  return { symbol, priceCents: SAMPLE_PRICES_CENTS[symbol], changePercent: null, at: nowMs, sample: true };
+}
+
+function isFreshQuote(quote, nowMs) {
+  return Boolean(quote) && nowMs - quote.at >= 0 && nowMs - quote.at < QUOTE_MAX_AGE_MS;
+}
+
+function isValidQuote(quote) {
+  return Boolean(
+    quote && cleanTicker(quote.symbol) === quote.symbol &&
+    Number.isInteger(quote.priceCents) && quote.priceCents > 0 &&
+    Number.isFinite(quote.at) && typeof quote.sample === 'boolean'
+  );
+}
+
+// "+0.41% today", "-1.2% today", or '' when we don't know.
+function changeText(changePercent) {
+  if (typeof changePercent !== 'number') return '';
+  return (changePercent > 0 ? '+' : '') + changePercent + '% today';
+}
+
+// deposits (task 4.4): pretend money added from a savings goal. The
+// starting amount is always $1,000 plus those deposits, never a saved number.
+function newPortfolio() {
+  return { cashCents: PRACTICE_START_CENTS, startCents: PRACTICE_START_CENTS, trades: [], deposits: [] };
+}
+
+function isValidPracticeDeposit(deposit) {
+  return Boolean(
+    deposit && typeof deposit.id === 'string' &&
+    Number.isInteger(deposit.cents) && deposit.cents > 0 && deposit.cents <= MAX_AMOUNT_CENTS &&
+    typeof deposit.label === 'string' && typeof deposit.at === 'string'
+  );
+}
+
+// Task 4.4: adds pretend money (from a savings goal) to the wallet.
+// Returns a NEW portfolio; the "since you started" number counts it as money
+// you put in, not as a gain.
+function addPracticeMoney(portfolio, deposit) {
+  return {
+    cashCents: portfolio.cashCents + deposit.cents,
+    startCents: portfolio.startCents + deposit.cents,
+    trades: portfolio.trades,
+    deposits: (portfolio.deposits || []).concat([deposit]),
+  };
+}
+
+function isValidTrade(trade) {
+  return Boolean(
+    trade && typeof trade.id === 'string' &&
+    (trade.side === 'buy' || trade.side === 'sell') &&
+    cleanTicker(trade.symbol) === trade.symbol &&
+    Number.isInteger(trade.shares) && trade.shares > 0 && trade.shares <= MAX_SHARES_PER_TRADE &&
+    Number.isInteger(trade.priceCents) && trade.priceCents > 0 &&
+    typeof trade.at === 'string'
+  );
+}
+
+// Loading saved data: anything broken gives a fresh $1,000 wallet instead of
+// a broken page. Cash is recomputed from the trades, so editing the saved
+// number by hand can't create money.
+function cleanPortfolio(raw) {
+  if (!raw || typeof raw !== 'object' || !Array.isArray(raw.trades)) return newPortfolio();
+  let portfolio = newPortfolio();
+  // Deposits first (the money had to be there before buying with it).
+  const deposits = Array.isArray(raw.deposits) ? raw.deposits.filter(isValidPracticeDeposit) : [];
+  deposits.forEach((deposit) => { portfolio = addPracticeMoney(portfolio, deposit); });
+  for (const trade of raw.trades) {
+    if (!isValidTrade(trade)) continue;
+    if (tradeProblem(portfolio, trade.side, trade.symbol, trade.shares, trade.priceCents) !== '') continue;
+    portfolio = applyTrade(portfolio, trade);
+  }
+  return portfolio;
+}
+
+// "3" -> 3. Whole shares only, from 1 to 100,000. Anything else -> null.
+function parseShares(text) {
+  const clean = String(text || '').trim();
+  if (!/^\d{1,6}$/.test(clean)) return null;
+  const shares = Number(clean);
+  return shares >= 1 && shares <= MAX_SHARES_PER_TRADE ? shares : null;
+}
+
+// How many shares of each ticker you own, and what you paid for them in
+// total. "Average cost": selling some shares removes the same fraction of
+// what you paid, so the average price per share stays the same.
+function holdingsFrom(trades) {
+  const bySymbol = {};
+  trades.forEach((trade) => {
+    const holding = bySymbol[trade.symbol] || { symbol: trade.symbol, shares: 0, costCents: 0 };
+    if (trade.side === 'buy') {
+      holding.shares += trade.shares;
+      holding.costCents += trade.shares * trade.priceCents;
+    } else {
+      const removed = Math.round(holding.costCents * trade.shares / holding.shares);
+      holding.costCents -= removed;
+      holding.shares -= trade.shares;
+    }
+    bySymbol[trade.symbol] = holding;
+  });
+  return Object.values(bySymbol)
+    .filter((holding) => holding.shares > 0)
+    .sort((a, b) => (a.symbol < b.symbol ? -1 : 1));
+}
+
+function sharesOwned(portfolio, symbol) {
+  const holding = holdingsFrom(portfolio.trades).find((h) => h.symbol === symbol);
+  return holding ? holding.shares : 0;
+}
+
+// '' if the trade is OK, or a short friendly reason.
+function tradeProblem(portfolio, side, symbol, shares, priceCents) {
+  if (!cleanTicker(symbol)) return 'Look up a ticker first.';
+  if (!Number.isInteger(priceCents) || priceCents <= 0) return 'Look up a price first.';
+  if (!Number.isInteger(shares) || shares < 1 || shares > MAX_SHARES_PER_TRADE) return 'Type a whole number of shares, like 2.';
+  if (side === 'buy') {
+    const cost = shares * priceCents;
+    if (cost > portfolio.cashCents) {
+      const canAfford = Math.floor(portfolio.cashCents / priceCents);
+      return 'That costs ' + formatCents(cost) + ' and the wallet has ' + formatCents(portfolio.cashCents) +
+        '. You can buy up to ' + canAfford + ' share' + (canAfford === 1 ? '' : 's') + '.';
+    }
+    return '';
+  }
+  if (side === 'sell') {
+    const owned = sharesOwned(portfolio, symbol);
+    if (owned === 0) return 'You don\'t own any ' + symbol + ' yet.';
+    if (shares > owned) return 'You only own ' + owned + ' share' + (owned === 1 ? '' : 's') + ' of ' + symbol + '.';
+    return '';
+  }
+  return 'Pick Buy or Sell.';
+}
+
+// Returns a NEW portfolio with the trade added and the cash moved.
+// Call tradeProblem first: this function trusts the trade.
+function applyTrade(portfolio, trade) {
+  const amount = trade.shares * trade.priceCents;
+  return {
+    cashCents: portfolio.cashCents + (trade.side === 'buy' ? -amount : amount),
+    startCents: portfolio.startCents,
+    trades: portfolio.trades.concat([trade]),
+    deposits: portfolio.deposits || [],
+  };
+}
+
+// One line of the holdings list. Without a price we still know the cost,
+// but not the value or the gain, so those are null.
+function holdingRow(holding, quote) {
+  const priceCents = quote ? quote.priceCents : null;
+  const valueCents = priceCents === null ? null : holding.shares * priceCents;
+  const gainCents = valueCents === null ? null : valueCents - holding.costCents;
+  return {
+    symbol: holding.symbol,
+    shares: holding.shares,
+    avgCostCents: Math.round(holding.costCents / holding.shares),
+    costCents: holding.costCents,
+    priceCents,
+    valueCents,
+    gainCents,
+    gainPercent: gainCents === null || holding.costCents === 0 ? null : Math.round(gainCents / holding.costCents * 1000) / 10,
+    sample: Boolean(quote && quote.sample),
+  };
+}
+
+// The wallet's big numbers. quotes = { SPY: quote, ... }. A holding with no
+// price yet counts at what you paid (so the total doesn't jump to $0), and
+// missingPrices says so.
+function portfolioTotals(portfolio, quotes) {
+  const rows = holdingsFrom(portfolio.trades).map((h) => holdingRow(h, quotes[h.symbol]));
+  const investedCents = rows.reduce((sum, row) => sum + (row.valueCents === null ? row.costCents : row.valueCents), 0);
+  const totalCents = portfolio.cashCents + investedCents;
+  return {
+    rows,
+    cashCents: portfolio.cashCents,
+    investedCents,
+    totalCents,
+    sinceStartCents: totalCents - portfolio.startCents,
+    missingPrices: rows.some((row) => row.priceCents === null),
+  };
+}
+
+// ---------- What could it become? (task 4.4) ----------
+// Two example yearly growth rates, NOT predictions: 3% is roughly a
+// high-interest savings account, 6% a cautious long-run guess for a broad
+// stock fund after inflation.
+// Real years jump around (some lose 30% or more), and past results don't
+// predict the future. The page says all of that next to the numbers.
+const PROJECTION_RATES = [3, 6];
+const PROJECTION_YEARS = [1, 5, 10, 20];
+
+// Compound growth: each year grows by the rate, ON TOP of last year's
+// growth. $100 at 6%: $106 after 1 year, $134 after 5, $321 after 20.
+function projectGrowth(amountCents, ratePercent, years) {
+  return Math.round(amountCents * Math.pow(1 + ratePercent / 100, years));
+}
+
+// [{ years: 1, values: [cents at 3%, cents at 6%] }, ...]
+function projectionRows(amountCents) {
+  return PROJECTION_YEARS.map((years) => ({
+    years,
+    values: PROJECTION_RATES.map((rate) => projectGrowth(amountCents, rate, years)),
+  }));
+}
+
+// "+$12.50 (+2.5%)" / "-$3.00 (-1%)" / "$0.00".
+function gainText(gainCents, gainPercent) {
+  if (gainCents === null) return 'no price yet';
+  const sign = gainCents > 0 ? '+' : '';
+  const percent = gainPercent === null ? '' : ' (' + sign + gainPercent + '%)';
+  return (gainCents > 0 ? '+' : '') + formatCents(gainCents) + percent;
+}
+
+
 // ---------- Sharing with Node ----------
 // In the browser, the functions above are simply global: app.js can call them
 // because logic.js is loaded first. In Node (tests.js), each file is a "module"
@@ -1006,6 +1267,33 @@ function rolloverText(rolledOverCents, previousKey) {
 // variable, so this check makes the same file work in both places.
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
+    isValidPracticeDeposit,
+    addPracticeMoney,
+    PROJECTION_RATES,
+    PROJECTION_YEARS,
+    projectGrowth,
+    projectionRows,
+    PRACTICE_START_CENTS,
+    QUOTE_MAX_AGE_MS,
+    SAMPLE_PRICES_CENTS,
+    cleanTicker,
+    cleanApiKey,
+    quoteFromFinnhub,
+    sampleQuote,
+    isFreshQuote,
+    isValidQuote,
+    changeText,
+    newPortfolio,
+    isValidTrade,
+    cleanPortfolio,
+    parseShares,
+    holdingsFrom,
+    sharesOwned,
+    tradeProblem,
+    applyTrade,
+    holdingRow,
+    portfolioTotals,
+    gainText,
     EXPENSE_CATEGORIES,
     INCOME_CATEGORIES,
     CATEGORY_ICONS,

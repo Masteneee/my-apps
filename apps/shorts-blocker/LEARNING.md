@@ -233,3 +233,45 @@ Answers
 
 1. The extension isn't always running at midnight (Chrome might be closed, the background worker sleeps). Saving the date means any code that reads the counts can tell they're from another day and treat "today" as 0, whenever it runs.
 2. Two tabs saving at the same time can both read the same old number and one block gets lost (a race condition). The background worker handles messages one after another. It also keeps working when a tab is about to redirect and might close before finishing a save.
+
+## Focus mode: the link with Révise (2026-12-04)
+
+### What we built
+The study app Révise (apps/study-tools) has a focus timer. While one runs, this extension now blocks every site it knows, even the ones you switched off in the popup, and the popup says "Focus session until 14:25: every site is blocked." When the timer ends (or you press "Arrêter"), your own switches are back, without reloading anything.
+
+### How the two talk
+They are separate programs: a web page can't call an extension, and the extension can't read the page's data. Here is the path, step by step:
+1. Révise posts a message to its own window: `{ source: "revise-focus", until: <end time in ms> }` (or `until: null` when it stops).
+2. `sites/revise.js` is a content script that runs only on Révise's address (`http://localhost:3002` for now). Content scripts share the page's window, so it hears the message. It checks the message came from the page itself (`event.source === window`, same origin, right label) and passes it to the extension with `chrome.runtime.sendMessage`.
+3. `background.js` gets it, checks that the tab is really Révise (`sender.url` is filled in by Chrome, a page can't fake it), cleans the time with `cleanFocusUntil`, and saves it in `chrome.storage.local` as `focusUntil`.
+4. Every blocking tab (`src/blocker-core.js`) listens to storage. When `focusUntil` changes, it re-applies its rules: a site is blocked if its switch is on OR focus is active.
+5. Nobody writes anything when the timer simply runs out, so each tab sets a `setTimeout` for the end time and re-applies then.
+
+### New concepts
+
+**Ignore bad input, don't treat it as "stop".** The first version turned any bad time into `null`, which meant "stop focus". Testing in a real Chrome showed the problem: a bogus message (a week-long session) wiped the real session. Now only an explicit `null` stops; a bad time is just ignored. Lesson: "I don't understand this message" and "the user said stop" are different answers, so they need different code paths.
+
+**Limits on what a page can make you do.** Any page on Révise's address could post the message. The worst it can do is block more sites for at most 3 hours (`MAX_FOCUS_MS`), which is harmless, and it never unblocks anything you switched on. That's why it's OK to trust the message without a password.
+
+**Exact origins.** `isReviseUrl` compares the whole origin (`new URL(url).origin`), not "starts with". With "starts with", `http://localhost:3002.evil.com` would pass.
+
+### Files
+- `src/focus.js` (new): `FOCUS_KEY`, the 3-hour limit, `REVISE_ORIGINS`, `cleanFocusUntil`, `isFocusActive`, `isReviseUrl`. Pure, tested in `tests/focus.test.js`.
+- `sites/revise.js` (new): the listener on Révise's page.
+- `background.js`: saves or clears `focusUntil`.
+- `src/blocker-core.js`: switch OR focus, plus the end-of-focus timeout.
+- `popup/`: the focus notice.
+- `manifest.json`: the Révise content script and `src/focus.js` in every site's list (version 0.4.0). `tests/manifest.test.js` checks the order, and that the Révise script only runs on Révise.
+- When Révise is online, its address must be added to `REVISE_ORIGINS` and to the manifest (a test checks they match).
+
+### Quiz
+1. YouTube is switched off in the popup. A focus session ends at 14:25. At 14:26, nothing was written to storage. Why are Shorts visible again?
+2. Why does `background.js` check `sender.url` instead of a field inside the message?
+
+Answers
+
+1. Each tab set a `setTimeout` for 14:25 (plus half a second). It re-ran `apply()`, `isFocusActive` was now false, and the switch (off) decided.
+2. The message is written by the page, so a page could put anything in it. `sender.url` is filled in by Chrome itself.
+
+### Exercise
+Make focus mode optional: add a switch "Block everything during focus sessions" to the popup (saved in `chrome.storage.sync` like the others), and make `blocker-core.js` ignore `focusUntil` when it's off. Start with a test for a pure helper in `src/focus.js`.

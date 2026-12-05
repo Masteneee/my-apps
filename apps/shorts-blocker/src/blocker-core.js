@@ -3,10 +3,11 @@
 // the same everywhere: reading the on/off switch, reacting when you flip it in
 // the popup, and re-checking the page when it changes (MutationObserver).
 //
-// Loaded after src/url-logic.js and src/settings.js (see manifest.json).
+// Loaded after src/url-logic.js, src/settings.js and src/focus.js (see manifest.json).
 
 (function () {
   const { STORAGE_KEY, isSiteEnabled } = globalThis.BlockerSettings;
+  const { FOCUS_KEY, isFocusActive } = globalThis.BlockerFocus;
 
   // Put on <html> while blocking is on. Every rule in sites/*.css starts with
   // html[data-shorts-blocker="on"], so removing this one attribute instantly
@@ -78,8 +79,14 @@
     let enabled = null; // null = "not loaded yet"
     document.documentElement.setAttribute(ACTIVE_ATTR, 'on');
 
-    function apply(settings) {
-      enabled = isSiteEnabled(settings, site);
+    // Two things decide: your switch for this site, and focus mode (a Révise
+    // focus session turns every site on until it ends).
+    let settings;
+    let focusUntil = null;
+    let focusTimeout = null;
+
+    function apply() {
+      enabled = isSiteEnabled(settings, site) || isFocusActive(focusUntil, Date.now());
       if (enabled) {
         document.documentElement.setAttribute(ACTIVE_ATTR, 'on');
         scheduleCheck();
@@ -107,14 +114,34 @@
     // Read the saved switches. chrome.storage.sync keeps them after a browser
     // restart (and across your Chrome profiles if sync is on).
     chrome.storage.sync.get(STORAGE_KEY, (result) => {
-      apply(result[STORAGE_KEY]);
+      settings = result[STORAGE_KEY];
+      apply();
     });
 
-    // Fires in every open tab when the popup saves a change, so flipping a
-    // switch works right away, without reloading the page.
+    // Focus mode lives in chrome.storage.local (written by background.js).
+    // When it ends, nobody writes anything, so we set an alarm clock
+    // (setTimeout) to re-apply the switches at the end time.
+    function setFocus(until) {
+      focusUntil = typeof until === 'number' ? until : null;
+      clearTimeout(focusTimeout);
+      if (isFocusActive(focusUntil, Date.now())) {
+        focusTimeout = setTimeout(apply, focusUntil - Date.now() + 500);
+      }
+      // Wait for the switches before the first apply (settings undefined
+      // would mean "use the defaults" and could flash the wrong state).
+      if (enabled !== null) apply();
+    }
+    chrome.storage.local.get(FOCUS_KEY, (result) => setFocus(result[FOCUS_KEY]));
+
+    // Fires in every open tab when the popup saves a change (or focus mode
+    // starts or stops), so it works right away, without reloading the page.
     chrome.storage.onChanged.addListener((changes, area) => {
       if (area === 'sync' && changes[STORAGE_KEY]) {
-        apply(changes[STORAGE_KEY].newValue);
+        settings = changes[STORAGE_KEY].newValue;
+        apply();
+      }
+      if (area === 'local' && changes[FOCUS_KEY]) {
+        setFocus(changes[FOCUS_KEY].newValue);
       }
     });
 

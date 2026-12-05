@@ -1,0 +1,300 @@
+"use client";
+// The focus page (Stage 3): a timer linked to a course, then stats.
+//
+// Where things live:
+// - The running timer is kept in localStorage, so a page refresh (or closing
+//   the tab by accident) doesn't lose it. The clock is always computed from
+//   the saved end time, never by counting ticks, so it stays right even if
+//   the browser slows the page down in the background.
+// - Finished sessions are saved in the study store (database or demo).
+// - While a timer runs, the page tells the Shorts blocker extension (if it's
+//   installed) with sendFocusSignal, so it can block more sites.
+
+import Link from "next/link";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { Course, FocusSession } from "@/lib/study";
+import {
+  BREAK_MINUTES,
+  cleanTimer,
+  focusStreak,
+  formatClock,
+  formatDuration,
+  isOver,
+  minutesThisWeek,
+  msLeft,
+  sessionFrom,
+  startTimer,
+  type FocusTimer,
+  type TimerKind,
+} from "@/lib/study/focus";
+import { sendFocusSignal } from "@/lib/study/focus-signal";
+import { localDate } from "@/lib/study/sm2";
+import { useAuth } from "./AuthProvider";
+import { SlotPlanner } from "./SlotPlanner";
+import { buttonPrimary, buttonSecondary, card, input, label, link } from "./ui";
+import { useStudy } from "./useStudy";
+
+/** What the page shows after a timer stops. */
+type Ended = { kind: TimerKind; minutes: number; completed: boolean };
+
+const HISTORY_DAYS = 400; // enough for the "best streak" without loading forever
+const SIGNAL_EVERY_MS = 20_000; // re-tell the extension now and then (it may load after us)
+
+export function FocusView({ initialCourseId }: { initialCourseId: string | null }) {
+  const { ready, store } = useStudy();
+  const { user } = useAuth();
+  const storageKey = user ? `study-tools:focus-timer:${user.id}` : null;
+
+  const [courses, setCourses] = useState<Course[]>([]);
+  const [sessions, setSessions] = useState<FocusSession[]>([]);
+  const [courseId, setCourseId] = useState<string | null>(initialCourseId);
+  const [timer, setTimer] = useState<FocusTimer | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  const [ended, setEnded] = useState<Ended | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  // Stops a timer from being saved twice (the tick and a click can race).
+  const finishing = useRef(false);
+
+  const loadSessions = useCallback(async () => {
+    if (!store) return;
+    const since = new Date(Date.now() - HISTORY_DAYS * 86_400_000).toISOString();
+    setSessions(await store.listFocusSessions(since));
+  }, [store]);
+
+  // Saves what was done, forgets the timer, and tells the extension it's over.
+  const finish = useCallback(
+    async (t: FocusTimer, atMs: number) => {
+      if (!store || finishing.current) return;
+      finishing.current = true;
+      const session = sessionFrom(t, atMs);
+      setTimer(null);
+      if (storageKey) safeRemove(storageKey);
+      sendFocusSignal(null);
+      setEnded({ kind: t.kind, minutes: session?.minutes ?? 0, completed: session?.completed ?? false });
+      try {
+        if (session) await store.recordFocusSession(session);
+        await loadSessions();
+      } catch (e) {
+        setError((e as Error).message);
+      } finally {
+        finishing.current = false;
+      }
+    },
+    [store, storageKey, loadSessions],
+  );
+
+  // First load: courses, past sessions, and a timer left running earlier.
+  useEffect(() => {
+    if (!store || !storageKey) return;
+    let cancelled = false;
+    (async () => {
+      const [list] = await Promise.all([store.listCourses(), loadSessions()]);
+      if (cancelled) return;
+      setCourses(list);
+      // A course in the link (?cours=...) that isn't yours is ignored.
+      setCourseId((c) => (c && list.some((x) => x.id === c) ? c : null));
+      const saved = cleanTimer(safeRead(storageKey), Date.now());
+      if (saved && isOver(saved, Date.now())) await finish(saved, saved.endsAt);
+      else if (saved) {
+        setTimer(saved);
+        setCourseId(saved.courseId);
+      }
+      setLoaded(true);
+    })().catch((e: Error) => !cancelled && setError(e.message));
+    return () => {
+      cancelled = true;
+    };
+  }, [store, storageKey, loadSessions, finish]);
+
+  // While a timer runs: tick every second, end it at zero, show the time in
+  // the tab title, and keep the extension informed.
+  useEffect(() => {
+    if (!timer) return;
+    sendFocusSignal(timer.endsAt);
+    const title = document.title;
+    let lastSignal = Date.now();
+    const id = window.setInterval(() => {
+      const t = Date.now();
+      setNow(t);
+      document.title = `${formatClock(msLeft(timer, t))} · Concentration`;
+      if (t - lastSignal > SIGNAL_EVERY_MS) {
+        sendFocusSignal(timer.endsAt);
+        lastSignal = t;
+      }
+      if (isOver(timer, t)) finish(timer, timer.endsAt);
+    }, 1000);
+    return () => {
+      window.clearInterval(id);
+      document.title = title;
+    };
+  }, [timer, finish]);
+
+  function start(kind: TimerKind) {
+    if (!storageKey) return;
+    const t = startTimer(kind, courseId, Date.now());
+    safeWrite(storageKey, t);
+    setError(null);
+    setEnded(null);
+    setNow(t.startedAt);
+    setTimer(t);
+  }
+
+  if (!ready || !loaded) return <p className="text-muted">Chargement...</p>;
+
+  const today = localDate(new Date(now).toISOString());
+  const courseName = (id: string | null) => (id === null ? "Sans cours" : courses.find((c) => c.id === id)?.name ?? "Cours supprimé");
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <Link href="/" className={`${link} text-sm`}>← Mes cours</Link>
+        <h1 className="mt-2 text-2xl font-semibold">Concentration</h1>
+      </div>
+
+      {timer ? (
+        <Running timer={timer} now={now} courseName={courseName(timer.courseId)} onStop={() => finish(timer, Date.now())} />
+      ) : (
+        <section className={`${card} space-y-4`} aria-labelledby="start-title">
+          <h2 id="start-title" className="sr-only">Commencer</h2>
+          {ended && <EndedMessage ended={ended} onStart={start} />}
+          <div>
+            <label htmlFor="focus-course" className={label}>Sur quel cours ?</label>
+            <select
+              id="focus-course"
+              className={input}
+              value={courseId ?? ""}
+              onChange={(e) => setCourseId(e.target.value === "" ? null : e.target.value)}
+            >
+              <option value="">Aucun cours en particulier</option>
+              {courses.map((c) => (
+                <option key={c.id} value={c.id}>{c.name}</option>
+              ))}
+            </select>
+          </div>
+          {!ended && (
+            <p className="text-sm text-muted">Le plus dur, c&apos;est de commencer. Cinq minutes, c&apos;est tout. Après, tu verras.</p>
+          )}
+          <button type="button" className={buttonPrimary} onClick={() => start("start5")}>Juste 5 minutes</button>
+          <button type="button" className={buttonSecondary} onClick={() => start("pomodoro")}>Pomodoro · 25 minutes</button>
+        </section>
+      )}
+
+      {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+
+      <Stats sessions={sessions} today={today} courseName={courseName} />
+
+      {store && <SlotPlanner store={store} courses={courses} />}
+    </div>
+  );
+}
+
+function Running(props: { timer: FocusTimer; now: number; courseName: string; onStop: () => void }) {
+  const left = msLeft(props.timer, props.now);
+  return (
+    <section className={`${card} space-y-4 text-center`} aria-labelledby="clock">
+      <p className="text-sm text-muted">{props.courseName}</p>
+      {/* tabular-nums: every digit has the same width, so the clock doesn't wobble. */}
+      <p id="clock" className="text-6xl font-semibold tabular-nums" aria-live="off">{formatClock(left)}</p>
+      <p className="text-sm text-muted">Téléphone loin, un seul onglet. Le temps s&apos;enregistre tout seul.</p>
+      <button type="button" className={buttonSecondary} onClick={props.onStop}>Arrêter</button>
+    </section>
+  );
+}
+
+function EndedMessage({ ended, onStart }: { ended: Ended; onStart: (kind: TimerKind) => void }) {
+  // After "Juste 5 minutes": the whole point is to offer to keep going.
+  if (ended.completed && ended.kind === "start5") {
+    return (
+      <div className="space-y-3" role="status">
+        <p className="font-semibold">5 minutes de faites. Le plus dur est passé.</p>
+        <p className="text-sm text-muted">Tu continues 20 minutes ? Ça fait un pomodoro complet.</p>
+        <button type="button" className={buttonPrimary} onClick={() => onStart("more20")}>Continuer 20 minutes</button>
+      </div>
+    );
+  }
+  if (ended.completed) {
+    return (
+      <div className="space-y-1" role="status">
+        <p className="font-semibold">Bravo, {ended.minutes} minutes de concentration.</p>
+        <p className="text-sm text-muted">Prends une pause de {BREAK_MINUTES} minutes : lève-toi, bois de l&apos;eau. Ensuite, on repart si tu veux.</p>
+      </div>
+    );
+  }
+  return (
+    <p className="text-sm" role="status">
+      {ended.minutes > 0
+        ? `${ended.minutes} minute${ended.minutes === 1 ? "" : "s"} de faite${ended.minutes === 1 ? "" : "s"}. C'est compté.`
+        : "Moins d'une minute : rien d'enregistré. Pas grave, ça arrive."}
+    </p>
+  );
+}
+
+function Stats({ sessions, today, courseName }: { sessions: FocusSession[]; today: string; courseName: (id: string | null) => string }) {
+  const streak = focusStreak(sessions, today);
+  const week = minutesThisWeek(sessions, today);
+  const biggest = week[0]?.minutes ?? 0;
+  const total = week.reduce((sum, w) => sum + w.minutes, 0);
+  return (
+    <section className={`${card} space-y-4`} aria-labelledby="stats-title">
+      <h2 id="stats-title" className="font-semibold">Ta semaine</h2>
+      <p>
+        {streak.current > 0 ? (
+          <>
+            <span className="font-semibold">{streak.current} jour{streak.current === 1 ? "" : "s"} de suite</span>
+            {!streak.today && <span className="text-muted"> · une session aujourd&apos;hui garde la série</span>}
+          </>
+        ) : (
+          <span className="text-muted">Pas de série en cours. Une session aujourd&apos;hui en commence une.</span>
+        )}
+        {streak.best > 1 && <span className="block text-sm text-muted">Record : {streak.best} jours</span>}
+      </p>
+      {week.length === 0 ? (
+        <p className="text-sm text-muted">Rien encore cette semaine (elle commence lundi).</p>
+      ) : (
+        <>
+          <ul className="space-y-2">
+            {week.map((w) => (
+              <li key={w.courseId ?? "none"}>
+                <div className="flex justify-between gap-3 text-sm">
+                  <span className="truncate">{courseName(w.courseId)}</span>
+                  <span className="shrink-0 tabular-nums">{formatDuration(w.minutes)}</span>
+                </div>
+                {/* The bar's width compares each course to the biggest one this week. */}
+                <div className="mt-1 h-2 rounded-full bg-accent-soft">
+                  <div className="h-2 rounded-full bg-accent" style={{ width: `${Math.max(4, (w.minutes / biggest) * 100)}%` }} />
+                </div>
+              </li>
+            ))}
+          </ul>
+          <p className="text-sm text-muted">Total : {formatDuration(total)}</p>
+        </>
+      )}
+    </section>
+  );
+}
+
+// localStorage can throw (private mode, storage full, blocked by settings):
+// a broken storage must never break the page, so every access is wrapped.
+function safeRead(key: string): unknown {
+  try {
+    const raw = window.localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+function safeWrite(key: string, value: unknown) {
+  try {
+    window.localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // The timer still works for this visit; it just won't survive a refresh.
+  }
+}
+function safeRemove(key: string) {
+  try {
+    window.localStorage.removeItem(key);
+  } catch {
+    // nothing to do
+  }
+}
