@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { createMemoryStorage } from "../auth/mock";
 import { createMockStudyStore, dataKey } from "./mock";
-import { answer, currentCard, isFinished, keyAction, shuffle, startSession } from "./review";
+import { answer, currentCard, isFinished, keyAction, sameAnswer, shuffle, startSession } from "./review";
 import { renderMath, tokenize } from "./rich-text";
 import { checkCard, checkCourse, checkDeckName } from "./validation";
 
@@ -139,6 +139,17 @@ describe("review session", () => {
     expect(keyAction("3", false)).toBeNull();
     expect(keyAction("3", true)).toEqual({ kind: "grade", grade: 3 });
     expect(keyAction("5", true)).toBeNull();
+  });
+});
+
+describe("answer before you flip (5.1)", () => {
+  it("spots a typed answer that is the card's answer, ignoring accents, case and punctuation", () => {
+    expect(sameAnswer("Électron", "électron")).toBe(true);
+    expect(sameAnswer("  la mitochondrie. ", "**La mitochondrie**")).toBe(true);
+    expect(sameAnswer("x^3/3", "$x^3/3$")).toBe(true);
+    expect(sameAnswer("proton", "électron")).toBe(false);
+    expect(sameAnswer("", "électron")).toBe(false);
+    expect(sameAnswer("...", "!!!")).toBe(false);
   });
 });
 

@@ -8,10 +8,10 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { Card, Deck, Grade, Review } from "@/lib/study";
-import { answer, currentCard, GRADE_LABELS, isFinished, keyAction, startSession, type Session } from "@/lib/study/review";
+import { answer, currentCard, GRADE_LABELS, isFinished, keyAction, sameAnswer, startSession, type Session } from "@/lib/study/review";
 import { localDate, NEW_CARD, newStartedToday, nextExam, nextState, planDeck, stateFromReviews, type CardState } from "@/lib/study/sm2";
 import { RichText } from "./RichText";
-import { buttonPrimary, card, link } from "./ui";
+import { buttonPrimary, card, input, link } from "./ui";
 import { useStudy } from "./useStudy";
 
 const GRADES: Grade[] = [1, 2, 3, 4];
@@ -22,6 +22,8 @@ export function ReviewView({ deckId, all = false }: { deckId: string; all?: bool
   const [cards, setCards] = useState<Map<string, Card>>(new Map());
   const [session, setSession] = useState<Session | null>(null);
   const [flipped, setFlipped] = useState(false);
+  // 5.1: what you typed before flipping (optional), shown next to the answer.
+  const [attempt, setAttempt] = useState("");
   const [error, setError] = useState<string | null>(null);
   // Each card's SM-2 state, updated as you answer (a card answered twice in
   // one session builds on its first answer).
@@ -53,6 +55,7 @@ export function ReviewView({ deckId, all = false }: { deckId: string; all?: bool
     store.recordReview(id, g, { intervalDays: next.intervalDays, ease: next.ease }).catch((e: Error) => setError(e.message));
     setSession(answer(session, g));
     setFlipped(false);
+    setAttempt("");
   }
 
   // Keyboard shortcuts. The listener is re-attached when the state changes,
@@ -60,6 +63,8 @@ export function ReviewView({ deckId, all = false }: { deckId: string; all?: bool
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
       if (!session || isFinished(session)) return;
+      // Typing in the answer box: Space is a space, not "flip".
+      if (event.target instanceof HTMLElement && event.target.closest("input, textarea")) return;
       const action = keyAction(event.key, flipped);
       if (!action) return;
       event.preventDefault(); // Space would otherwise scroll the page
@@ -115,15 +120,40 @@ export function ReviewView({ deckId, all = false }: { deckId: string; all?: bool
       <div className={`${card} min-h-48 text-lg`} aria-live="polite">
         {shown && <RichText text={shown.front} />}
         {flipped && shown && (
-          <div className="mt-4 border-t border-line pt-4">
+          <div className="mt-4 space-y-3 border-t border-line pt-4">
+            {attempt.trim() && (
+              <p className="text-base">
+                <span className="text-sm text-muted">Ta réponse : </span>
+                {attempt}
+                {sameAnswer(attempt, shown.back) && <span className="ml-2 text-sm font-semibold">· Même réponse que la carte</span>}
+              </p>
+            )}
             <RichText text={shown.back} />
           </div>
         )}
       </div>
       {!flipped ? (
-        <button type="button" className={buttonPrimary} onClick={() => setFlipped(true)}>
-          Voir la réponse <span className="ml-2 text-xs opacity-70">(Espace)</span>
-        </button>
+        // 5.1: commit to an answer first (in your head, or typed), then flip.
+        <form
+          className="space-y-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            setFlipped(true);
+          }}
+        >
+          <label htmlFor="attempt" className="sr-only">Ta réponse (facultatif)</label>
+          <input
+            id="attempt"
+            value={attempt}
+            onChange={(e) => setAttempt(e.target.value)}
+            autoComplete="off"
+            placeholder="Ta réponse (facultatif)"
+            className={`${input} mt-0`}
+          />
+          <button type="submit" className={buttonPrimary}>
+            J&apos;ai ma réponse <span className="ml-2 text-xs opacity-70">(Entrée)</span>
+          </button>
+        </form>
       ) : (
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {GRADES.map((g) => (

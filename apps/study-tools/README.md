@@ -24,7 +24,7 @@ With keys: copy `.env.example` to `.env.local`, use the **same Supabase project 
 2. Add a course "Calcul 2", code "MAT-203".
 3. Open it, add a deck "Intégrales".
 4. Add a card: front `Primitive de $x^2$ ?`, back `$$\frac{x^3}{3} + C$$`. The preview under the form shows the math.
-5. Click "Réviser": Space flips the card, 1 to 4 grades it. "À revoir" (1) puts the card back at the end.
+5. Click "Réviser": type your answer in the box (or not) and press Entrée, or press Espace without typing, to flip the card. What you typed shows above the real answer. 1 to 4 grades it. "À revoir" (1) puts the card back at the end.
 6. Back on the deck, the plan now says "Rien à réviser aujourd'hui" and when the next card comes back. "Tout revoir" reviews them anyway.
 7. In the course, add an exam date 3 days from now: the deck page says "mode examen", and no card will wait past the day before.
 8. In the deck, open "Importer des cartes" and paste `recto,verso` then `"2 + 2, en mots",quatre`: the preview shows 1 card, with the comma kept in the front.

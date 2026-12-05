@@ -9,17 +9,17 @@ export function NavBar() {
   return (
     <header className="border-b border-line">
       <nav className="mx-auto flex h-14 max-w-2xl items-center justify-between px-5">
-        <Link href="/" className="text-lg font-semibold tracking-tight">
+        <Link href="/" className="shrink-0 text-lg font-semibold tracking-tight">
           Révise
         </Link>
         {/* text-sm on phones so four links fit next to the logo. */}
         <div className="flex items-center text-sm sm:gap-1 sm:text-base">
-          <Link href="/exercices" className={`${link} px-2 py-3`}>Exercices</Link>
-          {status === "signed-out" && <Link href="/connexion" className={`${link} px-2 py-3`}>Connexion</Link>}
+          <Link href="/exercices" className={`${link} px-1.5 py-3 sm:px-2`}>Exercices</Link>
+          {status === "signed-out" && <Link href="/connexion" className={`${link} px-1.5 py-3 sm:px-2`}>Connexion</Link>}
           {status === "signed-in" && (
             <>
-              <Link href="/concentration" className={`${link} px-2 py-3`}>Concentration</Link>
-              <button type="button" className={`${link} px-2 py-3 text-muted`} onClick={() => getAuthService().signOut()}>
+              <Link href="/concentration" className={`${link} px-1.5 py-3 sm:px-2`}>Concentration</Link>
+              <button type="button" className={`${link} px-1.5 py-3 text-muted sm:px-2`} onClick={() => getAuthService().signOut()}>
                 Déconnexion
               </button>
             </>

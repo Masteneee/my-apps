@@ -55,3 +55,25 @@ export function keyAction(key: string, flipped: boolean): KeyAction {
   if (key === "1" || key === "2" || key === "3" || key === "4") return { kind: "grade", grade: Number(key) as Grade };
   return null;
 }
+
+// ---------- PLAN 5.1: answer before you flip ----------
+// Trying to remember BEFORE seeing the answer is what makes flashcards work
+// (the "testing effect"). Typing is optional: "J'ai ma réponse" is enough.
+// You still grade yourself; this only gives a friendly hint when what you
+// typed is exactly the card's answer.
+
+/** Text reduced to its letters and digits: no accents, case, Markdown or $ signs. */
+export function normalizeAnswer(text: string): string {
+  return text
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "") // the accents, split off by NFD
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+/** True if the typed answer is the same as the back of the card (ignoring accents, case, punctuation). */
+export function sameAnswer(typed: string, back: string): boolean {
+  const a = normalizeAnswer(typed);
+  return a !== "" && a === normalizeAnswer(back);
+}

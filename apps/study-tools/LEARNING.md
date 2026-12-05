@@ -188,3 +188,34 @@ Answers
 
 ### Exercise
 Add a fifth generator for Chimie: dilution, `c1 × V1 = c2 × V2`. Make `dilution.ts` with a `Generator` that picks c1, V1 and c2 and asks for V2 (in mL), with the three levels. Add it to `index.ts`, then add a test in `practice.test.ts` that checks `c1 × V1` equals `c2 × V2` for 50 seeds. Open `/exercices` to see it in the list.
+
+## Stage 5.1: Answer before you flip (2026-12-05)
+
+### What we built
+In review mode, "Voir la réponse" became "J'ai ma réponse". Before flipping you can type your answer in a box (optional), or just answer in your head and press the button, Entrée or Espace. After the flip, what you typed shows above the card's answer, so you compare the two before grading yourself. If it's exactly the card's answer (ignoring accents, capitals and punctuation), a small "Même réponse que la carte" appears. You still choose the grade: a typed answer can be right in other words.
+
+### New concepts
+
+**The testing effect.** Trying to remember something before seeing it makes the memory stronger than reading it again, even when your try is wrong. The button's new name asks for that try. Typing is optional on purpose: on a phone, typing every answer would make people quit.
+
+**Comparing answers fairly (`normalizeAnswer` in `lib/study/review.ts`).** `"Électron "` and `"électron"` are different strings for a computer. We first split letters from their accents with `normalize("NFD")` (é becomes e + ´), delete the accents, put everything in lowercase, and replace anything that isn't a letter or a digit with one space. Both become `"electron"`, and then they're equal.
+
+**Keyboard shortcuts vs. typing.** The page listens to Espace to flip the card. In the answer box, Espace must type a space instead. The listener now ignores keys pressed inside an input (`event.target.closest("input, textarea")`), and Entrée in the box sends the form, which flips the card.
+
+### Files
+- `lib/study/review.ts`: `normalizeAnswer` and `sameAnswer`.
+- `lib/study/study.test.ts`: tests for them (accents, capitals, Markdown, empty answers).
+- `components/ReviewView.tsx`: the answer box, "J'ai ma réponse", and your answer shown after the flip.
+- `components/NavBar.tsx`: a bit less space between links on phones (checked at 360 px wide).
+
+### Quiz
+1. You type "La Mitochondrie!" and the card says "mitochondrie". Does "Même réponse" appear?
+2. Why isn't the grade chosen automatically when the answers match?
+
+Answers
+
+1. No: "la mitochondrie" and "mitochondrie" differ by the word "la". Only accents, capitals and punctuation are ignored. (You'd still grade yourself "Bien".)
+2. Because a right answer can be written in other words ("charge négative" vs "électron"), and the computer can't judge that. Grading yourself also makes you check your answer honestly.
+
+### Exercise
+Make `normalizeAnswer` also ignore a starting "le", "la", "les" or "l'" so question 1 matches. Write the test first in `study.test.ts`, then change the function.
