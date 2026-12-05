@@ -16,7 +16,7 @@ import { useStudy } from "./useStudy";
 
 const GRADES: Grade[] = [1, 2, 3, 4];
 
-export function ReviewView({ deckId, all = false }: { deckId: string; all?: boolean }) {
+export function ReviewView({ deckId, all = false, max = null }: { deckId: string; all?: boolean; max?: number | null }) {
   const { ready, store } = useStudy();
   const [deck, setDeck] = useState<Deck | null | undefined>(undefined);
   const [cards, setCards] = useState<Map<string, Card>>(new Map());
@@ -41,9 +41,11 @@ export function ReviewView({ deckId, all = false }: { deckId: string; all?: bool
       const today = localDate(new Date().toISOString());
       const plan = planDeck(list.map((c) => c.id), reviews, today, nextExam(course?.examDates ?? [], today), newStartedToday(reviews, today));
       // Due cards first (most overdue first), then new ones; shuffled inside each group.
-      setSession(all ? startSession(list.map((c) => c.id)) : { ...startSession([]), queue: [...startSession(plan.dueIds).queue, ...startSession(plan.newIds).queue] });
+      const queue = all ? startSession(list.map((c) => c.id)).queue : [...startSession(plan.dueIds).queue, ...startSession(plan.newIds).queue];
+      // ?max=N (from the home screen's plan): due cards come first, so cutting the end only leaves new cards for later.
+      setSession({ ...startSession([]), queue: max ? queue.slice(0, max) : queue });
     })().catch((e: Error) => setError(e.message));
-  }, [store, deckId, all]);
+  }, [store, deckId, all, max]);
 
   function grade(g: Grade) {
     if (!session || !store) return;

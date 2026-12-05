@@ -245,3 +245,36 @@ Answers
 
 ### Exercise
 Some teachers say "the last review should be 2 days before, not the eve, so you sleep well". Add an optional `lastDay` parameter to `dueDate` (default: the eve) and a test with exams on Dec 18 and `lastDay` Dec 16.
+
+## Stage 5.3: Today's plan across courses (2026-12-05)
+
+### What we built
+The home screen now starts with "Aujourd'hui : 45 cartes" and one line per deck that has something to do: "Chimie · Atomes, Examen dans 4 jours, 20 →". The course with the soonest exam is first, courses without an exam come last. A tap opens that deck's review, which stops after its share of the day. Across all courses, the day never goes over 80 cards (about 25 minutes); if more is waiting, a line says how many cards wait for the next days.
+
+Calls I made on my own: 80 cards a day; due cards are served before new ones (forgetting a card you already learned costs more than learning a new one a day later); the 20-new-cards-per-deck limit from Stage 2 still applies inside each deck.
+
+### New concepts
+
+**Sorting on several keys.** `planToday` sorts with `a.exam.localeCompare(b.exam) || b.due - a.due || ...`. `||` moves to the next rule only when the previous one says "equal" (0). Decks without an exam use "9999" as their date, so they sort after every real date.
+
+**Sharing a budget.** The cap is spent in two passes over the sorted decks: first the due cards, then the new ones. Each pass takes `Math.min(what the deck has, what's left)`. Same idea as paying the most urgent bills first.
+
+**Passing a limit in the address.** The line links to `/paquet/<id>/reviser?max=20`. The review page cuts its queue to 20. Due cards are at the front of the queue, so the cut only leaves new cards for later.
+
+### Files
+- `lib/study/today.ts` (new): `planToday` and `DAILY_CAP`.
+- `lib/study/today.test.ts` (new): exam order, due before new, the 300-card import, the empty day.
+- `components/TodayPlan.tsx` (new): the home-screen box. `components/CoursesView.tsx` shows it.
+- `app/paquet/[id]/reviser/page.tsx`, `components/ReviewView.tsx`: the `?max=` limit.
+
+### Quiz
+1. Chimie (exam in 3 days) has 10 due + 20 new, Bio (no exam) has 70 due. With a cap of 80, what does each get?
+2. Why is "9999" used for decks without an exam?
+
+Answers
+
+1. Due cards first, in order: Chimie 10, Bio 70 (80 reached). New cards: none left. So Chimie 10, Bio 70, and 20 cards wait.
+2. So they sort after every real date: "9999" is bigger than any "2026-..." when compared as text.
+
+### Exercise
+Let the cap be a setting: add a number box "Cartes par jour" on the home screen (between 20 and 200), saved in localStorage, and pass it to `planToday`. Add a test that a cap of 20 gives 20.

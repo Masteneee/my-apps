@@ -4,6 +4,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import type { Course } from "@/lib/study";
+import { TodayPlan } from "./TodayPlan";
 import { buttonPrimary, card, input, label } from "./ui";
 import { useStudy } from "./useStudy";
 
@@ -50,6 +51,7 @@ export function CoursesView() {
 
   return (
     <div className="space-y-6">
+      {store && <TodayPlan store={store} courses={courses} />}
       <h1 className="text-2xl font-semibold">Mes cours</h1>
       {courses.length === 0 ? (
         <p className="text-muted">Aucun cours pour l&apos;instant. Ajoute ton premier ci-dessous.</p>

@@ -34,8 +34,9 @@ With keys: copy `.env.example` to `.env.local`, use the **same Supabase project 
 12. Start "Juste 5 minutes" again and wait until the end: it offers "Continuer 20 minutes".
 13. Open the course page: it shows this week's focus time and a "Juste 5 minutes" button that starts on that course.
 14. Optional, with the Shorts blocker loaded in Chrome: switch YouTube off in its popup, start a pomodoro here, and open youtube.com: Shorts are hidden anyway, and the popup says "Focus session until ...". Press "Arrêter": your switch is back to off.
-15. Click "Exercices", then "Intégration par parties": an integral with random numbers. "Voir la solution" shows the Standard version; "Je n'ai pas compris" switches to "Pas à pas". Press "Nouvel exercice" and open the solution: it remembers "Pas à pas".
-16. In "Stœchiométrie", type a wrong number, then the answer from the solution (with a comma): the first says "Pas tout à fait", the second "Bonne réponse".
+15. Back on the home screen, "Aujourd'hui" lists the decks to review today, the course with the soonest exam first, never more than 80 cards in total. A line opens that deck's review, which stops after its share.
+16. Click "Exercices", then "Intégration par parties": an integral with random numbers. "Voir la solution" shows the Standard version; "Je n'ai pas compris" switches to "Pas à pas". Press "Nouvel exercice" and open the solution: it remembers "Pas à pas".
+17. In "Stœchiométrie", type a wrong number, then the answer from the solution (with a comma): the first says "Pas tout à fait", the second "Bonne réponse".
 
 ## How it's built
 
