@@ -12,15 +12,19 @@ export function NavBar() {
         <Link href="/" className="text-lg font-semibold tracking-tight">
           Révise
         </Link>
-        {status === "signed-out" && <Link href="/connexion" className={`${link} px-2 py-3`}>Connexion</Link>}
-        {status === "signed-in" && (
-          <div className="flex items-center gap-1">
-            <Link href="/concentration" className={`${link} px-2 py-3`}>Concentration</Link>
-            <button type="button" className={`${link} px-2 py-3 text-muted`} onClick={() => getAuthService().signOut()}>
-              Déconnexion
-            </button>
-          </div>
-        )}
+        {/* text-sm on phones so four links fit next to the logo. */}
+        <div className="flex items-center text-sm sm:gap-1 sm:text-base">
+          <Link href="/exercices" className={`${link} px-2 py-3`}>Exercices</Link>
+          {status === "signed-out" && <Link href="/connexion" className={`${link} px-2 py-3`}>Connexion</Link>}
+          {status === "signed-in" && (
+            <>
+              <Link href="/concentration" className={`${link} px-2 py-3`}>Concentration</Link>
+              <button type="button" className={`${link} px-2 py-3 text-muted`} onClick={() => getAuthService().signOut()}>
+                Déconnexion
+              </button>
+            </>
+          )}
+        </div>
       </nav>
     </header>
   );

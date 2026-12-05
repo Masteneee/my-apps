@@ -2,7 +2,7 @@
 
 Flashcards for cégep courses, in French. Make a course (Calcul 2, Chimie générale...), put decks of cards in it, and review them with the keyboard. Cards understand a little Markdown (`**gras**`, `*italique*`, `` `code` ``) and LaTeX math (`$\int x\,dx$` or `$$...$$` on its own line).
 
-Stages 1 to 3 are done (see `PLAN.md`): flashcards, spaced repetition (SM-2), exam mode, CSV/Anki import, and a focus timer ("Juste 5 minutes" and pomodoro) with weekly stats per course and a streak. The exercise generators come next.
+Stages 1 to 4 are done (see `PLAN.md`), except putting it online: flashcards, spaced repetition (SM-2), exam mode, CSV/Anki import, a focus timer ("Juste 5 minutes" and pomodoro) with weekly stats and a streak, and practice exercises (Calcul 2 integrals, chemistry) with solutions in three levels of detail. Stage 5 (the must-haves) is next.
 
 ## Run it
 
@@ -34,11 +34,14 @@ With keys: copy `.env.example` to `.env.local`, use the **same Supabase project 
 12. Start "Juste 5 minutes" again and wait until the end: it offers "Continuer 20 minutes".
 13. Open the course page: it shows this week's focus time and a "Juste 5 minutes" button that starts on that course.
 14. Optional, with the Shorts blocker loaded in Chrome: switch YouTube off in its popup, start a pomodoro here, and open youtube.com: Shorts are hidden anyway, and the popup says "Focus session until ...". Press "Arrêter": your switch is back to off.
+15. Click "Exercices", then "Intégration par parties": an integral with random numbers. "Voir la solution" shows the Standard version; "Je n'ai pas compris" switches to "Pas à pas". Press "Nouvel exercice" and open the solution: it remembers "Pas à pas".
+16. In "Stœchiométrie", type a wrong number, then the answer from the solution (with a comma): the first says "Pas tout à fait", the second "Bonne réponse".
 
 ## How it's built
 
 - `lib/auth/`: login, with a Supabase version and a demo version behind one interface (same idea as media-log).
 - `lib/study/`: the data (courses, decks, cards, reviews), the card text renderer, the review session, SM-2 spaced repetition (`sm2.ts`) and the CSV import (`csv.ts`). Pure functions, tested in `study.test.ts` and `sm2.test.ts`.
+- `lib/practice/`: the exercise generators (Calcul 2, Chimie), their three explanation levels, and the tests that check every answer. Adding a subject = one file + one line in `index.ts`.
 - `lib/study/focus.ts`: the focus timer and its stats (week per course, streak), tested in `focus.test.ts`. `focus-signal.ts` tells the Shorts blocker extension a session is running.
-- `components/`: the screens. `app/`: the URLs (`/cours/[id]`, `/paquet/[id]`, `/paquet/[id]/reviser`, `/concentration`).
+- `components/`: the screens. `app/`: the URLs (`/cours/[id]`, `/paquet/[id]`, `/paquet/[id]/reviser`, `/concentration`, `/exercices`).
 - `supabase/migrations/`: the `study_` tables with Row Level Security (each person sees only their own data). `supabase/tests/` checks those rules on a throwaway database: `tools/supabase-test/run.sh apps/study-tools` from the repo root.

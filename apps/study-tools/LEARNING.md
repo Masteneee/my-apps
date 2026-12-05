@@ -141,3 +141,50 @@ Answers
 
 ### Exercise
 Add a "long break": after 4 completed pomodoros in the same day, the end message should say to take 15 minutes instead of 5. Write a pure function `breakMinutes(sessions, today)` in `focus.ts` that counts today's completed sessions of 25 minutes or more and returns 15 every 4th one, else 5. Test it in `focus.test.ts` first, then use it in `EndedMessage` in `FocusView.tsx`.
+
+## Stage 4: Practice generators + explanation levels (2026-12-05)
+
+### What we built
+A new "Exercices" page (link at the top, no account needed). Four generators make endless exercises with random numbers: **Intégration par parties** (polynomial times e^x, sin, cos, or ln), **Substitution** (powers, x(x²+a)^n, sin·cos^n, e^x/(e^x+b)), **Stœchiométrie** (grams to moles to moles to grams with a balanced equation) and **Concentrations et conversions** (mol/L, the mass to weigh, km/h to m/s). Chemistry answers are typed and checked (within 1 %, comma or dot both work). Calcul answers are done on paper and compared with the solution. Every solution comes in three versions, **Rapide**, **Standard** and **Pas à pas**, and "Je n'ai pas compris" opens the next, more detailed one. This is the first half of your explanation-levels idea (PLAN 5.7); the second half, explanations on your own cards, comes with Stage 5.
+
+Calls I made on my own:
+- No math library. The plan said "use a math library to verify answers"; instead, each Calcul exercise carries its integrand and its answer as JavaScript functions, and a test checks, for 150 random exercises of every kind and 7 values of x, that the derivative of the answer equals the integrand. Same proof, no 500 KB dependency.
+- Calcul answers aren't typed: checking a typed formula needs a formula parser (that's where a library would earn its place). Doing it on paper is also closer to the exam.
+- Molar masses rounded to 2 decimals, answers to 3 significant figures.
+- The levels are remembered per subject, only in your browser. Nothing counts how often anyone asks for more detail, and the labels describe the explanation ("Chaque petite étape, avec le pourquoi"), never the student. A test checks the labels never contain words like "faible", "moyen" or "%".
+- "Deploy" (the last line of Stage 4 in PLAN.md) waits for your go.
+
+### New concepts
+
+**A seeded random generator.** `Math.random()` gives different numbers every time and can't be replayed. `seeded(42)` in `lib/practice/random.ts` gives the SAME list of "random" numbers every time you start it with 42. The seed is in the address (`/exercices/parties?graine=42`), so a refresh keeps your exercise, you can send the link to a friend, and tests always see the same exercises.
+
+**Checking calculus with numbers.** If F is a primitive of f, then F'(x) = f(x). A computer can estimate F'(x) without algebra: (F(x + h) − F(x − h)) / 2h with a tiny h. The test does that at 7 points for 150 exercises of each kind. If one coefficient in a formula were wrong, the numbers wouldn't match.
+
+**Fractions without decimals.** `1/3` in JavaScript is 0.3333..., which would print badly. `lib/practice/tex.ts` keeps fractions as two whole numbers (`{ n: 1, d: 3 }`), simplifies them with the greatest common divisor, and writes them as `\frac{1}{3}`. `texTerms` writes sums the way a teacher would: no "1x", no "0x", no "+ -3".
+
+**String.raw for LaTeX.** In a normal JavaScript string, `\f` is a special invisible character (form feed), so `"\frac"` breaks. `String.raw` keeps backslashes as they are. A browser test caught one place where a normal string had slipped inside, so a test now fails if any exercise text contains one of those invisible characters.
+
+**Québec number format.** `Intl.NumberFormat("fr-CA")` writes 1234,5 as "1 234,5". Inside LaTeX, the comma needs braces (`12{,}3`), or it gets an extra space after it. Typed answers accept "12,5", "12.5" and "1 250".
+
+### Files
+- `lib/practice/types.ts`: what an exercise and a generator are.
+- `lib/practice/random.ts`: the seeded random numbers.
+- `lib/practice/tex.ts`: fractions, LaTeX sums, Québec numbers, "close enough".
+- `lib/practice/levels.ts`: the three levels, their wording, "more detail", the saved choice.
+- `lib/practice/calculus.ts`, `lib/practice/chemistry.ts`: the generators, with the solution at three levels.
+- `lib/practice/index.ts`: the list of generators. **To add a subject:** write a file that exports a `Generator` (copy `conversionGenerator` as a model) and add it to the list there.
+- `lib/practice/practice.test.ts`: 17 tests (derivatives, chemistry by hand, levels from short to long, the no-labels-about-students rule).
+- `app/exercices/page.tsx`, `app/exercices/[id]/page.tsx`, `components/PracticeView.tsx`: the pages.
+- `components/NavBar.tsx`: the "Exercices" link (smaller text on phones so 4 links fit).
+
+### Quiz
+1. Why does `/exercices/parties?graine=42` show the same integral every time, but "Nouvel exercice" shows a new one?
+2. You type "36.1" and the right answer is 36,11 g. Is it accepted? And 37?
+
+Answers
+
+1. The seed 42 always produces the same random numbers, so the same exercise. "Nouvel exercice" puts a new seed in the address.
+2. 36.1 yes (dot and comma both work, and it's within 1 %). 37 no: it's 2,5 % away.
+
+### Exercise
+Add a fifth generator for Chimie: dilution, `c1 × V1 = c2 × V2`. Make `dilution.ts` with a `Generator` that picks c1, V1 and c2 and asks for V2 (in mL), with the three levels. Add it to `index.ts`, then add a test in `practice.test.ts` that checks `c1 × V1` equals `c2 × V2` for 50 seeds. Open `/exercices` to see it in the list.

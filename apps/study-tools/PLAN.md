@@ -45,7 +45,7 @@ See the research report for reasons and sources: https://claude.ai/artifact/TAAd
 - **5.4 Mixed review (S).** A toggle to review several decks (chapters) of a course mixed together instead of one by one ("interleaving").
 - **5.5 Study slot planner (M).** Pick when and where you'll study ("Tuesday 4 PM, library"). Concrete plans make starting much more likely.
 - **5.6 Download study slots as an .ics file (S).** One file that adds the slots to any calendar app. No calendar account needed.
-- **5.7 Explanation levels (M, Mastene's request).** Every step-by-step solution (Stage 4 generators) and every card's optional explanation comes in three versions: **Step by step** (every small step, plain words, nothing skipped), **Standard**, and **Quick** (just the key steps). Rules:
+- **5.7 Explanation levels (M, Mastene's request).** *(Generator half done with Stage 4 on 2026-12-05; card explanations still to do.)* Every step-by-step solution (Stage 4 generators) and every card's optional explanation comes in three versions: **Step by step** (every small step, plain words, nothing skipped), **Standard**, and **Quick** (just the key steps). Rules:
   - The levels are never named or described with percentiles, grades or words like "below average" or "weak". They describe the explanation, never the student.
   - You can switch anytime, on any explanation. An "I didn't get it" button under each explanation opens the next, more detailed version, with no comment and no penalty.
   - The app remembers your last choice per course, privately, and never shows or counts how often you asked for more detail.
