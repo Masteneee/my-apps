@@ -42,7 +42,7 @@ See the research report for reasons and sources: https://claude.ai/artifact/TAAd
 - **5.1 Answer before you flip (S).** *(Done 2026-12-05.)* Before seeing the back, you commit to an answer (type it, or tap "I have my answer"), then grade yourself. Retrieval works better when you actually try.
 - **5.2 Exam-aware spacing (M).** *(Done 2026-12-05.)* Builds on Stage 2's exam mode: as an exam gets close, the gaps between reviews shrink so every card is seen a few times in the last days, not only once. Keep SM-2; FSRS can come later.
 - **5.3 Today's plan across courses (M).** *(Done 2026-12-05.)* One home screen: the cards due today in every course, the course with the soonest exam first, and a daily cap so a big import never becomes a wall of 300 cards. (Stage 2 already does this per deck.)
-- **5.4 Mixed review (S).** A toggle to review several decks (chapters) of a course mixed together instead of one by one ("interleaving").
+- **5.4 Mixed review (S).** *(Done 2026-12-05.)* A toggle to review several decks (chapters) of a course mixed together instead of one by one ("interleaving").
 - **5.5 Study slot planner (M).** Pick when and where you'll study ("Tuesday 4 PM, library"). Concrete plans make starting much more likely.
 - **5.6 Download study slots as an .ics file (S).** One file that adds the slots to any calendar app. No calendar account needed.
 - **5.7 Explanation levels (M, Mastene's request).** *(Generator half done with Stage 4 on 2026-12-05; card explanations still to do.)* Every step-by-step solution (Stage 4 generators) and every card's optional explanation comes in three versions: **Step by step** (every small step, plain words, nothing skipped), **Standard**, and **Quick** (just the key steps). Rules:

@@ -4,11 +4,13 @@
 // (lib/study/sm2.ts); this file only shows them.
 // Stage 2: by default only the cards due today (+ up to 20 new ones);
 // "all" reviews every card of the deck.
+// PLAN 5.4: a "mixed" review takes several decks of one course and shuffles
+// their cards together (interleaving), instead of one deck at a time.
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import type { Card, Deck, Grade, Review } from "@/lib/study";
-import { answer, currentCard, GRADE_LABELS, isFinished, keyAction, sameAnswer, startSession, type Session } from "@/lib/study/review";
+import type { Card, Grade, Review, StudyStore } from "@/lib/study";
+import { answer, currentCard, GRADE_LABELS, isFinished, keyAction, mixedQueue, sameAnswer, startSession, type Session } from "@/lib/study/review";
 import { localDate, NEW_CARD, newStartedToday, nextExam, nextState, planDeck, stateFromReviews, type CardState } from "@/lib/study/sm2";
 import { RichText } from "./RichText";
 import { buttonPrimary, card, input, link } from "./ui";
@@ -16,9 +18,15 @@ import { useStudy } from "./useStudy";
 
 const GRADES: Grade[] = [1, 2, 3, 4];
 
-export function ReviewView({ deckId, all = false, max = null }: { deckId: string; all?: boolean; max?: number | null }) {
+/** One deck, or several decks of one course mixed together (5.4). */
+export type ReviewSource = { kind: "deck"; deckId: string } | { kind: "mixed"; courseId: string; deckIds: string[] };
+
+/** What the page needs to know about what it reviews: a name and where "back" goes. */
+type Target = { name: string; backHref: string; againHref: string };
+
+export function ReviewView({ source, all = false, max = null }: { source: ReviewSource; all?: boolean; max?: number | null }) {
   const { ready, store } = useStudy();
-  const [deck, setDeck] = useState<Deck | null | undefined>(undefined);
+  const [target, setTarget] = useState<Target | null | undefined>(undefined);
   const [cards, setCards] = useState<Map<string, Card>>(new Map());
   const [session, setSession] = useState<Session | null>(null);
   const [flipped, setFlipped] = useState(false);
@@ -29,23 +37,31 @@ export function ReviewView({ deckId, all = false, max = null }: { deckId: string
   // one session builds on its first answer).
   const [states, setStates] = useState<Map<string, CardState>>(new Map());
 
+  // The source as text, so the effect below only re-runs when it really changes
+  // (a new array of deck ids on every render would otherwise restart it).
+  const sourceKey = JSON.stringify(source);
+
   useEffect(() => {
     if (!store) return;
     (async () => {
-      const found = await store.getDeck(deckId);
-      setDeck(found);
-      if (!found) return;
-      const [list, reviews, course] = await Promise.all([store.listCards(deckId), store.listReviews(deckId), store.getCourse(found.courseId)]);
+      const loaded = await loadSource(store, JSON.parse(sourceKey) as ReviewSource);
+      setTarget(loaded?.target ?? null);
+      if (!loaded) return;
+      const list = loaded.decks.flatMap((d) => d.cards);
       setCards(new Map(list.map((c) => [c.id, c])));
-      setStates(statesFrom(list, reviews));
+      setStates(statesFrom(list, loaded.decks.flatMap((d) => d.reviews)));
       const today = localDate(new Date().toISOString());
-      const plan = planDeck(list.map((c) => c.id), reviews, today, nextExam(course?.examDates ?? [], today), newStartedToday(reviews, today));
-      // Due cards first (most overdue first), then new ones; shuffled inside each group.
-      const queue = all ? startSession(list.map((c) => c.id)).queue : [...startSession(plan.dueIds).queue, ...startSession(plan.newIds).queue];
+      const exam = nextExam(loaded.examDates, today);
+      // Each deck plans its own day (so each keeps its 20-new-cards limit),
+      // then the due cards of every deck are shuffled together, then the new ones.
+      const plans = loaded.decks.map((d) => planDeck(d.cards.map((c) => c.id), d.reviews, today, exam, newStartedToday(d.reviews, today)));
+      const queue = all
+        ? startSession(list.map((c) => c.id)).queue
+        : mixedQueue(plans);
       // ?max=N (from the home screen's plan): due cards come first, so cutting the end only leaves new cards for later.
       setSession({ ...startSession([]), queue: max ? queue.slice(0, max) : queue });
     })().catch((e: Error) => setError(e.message));
-  }, [store, deckId, all, max]);
+  }, [store, sourceKey, all, max]);
 
   function grade(g: Grade) {
     if (!session || !store) return;
@@ -77,10 +93,10 @@ export function ReviewView({ deckId, all = false, max = null }: { deckId: string
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  if (!ready || deck === undefined || (deck && !session)) return <p className="text-muted">Chargement...</p>;
-  if (deck === null || !session) return <p className={card}>Ce paquet n&apos;existe pas. <Link href="/" className={link}>Retour</Link></p>;
+  if (!ready || target === undefined || (target && !session)) return <p className="text-muted">Chargement...</p>;
+  if (target === null || !session) return <p className={card}>Ces cartes n&apos;existent pas (ou ne sont pas à toi). <Link href="/" className={link}>Retour</Link></p>;
 
-  const back = <Link href={`/paquet/${deck.id}`} className={`${link} text-sm`}>← {deck.name}</Link>;
+  const back = <Link href={target.backHref} className={`${link} text-sm`}>← {target.name}</Link>;
 
   if (isFinished(session)) {
     const nothingToDo = session.seen === 0;
@@ -106,7 +122,7 @@ export function ReviewView({ deckId, all = false, max = null }: { deckId: string
         {all ? (
           <button type="button" className={buttonPrimary} onClick={() => setSession(startSession([...cards.keys()]))}>Recommencer</button>
         ) : (
-          <Link href={`/paquet/${deck.id}/reviser?tout=1`} className={buttonPrimary}>Tout revoir quand même</Link>
+          <Link href={target.againHref} className={buttonPrimary}>Tout revoir quand même</Link>
         )}
       </div>
     );
@@ -174,4 +190,33 @@ function statesFrom(cards: Card[], reviews: Review[]): Map<string, CardState> {
   const byCard = new Map<string, Review[]>();
   for (const r of reviews) byCard.set(r.cardId, [...(byCard.get(r.cardId) ?? []), r]);
   return new Map(cards.map((c) => [c.id, stateFromReviews(byCard.get(c.id) ?? [])]));
+}
+
+/** Loads the decks to review, or null if they don't exist (or aren't yours). */
+async function loadSource(store: StudyStore, source: ReviewSource) {
+  const loadDeck = async (deckId: string) => {
+    const [cards, reviews] = await Promise.all([store.listCards(deckId), store.listReviews(deckId)]);
+    return { cards, reviews };
+  };
+  if (source.kind === "deck") {
+    const deck = await store.getDeck(source.deckId);
+    if (!deck) return null;
+    const course = await store.getCourse(deck.courseId);
+    return {
+      target: { name: deck.name, backHref: `/paquet/${deck.id}`, againHref: `/paquet/${deck.id}/reviser?tout=1` },
+      examDates: course?.examDates ?? [],
+      decks: [await loadDeck(deck.id)],
+    };
+  }
+  const course = await store.getCourse(source.courseId);
+  if (!course) return null;
+  // Only decks of THIS course: an id from another course in the address is ignored.
+  const decks = (await store.listDecks(course.id)).filter((d) => source.deckIds.length === 0 || source.deckIds.includes(d.id));
+  if (decks.length === 0) return null;
+  const query = source.deckIds.length ? `&paquets=${source.deckIds.join(",")}` : "";
+  return {
+    target: { name: `${course.name} (mélangé)`, backHref: `/cours/${course.id}`, againHref: `/cours/${course.id}/reviser?tout=1${query}` },
+    examDates: course.examDates,
+    decks: await Promise.all(decks.map((d) => loadDeck(d.id))),
+  };
 }

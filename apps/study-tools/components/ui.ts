@@ -19,3 +19,9 @@ export const input =
 export const label = "block text-sm font-medium text-ink";
 
 export const link = "font-medium text-accent underline-offset-4 hover:underline";
+
+// The same button for a row (next to a text box): only as wide as its text.
+// Adding "w-auto" after buttonSecondary doesn't work: both classes are in the
+// list and Tailwind's own order decides which wins (w-full did, and the
+// button pushed out of the card on phones).
+export const buttonSecondaryInline = buttonSecondary.replace("w-full", "w-auto shrink-0");

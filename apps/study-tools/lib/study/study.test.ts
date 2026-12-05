@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { createMemoryStorage } from "../auth/mock";
 import { createMockStudyStore, dataKey } from "./mock";
-import { answer, currentCard, isFinished, keyAction, sameAnswer, shuffle, startSession } from "./review";
+import { answer, currentCard, isFinished, keyAction, mixedQueue, sameAnswer, shuffle, startSession } from "./review";
 import { renderMath, tokenize } from "./rich-text";
 import { checkCard, checkCourse, checkDeckName } from "./validation";
 
@@ -150,6 +150,22 @@ describe("answer before you flip (5.1)", () => {
     expect(sameAnswer("proton", "électron")).toBe(false);
     expect(sameAnswer("", "électron")).toBe(false);
     expect(sameAnswer("...", "!!!")).toBe(false);
+  });
+});
+
+describe("mixed review (5.4)", () => {
+  it("shuffles the decks' due cards together, then their new cards", () => {
+    const plans = [
+      { dueIds: ["a1", "a2", "a3"], newIds: ["aN"] },
+      { dueIds: ["b1", "b2", "b3"], newIds: ["bN"] },
+    ];
+    let seed = 1;
+    const random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const queue = mixedQueue(plans, random);
+    expect(queue.slice(0, 6).sort()).toEqual(["a1", "a2", "a3", "b1", "b2", "b3"]);
+    expect(queue.slice(6).sort()).toEqual(["aN", "bN"]);
+    // Interleaved: the first three due cards are not all from the same deck.
+    expect(new Set(queue.slice(0, 3).map((id) => id[0])).size).toBe(2);
   });
 });
 

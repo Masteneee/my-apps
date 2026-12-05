@@ -278,3 +278,36 @@ Answers
 
 ### Exercise
 Let the cap be a setting: add a number box "Cartes par jour" on the home screen (between 20 and 200), saved in localStorage, and pass it to `planToday`. Add a test that a cap of 20 gives 20.
+
+## Stage 5.4: Mixed review (2026-12-05)
+
+### What we built
+On a course page with at least 2 decks of cards, a "Révision mélangée" box lists the decks with a checkbox each (all checked). "Réviser 2 paquets mélangés" opens one review where the cards of those decks are shuffled together. Each deck still plans its own day (due cards, and at most 20 new ones), then all due cards are shuffled together, then all new ones. "← Calcul (mélangé)" brings you back to the course.
+
+Also fixed on the way: on a phone, the "Ajouter" button next to the exam date and the "Juste 5 minutes" button on the course page stuck out of their card. Cause: `${buttonSecondary} w-auto` puts both `w-full` and `w-auto` on the button, and Tailwind's own order picked `w-full`. There's now a `buttonSecondaryInline` in `components/ui.ts` that replaces `w-full` instead of adding to it. A browser check at 360 px wide confirms no page is wider than the screen.
+
+### New concepts
+
+**Interleaving.** Reviewing chapter by chapter, you always know which method to use before you even read the question. Mixed, you first have to recognise what kind of question it is, which is exactly what an exam asks. It feels harder and slower, and studies find it helps more on the test.
+
+**One component, two sources.** The review screen used to know only "a deck". Now it takes a `source`: `{ kind: "deck", deckId }` or `{ kind: "mixed", courseId, deckIds }`. A small function, `loadSource`, turns either one into the same thing (a name, where "back" goes, and a list of decks with cards and reviews), so the rest of the screen didn't change. TypeScript checks that every `kind` is handled.
+
+**Never trust ids from the address.** `?paquets=a,b` comes from the address bar, so anyone can type anything there. `loadSource` only keeps decks that really belong to that course (`listDecks(course.id)` filtered by the ids), and the database's rules (RLS) would refuse someone else's decks anyway.
+
+### Files
+- `lib/study/review.ts`: `mixedQueue`, tested in `study.test.ts` (due before new, decks really mixed).
+- `components/ReviewView.tsx`: the `source` prop and `loadSource`.
+- `app/cours/[id]/reviser/page.tsx` (new): the mixed review address.
+- `components/CourseView.tsx`: the "Révision mélangée" box; `components/ui.ts`: `buttonSecondaryInline`.
+
+### Quiz
+1. Deck A has 3 due cards and 25 new ones, deck B has 0 due and 5 new. How many cards are in today's mixed review, and in what order?
+2. Why does `ReviewView` turn `source` into text (`JSON.stringify`) before using it in `useEffect`?
+
+Answers
+
+1. 28: A's 3 due cards first, then 20 new from A (its daily limit) and 5 from B, shuffled together.
+2. The page makes a new `deckIds` array on every render. For React, a new array is "changed" even with the same ids, so the effect would reload forever. The text version only changes when the ids really change.
+
+### Exercise
+Remember which decks were unchecked: save the `off` set in localStorage per course (key `study-tools:mixed:<courseId>`), read it when the page opens. Remember to wrap localStorage in try/catch like `FocusView.tsx` does.

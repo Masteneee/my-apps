@@ -12,5 +12,5 @@ export default async function Page({
   const { id } = await params;
   const { tout, max } = await searchParams;
   const limit = Number(max);
-  return <ReviewView deckId={id} all={tout === "1"} max={Number.isInteger(limit) && limit > 0 ? limit : null} />;
+  return <ReviewView source={{ kind: "deck", deckId: id }} all={tout === "1"} max={Number.isInteger(limit) && limit > 0 ? limit : null} />;
 }

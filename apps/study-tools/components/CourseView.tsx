@@ -7,7 +7,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { Course, DeckWithCount } from "@/lib/study";
 import { formatDuration, minutesThisWeek, weekStart } from "@/lib/study/focus";
 import { daysBetween, localDate, nextExam } from "@/lib/study/sm2";
-import { buttonPrimary, buttonSecondary, card, input, label, link } from "./ui";
+import { buttonPrimary, buttonSecondary, buttonSecondaryInline, card, input, label, link } from "./ui";
 import { useStudy } from "./useStudy";
 
 export function CourseView({ courseId }: { courseId: string }) {
@@ -118,7 +118,7 @@ export function CourseView({ courseId }: { courseId: string }) {
             <span className="text-muted">Pas encore de session cette semaine.</span>
           )}
         </p>
-        <Link href={`/concentration?cours=${course.id}`} className={`${buttonSecondary} w-auto shrink-0 px-4 text-sm`}>
+        <Link href={`/concentration?cours=${course.id}`} className={`${buttonSecondaryInline} px-4 text-sm`}>
           Juste 5 minutes
         </Link>
       </section>
@@ -142,6 +142,8 @@ export function CourseView({ courseId }: { courseId: string }) {
           ))}
         </ul>
       )}
+
+      <MixedReview courseId={course.id} decks={decks.filter((d) => d.cardCount > 0)} />
 
       <form onSubmit={addDeck} className={`${card} space-y-3`}>
         <label htmlFor="deck-name" className={label}>Nouveau paquet</label>
@@ -207,10 +209,49 @@ function ExamDates(props: {
         }}
       >
         <label htmlFor="exam-date" className="sr-only">Date d&apos;examen</label>
-        <input id="exam-date" type="date" value={props.value} onChange={(e) => props.onChange(e.target.value)} className={`${input} mt-0`} />
-        <button type="submit" className={`${buttonSecondary} w-auto shrink-0`}>Ajouter</button>
+        <input id="exam-date" type="date" value={props.value} onChange={(e) => props.onChange(e.target.value)} className={`${input} mt-0 min-w-0 flex-1`} />
+        <button type="submit" className={buttonSecondaryInline}>Ajouter</button>
       </form>
       {props.error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{props.error}</p>}
+    </section>
+  );
+}
+
+/**
+ * PLAN 5.4: review several decks of this course mixed together. Shown only
+ * when there are at least 2 decks with cards. All checked by default.
+ */
+function MixedReview({ courseId, decks }: { courseId: string; decks: DeckWithCount[] }) {
+  const [off, setOff] = useState<Set<string>>(new Set());
+  if (decks.length < 2) return null;
+  const chosen = decks.filter((d) => !off.has(d.id));
+  const toggle = (id: string) => setOff((prev) => {
+    const next = new Set(prev);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    return next;
+  });
+  return (
+    <section className={`${card} space-y-3`} aria-labelledby="mixed-title">
+      <h2 id="mixed-title" className="font-semibold">Révision mélangée</h2>
+      <p className="text-sm text-muted">Les cartes de plusieurs chapitres, mêlées. Plus dur sur le coup, mais c&apos;est comme à l&apos;examen : il faut d&apos;abord reconnaître de quel chapitre vient la question.</p>
+      <ul className="space-y-1">
+        {decks.map((d) => (
+          <li key={d.id}>
+            <label className="flex min-h-10 items-center gap-3">
+              <input type="checkbox" className="size-5 accent-[var(--accent)]" checked={!off.has(d.id)} onChange={() => toggle(d.id)} />
+              <span>{d.name}</span>
+            </label>
+          </li>
+        ))}
+      </ul>
+      {chosen.length >= 2 ? (
+        <Link href={`/cours/${courseId}/reviser?paquets=${chosen.map((d) => d.id).join(",")}`} className={buttonPrimary}>
+          Réviser {chosen.length} paquets mélangés
+        </Link>
+      ) : (
+        <p className="text-sm text-muted">Coche au moins 2 paquets.</p>
+      )}
     </section>
   );
 }

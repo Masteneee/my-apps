@@ -77,3 +77,15 @@ export function sameAnswer(typed: string, back: string): boolean {
   const a = normalizeAnswer(typed);
   return a !== "" && a === normalizeAnswer(back);
 }
+
+// ---------- PLAN 5.4: mixed review ----------
+
+/**
+ * Today's queue for one or several decks: every deck's due cards shuffled
+ * TOGETHER, then every deck's new cards shuffled together. Mixing chapters
+ * ("interleaving") makes you first recognise which kind of question it is,
+ * which is exactly what an exam asks.
+ */
+export function mixedQueue(plans: { dueIds: string[]; newIds: string[] }[], random?: () => number): string[] {
+  return [...shuffle(plans.flatMap((p) => p.dueIds), random), ...shuffle(plans.flatMap((p) => p.newIds), random)];
+}

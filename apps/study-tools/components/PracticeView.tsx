@@ -11,7 +11,7 @@ import { DEFAULT_LEVEL, LEVELS, LEVEL_HINTS, LEVEL_LABELS, cleanLevel, levelKey,
 import { newSeed, seeded } from "@/lib/practice/random";
 import { isClose, parseFrNumber } from "@/lib/practice/tex";
 import { RichText } from "./RichText";
-import { buttonPrimary, buttonSecondary, card, input, label, link } from "./ui";
+import { buttonPrimary, buttonSecondary, buttonSecondaryInline, card, input, label, link } from "./ui";
 
 export function PracticeView({ id, seed }: { id: string; seed: number | null }) {
   const router = useRouter();
@@ -66,8 +66,7 @@ function ExerciseCard({ exercise, subject }: { exercise: Exercise; subject: stri
             <label htmlFor="answer" className={label}>Ta réponse (en {exercise.numeric.unit})</label>
             <div className="flex gap-2">
               <input id="answer" inputMode="decimal" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} className={`${input} mt-0 min-w-0 flex-1`} placeholder="ex. 12,5" />
-              {/* buttonSecondary is full width by default; here it sits next to the box. */}
-              <button type="submit" className={`${buttonSecondary.replace("w-full", "w-auto")} shrink-0 px-5`}>Vérifier</button>
+              <button type="submit" className={`${buttonSecondaryInline} px-5`}>Vérifier</button>
             </div>
             {result && (
               <p role="status" className="text-sm">
