@@ -3,6 +3,7 @@
 import type { FocusSessionInput } from "./focus";
 import { MAX_SESSION_MINUTES } from "./focus";
 import type { CardInput, CourseInput } from "./types";
+import { MAX_PLACE_LENGTH, MAX_SLOT_MINUTES, MIN_SLOT_MINUTES, type StudySlotInput } from "./slots";
 
 export const LIMITS = { courseName: 80, courseCode: 20, deckName: 80, cardSide: 4000 };
 
@@ -57,4 +58,19 @@ export function checkFocusSession(input: FocusSessionInput, nowMs: number = Date
   const started = Date.parse(input.startedAt);
   if (Number.isNaN(started) || started > nowMs + 5 * 60_000) return { ok: false, error: "Heure de début invalide." };
   return { ok: true, value: { courseId: input.courseId, startedAt: new Date(started).toISOString(), minutes: input.minutes, completed: input.completed === true } };
+}
+
+// ---------- Study slots (PLAN 5.5) ----------
+
+/** Same rules as the database (migration 20261205100000_study_slots.sql). */
+export function checkSlot(input: StudySlotInput): Checked<StudySlotInput> {
+  if (!Number.isInteger(input.weekday) || input.weekday < 1 || input.weekday > 7) return { ok: false, error: "Choisis un jour." };
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(input.start)) return { ok: false, error: "Heure invalide (ex. 16:00)." };
+  if (!Number.isInteger(input.minutes) || input.minutes < MIN_SLOT_MINUTES || input.minutes > MAX_SLOT_MINUTES) {
+    return { ok: false, error: `Une plage dure de ${MIN_SLOT_MINUTES} à ${MAX_SLOT_MINUTES} minutes.` };
+  }
+  const place = input.place.trim();
+  if (place.length > MAX_PLACE_LENGTH) return { ok: false, error: `Le lieu fait au plus ${MAX_PLACE_LENGTH} caractères.` };
+  if (/[\u0000-\u001f]/.test(place)) return { ok: false, error: "Le lieu contient un caractère invalide." };
+  return { ok: true, value: { courseId: input.courseId, weekday: input.weekday, start: input.start, minutes: input.minutes, place } };
 }

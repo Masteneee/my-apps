@@ -8,7 +8,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { friendlySupabaseError } from "../auth/supabase";
 import type { Card, Course, Deck, DeckWithCount, Grade, Review, StudyStore } from "./types";
 import type { FocusSession } from "./focus";
-import { checkCard, checkCourse, checkDeckName, checkExamDates, checkFocusSession } from "./validation";
+import type { StudySlot } from "./slots";
+import { checkCard, checkCourse, checkDeckName, checkExamDates, checkFocusSession, checkSlot } from "./validation";
 
 // Rows as the database names them (snake_case), and how they become our types.
 type CourseRow = { id: string; name: string; code: string; exam_dates: string[]; created_at: string };
@@ -25,6 +26,10 @@ const toReview = (r: ReviewRow): Review => ({
 });
 
 type FocusRow = { id: string; course_id: string | null; started_at: string; minutes: number; completed: boolean };
+type SlotRow = { id: string; course_id: string | null; weekday: number; start_time: string; minutes: number; place: string };
+// Postgres sends a "time" as "16:00:00"; the app uses "16:00".
+const toSlot = (r: SlotRow): StudySlot => ({ id: r.id, courseId: r.course_id, weekday: r.weekday, start: r.start_time.slice(0, 5), minutes: r.minutes, place: r.place });
+const SLOT_COLUMNS = "id, course_id, weekday, start_time, minutes, place";
 const toFocus = (r: FocusRow): FocusSession => ({ id: r.id, courseId: r.course_id, startedAt: r.started_at, minutes: r.minutes, completed: r.completed });
 
 const COURSE_COLUMNS = "id, name, code, exam_dates, created_at";
@@ -166,6 +171,27 @@ export function createSupabaseStudyStore(supabase: SupabaseClient): StudyStore {
         if (!data || data.length < 1000) break;
       }
       return rows.map(toReview);
+    },
+
+    async listSlots() {
+      const { data, error } = await supabase.from("study_slots").select(SLOT_COLUMNS).order("weekday").order("start_time");
+      fail(error);
+      return (data as SlotRow[]).map(toSlot);
+    },
+    async createSlot(input) {
+      const checked = checkSlot(input);
+      if (!checked.ok) throw new Error(checked.error);
+      const { courseId, weekday, start, minutes, place } = checked.value;
+      const { data, error } = await supabase
+        .from("study_slots")
+        .insert({ course_id: courseId, weekday, start_time: start, minutes, place })
+        .select(SLOT_COLUMNS)
+        .single();
+      fail(error);
+      return toSlot(data as SlotRow);
+    },
+    async deleteSlot(id) {
+      fail((await supabase.from("study_slots").delete().eq("id", id)).error);
     },
 
     async recordFocusSession(input) {

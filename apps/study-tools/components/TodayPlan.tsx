@@ -5,18 +5,22 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import type { Course, StudyStore } from "@/lib/study";
+import type { Course, StudySlot, StudyStore } from "@/lib/study";
+import { describeTime, slotsOn } from "@/lib/study/slots";
 import { daysBetween, localDate, newStartedToday, nextExam, planDeck } from "@/lib/study/sm2";
 import { DAILY_CAP, planToday, type DeckToday, type TodayPlan as Plan } from "@/lib/study/today";
 import { card } from "./ui";
 
 export function TodayPlan({ store, courses }: { store: StudyStore; courses: Course[] }) {
   const [plan, setPlan] = useState<Plan | null>(null);
+  const [slots, setSlots] = useState<StudySlot[]>([]);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
       const today = localDate(new Date().toISOString());
+      const allSlots = await store.listSlots();
+      if (!cancelled) setSlots(slotsOn(allSlots, today));
       const decks: DeckToday[] = [];
       // One course at a time keeps the number of requests at once small.
       for (const course of courses) {
@@ -37,6 +41,7 @@ export function TodayPlan({ store, courses }: { store: StudyStore; courses: Cour
 
   if (!plan || courses.length === 0) return null;
   const today = localDate(new Date().toISOString());
+  const courseName = (id: string | null) => courses.find((c) => c.id === id)?.name;
 
   return (
     <section className={`${card} space-y-3`} aria-labelledby="today-title">
@@ -64,6 +69,13 @@ export function TodayPlan({ store, courses }: { store: StudyStore; courses: Cour
             );
           })}
         </ul>
+      )}
+      {/* 5.5: today's planned study slots, as a reminder of the plan you made. */}
+      {slots.length > 0 && (
+        <p className="text-sm">
+          <span className="text-muted">Prévu aujourd&apos;hui : </span>
+          {slots.map((s) => [describeTime(s), courseName(s.courseId)].filter(Boolean).join(" · ")).join(" ; ")}
+        </p>
       )}
       {plan.waiting > 0 && (
         <p className="text-sm text-muted">

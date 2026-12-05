@@ -30,6 +30,7 @@ import {
 import { sendFocusSignal } from "@/lib/study/focus-signal";
 import { localDate } from "@/lib/study/sm2";
 import { useAuth } from "./AuthProvider";
+import { SlotPlanner } from "./SlotPlanner";
 import { buttonPrimary, buttonSecondary, card, input, label, link } from "./ui";
 import { useStudy } from "./useStudy";
 
@@ -182,6 +183,8 @@ export function FocusView({ initialCourseId }: { initialCourseId: string | null 
       {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
 
       <Stats sessions={sessions} today={today} courseName={courseName} />
+
+      {store && <SlotPlanner store={store} courses={courses} />}
     </div>
   );
 }

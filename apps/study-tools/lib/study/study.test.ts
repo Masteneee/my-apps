@@ -44,7 +44,7 @@ describe("mock store", () => {
     const card = await store.createCard(deck.id, { front: "q", back: "r" });
     await store.recordReview(card.id, 3);
     await store.deleteCourse(course.id);
-    expect(JSON.parse(storage.getItem(dataKey("u1"))!)).toEqual({ courses: [], decks: [], cards: [], reviews: [], focus: [] });
+    expect(JSON.parse(storage.getItem(dataKey("u1"))!)).toEqual({ courses: [], decks: [], cards: [], reviews: [], focus: [], slots: [] });
   });
 
   it("each account only sees its own data (like RLS)", async () => {

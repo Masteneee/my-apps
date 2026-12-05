@@ -36,8 +36,9 @@ With keys: copy `.env.example` to `.env.local`, use the **same Supabase project 
 14. Optional, with the Shorts blocker loaded in Chrome: switch YouTube off in its popup, start a pomodoro here, and open youtube.com: Shorts are hidden anyway, and the popup says "Focus session until ...". Press "Arrêter": your switch is back to off.
 15. Back on the home screen, "Aujourd'hui" lists the decks to review today, the course with the soonest exam first, never more than 80 cards in total. A line opens that deck's review, which stops after its share.
 16. In a course with 2 or more decks of cards, "Révision mélangée": untick one deck, press "Réviser 2 paquets mélangés": cards of both decks come mixed.
-17. Click "Exercices", then "Intégration par parties": an integral with random numbers. "Voir la solution" shows the Standard version; "Je n'ai pas compris" switches to "Pas à pas". Press "Nouvel exercice" and open the solution: it remembers "Pas à pas".
-18. In "Stœchiométrie", type a wrong number, then the answer from the solution (with a comma): the first says "Pas tout à fait", the second "Bonne réponse".
+17. On the Concentration page, "Mes plages d'étude": add today's day, a time and "Bibliothèque". The home screen then shows "Prévu aujourd'hui : ...".
+18. Click "Exercices", then "Intégration par parties": an integral with random numbers. "Voir la solution" shows the Standard version; "Je n'ai pas compris" switches to "Pas à pas". Press "Nouvel exercice" and open the solution: it remembers "Pas à pas".
+19. In "Stœchiométrie", type a wrong number, then the answer from the solution (with a comma): the first says "Pas tout à fait", the second "Bonne réponse".
 
 ## How it's built
 

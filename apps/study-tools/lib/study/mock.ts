@@ -6,10 +6,11 @@
 import type { KeyValueStorage } from "../auth/mock";
 import type { Card, Course, Deck, Review, StudyStore } from "./types";
 import type { FocusSession } from "./focus";
-import { checkCard, checkCourse, checkDeckName, checkExamDates, checkFocusSession } from "./validation";
+import { MAX_SLOTS, sortSlots, type StudySlot } from "./slots";
+import { checkCard, checkCourse, checkDeckName, checkExamDates, checkFocusSession, checkSlot } from "./validation";
 
-type Data = { courses: Course[]; decks: Deck[]; cards: Card[]; reviews: Review[]; focus: FocusSession[] };
-const empty = (): Data => ({ courses: [], decks: [], cards: [], reviews: [], focus: [] });
+type Data = { courses: Course[]; decks: Deck[]; cards: Card[]; reviews: Review[]; focus: FocusSession[]; slots: StudySlot[] };
+const empty = (): Data => ({ courses: [], decks: [], cards: [], reviews: [], focus: [], slots: [] });
 
 export const dataKey = (userId: string) => `study-tools:data:${userId}`;
 
@@ -80,6 +81,7 @@ export function createMockStudyStore(
         cards: data.cards.filter((c) => !cardIds.has(c.id)),
         reviews: data.reviews.filter((r) => !cardIds.has(r.cardId)),
         focus: data.focus.filter((f) => f.courseId !== id), // like "on delete cascade"
+        slots: data.slots.filter((x) => x.courseId !== id),
       });
     },
 
@@ -175,6 +177,26 @@ export function createMockStudyStore(
       const data = load();
       const cardIds = new Set(data.cards.filter((c) => c.deckId === deckId).map((c) => c.id));
       return data.reviews.filter((r) => cardIds.has(r.cardId));
+    },
+
+    async listSlots() {
+      return sortSlots(load().slots);
+    },
+    async createSlot(input) {
+      const checked = checkSlot(input);
+      if (!checked.ok) throw new Error(checked.error);
+      const data = load();
+      if (checked.value.courseId !== null) mustFind(data.courses, checked.value.courseId, "Cours");
+      if (data.slots.length >= MAX_SLOTS) throw new Error(`Au plus ${MAX_SLOTS} plages d'étude.`);
+      const slot = { id: makeId(), ...checked.value };
+      data.slots.push(slot);
+      save(data);
+      return slot;
+    },
+    async deleteSlot(id) {
+      const data = load();
+      data.slots = data.slots.filter((x) => x.id !== id);
+      save(data);
     },
 
     async recordFocusSession(input) {

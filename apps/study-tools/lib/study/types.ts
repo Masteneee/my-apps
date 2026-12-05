@@ -47,6 +47,8 @@ export type Review = {
 
 export type { FocusSession, FocusSessionInput } from "./focus";
 import type { FocusSession, FocusSessionInput } from "./focus";
+export type { StudySlot, StudySlotInput } from "./slots";
+import type { StudySlot, StudySlotInput } from "./slots";
 
 export type CourseInput = { name: string; code: string };
 export type CardInput = { front: string; back: string };
@@ -79,6 +81,11 @@ export interface StudyStore {
   listReviews(deckId: string): Promise<Review[]>;
 
   /** Stage 3: a finished focus session (the timer). */
+  /** PLAN 5.5: weekly study slots, Monday first. At most 30. */
+  listSlots(): Promise<StudySlot[]>;
+  createSlot(input: StudySlotInput): Promise<StudySlot>;
+  deleteSlot(id: string): Promise<void>;
+
   recordFocusSession(input: FocusSessionInput): Promise<void>;
   /** Sessions that started on or after `sinceIso`, newest first. */
   listFocusSessions(sinceIso: string): Promise<FocusSession[]>;

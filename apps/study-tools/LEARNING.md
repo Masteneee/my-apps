@@ -311,3 +311,38 @@ Answers
 
 ### Exercise
 Remember which decks were unchecked: save the `off` set in localStorage per course (key `study-tools:mixed:<courseId>`), read it when the page opens. Remember to wrap localStorage in try/catch like `FocusView.tsx` does.
+
+## Stage 5.5: Study slot planner (2026-12-05)
+
+### What we built
+On the Concentration page, "Mes plages d'étude": pick a day, a time, a length, a course (optional) and a place ("Bibliothèque, 2e étage"). Slots repeat every week and are listed Monday first ("Mardi, 16 h à 16 h 45 · Bibliothèque"). On the home screen, today's slots show under the plan: "Prévu aujourd'hui : 16 h 30 à 17 h 15 · Bibliothèque · Chimie". Slots are saved in a new database table (or in the browser in demo mode).
+
+### New concepts
+
+**Implementation intentions.** "I'll study more this week" rarely happens. "Tuesday at 4 PM, at the library, I study Chimie" happens much more often, because the decision is already made when the moment comes. That's the whole feature: a when, a where, and a reminder on the screen you open anyway.
+
+**A weekly slot has no date.** A slot is "every Tuesday", so the table stores a day of the week (1 = Monday ... 7 = Sunday, the ISO standard) and a time, not a date. `weekdayOf` turns a date into its day number, and `slotsOn(slots, today)` picks today's slots.
+
+**Column grants.** The app may only send 5 columns: `grant insert (course_id, weekday, start_time, minutes, place)`. `user_id` comes from `auth.uid()` and `created_at` from `now()`, so nobody can create a slot for someone else or pick its date. A database test checks that sending `user_id` is refused.
+
+**A row cap with a trigger.** Before each insert, `study_slots_cap()` counts your slots and refuses the 31st. A full week is about 10 slots, so 30 is plenty, and nobody can fill the database with millions of rows.
+
+### Files
+- `supabase/migrations/20261205100000_study_slots.sql` (new): the table, its checks, 3 rules, column grants, the 30-slot cap.
+- `supabase/tests/slots.sql` (new): 11 database checks with Eve and Finn.
+- `lib/study/slots.ts` (new): days, sorting, Québec times ("16 h 30"), `describeSlot`. Tested in `slots.test.ts`.
+- `lib/study/validation.ts`: `checkSlot`, same rules as the database.
+- `lib/study/types.ts`, `mock.ts`, `supabase.ts`: `listSlots`, `createSlot`, `deleteSlot`.
+- `components/SlotPlanner.tsx` (new), shown in `FocusView.tsx`; `components/TodayPlan.tsx` shows today's slots.
+
+### Quiz
+1. Why is there no `update` on slots?
+2. A slot starts at 23:30 and lasts 60 minutes. What does `endTime` return, and why?
+
+Answers
+
+1. Changing a slot is rare, and deleting then adding a new one does the same thing. One less permission is one less thing that can go wrong.
+2. "00:30": the minutes are counted from midnight and wrapped with `% (24 * 60)`, so 24:30 becomes 00:30.
+
+### Exercise
+Show the NEXT slot on the Concentration page ("Prochaine plage : mardi, 16 h"). Write `nextSlot(slots, today, nowTime)` in `slots.ts`: today's slots that haven't started yet, otherwise the first slot of the following days. Test it with a Tuesday at 17:00 and slots on Tuesday 16:00 and Thursday 9:00 (answer: Thursday).
