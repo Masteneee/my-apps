@@ -43,7 +43,7 @@
         <div class="section-head starter-head">
           <h2>Starter splits</h2>
         </div>
-        <p class="muted">Not sure where to start? Copy one. It becomes your own routines, and you can change anything.</p>
+        <p class="muted">Not sure where to start? Copy one and make it yours.</p>
         <p id="splits-message" class="form-message" role="status"></p>
         <ul id="split-list" class="stack"></ul>
       </div>
@@ -136,9 +136,9 @@
            accounts off (config.js empty), the login form, or "logged in". -->
       <div class="card" id="account-card">
         <h2>Account</h2>
-        <p id="account-off" class="muted small">Online accounts aren't switched on for this copy of the app, so everything saves in this browser. That works fine: keep a backup now and then.</p>
+        <p id="account-off" class="muted small">Saved in this browser. Keep a backup now and then.</p>
         <form id="account-form" novalidate hidden>
-          <p class="muted small">Optional. Log in to keep your routines and workouts online and open them on another device. Without an account, nothing changes.</p>
+          <p class="muted small">Optional. Sync to your other devices.</p>
           <label class="field"><span>Email</span>
             <input type="email" id="account-email" autocomplete="email" maxlength="254"></label>
           <label class="field"><span>Password</span>
@@ -176,7 +176,7 @@
           <label><input type="radio" name="unit" value="kg"> kg</label>
           <label><input type="radio" name="unit" value="lb"> lb</label>
         </fieldset>
-        <p id="storage-note" class="muted small">Your data stays in this browser. Download a backup now and then, or to move to another device.</p>
+        <p id="storage-note" class="muted small">Your data stays in this browser.</p>
         <div class="button-row">
           <button type="button" id="export-button" class="secondary">Download backup</button>
           <label class="secondary file-button">
@@ -191,7 +191,7 @@
          don't need JavaScript. -->
     <section id="panel-learn" role="tabpanel" aria-labelledby="tab-learn" hidden>
       <h2>The basics</h2>
-      <p class="muted">Six short reads. None of this is medical advice: if something hurts (sharp pain, not effort), stop and ask a professional.</p>
+      <p class="muted">Not medical advice. Sharp pain means stop.</p>
 
       <article class="card learn-card">
         <h3>Progressive overload</h3>
@@ -237,7 +237,7 @@
       <!-- Task 5.5: the community is 18+ for now. Shown until you join. -->
       <div id="community-join" class="card" hidden>
         <h3>Before you join</h3>
-        <p>For now, the community is for people 18 and older. People you don't know can comment here, and until there's a team to keep an eye on it, adults only is the safer choice. Everything else in Rep Book stays open to everyone.</p>
+        <p>The community is 18+ for now. Everything else is open to all.</p>
         <p class="muted small">Be kind, no selling, and no advice that could hurt someone. You can report anything that breaks these rules.</p>
         <label class="check-line"><input type="checkbox" id="join-adult"> I'm 18 or older</label>
         <p id="join-message" class="form-message" role="status"></p>
@@ -268,7 +268,7 @@
       <!-- The "Share" form opens here when you press Share on one of your routines. -->
       <form id="publish-form" class="card" novalidate hidden>
         <h2 id="publish-heading">Share a routine</h2>
-        <p class="muted small">Everyone with an account will see the exercises, sets, reps and rest times, plus the title, description and name below. Never your email, your workouts or your weights.</p>
+        <p class="muted small">Others see the routine and your name. Never your email or workouts.</p>
         <label class="field">
           <span>Title</span>
           <input id="publish-title" type="text" maxlength="60" autocomplete="off">
