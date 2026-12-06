@@ -305,6 +305,65 @@ test('chartSlices: no spending gives empty lists, unknown category gets a colour
   assert.strictEqual(typeof slices.colors[0], 'string');
 });
 
+// ---------- Polish pass: chart data ----------
+
+test('donutArcs: slices add up to the full circle, in order', () => {
+  const arcs = logic.donutArcs([
+    { category: 'Food', cents: 300, percent: 75 },
+    { category: 'Fun', cents: 100, percent: 25 },
+  ]);
+  assert.strictEqual(arcs.length, 2);
+  assert.strictEqual(arcs[0].start, 0);
+  assert.strictEqual(arcs[0].end, 0.75);
+  assert.strictEqual(arcs[1].start, 0.75);
+  assert.strictEqual(arcs[1].end, 1);
+  assert.strictEqual(arcs[0].color, logic.CATEGORY_COLORS.Food);
+  assert.deepStrictEqual(logic.donutArcs([]), []);
+});
+
+test('monthlyTrend: six months, oldest first, crossing a new year', () => {
+  const entries = [
+    makeEntry({ date: '2026-01-10', amountCents: 500 }),
+    makeEntry({ date: '2025-12-31', amountCents: 200 }),
+    makeEntry({ date: '2026-01-02', amountCents: 1000, type: 'income', category: 'Job' }),
+  ];
+  const months = logic.monthlyTrend(entries, '2026-01', 6);
+  assert.strictEqual(months.length, 6);
+  assert.strictEqual(months[0].key, '2025-08');
+  assert.strictEqual(months[5].label, 'Jan');
+  assert.strictEqual(months[5].outCents, 500);
+  assert.strictEqual(months[5].inCents, 1000);
+  assert.strictEqual(months[4].outCents, 200);
+  assert.strictEqual(months[0].outCents, 0);
+});
+
+test('dailySpending: one number per day, expenses only', () => {
+  const entries = [
+    makeEntry({ date: '2026-02-01', amountCents: 300 }),
+    makeEntry({ date: '2026-02-01', amountCents: 200 }),
+    makeEntry({ date: '2026-02-28', amountCents: 100 }),
+    makeEntry({ date: '2026-02-10', amountCents: 999, type: 'income', category: 'Job' }),
+  ];
+  const days = logic.dailySpending(entries, '2026-02');
+  assert.strictEqual(days.length, 28);
+  assert.strictEqual(days[0], 500);
+  assert.strictEqual(days[27], 100);
+  assert.strictEqual(days[9], 0);
+});
+
+test('runningTotal: adds up day by day', () => {
+  assert.deepStrictEqual(logic.runningTotal([5, 0, 10]), [5, 5, 15]);
+  assert.deepStrictEqual(logic.runningTotal([]), []);
+});
+
+test('heatLevel: 0 for nothing, at least 1 for any spending, 4 for the biggest day', () => {
+  assert.strictEqual(logic.heatLevel(0, 1000), 0);
+  assert.strictEqual(logic.heatLevel(1, 1000), 1);
+  assert.strictEqual(logic.heatLevel(1000, 1000), 4);
+  assert.strictEqual(logic.heatLevel(500, 1000), 2);
+  assert.strictEqual(logic.heatLevel(50, 0), 0);
+});
+
 test('chartDescription: a sentence for screen readers', () => {
   const rows = [
     { category: 'Fun', cents: 3000, percent: 75 },
@@ -708,11 +767,11 @@ test('budgetRows: going over keeps the bar at 100 and left goes below zero', () 
 
 test('budgetStatusText: calm sentences, no alarm words', () => {
   const row = (spentCents, limitCents) => ({ spentCents, limitCents, leftCents: limitCents - spentCents });
-  assert.strictEqual(logic.budgetStatusText(row(0, 20000)), 'Nothing spent yet, $200 to use');
+  assert.strictEqual(logic.budgetStatusText(row(0, 20000)), '$200 to use');
   assert.strictEqual(logic.budgetStatusText(row(7550, 20000)), '$124.50 left of $200');
-  assert.strictEqual(logic.budgetStatusText(row(20000, 20000)), 'All $200 used, right on plan');
+  assert.strictEqual(logic.budgetStatusText(row(20000, 20000)), 'All $200 used');
   const over = logic.budgetStatusText(row(21200, 20000));
-  assert.strictEqual(over, '$12 more than planned. A plan is a guide, not a test.');
+  assert.strictEqual(over, '$12 past the plan');
   assert.ok(!/over budget|warning|too much|-\$/i.test(over));
 });
 
@@ -827,7 +886,7 @@ test('safeToSpend: on the last day of the month, everything left is for today', 
   const safe = logic.safeToSpend([pay(4567)], [], {}, '2026-11-30');
   assert.strictEqual(safe.daysLeft, 1);
   assert.strictEqual(safe.perDayCents, 4567);
-  assert.strictEqual(logic.safeToSpendDetail(safe), '$45.67 for today, the last day of the month.');
+  assert.strictEqual(logic.safeToSpendDetail(safe), '$45.67 for today');
 });
 
 test('safeToSpend: never negative per day', () => {
@@ -846,21 +905,21 @@ test('safeToSpendDetail: calm sentences, never a minus sign', () => {
   const entries = [pay(60000), makeEntry({ category: 'Bills', amountCents: 3000 })];
   const safe = logic.safeToSpend(entries, [makeGoal({ targetDate: '2027-03-31' })], { Bills: 8000 }, '2026-11-05');
   assert.strictEqual(logic.safeToSpendDetail(safe),
-    '$460.00 for the next 26 days ($570.00 left, minus $60.00 for goals and $50.00 for bills).');
+    '$460.00 for 26 days · after $60 goals, $50 bills');
   assert.strictEqual(logic.safeToSpendDetail(logic.safeToSpend([pay(5000)], [], {}, '2026-11-05')),
-    '$50.00 for the next 26 days.');
+    '$50.00 for 26 days');
   const noIncome = logic.safeToSpendDetail(logic.safeToSpend([makeEntry({})], [], {}, '2026-11-05'));
-  assert.ok(/Add your money in/.test(noIncome));
+  assert.ok(/Add money in/.test(noIncome));
   const allPlanned = logic.safeToSpendDetail(logic.safeToSpend([pay(5000)], [makeGoal({ targetDate: '2026-11-30' })], {}, '2026-11-05'));
-  assert.ok(/already set aside/.test(allPlanned));
+  assert.ok(/set aside/.test(allPlanned));
   const below = logic.safeToSpendDetail(logic.safeToSpend([pay(1000), makeEntry({ amountCents: 5000 })], [], {}, '2026-11-05'));
   for (const text of [noIncome, allPlanned, below]) assert.ok(!/-\$|warning|over/i.test(text), text);
 });
 
 test('goalPlanText: plan this month, past date, or nothing', () => {
   const goal = makeGoal({ targetDate: '2027-03-31', deposits: [{ amountCents: 2000, date: '2026-11-03' }] });
-  assert.strictEqual(logic.goalPlanText(goal, '2026-11'), 'This month\'s plan: $60.00 ($20.00 added)');
-  assert.strictEqual(logic.goalPlanText(makeGoal({ targetDate: '2027-03-31' }), '2026-11'), 'This month\'s plan: $60.00');
+  assert.strictEqual(logic.goalPlanText(goal, '2026-11'), '$60.00 this month ($20.00 added)');
+  assert.strictEqual(logic.goalPlanText(makeGoal({ targetDate: '2027-03-31' }), '2026-11'), '$60.00 this month');
   assert.ok(/No rush/.test(logic.goalPlanText(makeGoal({ targetDate: '2026-10-01' }), '2026-11')));
   assert.strictEqual(logic.goalPlanText(makeGoal({}), '2026-11'), '');
 });
@@ -915,8 +974,8 @@ test('fiftyThirtyTwenty: no money in gives zero guides and empty bars', () => {
 test('splitRowText: plain facts, and saving more is good news', () => {
   const row = (group, actualCents, targetCents) => ({ group, actualCents, targetCents });
   assert.strictEqual(logic.splitRowText(row('Needs', 35000, 50000)), '$350 of $500');
-  assert.strictEqual(logic.splitRowText(row('Wants', 41000, 30000)), '$410, a bit above the $300 guide');
-  assert.strictEqual(logic.splitRowText(row('Savings', 25000, 20000)), '$250, above the $200 guide. Nice!');
+  assert.strictEqual(logic.splitRowText(row('Wants', 41000, 30000)), '$410 of $300');
+  assert.strictEqual(logic.splitRowText(row('Savings', 25000, 20000)), '$250 of $200, nice!');
 });
 
 test('cleanSettings: unknown or missing values fall back to the defaults', () => {

@@ -8,7 +8,7 @@
        which places this page may load code and data from. If someone ever
        sneaked a <script> into a note or an imported file, the browser would
        refuse to run it, because inline scripts aren't on the list. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://finnhub.io; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://finnhub.io; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Pocket Budget</title>
   <link rel="stylesheet" href="style.css">
@@ -16,29 +16,25 @@
 <body>
   <header class="app-header">
     <h1>Pocket Budget</h1>
-    <p class="tagline">Log money in seconds. No guilt, just a clear picture.</p>
+    <!-- Task 4.1: two tabs. practice.js shows one panel and hides the other. -->
+    <nav class="tabs" role="tablist" aria-label="Sections">
+      <button type="button" role="tab" id="tab-budget" aria-controls="panel-budget" aria-selected="true">Budget</button>
+      <button type="button" role="tab" id="tab-practice" aria-controls="panel-practice" aria-selected="false">Invest</button>
+    </nav>
   </header>
-
-  <!-- Task 4.1: two tabs. practice.js shows one panel and hides the other. -->
-  <nav class="tabs" role="tablist" aria-label="Sections">
-    <button type="button" role="tab" id="tab-budget" aria-controls="panel-budget" aria-selected="true">Budget</button>
-    <button type="button" role="tab" id="tab-practice" aria-controls="panel-practice" aria-selected="false">Practice investing</button>
-  </nav>
 
   <main>
     <div id="panel-budget" role="tabpanel" aria-labelledby="tab-budget">
-    <!-- Task 0.1 / 1.4: the month summary at the top. -->
-    <section id="this-month" class="card" aria-labelledby="month-title">
-      <h2 id="month-title"><span id="month-heading">This month</span> <span id="month-label" class="muted"></span></h2>
-      <!-- Task 2.2: move between months. app.js disables Previous/Next at the
-           first and last month that has entries. -->
+    <!-- Polish pass (2026-12): one calm "hero" card at the top, like the
+         Journal app. The month switcher is two small arrows around the name. -->
+    <section id="this-month" class="card hero" aria-labelledby="month-title">
       <div class="month-switcher" role="group" aria-label="Choose a month">
-        <button type="button" id="prev-month" class="secondary-button">&lsaquo; Previous</button>
-        <button type="button" id="next-month" class="secondary-button">Next &rsaquo;</button>
+        <button type="button" id="prev-month" class="icon-button" aria-label="Previous month">&lsaquo;</button>
+        <h2 id="month-title"><span id="month-heading" class="visually-hidden">This month</span> <span id="month-label"></span></h2>
+        <button type="button" id="next-month" class="icon-button" aria-label="Next month">&rsaquo;</button>
       </div>
-      <button type="button" id="back-to-today" class="quiet-button" hidden>Back to this month</button>
-      <!-- Task 3.3: the one number at the top. Only shown for the current month
-           (it's about the days left). The detail line explains the math. -->
+      <button type="button" id="back-to-today" class="quiet-button" hidden>Back to today</button>
+      <!-- Task 3.3: the one number that matters. -->
       <div id="safe-box" class="safe-box">
         <span class="summary-label">Safe to spend</span>
         <p id="safe-line" class="safe-line"><span id="safe-per-day" class="safe-value">$0.00</span> <span id="safe-unit" class="muted">a day</span></p>
@@ -46,195 +42,200 @@
       </div>
       <div class="summary">
         <div class="summary-item">
-          <span class="summary-label">Money in</span>
+          <span class="summary-label">In</span>
           <span id="total-in" class="summary-value money-in">$0.00</span>
         </div>
         <div class="summary-item">
-          <span class="summary-label">Money out</span>
+          <span class="summary-label">Out</span>
           <span id="total-out" class="summary-value">$0.00</span>
         </div>
-        <div class="summary-item summary-left">
-          <span id="left-label" class="summary-label">Left this month</span>
+        <div class="summary-item">
+          <span id="left-label" class="summary-label">Left</span>
           <span id="total-left" class="summary-value">$0.00</span>
         </div>
       </div>
       <p id="left-note" class="gentle-note" hidden></p>
     </section>
 
-    <!-- Tasks 1.1, 1.3, 1.4: one form to add OR edit an entry. -->
-    <section class="card" aria-labelledby="form-title">
-      <h2 id="form-title">Add an entry</h2>
-      <!-- novalidate: we check the amount ourselves, with a friendly message. -->
+    <!-- Polish pass: four hand-drawn charts (charts.js). -->
+    <section class="card" aria-labelledby="categories-title">
+      <h2 id="categories-title">Where it went</h2>
+      <div id="donut-box" class="donut-box"></div>
+      <ul id="category-totals" class="legend-list"></ul>
+      <p id="categories-empty" class="empty-message">Nothing spent yet.</p>
+    </section>
+
+    <section id="pace-card" class="card" aria-labelledby="pace-title">
+      <h2 id="pace-title">Pace</h2>
+      <div id="pace-box" class="chart-box"></div>
+      <p class="chart-key"><span class="key-line"></span> <span id="pace-this-label">This month</span> <span class="key-line is-dashed"></span> <span id="pace-last-label">Last month</span></p>
+    </section>
+
+    <section class="card" aria-labelledby="heat-title">
+      <h2 id="heat-title">Spending days</h2>
+      <div id="heat-box"></div>
+    </section>
+
+    <section class="card" aria-labelledby="trend-title">
+      <h2 id="trend-title">Six months</h2>
+      <div id="trend-box" class="chart-box"></div>
+      <p class="chart-key"><span class="key-dot is-in"></span> In <span class="key-dot is-out"></span> Out</p>
+    </section>
+
+    <!-- Task 2.2: each category compared with the month before. -->
+    <section class="card" aria-labelledby="compare-title">
+      <h2 id="compare-title">vs last month</h2>
+      <ul id="compare-list" class="compare-list"></ul>
+      <p id="compare-empty" class="empty-message"></p>
+    </section>
+
+    <!-- Task 1.2: this month's entries, newest first. Tap one to edit it. -->
+    <section class="card" aria-labelledby="list-title">
+      <h2 id="list-title">Entries</h2>
+      <ul id="entry-list" class="entry-list"></ul>
+      <p id="list-empty" class="empty-message">Nothing yet. Tap + to add.</p>
+    </section>
+
+    <!-- Task 3.2: a monthly budget per category. -->
+    <section class="card" aria-labelledby="plan-title">
+      <h2 id="plan-title">Plan <span id="plan-month" class="muted"></span></h2>
+
+      <!-- Task 3.4: budget style. -->
+      <div class="type-toggle" role="group" aria-label="Budget style">
+        <button type="button" class="type-button style-button" data-style="simple" aria-pressed="true">Simple</button>
+        <button type="button" class="type-button style-button" data-style="503020" aria-pressed="false">50/30/20</button>
+      </div>
+      <p id="style-simple-text" class="muted hint style-text" hidden></p>
+      <div id="split-box" class="split-box" hidden>
+        <p class="muted small">Needs 50% · Wants 30% · Savings 20% of money in. A guide, not a test.</p>
+        <ul id="split-list" class="budget-list"></ul>
+        <p id="split-empty" class="empty-message" hidden></p>
+      </div>
+      <ul id="budget-list" class="budget-list"></ul>
+      <p id="budgets-empty" class="empty-message">No budgets yet.</p>
+
+      <!-- Task 3.5: rollover on/off. -->
+      <label class="check-row" for="rollover-toggle">
+        <input type="checkbox" id="rollover-toggle">
+        <span>Carry unspent budget to next month</span>
+      </label>
+      <p id="rollover-message" class="form-message" role="status" aria-live="polite"></p>
+
+      <!-- <details> is a built-in open/close box: no JavaScript needed. -->
+      <details class="add-more">
+        <summary>Set a budget</summary>
+        <form id="budget-form" class="budget-form" novalidate>
+          <label for="budget-category" class="field-label">Category</label>
+          <select id="budget-category"></select>
+          <label for="budget-amount" class="field-label">Per month</label>
+          <input id="budget-amount" type="text" inputmode="decimal" autocomplete="off" placeholder="200">
+          <p id="budget-message" class="form-message" role="status" aria-live="polite"></p>
+          <div class="form-actions">
+            <button type="submit" class="primary-button">Save</button>
+          </div>
+        </form>
+      </details>
+    </section>
+
+    <!-- Task 3.1: savings goals. -->
+    <section class="card" aria-labelledby="goals-title">
+      <h2 id="goals-title">Goals</h2>
+      <ul id="goal-list" class="goal-list"></ul>
+      <p id="goals-empty" class="empty-message">No goals yet.</p>
+
+      <details class="add-more">
+        <summary>New goal</summary>
+        <form id="goal-form" class="goal-form" novalidate>
+          <label for="goal-name" class="field-label">Name</label>
+          <input id="goal-name" type="text" maxlength="40" autocomplete="off" placeholder="New bike">
+          <label for="goal-target" class="field-label">Amount</label>
+          <input id="goal-target" type="text" inputmode="decimal" autocomplete="off" placeholder="300">
+          <label for="goal-date" class="field-label">By <span class="muted">(optional)</span></label>
+          <input id="goal-date" type="date">
+          <p id="goal-message" class="form-message" role="status" aria-live="polite"></p>
+          <div class="form-actions">
+            <button type="submit" class="primary-button">Create</button>
+          </div>
+        </form>
+      </details>
+    </section>
+
+    <!-- Tasks 2.3 + 2.4: settings and backup, tucked away in one box. -->
+    <details class="card more-card">
+      <summary><h2 class="inline-title">Settings</h2></summary>
+      <form id="wage-form" novalidate>
+        <label for="wage" class="field-label">Hourly wage <span class="muted">(shows costs in hours of work)</span></label>
+        <input id="wage" type="text" inputmode="decimal" autocomplete="off" placeholder="15.75">
+        <p id="wage-message" class="form-message" role="status" aria-live="polite"></p>
+        <div class="form-actions">
+          <button type="submit" class="primary-button">Save</button>
+          <button type="button" id="clear-wage" class="secondary-button">Clear</button>
+        </div>
+      </form>
+      <h3 class="sub-title">Backup</h3>
+      <p class="muted small">Data lives only in this browser.</p>
+      <div class="form-actions">
+        <button type="button" id="export-button" class="primary-button">Export</button>
+        <button type="button" id="import-button" class="secondary-button">Import</button>
+      </div>
+      <input type="file" id="import-file" accept=".json,application/json" hidden>
+      <p id="backup-message" class="form-message" role="status" aria-live="polite"></p>
+    </details>
+
+    <!-- Polish pass: the add form lives in a "sheet" that slides up from the
+         bottom, opened by the round + button. <dialog> is built into browsers:
+         showModal() opens it on top of the page, close() hides it, and the
+         Escape key closes it for free. -->
+    <dialog id="entry-sheet" class="sheet" aria-labelledby="form-title">
       <form id="entry-form" novalidate>
+        <div class="sheet-top">
+          <h2 id="form-title">New entry</h2>
+          <button type="button" id="cancel-edit" class="quiet-button">Cancel</button>
+        </div>
         <div class="type-toggle" role="group" aria-label="Type of entry">
-          <button type="button" class="type-button" data-type="expense" aria-pressed="true">Money out</button>
-          <button type="button" class="type-button" data-type="income" aria-pressed="false">Money in</button>
+          <button type="button" class="type-button" data-type="expense" aria-pressed="true">Out</button>
+          <button type="button" class="type-button" data-type="income" aria-pressed="false">In</button>
         </div>
 
-        <label for="amount" class="field-label">Amount</label>
+        <label for="amount" class="visually-hidden">Amount</label>
         <!-- type="text" (not "number") so "12,50" with a comma is allowed.
              inputmode="decimal" still shows the number keyboard on phones. -->
         <input id="amount" class="amount-input" type="text" inputmode="decimal"
-               autocomplete="off" placeholder="0.00" autofocus>
+               autocomplete="off" placeholder="$0.00">
 
         <fieldset class="category-field">
-          <legend class="field-label">Category</legend>
-          <!-- app.js fills this with one button per category. -->
+          <legend class="visually-hidden">Category</legend>
           <div id="category-buttons" class="category-grid"></div>
         </fieldset>
 
-        <label for="note" class="field-label">Note <span class="muted">(optional)</span></label>
-        <input id="note" type="text" maxlength="80" autocomplete="off" placeholder="e.g. Lunch with Sam">
+        <label for="note" class="visually-hidden">Note</label>
+        <input id="note" type="text" maxlength="80" autocomplete="off" placeholder="Note (optional)">
 
-        <label for="date" class="field-label">Date</label>
+        <label for="date" class="visually-hidden">Date</label>
         <input id="date" type="date">
 
-        <!-- role="status" makes screen readers read new messages out loud. -->
         <p id="form-message" class="form-message" role="status" aria-live="polite"></p>
 
         <div class="form-actions">
-          <button type="submit" id="save-button" class="primary-button">Save</button>
-          <button type="button" id="cancel-edit" class="secondary-button" hidden>Cancel</button>
+          <button type="submit" id="save-button" class="primary-button wide">Save</button>
         </div>
 
         <!-- Task 1.3: only shown while editing. Two steps so a slip of the
              thumb can't delete anything. -->
         <div id="delete-area" class="delete-area" hidden>
-          <button type="button" id="delete-button" class="quiet-button">Delete this entry</button>
+          <button type="button" id="delete-button" class="quiet-button">Delete</button>
           <div id="delete-confirm" class="delete-confirm" hidden>
-            <p>Delete this entry for good?</p>
+            <p>Delete for good?</p>
             <div class="form-actions">
-              <button type="button" id="confirm-delete" class="secondary-button">Yes, delete</button>
-              <button type="button" id="keep-entry" class="primary-button">Keep it</button>
+              <button type="button" id="confirm-delete" class="secondary-button">Delete</button>
+              <button type="button" id="keep-entry" class="primary-button">Keep</button>
             </div>
           </div>
         </div>
       </form>
-    </section>
-
-    <!-- Task 3.2: a monthly budget per category. app.js fills #budget-list
-         with one row per budget, for the month on screen. -->
-    <section class="card" aria-labelledby="plan-title">
-      <h2 id="plan-title">Monthly plan <span id="plan-month" class="muted"></span></h2>
-
-      <!-- Task 3.4: budget style. Same look as the Money out / Money in switch. -->
-      <div class="type-toggle" role="group" aria-label="Budget style">
-        <button type="button" class="type-button style-button" data-style="simple" aria-pressed="true">Simple</button>
-        <button type="button" class="type-button style-button" data-style="503020" aria-pressed="false">50/30/20</button>
-      </div>
-      <p id="style-simple-text" class="muted hint style-text">Simple: just track where your money goes, with a budget per category if you like.</p>
-      <div id="split-box" class="split-box" hidden>
-        <p class="muted hint style-text">The 50/30/20 rule is a simple guide for your money in: about half for needs (things you must pay for), 30% for wants (fun extras) and 20% for savings. It's a starting point to adjust to your life, not a test you can fail.</p>
-        <p class="muted small">Needs: Food, Transport, School, Bills. Wants: Fun, Other. Savings: money added to your goals this month.</p>
-        <ul id="split-list" class="budget-list"></ul>
-        <p id="split-empty" class="empty-message" hidden></p>
-      </div>
-      <h3 class="sub-title budget-title">Budget per category</h3>
-      <ul id="budget-list" class="budget-list"></ul>
-      <p id="budgets-empty" class="empty-message">No budgets yet. A budget is a plan for how much you'd like to spend on one category each month. It's optional.</p>
-
-      <!-- Task 3.5: rollover on/off. A real checkbox: tapping the text works too,
-           because the <label> wraps the box. -->
-      <label class="check-row" for="rollover-toggle">
-        <input type="checkbox" id="rollover-toggle">
-        <span>Roll unspent budget over to next month</span>
-      </label>
-      <p class="muted hint">What you don't spend of a budget is added to the same budget next month. Only last month counts, and spending more never makes next month smaller.</p>
-      <p id="rollover-message" class="form-message" role="status" aria-live="polite"></p>
-
-      <form id="budget-form" class="budget-form" novalidate>
-        <h3 class="sub-title">Set a budget</h3>
-        <label for="budget-category" class="field-label">Category</label>
-        <!-- app.js adds one <option> per expense category. -->
-        <select id="budget-category"></select>
-        <label for="budget-amount" class="field-label">Per month</label>
-        <input id="budget-amount" type="text" inputmode="decimal" autocomplete="off" placeholder="e.g. 200">
-        <p id="budget-message" class="form-message" role="status" aria-live="polite"></p>
-        <div class="form-actions">
-          <button type="submit" class="primary-button">Save budget</button>
-        </div>
-      </form>
-    </section>
-
-    <!-- Task 3.1: savings goals. app.js draws one item per goal in #goal-list,
-         each with a progress bar, an "Add money" box and a delete button. -->
-    <section class="card" aria-labelledby="goals-title">
-      <h2 id="goals-title">Savings goals</h2>
-      <ul id="goal-list" class="goal-list"></ul>
-      <p id="goals-empty" class="empty-message">No goals yet. A goal can be anything: a bike, a trip, a cushion for surprises.</p>
-
-      <form id="goal-form" class="goal-form" novalidate>
-        <h3 class="sub-title">New goal</h3>
-        <label for="goal-name" class="field-label">Name</label>
-        <input id="goal-name" type="text" maxlength="40" autocomplete="off" placeholder="e.g. New bike">
-        <label for="goal-target" class="field-label">Amount to save</label>
-        <input id="goal-target" type="text" inputmode="decimal" autocomplete="off" placeholder="e.g. 300">
-        <label for="goal-date" class="field-label">By <span class="muted">(optional)</span></label>
-        <input id="goal-date" type="date">
-        <p id="goal-message" class="form-message" role="status" aria-live="polite"></p>
-        <div class="form-actions">
-          <button type="submit" class="primary-button">Create goal</button>
-        </div>
-      </form>
-    </section>
-
-    <!-- Task 1.5: totals per category. -->
-    <section class="card" aria-labelledby="categories-title">
-      <h2 id="categories-title">Where it went</h2>
-      <!-- Task 2.1: the doughnut chart. Only shown when Chart.js loaded from the
-           CDN and something was spent. The list below always stays: it has the
-           exact amounts, and its coloured bars work as the chart's legend. -->
-      <div id="chart-box" class="chart-box" hidden>
-        <canvas id="category-chart" role="img" aria-label="Spending by category"></canvas>
-      </div>
-      <p id="chart-offline" class="muted small chart-offline" hidden>The chart needs an internet connection. Here are the same totals as a list.</p>
-      <ul id="category-totals" class="category-totals"></ul>
-      <p id="categories-empty" class="empty-message">Nothing spent yet this month.</p>
-    </section>
-
-    <!-- Task 2.2: each category compared with the month before. -->
-    <section class="card" aria-labelledby="compare-title">
-      <h2 id="compare-title">Compared with last month</h2>
-      <ul id="compare-list" class="compare-list"></ul>
-      <p id="compare-empty" class="empty-message"></p>
-    </section>
-
-    <!-- Task 1.2: this month's entries, newest first. -->
-    <section class="card" aria-labelledby="list-title">
-      <h2 id="list-title">Entries</h2>
-      <p id="list-hint" class="muted small">Tap an entry to edit or delete it.</p>
-      <ul id="entry-list" class="entry-list"></ul>
-      <p id="list-empty" class="empty-message">Nothing logged yet this month. Your first entry takes about 5 seconds.</p>
-    </section>
-
-    <!-- Task 2.3: settings. The wage is optional; without it nothing changes. -->
-    <section class="card" aria-labelledby="settings-title">
-      <h2 id="settings-title">Settings</h2>
-      <form id="wage-form" novalidate>
-        <label for="wage" class="field-label">Hourly wage <span class="muted">(optional)</span></label>
-        <p class="muted hint">Each expense then shows how many hours of work it cost. It stays on this device.</p>
-        <input id="wage" type="text" inputmode="decimal" autocomplete="off" placeholder="e.g. 15.75">
-        <p id="wage-message" class="form-message" role="status" aria-live="polite"></p>
-        <div class="form-actions">
-          <button type="submit" class="primary-button">Save wage</button>
-          <button type="button" id="clear-wage" class="secondary-button">Clear</button>
-        </div>
-      </form>
-    </section>
-
-    <!-- Task 2.4: export and import, so clearing the browser never loses data. -->
-    <section class="card" aria-labelledby="backup-title">
-      <h2 id="backup-title">Backup</h2>
-      <p class="muted hint">Your data lives only in this browser. Export a backup now and then, and keep the file somewhere safe. The backup holds your entries, goals, budgets and settings. Importing one adds what's missing; it never deletes yours.</p>
-      <div class="form-actions">
-        <button type="button" id="export-button" class="primary-button">Export backup</button>
-        <button type="button" id="import-button" class="secondary-button">Import backup</button>
-      </div>
-      <!-- The real file picker is hidden (it looks different in every browser);
-           the "Import backup" button opens it. -->
-      <input type="file" id="import-file" accept=".json,application/json" hidden>
-      <p id="backup-message" class="form-message" role="status" aria-live="polite"></p>
-    </section>
+    </dialog>
+    <button type="button" id="add-button" class="fab" aria-label="Add an entry">+</button>
+    <p id="toast" class="toast" role="status" aria-live="polite"></p>
     </div>
 
     <!-- Phase 4: practice investing with fake money. -->
@@ -242,14 +243,14 @@
       <!-- Task 4.4: opened from a savings goal's "Practice investing this amount". -->
       <section id="whatif-card" class="card" aria-labelledby="whatif-title" hidden>
         <h2 id="whatif-title">What could <span id="whatif-amount"></span> become?</h2>
-        <p id="whatif-goal" class="muted hint"></p>
+        <p id="whatif-goal" class="muted small"></p>
         <table class="whatif-table">
           <thead><tr><th scope="col">After</th><th scope="col">At 3% a year</th><th scope="col">At 6% a year</th></tr></thead>
           <tbody id="whatif-rows"></tbody>
         </table>
-        <p class="muted hint">These are examples, not predictions. 3% is roughly a high-interest savings account; 6% is a cautious long-run guess for a broad stock fund after inflation. Real years jump around: some lose 30% or more. Past results don't predict the future.</p>
+        <p class="muted small">Examples, not predictions. 3% ≈ a savings account, 6% ≈ a broad fund long-term. Some years drop 30%+.</p>
         <div class="form-actions">
-          <button type="button" id="whatif-add" class="primary-button">Add it to my practice wallet</button>
+          <button type="button" id="whatif-add" class="primary-button">Add to wallet</button>
           <button type="button" id="whatif-close" class="secondary-button">Close</button>
         </div>
         <p id="whatif-message" class="form-message" role="status" aria-live="polite"></p>
@@ -257,20 +258,20 @@
 
       <section class="card" aria-labelledby="wallet-title">
         <h2 id="wallet-title">Practice wallet</h2>
-        <p class="muted hint">Pretend money to learn how investing works. No real money moves, and nothing here is advice to buy anything.</p>
+        <p class="muted small">Pretend money. Not advice.</p>
         <div class="summary">
           <div class="summary-item"><span class="summary-label">Cash</span><span id="wallet-cash" class="summary-value"></span></div>
-          <div class="summary-item"><span class="summary-label">Invested (worth now)</span><span id="wallet-invested" class="summary-value"></span></div>
+          <div class="summary-item"><span class="summary-label">Invested</span><span id="wallet-invested" class="summary-value"></span></div>
           <div class="summary-item summary-left"><span class="summary-label">Total</span><span id="wallet-total" class="summary-value"></span><span id="wallet-since" class="muted"></span></div>
         </div>
         <p id="wallet-note" class="muted hint"></p>
       </section>
 
       <section class="card" aria-labelledby="quote-title">
-        <h2 id="quote-title">Look up a price</h2>
+        <h2 id="quote-title">Look up</h2>
         <form id="quote-form" novalidate>
-          <label for="ticker" class="field-label">Ticker <span class="muted">(like SPY or AAPL)</span></label>
-          <input id="ticker" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="10">
+          <label for="ticker" class="visually-hidden">Ticker</label>
+          <input id="ticker" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="10" placeholder="SPY, AAPL...">
           <div class="form-actions">
             <button type="submit" id="quote-button" class="primary-button">Get price</button>
           </div>
@@ -281,7 +282,7 @@
           <p id="quote-source" class="muted hint"></p>
           <!-- Task 4.2: buy or sell the ticker shown above. -->
           <form id="trade-form" novalidate>
-            <label for="shares" class="field-label">Shares <span class="muted">(whole shares)</span></label>
+            <label for="shares" class="field-label">Shares</label>
             <input id="shares" type="text" inputmode="numeric" autocomplete="off" maxlength="6">
             <p id="trade-cost" class="muted hint"></p>
             <div class="form-actions">
@@ -294,17 +295,17 @@
       </section>
 
       <section class="card" aria-labelledby="holdings-title">
-        <h2 id="holdings-title">What you own</h2>
-        <p id="holdings-empty" class="muted">Nothing yet. Look up a ticker above and buy a share or two.</p>
+        <h2 id="holdings-title">Holdings</h2>
+        <p id="holdings-empty" class="empty-message">Nothing yet.</p>
         <ul id="holdings-list" class="holdings-list"></ul>
         <div class="form-actions">
-          <button type="button" id="refresh-prices" class="secondary-button">Refresh prices</button>
+          <button type="button" id="refresh-prices" class="secondary-button">Refresh</button>
         </div>
         <p id="holdings-message" class="form-message" role="status" aria-live="polite"></p>
         <div class="delete-area">
-          <button type="button" id="reset-wallet" class="quiet-button">Start over with $1,000</button>
+          <button type="button" id="reset-wallet" class="quiet-button">Reset to $1,000</button>
           <div id="reset-confirm" class="delete-confirm" hidden>
-            <p>Sell nothing, just wipe the practice wallet and start again with $1,000?</p>
+            <p>Wipe the wallet and restart with $1,000?</p>
             <div class="form-actions">
               <button type="button" id="keep-wallet" class="secondary-button">Keep it</button>
               <button type="button" id="confirm-reset" class="secondary-button">Start over</button>
@@ -342,36 +343,29 @@
         </details>
       </section>
 
-      <section class="card" aria-labelledby="key-title">
-        <h2 id="key-title">Live prices <span class="muted">(optional)</span></h2>
-        <p class="muted hint">Without a key you can practice with a few made-up sample prices (SPY, VTI, QQQ, AAPL, MSFT). For real prices, make a free account at finnhub.io, copy your API key and paste it here. It stays in this browser only: it's never in the code or in your backups. Prices may be delayed.</p>
+      <details class="card more-card">
+        <summary><h2 id="key-title" class="inline-title">Live prices</h2></summary>
+        <p class="muted small">Without a key: sample prices for SPY, VTI, QQQ, AAPL, MSFT. Free key at finnhub.io. Stays in this browser.</p>
         <form id="key-form" novalidate>
-          <label for="finnhub-key" class="field-label">Your Finnhub key</label>
+          <label for="finnhub-key" class="field-label">Finnhub key</label>
           <input id="finnhub-key" type="password" autocomplete="off" spellcheck="false" maxlength="80">
           <div class="form-actions">
-            <button type="submit" class="primary-button">Save key</button>
-            <button type="button" id="remove-key" class="secondary-button">Remove key</button>
+            <button type="submit" class="primary-button">Save</button>
+            <button type="button" id="remove-key" class="secondary-button">Remove</button>
           </div>
         </form>
         <p id="key-message" class="form-message" role="status" aria-live="polite"></p>
-      </section>
+      </details>
     </div>
   </main>
 
-  <!-- Task 2.1: Chart.js, a library someone else wrote, loaded from a CDN
-       (jsDelivr). The exact version (4.4.9) is pinned so it can never change
-       under our feet. "integrity" is a fingerprint of that exact file: if the
-       CDN ever sent different code, the browser would refuse to run it.
-       "crossorigin" is needed for that check on a file from another website.
-       If there's no internet, this script simply fails and the page still works:
-       app.js checks typeof Chart and shows the list without the chart. -->
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.9/dist/chart.umd.js"
-          integrity="sha384-4W8gMhOYqk0FPg9sAMkb3g/P2fXtzbUyDUUgMlA1EEig8z/U/13EYUjErc1H382b"
-          crossorigin="anonymous"></script>
+  <!-- Polish pass (2026-12): Chart.js from the CDN is gone. charts.js draws
+       the charts with plain SVG, so they work offline too. -->
 
   <!-- Plain scripts, loaded in this order (no modules, so it works from file://).
        logic.js first because storage.js and app.js use its functions. -->
   <script src="logic.js"></script>
+  <script src="charts.js"></script>
   <script src="storage.js"></script>
   <script src="app.js"></script>
   <script src="prices.js"></script>

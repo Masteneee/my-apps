@@ -261,6 +261,69 @@ function chartDescription(rows) {
   return 'Spending by category: ' + parts.join(', ') + '.';
 }
 
+// ---------- Polish pass (2026-12): data for the hand-drawn SVG charts ----------
+// The charts used to come from Chart.js on a CDN. They're now drawn by
+// charts.js with plain SVG, so they work offline and need no library.
+// These functions only prepare the numbers; charts.js turns them into shapes.
+
+// Where each donut slice starts and ends, as fractions of the full circle
+// (0 = top, 1 = all the way round). Rows come from totalsByCategory.
+// We use exact cents, not the rounded percent, so the slices always add to 1.
+function donutArcs(rows) {
+  const total = rows.reduce((sum, row) => sum + row.cents, 0);
+  if (total === 0) return [];
+  let start = 0;
+  return rows.map((row) => {
+    const end = start + row.cents / total;
+    const arc = { category: row.category, cents: row.cents, start, end,
+      color: CATEGORY_COLORS[row.category] || FALLBACK_COLOR };
+    start = end;
+    return arc;
+  });
+}
+
+// Money in and out for the last `count` months, oldest first, ending at endKey.
+// Returns [{ key: '2026-12', label: 'Dec', inCents, outCents }, ...]
+function monthlyTrend(entries, endKey, count = 6) {
+  const months = [];
+  for (let i = count - 1; i >= 0; i -= 1) {
+    const key = shiftMonth(endKey, -i);
+    const totals = monthTotals(entriesInMonth(entries, key));
+    months.push({
+      key,
+      label: MONTH_NAMES[Number(key.slice(5, 7)) - 1].slice(0, 3),
+      inCents: totals.inCents,
+      outCents: totals.outCents,
+    });
+  }
+  return months;
+}
+
+// Spending on each day of a month: [day1Cents, day2Cents, ...], one number per day.
+function dailySpending(monthEntries, key) {
+  const days = new Array(daysInMonth(key)).fill(0);
+  for (const entry of monthEntries) {
+    if (entry.type !== 'expense' || monthKey(entry.date) !== key) continue;
+    days[Number(entry.date.slice(8, 10)) - 1] += entry.amountCents;
+  }
+  return days;
+}
+
+// Running total: how much had gone out by the end of each day.
+// [5, 0, 10] -> [5, 5, 15]. Used for the "pace" line (this month vs last).
+function runningTotal(days) {
+  let sum = 0;
+  return days.map((cents) => (sum += cents));
+}
+
+// How strong a day looks on the calendar: 0 (nothing) to 4 (your biggest day).
+// Relative to the month's biggest day. Any spending at all shows at least 1,
+// so a small day never looks the same as a day with nothing.
+function heatLevel(cents, maxCents) {
+  if (cents <= 0 || maxCents <= 0) return 0;
+  return Math.max(1, Math.ceil((cents / maxCents) * 4));
+}
+
 // ---------- 2.2 Month switcher and comparison ----------
 
 // Moves a month key by some months: shiftMonth("2026-01", -1) -> "2025-12".
@@ -723,10 +786,10 @@ function budgetRows(monthEntries, limits, rolledOver = {}) {
 
 // A calm sentence for one budget row. Facts only, no "warning" or "too much".
 function budgetStatusText(row) {
-  if (row.spentCents === 0) return 'Nothing spent yet, ' + formatCentsShort(row.limitCents) + ' to use';
+  if (row.spentCents === 0) return formatCentsShort(row.limitCents) + ' to use';
   if (row.leftCents > 0) return formatCentsShort(row.leftCents) + ' left of ' + formatCentsShort(row.limitCents);
-  if (row.leftCents === 0) return 'All ' + formatCentsShort(row.limitCents) + ' used, right on plan';
-  return formatCentsShort(-row.leftCents) + ' more than planned. A plan is a guide, not a test.';
+  if (row.leftCents === 0) return 'All ' + formatCentsShort(row.limitCents) + ' used';
+  return formatCentsShort(-row.leftCents) + ' past the plan';
 }
 
 // Import rule for budgets: like the wage, what's here wins. A category from the
@@ -847,30 +910,31 @@ function safeToSpend(monthEntries, goals, limits, todayIsoDate) {
 
 // The calm sentence under the big number.
 function safeToSpendDetail(safe) {
-  if (safe.inCents === 0) return 'Add your money in (job pay, gifts) to see what\'s safe to spend.';
+  // Polish pass (2026-12): shorter lines. People glance at this, they don't read it.
+  if (safe.inCents === 0) return 'Add money in to see this.';
   if (safe.availableCents <= 0) {
     if (safe.goalsCents + safe.billsCents > 0 && safe.leftCents > 0) {
-      return 'Nothing extra for now: what\'s left is already set aside for your goals and bills. Your plans come first, and that\'s a good thing.';
+      return 'What\'s left is set aside for goals and bills.';
     }
-    return 'Nothing extra to spend for now. New money in will show up here.';
+    return 'Nothing extra for now.';
   }
 
-  const when = safe.daysLeft === 1 ? 'for today, the last day of the month' : 'for the next ' + safe.daysLeft + ' days';
+  const when = safe.daysLeft === 1 ? 'for today' : 'for ' + safe.daysLeft + ' days';
   const minus = [];
-  if (safe.goalsCents > 0) minus.push(formatCents(safe.goalsCents) + ' for goals');
-  if (safe.billsCents > 0) minus.push(formatCents(safe.billsCents) + ' for bills');
-  const breakdown = minus.length === 0 ? '' : ' (' + formatCents(safe.leftCents) + ' left, minus ' + minus.join(' and ') + ')';
-  return formatCents(safe.availableCents) + ' ' + when + breakdown + '.';
+  if (safe.goalsCents > 0) minus.push(formatCentsShort(safe.goalsCents) + ' goals');
+  if (safe.billsCents > 0) minus.push(formatCentsShort(safe.billsCents) + ' bills');
+  const breakdown = minus.length === 0 ? '' : ' · after ' + minus.join(', ');
+  return formatCents(safe.availableCents) + ' ' + when + breakdown;
 }
 
 // The short line under a goal about this month: "This month's plan: $50.00 ($20.00 added)".
 // Empty text when the goal has no date or is reached.
 function goalPlanText(goal, key) {
   if (goal.targetDate === null || goalSavedCents(goal) >= goal.targetCents) return '';
-  if (monthKey(goal.targetDate) < key) return 'The date has passed. No rush: add money whenever you can.';
+  if (monthKey(goal.targetDate) < key) return 'Date passed. No rush.';
   const planCents = goalMonthlyPlanCents(goal, key);
   const addedCents = goalAddedInMonth(goal, key);
-  return 'This month\'s plan: ' + formatCents(planCents) + (addedCents > 0 ? ' (' + formatCents(addedCents) + ' added)' : '');
+  return formatCents(planCents) + ' this month' + (addedCents > 0 ? ' (' + formatCents(addedCents) + ' added)' : '');
 }
 
 // ---------- 3.4 Budget styles ----------
@@ -960,8 +1024,8 @@ function splitRowText(row) {
   const actual = formatCentsShort(row.actualCents);
   const target = formatCentsShort(row.targetCents);
   if (row.actualCents <= row.targetCents) return actual + ' of ' + target;
-  if (row.group === 'Savings') return actual + ', above the ' + target + ' guide. Nice!';
-  return actual + ', a bit above the ' + target + ' guide';
+  if (row.group === 'Savings') return actual + ' of ' + target + ', nice!';
+  return actual + ' of ' + target;
 }
 
 // ---------- 3.5 Rollover ----------
@@ -1376,5 +1440,10 @@ if (typeof module !== 'undefined' && module.exports) {
     splitRowText,
     effectiveLimits,
     rolloverText,
+    donutArcs,
+    monthlyTrend,
+    dailySpending,
+    runningTotal,
+    heatLevel,
   };
 }
