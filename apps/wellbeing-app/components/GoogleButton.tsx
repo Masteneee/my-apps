@@ -26,7 +26,7 @@ export function GoogleButton() {
       </button>
       {!googleAvailable && (
         <p className="mt-2 text-xs text-muted">
-          Google login turns on once the Supabase keys are in .env.local (see README).
+          Needs Supabase keys.
         </p>
       )}
       {error && <p className="mt-2 text-sm text-red-600 dark:text-red-400">{error}</p>}

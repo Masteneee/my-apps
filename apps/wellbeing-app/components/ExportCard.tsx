@@ -79,9 +79,6 @@ export function ExportCard() {
       <h2 id="your-data" className="font-semibold">
         Your data
       </h2>
-      <p className="mt-1 text-sm text-muted">
-        Download everything you saved: check-ins (journal included), habits and habit entries. Only you can do this.
-      </p>
       <div className="mt-3 grid grid-cols-2 gap-3">
         <button type="button" onClick={() => download("json")} disabled={busy !== null} className={buttonSecondary}>
           {busy === "json" ? "Preparing..." : "Download JSON"}
@@ -91,7 +88,7 @@ export function ExportCard() {
         </button>
       </div>
       <p className="mt-2 text-xs text-muted">
-        JSON: everything, for a backup. CSV: one row per day, opens in Excel or Google Sheets.
+        JSON for backup, CSV for Excel.
       </p>
       {/* aria-live: a screen reader reads the result when it appears. */}
       <p aria-live="polite" className="mt-2 text-sm">
