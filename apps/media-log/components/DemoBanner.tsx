@@ -8,8 +8,7 @@ export function DemoBanner() {
   if (authMode !== "mock") return null;
   return (
     <div className="bg-warn/15 px-4 py-2 text-center text-xs text-warn sm:text-sm">
-      Demo mode: no Supabase keys found, so accounts and logs are saved only in this browser.{" "}
-      <strong>Don&apos;t use a real password here.</strong>
+      Demo: saved in this browser only. <strong>Use a fake password.</strong>
     </div>
   );
 }

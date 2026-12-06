@@ -141,7 +141,8 @@ function PickCard({ pick, onLog }: { pick: HomePick; onLog: (media: MediaResult)
       </Link>
       <p className={`mt-1 line-clamp-2 text-xs leading-snug ${reasonClass}`}>{pick.reason}</p>
       {/* The start of the synopsis, so you know what it's about before you click. */}
-      {synopsis && <p className="mt-1 line-clamp-3 text-xs leading-snug text-muted">{synopsis}</p>}
+      {/* Polish pass: 2 lines, not 3. The full synopsis is on the title page. */}
+      {synopsis && <p className="mt-1 line-clamp-2 text-xs leading-snug text-muted">{synopsis}</p>}
       <button
         type="button"
         onClick={() => onLog(media)}
@@ -343,11 +344,10 @@ export function HomeDashboard() {
           <div className="mt-4 rounded-lg border border-dashed border-line-strong p-6 text-sm text-muted">
             {loaded.followingCount === 0 ? (
               <p>
-                You don&apos;t follow anyone yet. Find people on the{" "}
+                No one followed yet.{" "}
                 <Link href="/feed" className="text-accent hover:underline">
-                  feed page
-                </Link>{" "}
-                and their posters show up here.
+                  Find people
+                </Link>
               </p>
             ) : (
               <p>The people you follow haven&apos;t logged anything yet.</p>

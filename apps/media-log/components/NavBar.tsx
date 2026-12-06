@@ -22,15 +22,15 @@ export function NavBar() {
           Media<span className="text-accent">Log</span>
         </Link>
 
-        <div className="flex items-center gap-2 text-sm">
+        <div className="flex items-center gap-0.5 text-sm">
           {/* Search works for everyone; logging a result needs an account. */}
-          <Link href="/search" className="rounded-md px-3 py-2 text-ink hover:bg-raised hover:text-ink">
+          <Link href="/search" className="rounded-md px-2 py-2 whitespace-nowrap text-ink hover:bg-raised hover:text-ink">
             Search
           </Link>
           {/* While loading we show nothing, so the buttons don't flicker. */}
           {status === "signed-out" && (
             <>
-              <Link href="/login" className="rounded-md px-3 py-2 text-ink hover:bg-raised hover:text-ink">
+              <Link href="/login" className="rounded-md px-2 py-2 whitespace-nowrap text-ink hover:bg-raised hover:text-ink">
                 Log in
               </Link>
               <Link
@@ -46,24 +46,24 @@ export function NavBar() {
             <>
               {profile && (
                 <>
-                  <Link href="/feed" className="rounded-md px-3 py-2 text-ink hover:bg-raised hover:text-ink">
+                  <Link href="/feed" className="rounded-md px-2 py-2 whitespace-nowrap text-ink hover:bg-raised hover:text-ink">
                     Feed
                   </Link>
-                  <Link href="/import" className="rounded-md px-3 py-2 text-ink hover:bg-raised hover:text-ink">
+                  <Link href="/import" className="rounded-md px-2 py-2 whitespace-nowrap text-ink hover:bg-raised hover:text-ink">
                     Import
                   </Link>
                 </>
               )}
               <Link
                 href={profile ? `/u/${profile.username}` : "/onboarding"}
-                className="rounded-md px-3 py-2 text-ink hover:bg-raised hover:text-ink"
+                className="rounded-md px-2 py-2 whitespace-nowrap text-ink hover:bg-raised hover:text-ink"
               >
                 {profile ? "My profile" : "Pick a username"}
               </Link>
               <button
                 type="button"
                 onClick={logOut}
-                className="rounded-md px-3 py-2 text-muted hover:bg-raised hover:text-ink"
+                className="rounded-md px-2 py-2 whitespace-nowrap text-muted hover:bg-raised hover:text-ink"
               >
                 Log out
               </button>
