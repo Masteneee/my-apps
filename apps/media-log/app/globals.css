@@ -1,10 +1,72 @@
-/* Loads Tailwind. Every class like "bg-zinc-950" or "px-4" comes from here. */
+/* Loads Tailwind. Every class like "bg-page" or "px-4" comes from here. */
 @import "tailwindcss";
 
-/* The app is dark-only for now. color-scheme tells the browser to draw its own
-   parts (scrollbars, form fields, autofill) in dark colours too. */
+/* Our palette, in ONE place. It comes from design/theme.css at the root of the
+   repo: the same navy-ink colours every app uses (white + navy in light mode,
+   black + navy in dark mode). Each colour is a CSS variable; the dark block
+   below swaps the values when the phone or computer is in dark mode.
+   The @theme block turns them into Tailwind classes: --color-page becomes
+   bg-page / text-page / border-page, and so on. So components say WHAT a
+   colour is for ("muted text") and this file decides WHICH colour that is. */
 :root {
-  color-scheme: dark;
+  color-scheme: light dark; /* the browser draws scrollbars and form fields to match */
+  --page: #ffffff;
+  --card: #f5f7fa;
+  --raised: #ebeff5; /* inputs, chips and hover states */
+  --line: #dde2ea; /* thin borders and dividers */
+  --line-strong: #c3cbd8; /* input and button borders */
+  --ink: #1f2f4a; /* navy ink: main text */
+  --muted: #55627a; /* secondary text */
+  --faint: #7a859a; /* decorations only, not text you need to read */
+  --accent: #1f2f4a; /* navy ink: buttons, links, selected things */
+  --accent-hover: #2b4470;
+  --accent-ink: #ffffff; /* text ON an accent button */
+  --accent-soft: #e8edf5;
+  /* The only non-blue colours: they mean something (error, warning, success). */
+  --danger: #b42318;
+  --warn: #8a5a00;
+  --ok: #1e7a46;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #0b0c0f; /* near-black */
+    --card: #121722; /* black with a little navy */
+    --raised: #1a2232;
+    --line: #222b3b;
+    --line-strong: #34405a;
+    --ink: #f2f4f8;
+    --muted: #a3adbf;
+    --faint: #6e788c;
+    /* Navy ink is too dark to read on black, so buttons flip to light navy
+       with navy text on them. */
+    --accent: #a9bee0;
+    --accent-hover: #c3d2ec;
+    --accent-ink: #1f2f4a;
+    --accent-soft: #1a2540;
+    --danger: #ff8a80;
+    --warn: #f2c04e;
+    --ok: #6fd39a;
+  }
+}
+
+/* "inline" makes Tailwind use var(--page) directly, so the dark-mode swap works. */
+@theme inline {
+  --color-page: var(--page);
+  --color-card: var(--card);
+  --color-raised: var(--raised);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-soft: var(--accent-soft);
+  --color-danger: var(--danger);
+  --color-warn: var(--warn);
+  --color-ok: var(--ok);
 }
 
 body {

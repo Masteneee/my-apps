@@ -6,11 +6,11 @@ import type { Profile } from "../auth/types";
 
 // `as const` makes TypeScript remember the exact strings, so we can build a
 // type from the list below ("movie" | "series" | ...) AND loop over it at runtime.
-// KEEP IN SYNC with the `check` constraints in supabase/migrations/*_media_logs_lists_follows.sql.
-export const MEDIA_TYPES = ["movie", "series", "anime", "manga", "book", "game"] as const;
+// KEEP IN SYNC with the `check` constraints in supabase/migrations/*_albums.sql (they replaced the Stage 2 ones).
+export const MEDIA_TYPES = ["movie", "series", "anime", "manga", "book", "game", "album"] as const;
 export type MediaType = (typeof MEDIA_TYPES)[number];
 
-export const MEDIA_SOURCES = ["tmdb", "anilist", "openlibrary", "igdb"] as const;
+export const MEDIA_SOURCES = ["tmdb", "anilist", "openlibrary", "igdb", "musicbrainz"] as const;
 export type MediaSource = (typeof MEDIA_SOURCES)[number];
 
 export const LOG_STATUSES = ["planned", "in_progress", "completed", "dropped", "paused"] as const;
@@ -239,7 +239,19 @@ export interface MediaStore {
    * Recommendations pick from these plus the saved samples (lib/sources/catalog.ts).
    */
   listMediaItems(): Promise<MediaItem[]>;
+
+  /**
+   * Everyone's ratings (logs with a rating), newest first, at most RATINGS_LIMIT.
+   * Feeds "fans also loved" and "everyone loves it" on the home screen (lib/media/signals.ts).
+   */
+  listRatings(): Promise<RatingRow[]>;
 }
+
+/** One rating, as listRatings() returns it. */
+export type RatingRow = { user_id: string; media_item_id: string; rating: number };
+
+/** The most ratings listRatings() returns. Plenty for a small app; a real one would count in SQL. */
+export const RATINGS_LIMIT = 5000;
 
 /** The most media items listMediaItems() returns (keeps the request small). */
 export const MEDIA_POOL_LIMIT = 500;

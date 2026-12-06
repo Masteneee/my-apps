@@ -926,7 +926,7 @@ with a `Map` (tag to count) or an object with every media type set to 0 first (s
 "each item once" reuses `latestLogPerItem` from Stage 4. Pure functions again, so `stats.test.ts` checks them with
 tiny made-up logs.
 
-**Charts without a library.** A bar is a grey box with a violet box inside whose `width` is a percentage
+**Charts without a library.** A bar is a grey box with a navy box inside whose `width` is a percentage
 (`style={{ width: "75%" }}`). `barPercent(count, max)` does the math; the biggest bar is 100%. Vertical bars
 (the rating histogram) use `height` the same way inside a flex row with `items-end`. Inline `style` is right
 here because the value is computed; Tailwind classes are for fixed values.
@@ -1193,3 +1193,256 @@ Answers
    made 2 TMDB calls (movies and series).
 3. To redeploy. Variables are read when the app is deployed and started; a new value only applies to the next
    deployment (Deployments > ⋯ > Redeploy).
+
+
+## Navy-ink theme (2026-12-01)
+
+All the apps now share one palette: white + navy ink in light mode, black + navy ink in dark mode. The source of truth is `design/theme.css` at the root of the repo (see `design/README.md` for why each app keeps its own copy).
+
+### New concepts
+
+**CSS variables (custom properties).** A name like `--accent` that holds a colour. Every rule that says `var(--accent)` uses it, so changing one line changes the colour everywhere.
+
+**prefers-color-scheme.** A media query that asks "is this phone or computer set to dark mode?". Inside `@media (prefers-color-scheme: dark)` we give the same variables darker values, so the whole app flips without touching any other rule.
+
+**Contrast ratio.** How much a text colour stands out from its background, from 1 (invisible) to 21 (black on white). 4.5 or more is the WCAG rule for readable text. Navy ink on black is about 1.6, which is why dark mode uses light navy buttons instead.
+
+### Files changed
+
+- `app/globals.css`: the palette as CSS variables, a dark-mode block, and an `@theme inline` block that turns each variable into a Tailwind class (`bg-page`, `text-muted`, `bg-accent`...). The app was dark-only; it now has a light mode too.
+- Every component: Tailwind colour classes like `bg-zinc-900` and `bg-violet-500` were swapped for the role names (`bg-card`, `bg-accent`). A component now says what a colour is for; `globals.css` decides which colour that is.
+- `app/icon.svg`: the tab icon is navy instead of violet.
+
+### Try it yourself
+
+Add a new role, `--highlight`, in both blocks of `globals.css`, register it in `@theme inline`, and use `text-highlight` on the MediaLog logo in `components/NavBar.tsx`.
+
+
+## Home screen: friends + picks per type (2026-12-01)
+
+Once you're logged in, `/` is no longer the landing page. It's your own page, a bit like a social diary: posters of
+what your friends logged lately, then one "Picked for you" row per media type.
+
+### How the picks work (in plain words)
+
+Every item of a type that you haven't logged yet gets points from two places:
+
+1. **Your taste.** Take each thing you rated 4★ or more. Count the genres it shares with the item (1 point each, half
+   a point for very common ones like Drama). Multiply by (your rating − 3), so a 5★ weighs twice as much as a 4★. The
+   item keeps the best favorite.
+2. **Your friends.** Each person you follow who rated the item 4★ or more adds (their rating − 3) × 2. Doubled because
+   a friend actually finishing and loving something says more than one shared genre.
+
+Add both, sort, done. The card shows whichever part gave more points, so you always see *why*. If a row has empty
+spots (new account, no friends yet), it fills with items labeled "A good place to start", so it's never blank. It's
+the same idea as Stage 6's bridge picks, with two changes: a movie may now recommend another movie, and friends count.
+
+### New concepts
+
+**Passing server HTML as `children` to a client component.** `app/page.tsx` is a Server Component (plain HTML), but
+only the browser knows if you're logged in (demo mode keeps logins in localStorage). So `<HomeScreen>` is a client
+component that receives the landing page as `children` and decides: show it, or show your dashboard instead.
+
+**Horizontal scrolling rows.** `flex` puts the cards side by side, `shrink-0` stops them from squeezing, and
+`overflow-x-auto` lets only that row scroll sideways. `-mx-4 px-4` lets the row reach the screen edge on phones while
+the first card still lines up with the title.
+
+**A bug we hit: CSS scroll snap.** The first version used `snap-x` so swiping stopped neatly on a card. But when the
+rows reloaded with a NEW first card (after adding friends), the browser scrolled to keep the OLD first card in view,
+hiding the new best pick. Evidence: the data was right (a test printed Parasite first) but the screen started at
+Arrival, and `scrollLeft` was 144 instead of 0. Fix: no snapping.
+
+**A weighted score.** Two signals in different units (shared genres, friends' stars) become one number by giving each a
+weight. The weight (`FRIEND_WEIGHT = 2`) is a choice, not a fact: change it and the order changes. Keeping it as a
+named constant makes that choice easy to find and test.
+
+### Files and what each one does
+
+- `lib/media/home.ts` (new): the pure rules. `friendActivity` (the poster strip), `friendFans` (who loved what),
+  `bestTasteMatch`, `scoreHomePick`, `homeRows` (all six rows). No React, no database.
+- `lib/media/home.test.ts` (new): 12 tests for those rules, including "a brand new account never gets an empty row".
+- `components/HomeDashboard.tsx` (new): loads your logs, the feed, cached items and who you follow, then draws the
+  strip and the rows. In demo mode it has a button that adds the 3 demo people AND follows them.
+- `components/HomeScreen.tsx` (new): picks landing page or dashboard.
+- `app/page.tsx`: wraps the landing page in `<HomeScreen>`.
+- `components/HomePicks.tsx`: keeps only "Bridge picks"; its old "More for you" became the per-type rows.
+- `components/Avatar.tsx`: a new tiny `xs` size for the strip.
+
+### Practice exercise
+
+In `lib/media/home.ts`, change `FRIEND_WEIGHT` from 2 to 0.5 and run `npm test`. Which tests fail, and why? Then put
+it back. Bonus: make friends' "in progress" logs count a little too (say +1 point), and write the test first.
+
+
+## Title pages, endless home, AniList + Steam import (2026-12-01)
+
+### What we built
+- **A page for every title**, like MyAnimeList: `/media/<type>/<source>-<id>` now works for anything, not only what
+  someone logged. Synopsis, an Information box (studio, director, author, episodes, dates, platforms...), friends'
+  ratings, reviews, related works, the same story in other formats, and more like this.
+- **Home cards** show the start of the synopsis under the reason. "A good place to start" stays.
+- **Endless home:** below the six rows, "Keep exploring" adds genre rows 3 at a time as you scroll.
+- **Import:** `/import` brings in your AniList lists (and Mihon, through AniList tracking) and your Steam games.
+
+### New concepts
+
+**A "details" endpoint.** Search gives a short summary of many items; a details call gives everything about ONE.
+Each source has its own way: AniList's `Media(id:)` query (with `relations` for sequels and adaptations), TMDB's
+`/movie/{id}?append_to_response=credits` (credits in the same call instead of a second one), Open Library's
+`/works/{id}.json` (plus one tiny call per author, because a work only has author *keys*), IGDB's `where id = N`.
+All four end up in one shared shape, `MediaDetails`, same adapter idea as Stage 3.
+
+**Infinite scroll with IntersectionObserver.** We put an invisible `<div>` under the last row and ask the browser
+"tell me when this comes into view". When it does, we show 3 more rows. `rootMargin: "600px"` fires a bit early,
+so you never see the page waiting. It's cheaper than listening to every scroll event.
+
+**Importing = converting + deduplicating.** Each importer (AniList, Steam) turns the other app's data into our
+`ImportEntry`. Then the shared `planImport` splits new titles from ones already in your diary, and `toLogInput`
+turns each into exactly what the "Log it" form sends, so the same checks run. `cleanEntry` fixes values our rules
+would refuse instead of failing the whole import (a "want to watch" can't have a rating, progress can't pass the total).
+
+**Matching ids between services.** Steam calls Portal 2 "app 620"; IGDB calls it "game 72". IGDB keeps a table of
+these links (`external_games`), so we ask it instead of guessing by title. What it doesn't know is listed, never guessed.
+
+**Saves one at a time.** The import uses a plain `for` loop with `await` instead of `Promise.all`, so 300 titles
+don't hit the database at the same moment, and the page can show "Importing 12 of 300...".
+
+### Files and what each one does
+- `lib/sources/details.ts` (+ test): the four detail fetchers, their converters, and the sample fallback.
+- `app/api/details/route.ts`: `/api/details?type=anime&id=anilist-154587` for the page (keys stay on the server).
+- `lib/media/title.ts` (+ test): "In other formats", "More like this", friends on an item, the synopsis start.
+- `components/MediaItemView.tsx`: the title page, rebuilt around those.
+- `lib/media/home.ts`: `exploreRows` (the genre rows); rows now hold up to 20 picks.
+- `components/HomeDashboard.tsx`: synopsis on cards, every card links to its page, the `Explore` section.
+- `lib/import/plan.ts`, `anilist.ts`, `steam.ts` (+ tests): the importers. `app/api/import/*`: their routes.
+- `components/ImportView.tsx`, `app/import/page.tsx`: the import page (preview, then import).
+
+### Practice exercise
+In `lib/import/steam.ts`, change `steamStatus` so a game with more than 50 hours that you haven't played in a year
+counts as "Finished" instead of "Paused". Write the test first in `steam.test.ts`, watch it fail, then make it pass.
+Is that rule fair? Write one sentence in a comment saying why or why not.
+
+## Extra: search tags, filters and browsing
+
+The search page got a **Tags and filters** panel: lots of new tags, a year range, sort orders, and a **Browse** mode
+(pick tags, type nothing, get everything with those tags across all six types).
+
+### New concepts
+
+**AND vs OR filters.** If you pick "Sci-Fi" and "Space", should you get things that have either one (OR) or both (AND)?
+We chose AND: every tag you add makes the list *shorter*, which is what people expect when they narrow a search.
+In code that's `filters.tags.every(tag => tags.includes(tag))`: `every` is only true if the test passes for all of them.
+
+**Aliases: many names, one tag.** AniList says "Mecha", TMDB says "Sci-Fi & Fantasy", Open Library says "Science fiction".
+`ALIASES` in `tags.ts` maps every spelling to our own small set of tags, so one filter works on every source.
+A genre can give several tags: "Survival Horror" counts as both Survival and Horror.
+
+**Sorting a copy.** `array.sort()` changes the array you call it on. If that array is React state, you've changed state
+behind React's back. `sortResults` copies first (`[...results]`) and sorts the copy. Unknown years use `Infinity` or
+`-Infinity` so they always land at the end, whichever way you sort.
+
+**Counting with a Map.** `tagCounts` walks every result and adds 1 per tag in a `Map`, then sorts the entries by count.
+The chips show those numbers, so you can see which filters would still find something before clicking.
+
+### Files and what each one does
+- `lib/media/tags.ts` (+ test): 21 new tags (mecha, cyberpunk, isekai, coming of age... and 10 music tags for later).
+- `lib/media/browse.ts` (+ test): the filter, sort, browse and count functions. No React, so they're easy to test.
+- `lib/sources/anilist-browse.ts` (+ test): asks AniList for the most popular anime/manga with given genres and tags.
+- `app/api/browse/route.ts`: `/api/browse?tags=sci-fi,space&types=anime,manga` for the page.
+- `components/MediaSearch.tsx`: the panel, browse mode, and clickable tags on each result.
+
+### Practice exercise
+Add a fifth sort order, `"shortest"`, that puts the fewest episodes/pages/chapters first (`totalUnits`, unknown last).
+Add it to `SORT_ORDERS` and `SORT_LABELS`, write a test in `browse.test.ts` first, then make it pass.
+
+## Extra: smarter "Picked for you"
+
+The home rows now use four more signals on top of "your taste" and "your friends" (all in `lib/media/signals.ts`).
+
+### New concepts
+
+**"People who liked X also liked Y".** Netflix and Amazon made this famous. The simple version is just counting: find
+everyone who rated one of your favorites 4★+, then see what ELSE they rated 4★+. The more of them loved an item, the
+more points it gets. It's called *collaborative filtering*: the crowd's ratings do the work, no genres needed.
+
+**A fair average (Bayesian average).** One person giving 5★ shouldn't beat ten people averaging 4.6★. So we pretend every
+item already has three 3★ ratings, then average. With few real ratings, the result stays close to 3; with many, the
+real ones win. Formula: `(sum of ratings + 3 × 3) / (count + 3)`.
+
+**Negative signals.** Most recommenders only look at what you love. What you hated is useful too: an item sharing the
+specific genres (Horror, not the broad Drama) or the creator of something you rated 2★ or less loses points. It counts
+half as much as a like, because one bad experience says less than a favorite.
+
+**Explaining the score.** Every part keeps its own reason, and the card shows the reason of the BIGGEST part. That's why
+the scoring is a list of `{ kind, points, reason }` instead of one big formula.
+
+### Files and what each one does
+- `lib/media/signals.ts` (+ test): the four signals and the fair average.
+- `lib/media/home.ts`: `scoreHomePick` adds every part; `starterPicks` orders the filler (best rated first, dislikes last).
+- `lib/media/types.ts`, `mock.ts`, `supabase.ts`: new `listRatings()`: everyone's ratings (3 small columns each).
+- `components/HomeDashboard.tsx`: loads the ratings, new reason styles, the new "How are these picked?" text.
+
+### Practice exercise
+Change `PRIOR_RATINGS` in `signals.ts` from 3 to 10 and run `npm test`. Which test breaks, and why? Put it back, then
+write one sentence in a comment above `PRIOR_RATINGS` explaining what a bigger number does.
+
+## Extra: recent news on title pages
+
+### New concepts
+
+**RSS.** An old, simple format sites use to publish "here are my latest articles": an XML file with one `<item>` per
+article (`<title>`, `<link>`, `<pubDate>`). Google News offers an RSS search, so we get news without any key.
+
+**Why a server route again?** Browsers refuse to let a page read another site's answer unless that site allows it
+(that rule is called CORS). Google News doesn't allow it, so our server asks instead and hands the result to the page.
+Bonus: Vercel caches it for 3 hours, so 100 visitors = 1 request to Google.
+
+**Parsing with a regular expression.** For flat, predictable text like RSS items, a regex (`/<item>([\s\S]*?)<\/item>/g`)
+is enough and saves adding a library. `*?` means "as little as possible", so each match stops at the FIRST `</item>`.
+For messy HTML you'd want a real parser.
+
+**Filtering noise.** A search for "Arrival" movie also finds airport news. So we keep only headlines that contain the
+title as whole words (`normalize` pads with spaces so "Dune" doesn't match "Dunes").
+
+### Files and what each one does
+- `lib/sources/news.ts` (+ test): builds the search, reads the RSS, keeps recent matching headlines, "3 days ago".
+- `app/api/news/route.ts`: `/api/news?title=Frieren&type=anime`.
+- `components/TitleNews.tsx`: the "Recent news" section; `MediaItemView.tsx` shows it under Friends.
+
+### Practice exercise
+Headlines about trailers are what most people want. In `pickRecentNews`, move headlines containing "trailer" to the top
+(still newest first among them). Write the test first in `news.test.ts`.
+
+## Extra: albums (a seventh media type)
+
+### New concepts
+
+**Adding a type with TypeScript's help.** We added `"album"` to `MEDIA_TYPES` and ran `npx tsc --noEmit`. Every
+`Record<MediaType, ...>` (labels, words like "Listened", units, the creator label...) turned into a red error until it
+had an album entry. That's why those maps use `Record`: the compiler makes a checklist for you.
+
+**Changing a database rule with a new migration.** The Stage 2 table only allowed six types (`check (type in (...))`).
+You never edit an old migration (databases that ran it would never see the change). A new file drops the old rule and
+adds the new one: `20261201000000_albums.sql`.
+
+**MusicBrainz words.** A *release group* is the album (OK Computer). A *release* is one edition of it (the 1997 CD, the
+2017 reissue). We search release groups so each album shows once, then read the tracklist from the earliest official
+edition (the original, not a reissue with bonus tracks).
+
+**Escaping a query language.** MusicBrainz searches with "Lucene", where `:` `"` `(` mean something. `escapeLucene`
+puts a backslash before them, so a title like `AC/DC: Live` is searched as plain text. Same idea as escaping SQL.
+
+**Linking soundtracks to their story.** `storyTitle` removes "Original Motion Picture Soundtrack"-style endings, so the
+existing "In other formats" rule (same title, another type) now links the Interstellar movie and its album.
+
+### Files and what each one does
+- `lib/sources/musicbrainz.ts` (+ test): search, conversion, the sample source. `samples/musicbrainz-search.json`: 14
+  hand-written albums for offline use.
+- `lib/sources/details.ts`: the album page (facts, tracklist). `components/MediaItemView.tsx`: the Tracklist section.
+- `lib/media/types.ts`, `display.ts`, `progress.ts`, `home.ts`, `title.ts`, `tags.ts`, `covers.ts`: album everywhere.
+- `supabase/migrations/20261201000000_albums.sql`: lets the database store albums.
+- `lib/demo/seed.ts`: Aiko and Sam now log an album each.
+
+### Practice exercise
+Album covers are square, but `Poster` draws every cover as a tall 2:3 rectangle. Find where `Poster` sets its shape and
+make it square when the item is an album (hint: pass the type, or an `aspect` prop). Check it on the home screen.

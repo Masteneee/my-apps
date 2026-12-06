@@ -1,5 +1,7 @@
 # PLAN.md: Study Tools (anti-procrastination + make it stick)
 
+> **Colours:** use the shared navy-ink palette in `design/theme.css` (white + navy in light mode, black + navy in dark mode). Copy its variables into this app's stylesheet when styling starts.
+
 ## Goal
 Tools that make cégep studying stick and beat procrastination: spaced-repetition flashcards, a focus timer that tracks real study time per course, and subject-specific practice generators (Calcul 2, chimie, anatomie). Built from what I actually need for my own courses.
 

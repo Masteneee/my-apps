@@ -23,7 +23,7 @@ export function LikeButton({ log, onChange }: Props) {
 
   if (!canLike) {
     return (
-      <span className="text-sm text-zinc-500" aria-label={label}>
+      <span className="text-sm text-muted" aria-label={label}>
         ♥ {log.likeCount}
       </span>
     );
@@ -55,14 +55,14 @@ export function LikeButton({ log, onChange }: Props) {
         disabled={busy}
         aria-pressed={log.likedByMe}
         aria-label={`${log.likedByMe ? "Unlike" : "Like"} this review (${label})`}
-        className={`rounded-md px-2 py-1 text-sm hover:bg-zinc-800 disabled:opacity-60 ${
-          log.likedByMe ? "text-pink-400" : "text-zinc-400"
+        className={`rounded-md px-2 py-1 text-sm hover:bg-raised disabled:opacity-60 ${
+          log.likedByMe ? "text-pink-400" : "text-muted"
         }`}
       >
         {log.likedByMe ? "♥" : "♡"} {log.likeCount}
       </button>
       {error && (
-        <span role="alert" className="text-xs text-red-400">
+        <span role="alert" className="text-xs text-danger">
           {error}
         </span>
       )}

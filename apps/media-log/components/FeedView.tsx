@@ -66,13 +66,13 @@ export function FeedView() {
 
   useEffect(() => reload(), [reload]);
 
-  if (status === "loading" || profileLoading) return <p className="text-zinc-400">Loading...</p>;
+  if (status === "loading" || profileLoading) return <p className="text-muted">Loading...</p>;
   if (status === "signed-out") {
     return (
       <div className="py-16 text-center">
         <h1 className="text-2xl font-bold">Your feed</h1>
-        <p className="mt-2 text-zinc-400">
-          <Link href="/login" className="text-violet-400 hover:underline">
+        <p className="mt-2 text-muted">
+          <Link href="/login" className="text-accent hover:underline">
             Log in
           </Link>{" "}
           to see what the people you follow are watching, reading and playing.
@@ -82,15 +82,15 @@ export function FeedView() {
   }
   if (!profile) {
     return (
-      <p className="text-zinc-400">
-        <Link href="/onboarding" className="text-violet-400 hover:underline">
+      <p className="text-muted">
+        <Link href="/onboarding" className="text-accent hover:underline">
           Pick a username
         </Link>{" "}
         first.
       </p>
     );
   }
-  if (!loaded || loaded.userId !== userId) return <p className="text-zinc-400">Loading your feed...</p>;
+  if (!loaded || loaded.userId !== userId) return <p className="text-muted">Loading your feed...</p>;
 
   function addDemoPeople() {
     setSeedError(null);
@@ -113,22 +113,22 @@ export function FeedView() {
     <div className="grid gap-10 md:grid-cols-[1fr_16rem]">
       <section className="min-w-0">
         <h1 className="text-3xl font-bold">Feed</h1>
-        <p className="mt-1 text-zinc-400">What the people you follow logged and reviewed, newest first.</p>
+        <p className="mt-1 text-muted">What the people you follow logged and reviewed, newest first.</p>
 
         {loaded.error && (
-          <p role="alert" className="mt-6 text-sm text-red-400">
+          <p role="alert" className="mt-6 text-sm text-danger">
             {loaded.error}
           </p>
         )}
 
         {loaded.feed.length === 0 && !loaded.error ? (
-          <p className="mt-8 rounded-lg border border-dashed border-zinc-700 p-8 text-center text-zinc-400">
+          <p className="mt-8 rounded-lg border border-dashed border-line-strong p-8 text-center text-muted">
             {following.size === 0
               ? "You don't follow anyone yet. Pick someone under “People to follow”."
               : "The people you follow haven't logged anything yet."}
           </p>
         ) : (
-          <div className="mt-4 divide-y divide-zinc-800">
+          <div className="mt-4 divide-y divide-line">
             {loaded.feed.map((log) => (
               <SocialLogCard
                 key={log.id}
@@ -147,31 +147,31 @@ export function FeedView() {
       <aside>
         {authMode === "mock" && (
           // Clearly labeled: this box only exists in demo mode.
-          <div className="mb-8 rounded-lg border border-amber-500/40 bg-amber-500/10 p-4 text-sm text-amber-100">
+          <div className="mb-8 rounded-lg border border-warn/40 bg-warn/10 p-4 text-sm text-warn">
             <p className="font-semibold">Demo mode</p>
             {loaded.demoSeeded ? (
-              <p className="mt-1 text-amber-100/80">
+              <p className="mt-1 text-warn/80">
                 Demo people added: {DEMO_PEOPLE.map((p) => p.username).join(", ")}. To act as one of them (for
                 example to like a review YOU wrote), log out and log in as <code>{DEMO_PEOPLE[0].email}</code>, password{" "}
                 <code>{DEMO_PASSWORD}</code>.
               </p>
             ) : (
               <>
-                <p className="mt-1 text-amber-100/80">
+                <p className="mt-1 text-warn/80">
                   You&apos;re the only person in this browser. Add 3 made-up demo people with logs, reviews, likes and a
                   list, so there is someone to follow.
                 </p>
                 <button
                   type="button"
                   onClick={addDemoPeople}
-                  className="mt-3 rounded-md bg-amber-400 px-3 py-1.5 font-medium text-zinc-950 hover:bg-amber-300"
+                  className="mt-3 rounded-md bg-accent px-3 py-1.5 font-medium text-accent-ink hover:bg-accent-hover"
                 >
                   Add demo people
                 </button>
               </>
             )}
             {seedError && (
-              <p role="alert" className="mt-2 text-red-300">
+              <p role="alert" className="mt-2 text-danger">
                 {seedError}
               </p>
             )}
@@ -180,7 +180,7 @@ export function FeedView() {
 
         <h2 className="text-lg font-semibold">People to follow</h2>
         {loaded.people.length === 0 ? (
-          <p className="mt-2 text-sm text-zinc-400">Nobody else has a profile yet.</p>
+          <p className="mt-2 text-sm text-muted">Nobody else has a profile yet.</p>
         ) : (
           <ul className="mt-3 space-y-3">
             {loaded.people.map((person) => (
@@ -188,7 +188,7 @@ export function FeedView() {
                 <Avatar name={displayName(person)} />
                 <Link href={`/u/${person.username}`} className="min-w-0 flex-1 truncate text-sm hover:underline">
                   <span className="font-medium">{displayName(person)}</span>
-                  <span className="block truncate text-xs text-zinc-500">@{person.username}</span>
+                  <span className="block truncate text-xs text-muted">@{person.username}</span>
                 </Link>
                 <FollowButton userId={person.id} following={following.has(person.id)} onChange={handleFollowChange} />
               </li>

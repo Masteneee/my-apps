@@ -2,7 +2,8 @@
 // Stage 6, on the home page (signed in only):
 // - "Bridge picks": anime, manga and games for people who mostly log movies,
 //   series and books (the rule is bridgeAudience() in lib/media/recommend.ts).
-// - "More for you": other cross-media picks from everything you rated 4★+.
+// (The "More for you" section that used to be here became the per-type
+// "Picked for you" rows of HomeDashboard.tsx.)
 // Every pick says WHY it was picked. All the choosing happens in the pure
 // functions of lib/media/recommend.ts; this file loads data and draws cards.
 
@@ -20,8 +21,6 @@ import {
   fillLogGenres,
   mediaResultKey,
   reasonText,
-  recommend,
-  spreadByType,
   type BridgeAudience,
   type Recommendation,
 } from "@/lib/media/recommend";
@@ -30,43 +29,30 @@ import { useAuth } from "./AuthProvider";
 import { LogMediaForm } from "./LogMediaForm";
 import { Poster } from "./Poster";
 
-const MORE_LIMIT = 6;
-
 type Picks = {
   userId: string;
   audience: BridgeAudience;
   bridge: Recommendation[];
-  more: Recommendation[];
 };
 
-/** Everything the two sections need, from your logs + the pool (database items and samples). */
+/** Everything the section needs, from your logs + the pool (database items and samples). */
 function computePicks(userId: string, rawLogs: LogWithMedia[], dbItems: MediaItem[]): Picks {
   const catalog = sampleCatalog();
   const logs = fillLogGenres(rawLogs, catalog);
   const pool = buildCandidatePool(dbItems, catalog);
-  const bridge = bridgePicks(logs, pool);
-  // Don't show the same item twice: "More for you" skips the bridge picks.
-  const shown = new Set(bridge.map((rec) => mediaResultKey(rec.candidate.media)));
-  const rest = recommend(logs, pool, { limit: Infinity }).filter(
-    (rec) => !shown.has(mediaResultKey(rec.candidate.media)),
-  );
-  // Spread over the types too, so six series can't fill the whole section.
-  const more = spreadByType(rest, MORE_LIMIT);
-  return { userId, audience: bridgeAudience(logs), bridge, more };
+  return { userId, audience: bridgeAudience(logs), bridge: bridgePicks(logs, pool) };
 }
 
 function PickCard({ rec, onLog }: { rec: Recommendation; onLog: (media: MediaResult) => void }) {
-  const { media, mediaItemId } = rec.candidate;
-  // Items someone already logged have an item page; sample-only items don't yet.
-  const href = mediaItemId
-    ? mediaItemPath({ type: media.type, source: media.source, source_id: media.sourceId })
-    : null;
+  const { media } = rec.candidate;
+  // Every title has its own page, even if nobody logged it yet.
+  const href: string | null = mediaItemPath({ type: media.type, source: media.source, source_id: media.sourceId });
   const poster = <Poster src={media.coverUrl} title={media.title} sizes="64px" />;
   return (
-    <li className="flex gap-3 rounded-lg border border-zinc-800 bg-zinc-900 p-3 text-left">
+    <li className="flex gap-3 rounded-lg border border-line bg-card p-3 text-left">
       <div className="w-16 shrink-0">{href ? <Link href={href}>{poster}</Link> : poster}</div>
       <div className="min-w-0 flex-1">
-        <p className="text-xs font-medium uppercase tracking-wide text-violet-300">{TYPE_LABELS[media.type].one}</p>
+        <p className="text-xs font-medium uppercase tracking-wide text-accent">{TYPE_LABELS[media.type].one}</p>
         <p className="font-medium">
           {href ? (
             <Link href={href} className="hover:underline">
@@ -75,14 +61,14 @@ function PickCard({ rec, onLog }: { rec: Recommendation; onLog: (media: MediaRes
           ) : (
             media.title
           )}
-          {media.year && <span className="text-sm font-normal text-zinc-500"> {media.year}</span>}
+          {media.year && <span className="text-sm font-normal text-muted"> {media.year}</span>}
         </p>
         {/* The whole point: say why. */}
-        <p className="mt-1 text-sm text-zinc-400">{reasonText(rec)}</p>
+        <p className="mt-1 text-sm text-muted">{reasonText(rec)}</p>
         <button
           type="button"
           onClick={() => onLog(media)}
-          className="mt-2 rounded-md border border-zinc-700 px-3 py-1 text-xs hover:bg-zinc-800"
+          className="mt-2 rounded-md border border-line-strong px-3 py-1 text-xs hover:bg-raised"
         >
           Log it
         </button>
@@ -124,13 +110,13 @@ export function HomePicks() {
   if (!userId) return null; // visitors see the landing page only
   if (error) {
     return (
-      <p role="alert" className="text-sm text-red-400">
+      <p role="alert" className="text-sm text-danger">
         {error}
       </p>
     );
   }
   // An answer for another user (after switching accounts) counts as loading.
-  if (!picks || picks.userId !== userId) return <p className="text-zinc-400">Loading your picks...</p>;
+  if (!picks || picks.userId !== userId) return <p className="text-muted">Loading your picks...</p>;
 
   if (selected) {
     return (
@@ -149,39 +135,39 @@ export function HomePicks() {
     );
   }
 
-  const { audience, bridge, more } = picks;
+  const { audience, bridge } = picks;
   return (
     <div className="mb-10 space-y-10">
       {message && (
-        <p role="status" className="rounded-md bg-emerald-500/15 px-4 py-2 text-sm text-emerald-300">
+        <p role="status" className="rounded-md bg-ok/15 px-4 py-2 text-sm text-ok">
           {message}
         </p>
       )}
 
       <section aria-labelledby="bridge-picks">
-        <h2 id="bridge-picks" className="text-2xl font-bold">
+        <h2 id="bridge-picks" className="text-xs font-bold uppercase tracking-[0.18em] text-ink">
           Bridge picks
         </h2>
-        <p className="mt-1 text-sm text-zinc-400">
+        <p className="mt-1 text-sm text-muted">
           Anime, manga and games for people who mostly watch movies and series and read books, picked from what you
           rated 4★ or more.
         </p>
         {audience.status === "too-few" && (
-          <p className="mt-4 rounded-lg border border-dashed border-zinc-700 p-6 text-sm text-zinc-400">
+          <p className="mt-4 rounded-lg border border-dashed border-line-strong p-6 text-sm text-muted">
             Log at least {BRIDGE_MIN_ITEMS} things (you have {audience.items}) and rate your favorites 4★ or more.{" "}
-            <Link href="/search" className="text-violet-400 hover:underline">
+            <Link href="/search" className="text-accent hover:underline">
               Search
             </Link>
           </p>
         )}
         {audience.status === "already-niche" && (
-          <p className="mt-4 rounded-lg border border-dashed border-zinc-700 p-6 text-sm text-zinc-400">
+          <p className="mt-4 rounded-lg border border-dashed border-line-strong p-6 text-sm text-muted">
             You already log plenty of anime, manga or games ({audience.items - audience.mainstreamItems} of{" "}
-            {audience.items}), so no bridge needed. Your other picks are below.
+            {audience.items}), so no bridge needed. Your other picks are above.
           </p>
         )}
         {audience.status === "ok" && bridge.length === 0 && (
-          <p className="mt-4 rounded-lg border border-dashed border-zinc-700 p-6 text-sm text-zinc-400">
+          <p className="mt-4 rounded-lg border border-dashed border-line-strong p-6 text-sm text-muted">
             Rate a movie, series or book 4★ or more to get bridge picks.
           </p>
         )}
@@ -194,23 +180,6 @@ export function HomePicks() {
         )}
       </section>
 
-      <section aria-labelledby="more-picks">
-        <h2 id="more-picks" className="text-2xl font-bold">
-          More for you
-        </h2>
-        <p className="mt-1 text-sm text-zinc-400">Other media types that share genres with your favorites.</p>
-        {more.length === 0 ? (
-          <p className="mt-4 rounded-lg border border-dashed border-zinc-700 p-6 text-sm text-zinc-400">
-            Nothing yet: rate a few things 4★ or more.
-          </p>
-        ) : (
-          <ul className="mt-4 grid gap-3 md:grid-cols-2">
-            {more.map((rec) => (
-              <PickCard key={mediaResultKey(rec.candidate.media)} rec={rec} onLog={setSelected} />
-            ))}
-          </ul>
-        )}
-      </section>
     </div>
   );
 }

@@ -1,0 +1,60 @@
+/* design/theme.css: the ONE colour palette shared by every app in this repo.
+   Light mode = white + navy ink. Dark mode = black + navy ink.
+
+   Each app keeps its own copy of these values (apps deploy separately, so they
+   can't reach files outside their own folder). If you change a colour here,
+   change it in every app too: search the repo for the hex code.
+
+   Rule of thumb for which token to use:
+   - page        the background of the whole screen
+   - card        boxes sitting on the page
+   - raised      inputs, chips, hover states (one step "above" a card)
+   - line        thin borders and dividers; line-strong for input borders
+   - ink         main text
+   - muted       secondary text (dates, hints)
+   - faint       decorations only, never for text you need to read
+   - accent      buttons, links, selected things (navy in light, light navy in dark)
+   - accent-ink  text ON an accent button
+   - danger/warn/ok  errors, warnings, success. The only non-blue colours, kept
+                 because a red error message means something. */
+
+:root {
+  color-scheme: light dark;
+  --page: #ffffff;
+  --card: #f5f7fa;
+  --raised: #ebeff5;
+  --line: #dde2ea;
+  --line-strong: #c3cbd8;
+  --ink: #1f2f4a;          /* navy ink: the signature colour */
+  --muted: #55627a;
+  --faint: #7a859a;
+  --accent: #1f2f4a;       /* navy ink buttons */
+  --accent-hover: #2b4470;
+  --accent-ink: #ffffff;
+  --accent-soft: #e8edf5;
+  --danger: #b42318;
+  --warn: #8a5a00;
+  --ok: #1e7a46;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #0b0c0f;       /* near-black */
+    --card: #121722;       /* black with a little navy in it */
+    --raised: #1a2232;
+    --line: #222b3b;
+    --line-strong: #34405a;
+    --ink: #f2f4f8;        /* white text */
+    --muted: #a3adbf;
+    --faint: #6e788c;
+    /* Navy ink is too dark to read on black, so in dark mode buttons flip:
+       a light navy button with navy ink text on it. */
+    --accent: #a9bee0;
+    --accent-hover: #c3d2ec;
+    --accent-ink: #1f2f4a;
+    --accent-soft: #1a2540;
+    --danger: #ff8a80;
+    --warn: #f2c04e;
+    --ok: #6fd39a;
+  }
+}

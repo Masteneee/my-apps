@@ -1,5 +1,7 @@
 # Workout App Plan
 
+> **Colours:** use the shared navy-ink palette in `design/theme.css` (white + navy in light mode, black + navy in dark mode). Copy its variables into this app's stylesheet when styling starts.
+
 One task = one Claude Code session. Do them in order. Each task ends with
 working code, passing tests (`node tests.js`), an updated LEARNING.md and a commit.
 

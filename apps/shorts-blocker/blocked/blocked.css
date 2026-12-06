@@ -1,4 +1,22 @@
-/* Calm, friendly page: no red, no warning signs. */
+/* Calm, friendly page: no red, no warning signs.
+   Colours: the navy-ink palette from design/theme.css (shared by every app). */
+:root {
+  color-scheme: light dark;
+  --page: #ffffff;
+  --text: #1f2f4a;   /* navy ink */
+  --title: #1f2f4a;
+  --muted: #55627a;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #0b0c0f; /* near-black */
+    --text: #f2f4f8;
+    --title: #a9bee0; /* light navy: navy ink is too dark to read on black */
+    --muted: #a3adbf;
+  }
+}
+
 body {
   margin: 0;
   min-height: 100vh;
@@ -6,8 +24,8 @@ body {
   align-items: center;
   justify-content: center;
   font-family: system-ui, sans-serif;
-  background: #f0fdf4;
-  color: #1f2937;
+  background: var(--page);
+  color: var(--text);
 }
 
 main {
@@ -18,7 +36,7 @@ main {
 h1 {
   font-size: 28px;
   margin: 0 0 12px;
-  color: #047857;
+  color: var(--title);
 }
 
 li {
@@ -27,5 +45,5 @@ li {
 
 .hint {
   font-size: 14px;
-  color: #6b7280;
+  color: var(--muted);
 }

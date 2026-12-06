@@ -21,19 +21,19 @@ export function PosterGrid({ logs }: { logs: LogWithMedia[] }) {
               {log.media.title}
             </p>
           </Link>
-          <p className="text-xs text-zinc-400">
+          <p className="text-xs text-muted">
             {log.rating !== null ? (
-              <span className="text-amber-300" aria-label={`${log.rating} out of 5 stars`}>
+              <span className="text-warn" aria-label={`${log.rating} out of 5 stars`}>
                 {ratingToStars(log.rating)}
               </span>
             ) : (
               statusLabel(log.status, log.media.type)
             )}
-            {log.media.year && <span className="text-zinc-500"> · {log.media.year}</span>}
+            {log.media.year && <span className="text-muted"> · {log.media.year}</span>}
           </p>
           {/* Only while in the middle of it: "Episode 7/24", "45%"... */}
           {log.status !== "completed" && logProgressLabel(log) && (
-            <p className="truncate text-xs text-violet-300">{logProgressLabel(log)}</p>
+            <p className="truncate text-xs text-accent">{logProgressLabel(log)}</p>
           )}
         </li>
       ))}

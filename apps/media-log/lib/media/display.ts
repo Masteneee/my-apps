@@ -20,6 +20,7 @@ export const TYPE_LABELS: Record<MediaType, { one: string; many: string }> = {
   manga: { one: "Manga", many: "Manga" },
   book: { one: "Book", many: "Books" },
   game: { one: "Game", many: "Games" },
+  album: { one: "Album", many: "Albums" },
 };
 
 /** The words that change with the kind of media: you WATCH a movie, READ a book, PLAY a game. */
@@ -39,6 +40,11 @@ const READ: MediaWords = {
   finishedOn: "Finished on",
   again: "I've read it before (reread)",
 };
+const LISTEN: MediaWords = {
+  statuses: { planned: "Want to listen", in_progress: "Listening", completed: "Listened", dropped: "Dropped", paused: "Paused" },
+  finishedOn: "Listened on",
+  again: "I've heard it before (relisten)",
+};
 const PLAY: MediaWords = {
   statuses: { planned: "Want to play", in_progress: "Playing", completed: "Finished", dropped: "Dropped", paused: "Paused" },
   finishedOn: "Finished on",
@@ -53,6 +59,7 @@ const WORDS_BY_TYPE: Record<MediaType, MediaWords> = {
   manga: READ,
   book: READ,
   game: PLAY,
+  album: LISTEN,
 };
 
 export function wordsFor(type: MediaType): MediaWords {
@@ -72,6 +79,7 @@ const UNIT_WORDS: Record<MediaType, [string, string] | null> = {
   manga: ["chapter", "chapters"],
   book: ["page", "pages"],
   game: null,
+  album: ["track", "tracks"],
 };
 
 /** 24 for an anime -> "24 episodes", 1 -> "1 episode". Null when unknown or not counted. */

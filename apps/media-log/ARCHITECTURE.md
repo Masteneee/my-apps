@@ -9,7 +9,7 @@ followed from the keyboard to the screen. For the "why" behind each piece, see t
 flowchart LR
   Browser["Browser<br/>pages + components"] -- "logs, follows, lists<br/>(supabase-js, RLS)" --> Supabase[("Supabase")]
   Browser -- "GET /api/search" --> Server["Next.js server<br/>app/api/search"]
-  Server --> TMDB & AniList & OpenLibrary["Open Library"] & IGDB
+  Server --> TMDB & AniList & OpenLibrary["Open Library"] & IGDB & MusicBrainz
   Browser -- "/_next/image" --> Server
 ```
 
@@ -19,7 +19,7 @@ Two ideas explain most of the code:
    `getAuthService()` (`lib/auth`) and `getMediaStore()` (`lib/media`). With both Supabase variables set these return the
    Supabase versions; without them, the demo versions that save in localStorage. That's why the app runs with no
    setup at all, and why the logic can be tested without a database.
-2. **One adapter per outside source.** TMDB, AniList, Open Library and IGDB answer in four different shapes. Each
+2. **One adapter per outside source.** TMDB, AniList, Open Library, IGDB and MusicBrainz answer in five different shapes. Each
    adapter (`lib/sources/<name>.ts`) converts its source's answer into ONE shared type, `MediaResult`. Everything after
    that (merging, logging, recommendations) only knows `MediaResult`.
 

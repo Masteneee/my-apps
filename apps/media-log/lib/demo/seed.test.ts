@@ -11,6 +11,8 @@ import { convertAniListResponse } from "../sources/anilist";
 import { convertIgdbResponse } from "../sources/igdb";
 import { convertOpenLibraryResponse } from "../sources/openlibrary";
 import aniListSample from "../sources/samples/anilist-search.json";
+import { convertMusicBrainzResponse } from "../sources/musicbrainz";
+import musicBrainzSample from "../sources/samples/musicbrainz-search.json";
 import igdbSample from "../sources/samples/igdb-games.json";
 import openLibrarySample from "../sources/samples/openlibrary-search.json";
 import tmdbMovieSample from "../sources/samples/tmdb-search-movie.json";
@@ -158,6 +160,7 @@ describe("demo items", () => {
       ...convertAniListResponse(aniListSample),
       ...convertOpenLibraryResponse(openLibrarySample),
       ...convertIgdbResponse(igdbSample),
+      ...convertMusicBrainzResponse(musicBrainzSample),
     ].map(mediaItemFields);
 
     for (const item of Object.values(DEMO_ITEMS)) {

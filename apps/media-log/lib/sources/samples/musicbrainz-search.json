@@ -1,0 +1,379 @@
+{
+  "created": "2026-12-01T00:00:00.000Z",
+  "count": 14,
+  "offset": 0,
+  "release-groups": [
+    {
+      "id": "b1392450-e666-3926-a536-22c65f834433",
+      "title": "OK Computer",
+      "primary-type": "Album",
+      "first-release-date": "1997-05-21",
+      "artist-credit": [
+        {
+          "name": "Radiohead",
+          "artist": {
+            "id": "7f916215-d28c-495c-a77e-8f3537f5f09d",
+            "name": "Radiohead"
+          }
+        }
+      ],
+      "tags": [
+        {
+          "name": "alternative rock",
+          "count": 22
+        },
+        {
+          "name": "art rock",
+          "count": 15
+        },
+        {
+          "name": "electronic",
+          "count": 4
+        }
+      ]
+    },
+    {
+      "id": "9162580e-5df4-32de-80cc-f45a8d8a9b1d",
+      "title": "Abbey Road",
+      "primary-type": "Album",
+      "first-release-date": "1969-09-26",
+      "artist-credit": [
+        {
+          "name": "The Beatles",
+          "artist": {
+            "id": "1d3979d2-f7d8-4192-bd57-86e67eb4a4e4",
+            "name": "The Beatles"
+          }
+        }
+      ],
+      "tags": [
+        {
+          "name": "rock",
+          "count": 18
+        },
+        {
+          "name": "pop",
+          "count": 9
+        }
+      ]
+    },
+    {
+      "id": "eae65e33-bc3d-4e20-b023-08f9d3ecba07",
+      "title": "Random Access Memories",
+      "primary-type": "Album",
+      "first-release-date": "2013-05-17",
+      "artist-credit": [
+        {
+          "name": "Daft Punk",
+          "artist": {
+            "id": "8af41427-8ce7-44cd-8231-c755aa9ef6d8",
+            "name": "Daft Punk"
+          }
+        }
+      ],
+      "tags": [
+        {
+          "name": "electronic",
+          "count": 14
+        },
+        {
+          "name": "disco",
+          "count": 8
+        },
+        {
+          "name": "funk",
+          "count": 5
+        }
+      ]
+    },
+    {
+      "id": "3a8af267-a0ee-4369-81ac-5db9306ecd26",
+      "title": "Kind of Blue",
+      "primary-type": "Album",
+      "first-release-date": "1959-08-17",
+      "artist-credit": [
+        {
+          "name": "Miles Davis",
+          "artist": {
+            "id": "dee136dc-6567-45c3-b984-a284b78dcf2e",
+            "name": "Miles Davis"
+          }
+        }
+      ],
+      "tags": [
+        {
+          "name": "jazz",
+          "count": 25
+        },
+        {
+          "name": "modal jazz",
+          "count": 10
+        }
+      ]
+    },
+    {
+      "id": "f5bddc86-8c75-47c0-ba88-380a3c8158b1",
+      "title": "To Pimp a Butterfly",
+      "primary-type": "Album",
+      "first-release-date": "2015-03-15",
+      "artist-credit": [
+        {
+          "name": "Kendrick Lamar",
+          "artist": {
+            "id": "12f1efe5-8a97-4b34-b19b-347d4148b8ba",
+            "name": "Kendrick Lamar"
+          }
+        }
+      ],
+      "tags": [
+        {
+          "name": "hip hop",
+          "count": 17
+        },
+        {
+          "name": "jazz rap",
+          "count": 8
+        }
+      ]
+    },
+    {
+      "id": "ead58e6a-48ce-4de6-b997-63a8844a83ef",
+      "title": "Master of Puppets",
+      "primary-type": "Album",
+      "first-release-date": "1986-03-03",
+      "artist-credit": [
+        {
+          "name": "Metallica",
+          "artist": {
+            "id": "1714b645-ddc7-4d16-89c8-772b6a47faf5",
+            "name": "Metallica"
+          }
+        }
+      ],
+      "tags": [
+        {
+          "name": "thrash metal",
+          "count": 20
+        },
+        {
+          "name": "heavy metal",
+          "count": 12
+        }
+      ]
+    },
+    {
+      "id": "0a786eca-30c9-40ec-89e3-0cf201056ce0",
+      "title": "Blonde",
+      "primary-type": "Album",
+      "first-release-date": "2016-08-20",
+      "artist-credit": [
+        {
+          "name": "Frank Ocean",
+          "artist": {
+            "id": "26ec2c87-5c36-47ef-9452-a28252be5169",
+            "name": "Frank Ocean"
+          }
+        }
+      ],
+      "tags": [
+        {
+          "name": "r&b",
+          "count": 12
+        },
+        {
+          "name": "soul",
+          "count": 6
+        }
+      ]
+    },
+    {
+      "id": "9ccec628-244d-4314-8b86-08055c35d9cd",
+      "title": "folklore",
+      "primary-type": "Album",
+      "first-release-date": "2020-07-24",
+      "artist-credit": [
+        {
+          "name": "Taylor Swift",
+          "artist": {
+            "id": "e800cc8c-d79b-4072-a08b-ab4ba4f39904",
+            "name": "Taylor Swift"
+          }
+        }
+      ],
+      "tags": [
+        {
+          "name": "indie folk",
+          "count": 10
+        },
+        {
+          "name": "pop",
+          "count": 7
+        }
+      ]
+    },
+    {
+      "id": "3610cd78-df6b-4dae-b7be-9329a98539fa",
+      "title": "Interstellar: Original Motion Picture Soundtrack",
+      "primary-type": "Album",
+      "first-release-date": "2014-11-17",
+      "artist-credit": [
+        {
+          "name": "Hans Zimmer",
+          "artist": {
+            "id": "0a424a2e-b1b4-486f-9527-2b4eb3f81393",
+            "name": "Hans Zimmer"
+          }
+        }
+      ],
+      "tags": [
+        {
+          "name": "film score",
+          "count": 9
+        },
+        {
+          "name": "ambient",
+          "count": 3
+        }
+      ],
+      "secondary-types": [
+        "Soundtrack"
+      ]
+    },
+    {
+      "id": "2d1019dd-4b2f-4664-b4c5-7ddbc842755f",
+      "title": "Dune: Original Motion Picture Soundtrack",
+      "primary-type": "Album",
+      "first-release-date": "2021-09-03",
+      "artist-credit": [
+        {
+          "name": "Hans Zimmer",
+          "artist": {
+            "id": "1a4349a5-8689-4000-a682-bbe6a92e7d41",
+            "name": "Hans Zimmer"
+          }
+        }
+      ],
+      "tags": [
+        {
+          "name": "film score",
+          "count": 6
+        }
+      ],
+      "secondary-types": [
+        "Soundtrack"
+      ]
+    },
+    {
+      "id": "9146b0a3-903e-4097-83f5-b7b1f6b9de7c",
+      "title": "Spirited Away: Original Soundtrack",
+      "primary-type": "Album",
+      "first-release-date": "2001-07-18",
+      "artist-credit": [
+        {
+          "name": "Joe Hisaishi",
+          "artist": {
+            "id": "0bc6ff5b-7632-42e8-8e77-397c7a826709",
+            "name": "Joe Hisaishi"
+          }
+        }
+      ],
+      "tags": [
+        {
+          "name": "film score",
+          "count": 7
+        },
+        {
+          "name": "classical",
+          "count": 3
+        }
+      ],
+      "secondary-types": [
+        "Soundtrack"
+      ]
+    },
+    {
+      "id": "511a93ec-45aa-4338-965c-cd01ea2e77e2",
+      "title": "Cowboy Bebop: Original Soundtrack",
+      "primary-type": "Album",
+      "first-release-date": "1998-05-21",
+      "artist-credit": [
+        {
+          "name": "Seatbelts",
+          "artist": {
+            "id": "0d66cb40-8a68-4705-988c-c7b9acd2011f",
+            "name": "Seatbelts"
+          }
+        }
+      ],
+      "tags": [
+        {
+          "name": "jazz",
+          "count": 11
+        },
+        {
+          "name": "anime soundtrack",
+          "count": 8
+        }
+      ],
+      "secondary-types": [
+        "Soundtrack"
+      ]
+    },
+    {
+      "id": "419973a7-afd3-4221-a965-230636bcb1c4",
+      "title": "Outer Wilds: Original Soundtrack",
+      "primary-type": "Album",
+      "first-release-date": "2019-05-30",
+      "artist-credit": [
+        {
+          "name": "Andrew Prahlow",
+          "artist": {
+            "id": "d0793445-5424-488c-a598-4264aa07df2e",
+            "name": "Andrew Prahlow"
+          }
+        }
+      ],
+      "tags": [
+        {
+          "name": "video game music",
+          "count": 6
+        },
+        {
+          "name": "folk",
+          "count": 3
+        }
+      ],
+      "secondary-types": [
+        "Soundtrack"
+      ]
+    },
+    {
+      "id": "2856de3b-c254-4888-82cf-4c44be194958",
+      "title": "Hollow Knight: Original Soundtrack",
+      "primary-type": "Album",
+      "first-release-date": "2017-02-24",
+      "artist-credit": [
+        {
+          "name": "Christopher Larkin",
+          "artist": {
+            "id": "7ffc9e30-9647-458d-ad06-4217704d5da7",
+            "name": "Christopher Larkin"
+          }
+        }
+      ],
+      "tags": [
+        {
+          "name": "video game music",
+          "count": 8
+        },
+        {
+          "name": "classical",
+          "count": 2
+        }
+      ],
+      "secondary-types": [
+        "Soundtrack"
+      ]
+    }
+  ]
+}

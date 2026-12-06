@@ -37,7 +37,7 @@ describe("aniListMediaToMediaResult", () => {
       overview:
         "Several hundred years ago, humans were nearly exterminated by titans. Titans are typically several stories tall, seem to have no intelligence and devour human beings. (Source: our own summary)",
       // Genres, then the strong, non-spoiler tags we understand (see the next tests).
-      genres: ["Action", "Drama", "Fantasy", "Mystery", "Military", "Post-Apocalyptic"],
+      genres: ["Action", "Drama", "Fantasy", "Mystery", "Military", "Post-Apocalyptic", "Survival"],
     });
   });
 

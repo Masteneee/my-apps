@@ -83,6 +83,12 @@ let currentType = 'expense'; // which toggle is on: 'expense' or 'income'
 let selectedCategory = null; // the category button that's pressed, or null
 let editingId = null; // id of the entry being edited, or null when adding
 let messageTimer = null; // used to clear the "Saved" message after a moment
+// Reads a colour from the CSS variables in style.css (they change in dark mode),
+// so the gaps between chart slices match the card behind the chart.
+function cssColor(name) {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || '#ffffff';
+}
+
 let categoryChart = null; // the Chart.js chart, created the first time it's needed
 let viewedMonth = monthKey(todayISO()); // the month on screen, like "2026-11" (task 2.2)
 let hourlyWageCents = loadHourlyWageCents(); // cents per hour, or null if not set (task 2.3)
@@ -274,7 +280,7 @@ function renderChart(rows) {
         type: 'doughnut',
         data: {
           labels: slices.labels,
-          datasets: [{ data: slices.cents, backgroundColor: slices.colors, borderColor: '#ffffff', borderWidth: 2 }],
+          datasets: [{ data: slices.cents, backgroundColor: slices.colors, borderColor: cssColor('--card'), borderWidth: 2 }],
         },
         options: {
           responsive: true, // follow the width of #chart-box

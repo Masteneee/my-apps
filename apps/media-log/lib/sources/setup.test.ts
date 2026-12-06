@@ -9,12 +9,13 @@ function describeEntries(entries: ReturnType<typeof createSourceEntries>) {
 }
 
 describe("createSourceEntries", () => {
-  it("with no keys: TMDB and IGDB use samples, AniList and Open Library go live with a sample fallback", () => {
+  it("with no keys: TMDB and IGDB use samples, AniList, Open Library and MusicBrainz go live with a sample fallback", () => {
     expect(describeEntries(createSourceEntries({}))).toEqual([
       "tmdb:sample/no-key",
       "anilist:live+sample",
       "openlibrary:live+sample",
       "igdb:sample/no-key",
+      "musicbrainz:live+sample",
     ]);
   });
 
@@ -25,11 +26,12 @@ describe("createSourceEntries", () => {
       "anilist:live+sample",
       "openlibrary:live+sample",
       "igdb:live",
+      "musicbrainz:live+sample",
     ]);
   });
 
   it("IGDB needs both the id and the secret", () => {
-    expect(describeEntries(createSourceEntries({ IGDB_CLIENT_ID: "id" })).at(-1)).toBe("igdb:sample/no-key");
+    expect(describeEntries(createSourceEntries({ IGDB_CLIENT_ID: "id" })).at(-2)).toBe("igdb:sample/no-key");
   });
 
   it("MEDIA_LOG_USE_SAMPLES=1 forces samples everywhere, even with keys", () => {
@@ -39,6 +41,7 @@ describe("createSourceEntries", () => {
       "anilist:sample/forced",
       "openlibrary:sample/forced",
       "igdb:sample/forced",
+      "musicbrainz:sample/forced",
     ]);
   });
 
