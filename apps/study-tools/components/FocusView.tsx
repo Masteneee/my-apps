@@ -173,7 +173,7 @@ export function FocusView({ initialCourseId }: { initialCourseId: string | null 
             </select>
           </div>
           {!ended && (
-            <p className="text-sm text-muted">Le plus dur, c&apos;est de commencer. Cinq minutes, c&apos;est tout. Après, tu verras.</p>
+            <p className="text-sm text-muted">Cinq minutes, c&apos;est tout.</p>
           )}
           <button type="button" className={buttonPrimary} onClick={() => start("start5")}>Juste 5 minutes</button>
           <button type="button" className={buttonSecondary} onClick={() => start("pomodoro")}>Pomodoro · 25 minutes</button>
@@ -245,12 +245,12 @@ function Stats({ sessions, today, courseName }: { sessions: FocusSession[]; toda
             {!streak.today && <span className="text-muted"> · une session aujourd&apos;hui garde la série</span>}
           </>
         ) : (
-          <span className="text-muted">Pas de série en cours. Une session aujourd&apos;hui en commence une.</span>
+          <span className="text-muted">Pas de série en cours.</span>
         )}
         {streak.best > 1 && <span className="block text-sm text-muted">Record : {streak.best} jours</span>}
       </p>
       {week.length === 0 ? (
-        <p className="text-sm text-muted">Rien encore cette semaine (elle commence lundi).</p>
+        <p className="text-sm text-muted">Rien encore cette semaine.</p>
       ) : (
         <>
           <ul className="space-y-2">

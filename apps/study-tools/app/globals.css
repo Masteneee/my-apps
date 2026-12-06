@@ -54,3 +54,28 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
+
+/* Polish pass (2026-12): a calmer, "journal" look, shared by every app.
+   Cards lose their hard outline and get a very soft shadow and rounder
+   corners instead, like Apple's Journal app. These rules are written outside
+   Tailwind's layers on purpose: plain CSS outside a layer beats Tailwind's
+   utility classes, so ONE rule here restyles every card at once.
+   A pressed card (aria-pressed) keeps its navy outline: that one means something. */
+:root {
+  --shadow-soft: 0 1px 2px rgb(31 47 74 / 0.05), 0 8px 24px rgb(31 47 74 / 0.06);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --shadow-soft: none; /* shadows don't show on black; the card colour does the job */
+  }
+}
+.bg-card.border:not([aria-pressed="true"]) {
+  border-color: transparent;
+  box-shadow: var(--shadow-soft);
+}
+.bg-card.rounded-2xl {
+  border-radius: 1.5rem;
+}
+h1 {
+  letter-spacing: -0.02em;
+}
