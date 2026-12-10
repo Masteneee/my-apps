@@ -89,7 +89,9 @@ export function buildCandidatePool(dbItems: readonly MediaItem[], catalog: reado
     if (seen.has(key)) continue;
     seen.add(key);
     const filled = fillGenres(item, catalog);
-    pool.push({ media: mediaItemToResult(filled), mediaItemId: item.id, tags: genresToTags(filled.genres) });
+    // Our database doesn't store the synopsis; borrow it from the samples when we can.
+    const overview = catalog.find((result) => mediaResultKey(result) === key)?.overview ?? null;
+    pool.push({ media: { ...mediaItemToResult(filled), overview }, mediaItemId: item.id, tags: genresToTags(filled.genres) });
   }
   for (const result of catalog) {
     const key = mediaResultKey(result);

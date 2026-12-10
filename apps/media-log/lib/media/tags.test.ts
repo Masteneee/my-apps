@@ -23,7 +23,7 @@ describe("genreToTags", () => {
   it("splits TMDB's double genres", () => {
     expect(genreToTags("Sci-Fi & Fantasy")).toEqual(["sci-fi", "fantasy"]);
     expect(genreToTags("Action & Adventure")).toEqual(["adventure", "action"]);
-    expect(genreToTags("War & Politics")).toEqual(["war"]); // "politics" has no tag
+    expect(genreToTags("War & Politics")).toEqual(["politics", "war"]); // round 3 added a "politics" tag
   });
 
   it("reads Open Library's long subjects piece by piece", () => {

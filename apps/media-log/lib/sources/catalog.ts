@@ -11,9 +11,11 @@ import type { MediaResult } from "../media/types";
 import { convertAniListResponse } from "./anilist";
 import { convertIgdbResponse } from "./igdb";
 import { dedupe } from "./merge";
+import { convertMusicBrainzResponse } from "./musicbrainz";
 import { convertOpenLibraryResponse } from "./openlibrary";
 import aniListSample from "./samples/anilist-search.json";
 import igdbSample from "./samples/igdb-games.json";
+import musicBrainzSample from "./samples/musicbrainz-search.json";
 import openLibrarySample from "./samples/openlibrary-search.json";
 import tmdbMovieSample from "./samples/tmdb-search-movie.json";
 import tmdbTvSample from "./samples/tmdb-search-tv.json";
@@ -34,6 +36,7 @@ export function sampleCatalog(): MediaResult[] {
     ...convertAniListResponse(aniListSample),
     ...convertOpenLibraryResponse(openLibrarySample),
     ...convertIgdbResponse(igdbSample),
+    ...convertMusicBrainzResponse(musicBrainzSample),
   ]);
   return cached;
 }

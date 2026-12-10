@@ -2,6 +2,7 @@
 // (Real uploaded avatars come later.) Pure layout, no state.
 
 const SIZES = {
+  xs: "h-5 w-5 text-[10px]",
   sm: "h-9 w-9 text-base",
   md: "h-12 w-12 text-xl",
   lg: "h-24 w-24 text-4xl",
