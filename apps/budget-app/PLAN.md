@@ -81,7 +81,7 @@ See the research report for reasons and sources: https://claude.ai/artifact/TAAd
 - [x] **5.2 Bills and subscriptions (M).** *(Done 2026-12-10.)* A list of what comes back every month or year: amount, next due date, a monthly/yearly flag and the total per year ("your subscriptions cost $312 a year").
 - [x] **5.3 Calm month recap (S).** *(Done 2026-12-10.)* On the 1st, a small card about last month: where the money went, what went well. No red, no guilt.
 - [x] **5.4 Bank CSV import (L).** *(Done 2026-12-10.)* Import a CSV downloaded from your bank: choose which column is the date, the amount and the description, preview, and skip lines already imported. No paid bank sync.
-- [ ] **5.5 Quick add from recent (S).** Tap one of your recent expenses to log it again (same name and category, new date), so a coffee takes 2 seconds.
+- [x] **5.5 Quick add from recent (S).** *(Done 2026-12-10.)* Tap one of your recent expenses to log it again (same name and category, new date), so a coffee takes 2 seconds.
 
 ## Later (not now)
 

@@ -1565,3 +1565,44 @@ Answers
 1. `;` (it appears twice in the first line, `,` doesn't appear). 4510 cents: the comma followed by two digits is the decimal point.
 2. Those lines match entries already in the app, so they're counted as "already here" and skipped. Only the new days are added.
 
+## Task 5.5: Quick add from recent (2026-12-10)
+
+### What we built
+When you open the + sheet to add an expense, your last few different expenses show as small chips under Out / In: "🍔 Coffee $3.25", "🚌 Bus $3.75". Tap one and it's logged again for today, with the same category, note and amount, and the sheet closes. A coffee now takes one tap. The chips hide when you edit an entry or switch to In.
+
+### New concepts
+
+**"Different" needs a definition.** Two coffees on different days are the same kind of expense. `recentExpenses` builds a key from category + note (lowercase, no extra spaces) + amount, and keeps only the first time it sees each key. Because the list is sorted newest first, the first time is the most recent one.
+
+**A `Set` to remember what we've seen.** `seen.has(key)` answers "did we already keep one like this?" quickly. `seen.add(key)` remembers it.
+
+**`break` to stop early.** Once 4 chips are found, `break` ends the loop. No need to look through years of entries.
+
+**Chips that scroll sideways.** `display: flex` lines them up, `overflow-x: auto` lets a long row scroll left and right on a phone, and `white-space: nowrap` keeps "Coffee $3.25" on one line.
+
+### The important lines
+```js
+const key = [entry.category, entry.note.trim().toLowerCase(), entry.amountCents].join('|');
+if (seen.has(key)) continue;
+```
+"Coffee" and "coffee " count as the same expense, but a $4.10 coffee is a different chip from a $3.25 one.
+
+### Files changed
+- `logic.js`: `recentExpenses`, `recentLabel`.
+- `app.js`: `renderRecentRow` (called from `setType`, so it follows Out / In) and the tap handler.
+- `index.html`, `style.css`: the chip row.
+- `tests.js`: 1 new test (148 in total).
+
+### Decisions
+- **One tap saves right away**, no "are you sure". If it was a mistake, tap the entry and Delete.
+- **4 chips**, so they fit on a phone screen without scrolling most of the time.
+
+### Quiz
+1. You logged "Coffee $3.25" yesterday and "coffee $3.25" today. How many coffee chips show?
+2. Why is `renderRecentRow` called inside `setType` instead of only when the sheet opens?
+
+Answers
+
+1. One: the key ignores capitals and extra spaces.
+2. So switching to In hides the chips (and back to Out shows them) without any extra code.
+

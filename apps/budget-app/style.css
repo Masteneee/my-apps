@@ -1098,3 +1098,6 @@ h1 { font-size: 1.6rem; white-space: nowrap; }
 .bank-preview li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 2px 0; }
 .check-line { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
 .check-line input { width: auto; height: auto; min-height: 0; flex: none; margin: 0; }
+/* Task 5.5: recent expenses as small chips that scroll sideways on a phone. */
+.recent-row { display: flex; gap: 8px; overflow-x: auto; margin: 12px 0 4px; padding-bottom: 2px; }
+.recent-chip { flex: none; width: auto; min-height: 36px; padding: 0 12px; border: 1px solid var(--border); border-radius: 999px; background: var(--card); color: var(--text); font: inherit; font-size: 0.85rem; white-space: nowrap; cursor: pointer; }

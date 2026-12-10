@@ -1397,6 +1397,21 @@ test('onlyNewItems: same file twice adds nothing; two real coffees both count on
   assert.deepStrictEqual([again.fresh.length, again.alreadyHere], [1, 2]);
 });
 
+// ---------- Task 5.5: quick add from recent ----------
+test('recentExpenses: newest first, no repeats, expenses only, max 4', () => {
+  const list = [
+    makeEntry({ note: 'Coffee', amountCents: 325, category: 'Food', date: '2026-12-09' }),
+    makeEntry({ note: 'coffee ', amountCents: 325, category: 'Food', date: '2026-12-08' }),
+    makeEntry({ note: 'Bus', amountCents: 375, category: 'Transport', date: '2026-12-10' }),
+    makeEntry({ type: 'income', note: 'Pay', category: 'Job', amountCents: 50000, date: '2026-12-10' }),
+    makeEntry({ note: '', amountCents: 1000, category: 'Fun', date: '2026-12-01' }),
+    makeEntry({ note: 'A', amountCents: 100, category: 'Other', date: '2026-11-30' }),
+    makeEntry({ note: 'B', amountCents: 100, category: 'Other', date: '2026-11-29' }),
+  ];
+  const recents = logic.recentExpenses(list);
+  assert.deepStrictEqual(recents.map(logic.recentLabel), ['Bus $3.75', 'Coffee $3.25', 'Fun $10', 'A $1']);
+});
+
 // ---------- Summary ----------
 
 (async () => {

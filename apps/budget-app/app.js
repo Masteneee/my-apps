@@ -136,6 +136,7 @@ function setType(type) {
   // "Food" makes no sense for income, so forget a category that doesn't fit.
   if (!categoriesFor(type).includes(selectedCategory)) selectedCategory = null;
   renderCategoryButtons();
+  renderRecentRow();
 }
 
 // Puts the form back to "Add an entry" with empty fields and today's date.
@@ -1082,6 +1083,39 @@ async function handleImportFile() {
     ? importSummary(merged.addedCount, merged.alreadyHereCount, result.skippedCount, wageRestored, extras)
     : 'Loaded for now, but this browser would not save it. It may be in private mode.';
 }
+
+// ---------- Task 5.5: quick add from recent ----------
+const recentRow = document.getElementById('recent-row');
+
+// Only when adding a new expense (not when editing, not for income).
+function renderRecentRow() {
+  const recents = editingId === null && currentType === 'expense' ? recentExpenses(entries) : [];
+  recentRow.hidden = recents.length === 0;
+  recentRow.innerHTML = '';
+  recents.forEach((recent, i) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'recent-chip';
+    button.dataset.index = String(i);
+    button.textContent = (CATEGORY_ICONS[recent.category] || '') + ' ' + recentLabel(recent);
+    button.setAttribute('aria-label', 'Log ' + recentLabel(recent) + ' again today');
+    recentRow.appendChild(button);
+  });
+}
+
+recentRow.addEventListener('click', (event) => {
+  const button = event.target.closest('button[data-index]');
+  if (!button) return;
+  const recent = recentExpenses(entries)[Number(button.dataset.index)];
+  if (!recent) return;
+  const today = todayISO();
+  const entry = { id: makeId(), type: 'expense', ...recent, date: today, createdAt: Date.now() };
+  resetForm();
+  closeSheet();
+  viewedMonth = monthKey(today);
+  const ok = commit([...entries, entry]);
+  showMessage(ok ? 'Saved ' + formatCents(recent.amountCents) + '.' : 'Added for now, but this browser would not save it. It may be in private mode.');
+});
 
 // ---------- Task 5.4: bank CSV import ----------
 let bankRows = []; // the file's rows, kept until you import or pick another file

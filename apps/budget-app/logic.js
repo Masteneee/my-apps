@@ -752,6 +752,30 @@ function onlyNewItems(existingEntries, items) {
   return { fresh, alreadyHere };
 }
 
+// ---------- 5.5 Quick add from recent ----------
+// Your last few DIFFERENT expenses (same category, note and amount count as
+// one), newest first. Tapping one logs it again today: a coffee in one tap.
+const RECENT_COUNT = 4;
+
+function recentExpenses(entries, count = RECENT_COUNT) {
+  const newestFirst = sortNewestFirst(entries.filter((e) => e.type === 'expense'));
+  const seen = new Set();
+  const result = [];
+  for (const entry of newestFirst) {
+    const key = [entry.category, entry.note.trim().toLowerCase(), entry.amountCents].join('|');
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push({ category: entry.category, note: entry.note.trim(), amountCents: entry.amountCents });
+    if (result.length === count) break;
+  }
+  return result;
+}
+
+// "Coffee $3.25" (or the category when there's no note).
+function recentLabel(recent) {
+  return (recent.note || recent.category) + ' ' + formatCentsShort(recent.amountCents);
+}
+
 // ---------- 2.3 Hours of work ----------
 
 // The biggest hourly wage we accept: $1,000 an hour (in cents per hour).
@@ -1733,6 +1757,8 @@ if (typeof module !== 'undefined' && module.exports) {
     monthRange,
     clampMonth,
     previousMonthName,
+    recentExpenses,
+    recentLabel,
     MAX_BANK_FILE_BYTES,
     parseCsv,
     parseBankAmount,
