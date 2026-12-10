@@ -1085,3 +1085,7 @@ main { padding-bottom: 96px; } /* room so the + button never covers the last car
 h1 { font-size: 1.6rem; white-space: nowrap; }
 .sheet-top h2 { white-space: nowrap; }
 .sheet-top .quiet-button { flex: none; width: auto; margin: 0; }
+
+/* Task 5.2: a bill's due date and its Remove button on one line. */
+.bill-meta { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.bill-meta .quiet-button { width: auto; margin: 0; padding: 4px 0; }

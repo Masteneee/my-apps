@@ -160,6 +160,35 @@
       </details>
     </section>
 
+    <!-- Task 5.2: what comes back every month or year. -->
+    <section class="card" aria-labelledby="bills-title">
+      <h2 id="bills-title">Bills</h2>
+      <p id="bills-total" class="goal-detail"></p>
+      <ul id="bill-list" class="goal-list"></ul>
+      <p id="bills-empty" class="empty-message">Phone, Spotify, bus pass...</p>
+
+      <details class="add-more">
+        <summary>New bill</summary>
+        <form id="bill-form" class="goal-form" novalidate>
+          <label for="bill-name" class="field-label">Name</label>
+          <input id="bill-name" type="text" maxlength="40" autocomplete="off" placeholder="Phone">
+          <label for="bill-amount" class="field-label">Amount</label>
+          <input id="bill-amount" type="text" inputmode="decimal" autocomplete="off" placeholder="35">
+          <label for="bill-period" class="field-label">Every</label>
+          <select id="bill-period">
+            <option value="month">Month</option>
+            <option value="year">Year</option>
+          </select>
+          <label for="bill-date" class="field-label">Next due</label>
+          <input id="bill-date" type="date">
+          <p id="bill-message" class="form-message" role="status" aria-live="polite"></p>
+          <div class="form-actions">
+            <button type="submit" class="primary-button">Add</button>
+          </div>
+        </form>
+      </details>
+    </section>
+
     <!-- Tasks 2.3 + 2.4: settings and backup, tucked away in one box. -->
     <details class="card more-card">
       <summary><h2 class="inline-title">Settings</h2></summary>

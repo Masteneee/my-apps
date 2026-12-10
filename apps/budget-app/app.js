@@ -90,6 +90,7 @@ let messageTimer = null; // used to clear the "Saved" message after a moment
 let viewedMonth = monthKey(todayISO()); // the month on screen, like "2026-11" (task 2.2)
 let hourlyWageCents = loadHourlyWageCents(); // cents per hour, or null if not set (task 2.3)
 let goals = loadGoals(); // savings goals (task 3.1)
+let bills = loadBills(); // bills and subscriptions (task 5.2)
 let goalNotice = null; // { id, text }: a short message under one goal, like "Added $20."
 let confirmingGoalId = null; // the goal showing "Delete this goal?", or null
 let budgets = loadBudgets(); // { Food: 20000, ... } monthly limits in cents (task 3.2)
@@ -185,6 +186,7 @@ function render() {
   renderComparison(monthEntries, previousEntries, todayKey, isThisMonth ? Number(today.slice(8, 10)) : null);
   renderEntryList(monthEntries, today, isThisMonth);
   renderGoals();
+  renderBills(today);
 }
 
 // Task 2.2: the month name, and which switcher buttons make sense right now.
@@ -985,7 +987,7 @@ goalList.addEventListener('click', (event) => {
 
 // Builds the backup as text and makes the browser download it as a file.
 function handleExport() {
-  const backup = buildBackup(entries, hourlyWageCents, new Date().toISOString(), { goals, budgets, settings });
+  const backup = buildBackup(entries, hourlyWageCents, new Date().toISOString(), { goals, budgets, settings, bills });
   // null, 2 = indent with 2 spaces, so the file is readable in a text editor.
   const text = JSON.stringify(backup, null, 2);
 
@@ -1062,17 +1064,97 @@ async function handleImportFile() {
   settings = mergedSettings.settings;
   const settingsOk = saveSettings(settings);
 
-  const ok = commit(merged.entries) && goalsOk && budgetsOk && settingsOk; // commit() also redraws the page
+  // Task 5.2: bills follow the same rule as goals (add, never delete).
+  const mergedBills = mergeById(bills, result.bills);
+  bills = mergedBills.items;
+  const billsOk = saveBills(bills);
+
+  const ok = commit(merged.entries) && goalsOk && budgetsOk && settingsOk && billsOk; // commit() also redraws the page
   const extras = {
     goalsAdded: mergedGoals.addedCount,
     goalsSkipped: result.skippedGoalCount,
     budgetsRestored: mergedBudgets.restoredCount,
     settingsRestored: mergedSettings.restored,
+    billsAdded: mergedBills.addedCount,
   };
   backupMessage.textContent = ok
     ? importSummary(merged.addedCount, merged.alreadyHereCount, result.skippedCount, wageRestored, extras)
     : 'Loaded for now, but this browser would not save it. It may be in private mode.';
 }
+
+// ---------- Task 5.2: bills and subscriptions ----------
+const billList = document.getElementById('bill-list');
+const billsEmpty = document.getElementById('bills-empty');
+const billsTotal = document.getElementById('bills-total');
+const billForm = document.getElementById('bill-form');
+const billMessage = document.getElementById('bill-message');
+
+function renderBills(today) {
+  billList.innerHTML = '';
+  billsEmpty.hidden = bills.length > 0;
+  billsTotal.textContent = billsTotalText(bills);
+  billsTotal.hidden = bills.length === 0;
+  for (const row of upcomingBills(bills, today)) {
+    const item = document.createElement('li');
+    item.className = 'goal';
+    const top = document.createElement('div');
+    top.className = 'goal-top';
+    const name = document.createElement('span');
+    name.className = 'goal-name';
+    name.textContent = row.bill.name;
+    const amount = document.createElement('span');
+    amount.className = 'goal-amounts';
+    amount.textContent = formatCents(row.bill.amountCents) + (row.bill.period === 'year' ? ' / year' : ' / month');
+    top.append(name, amount);
+    // The due date and Remove share one line, so each bill stays short.
+    const meta = document.createElement('div');
+    meta.className = 'bill-meta';
+    const detail = document.createElement('span');
+    detail.className = 'goal-detail';
+    detail.textContent = dueText(row.due, row.daysAway);
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'quiet-button';
+    remove.dataset.id = row.bill.id;
+    remove.textContent = 'Remove';
+    remove.setAttribute('aria-label', 'Remove ' + row.bill.name);
+    meta.append(detail, remove);
+    item.append(top, meta);
+    billList.appendChild(item);
+  }
+}
+
+function commitBills(newBills) {
+  bills = newBills;
+  const ok = saveBills(bills);
+  render();
+  return ok;
+}
+
+billForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  const result = validateBillInput(
+    document.getElementById('bill-name').value,
+    document.getElementById('bill-amount').value,
+    document.getElementById('bill-period').value,
+    document.getElementById('bill-date').value,
+  );
+  if (!result.ok) {
+    billMessage.textContent = result.message;
+    return;
+  }
+  const bill = { id: makeId(), ...result.fields, createdAt: Date.now() };
+  const ok = commitBills([...bills, bill]);
+  billForm.reset();
+  billMessage.textContent = ok ? 'Added.' : 'Added for now, but this browser would not save it.';
+});
+
+// One listener for every Remove button (event delegation, like the goals).
+billList.addEventListener('click', (event) => {
+  const button = event.target.closest('button[data-id]');
+  if (!button) return;
+  commitBills(bills.filter((bill) => bill.id !== button.dataset.id));
+});
 
 exportButton.addEventListener('click', handleExport);
 importButton.addEventListener('click', () => importFile.click()); // opens the file picker

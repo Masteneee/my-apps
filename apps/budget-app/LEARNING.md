@@ -1437,3 +1437,48 @@ Answers
 1. ▲ $10. Only the $20 from Nov 1 counts (Nov 25 is after day 10), and $30 − $20 = $10.
 2. Every February day is ≤ 31, so the filter keeps the whole month, which is the fair comparison anyway.
 
+## Task 5.2: Bills and subscriptions (2026-12-10)
+
+### What we built
+A new **Bills** card lists what comes back every month or every year: phone, Spotify, bus pass, a yearly antivirus. Each bill shows its amount and when it's due next ("Tomorrow", "In 3 days", or a date). At the top, one calm line adds them up: "About $312 a year, or $26 a month". "New bill" asks for a name, an amount, month or year, and the next due date. Bills are saved in this browser and go into your backup file too.
+
+### New concepts
+
+**Counting from a fixed start, not from the last answer.** A bill due on Jan 31 is due Feb 28 next (February is short). If we then added one month to Feb 28, we'd get Mar 28, and the bill would stay stuck on the 28th forever. So `nextDueDate` always counts from the date you typed: first date + 1 month, + 2 months, and so on. `addMonths` picks the same day, or the month's last day if it doesn't have that day.
+
+**A loop with a safety limit.** `while (due < today && count < 1200)` keeps adding periods until the date reaches today. The `count < 1200` part (100 years of months) guarantees the loop ends, even with a strange date.
+
+**Backward compatible backups.** Backups now have a `bills` part. Older backup files don't have one, so `cleanBills` treats "missing" as an empty list. Older copies of the app simply ignore the new part, which is why the backup version could stay at 2.
+
+**Event delegation (again).** All the Remove buttons share one click listener on the list. `event.target.closest('button[data-id]')` finds which button was pressed, and `data-id` says which bill.
+
+### The important lines
+```js
+while (due < todayIsoDate && count < 1200) {
+  count += 1;
+  due = addMonths(bill.firstDue, count * step);
+}
+```
+`step` is 1 for a monthly bill and 12 for a yearly one. Dates like "2026-12-15" can be compared with `<` as text because they're written biggest unit first.
+
+### Files changed
+- `logic.js`: `addMonths`, `nextDueDate`, `billYearlyCents`, `upcomingBills`, `dueText`, `billsTotalText`, `validateBillInput`, `cleanBill`, `cleanBills`; bills in `buildBackup`, `parseBackup` and `importSummary`.
+- `storage.js`: `loadBills`, `saveBills` (key `budget-app.v1.bills`).
+- `app.js`: `renderBills`, the form and the Remove buttons, bills in export and import.
+- `index.html`, `style.css`: the Bills card.
+- `tests.js`: 5 new tests (138 in total).
+
+### Decisions
+- **Bills don't change "Safe to spend" yet.** That number already counts the "Bills" budget category. Counting both would subtract bills twice. A later task could link them.
+- **Remove has no "are you sure?".** A bill takes 10 seconds to add back, unlike a goal with its savings history.
+- **The total says "about"**, because monthly bills times 12 is a close estimate (prices change, you might cancel).
+
+### Quiz
+1. A monthly bill was first due on Oct 31. Today is Dec 1. When is it due next?
+2. Why is it safe to compare `due < todayIsoDate` as text?
+
+Answers
+
+1. Dec 31: counted from Oct 31 (+2 months), not from Nov 30.
+2. "YYYY-MM-DD" puts the year first, then the month, then the day, all with the same number of digits, so alphabetical order is the same as date order.
+

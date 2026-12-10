@@ -428,6 +428,120 @@ function comparisonText(diffCents, otherMonthName) {
   return formatCentsShort(Math.abs(diffCents)) + word + otherMonthName;
 }
 
+// ---------- 5.2 Bills and subscriptions ----------
+// A bill looks like:
+// { id: 'b1', name: 'Phone', amountCents: 3500, period: 'month' (or 'year'),
+//   firstDue: '2026-12-15', createdAt: 1793900000000 }
+// firstDue is the date you typed. We never change it: every later due date is
+// worked out from it, so a bill due on the 31st comes back on the 31st (or the
+// last day of shorter months) instead of sliding to the 28th forever.
+
+const BILL_PERIODS = ['month', 'year'];
+const MAX_BILL_NAME_LENGTH = 40; // same as maxlength on the bill name box
+
+// Moves a date by whole months, keeping the day when the month has it:
+// addMonths("2027-01-31", 1) -> "2027-02-28", addMonths("2027-01-31", 2) -> "2027-03-31".
+function addMonths(isoDate, months) {
+  const [year, month, day] = isoDate.split('-').map(Number);
+  const total = (month - 1) + months;
+  const newYear = year + Math.floor(total / 12);
+  const newMonth = ((total % 12) + 12) % 12 + 1;
+  const key = newYear + '-' + twoDigits(newMonth);
+  return key + '-' + twoDigits(Math.min(day, daysInMonth(key)));
+}
+
+// The next due date on or after today. Counting from firstDue each time
+// (firstDue + 1 period, + 2 periods...) is what keeps the 31st on the 31st.
+function nextDueDate(bill, todayIsoDate) {
+  const step = bill.period === 'year' ? 12 : 1;
+  let count = 0;
+  let due = bill.firstDue;
+  // A loop with a limit: even a bill from 100 years ago stops (1,200 months).
+  while (due < todayIsoDate && count < 1200) {
+    count += 1;
+    due = addMonths(bill.firstDue, count * step);
+  }
+  return due;
+}
+
+// What a bill costs in a year: 12 times the amount if it's monthly.
+function billYearlyCents(bill) {
+  return bill.period === 'year' ? bill.amountCents : bill.amountCents * 12;
+}
+
+// The bills, soonest first, with their next due date and how many days away.
+function upcomingBills(bills, todayIsoDate) {
+  return bills
+    .map((bill) => {
+      const due = nextDueDate(bill, todayIsoDate);
+      const daysAway = Math.round((Date.parse(due + 'T12:00:00Z') - Date.parse(todayIsoDate + 'T12:00:00Z')) / 86400000);
+      return { bill, due, daysAway };
+    })
+    .sort((a, b) => (a.due < b.due ? -1 : a.due > b.due ? 1 : a.bill.name.localeCompare(b.bill.name)));
+}
+
+// "Today", "Tomorrow", "In 5 days", then a date for anything further than a week.
+function dueText(due, daysAway) {
+  if (daysAway === 0) return 'Today';
+  if (daysAway === 1) return 'Tomorrow';
+  if (daysAway <= 7) return 'In ' + daysAway + ' days';
+  return formatLongDate(due);
+}
+
+// The yearly total as one calm sentence (no judging words).
+function billsTotalText(bills) {
+  const yearly = bills.reduce((sum, bill) => sum + billYearlyCents(bill), 0);
+  if (yearly === 0) return '';
+  return 'About ' + formatCentsShort(yearly) + ' a year, or ' + formatCentsShort(Math.round(yearly / 12)) + ' a month.';
+}
+
+// Reads the "New bill" form. Returns { ok: true, fields } or { ok: false, message }.
+function validateBillInput(nameText, amountText, period, dateText) {
+  const name = nameText.trim();
+  if (name === '') return { ok: false, message: 'Give it a name, like "Phone".' };
+  const amountCents = parseAmountToCents(amountText);
+  if (amountCents === null) return { ok: false, message: 'Type an amount, like 12.99.' };
+  if (!BILL_PERIODS.includes(period)) return { ok: false, message: 'Pick monthly or yearly.' };
+  if (!isRealDate(dateText)) return { ok: false, message: 'Pick the next date it\'s due.' };
+  return { ok: true, fields: { name: name.slice(0, MAX_BILL_NAME_LENGTH), amountCents, period, firstDue: dateText } };
+}
+
+// Checks one bill (from localStorage or a backup) and returns a clean copy, or null.
+function cleanBill(raw) {
+  if (typeof raw !== 'object' || raw === null) return null;
+  if (typeof raw.id !== 'string' || raw.id === '' || raw.id.length > MAX_ID_LENGTH) return null;
+  if (typeof raw.name !== 'string' || raw.name.trim() === '') return null;
+  if (!Number.isInteger(raw.amountCents) || raw.amountCents <= 0 || raw.amountCents > MAX_AMOUNT_CENTS) return null;
+  if (!BILL_PERIODS.includes(raw.period) || !isRealDate(raw.firstDue)) return null;
+  if (!Number.isFinite(raw.createdAt)) return null;
+  return {
+    id: raw.id,
+    name: raw.name.trim().slice(0, MAX_BILL_NAME_LENGTH),
+    amountCents: raw.amountCents,
+    period: raw.period,
+    firstDue: raw.firstDue,
+    createdAt: raw.createdAt,
+  };
+}
+
+// Cleans a whole list (bad ones and repeated ids are dropped).
+function cleanBills(raw) {
+  if (!Array.isArray(raw)) return { bills: [], skipped: 0 };
+  const bills = [];
+  const seen = new Set();
+  let skipped = 0;
+  for (const item of raw) {
+    const bill = cleanBill(item);
+    if (bill === null || seen.has(bill.id)) {
+      skipped += 1;
+      continue;
+    }
+    seen.add(bill.id);
+    bills.push(bill);
+  }
+  return { bills, skipped };
+}
+
 // ---------- 2.3 Hours of work ----------
 
 // The biggest hourly wage we accept: $1,000 an hour (in cents per hour).
@@ -483,6 +597,7 @@ function buildBackup(entries, hourlyWageCents, exportedAt, extras = {}) {
     goals: extras.goals || [],
     budgets: extras.budgets || {},
     settings: cleanSettings(extras.settings), // task 3.4
+    bills: extras.bills || [], // task 5.2
   };
 }
 
@@ -591,6 +706,9 @@ function parseBackup(text) {
     budgets: cleanBudgets(data.budgets), // task 3.2; missing or broken gives {}
     // Task 3.4: null means "this file has no settings" (so nothing is restored).
     settings: data.settings === undefined ? null : cleanSettings(data.settings),
+    // Task 5.2: an older backup has no bills, so missing means none.
+    bills: cleanBills(data.bills).bills,
+    skippedBillCount: cleanBills(data.bills).skipped,
   };
 }
 
@@ -646,6 +764,7 @@ function importSummary(addedCount, alreadyHereCount, skippedCount, wageRestored,
     parts.push('Restored ' + extras.budgetsRestored + (extras.budgetsRestored === 1 ? ' budget.' : ' budgets.'));
   }
   if (extras.settingsRestored) parts.push('Your budget settings were restored too.');
+  if (extras.billsAdded > 0) parts.push('Added ' + extras.billsAdded + (extras.billsAdded === 1 ? ' bill.' : ' bills.'));
   return parts.join(' ');
 }
 
@@ -1404,6 +1523,16 @@ if (typeof module !== 'undefined' && module.exports) {
     monthRange,
     clampMonth,
     previousMonthName,
+    BILL_PERIODS,
+    addMonths,
+    nextDueDate,
+    billYearlyCents,
+    upcomingBills,
+    dueText,
+    billsTotalText,
+    validateBillInput,
+    cleanBill,
+    cleanBills,
     entriesUpToDay,
     fairCompareTitle,
     formatCentsShort,

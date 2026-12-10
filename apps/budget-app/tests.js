@@ -497,6 +497,7 @@ test('buildBackup: app name, version, wage and entries', () => {
     goals: [],
     budgets: {}, // task 3.2
     settings: { budgetStyle: 'simple', rollover: false }, // tasks 3.4 and 3.5: the defaults
+    bills: [], // task 5.2
   });
   assert.strictEqual(logic.buildBackup([], null, 'x').hourlyWageCents, null);
   assert.strictEqual(logic.backupFileName('2026-11-05'), 'pocket-budget-backup-2026-11-05.json');
@@ -1252,6 +1253,58 @@ test('fairCompareTitle', () => {
   assert.strictEqual(logic.fairCompareTitle('November', 4), 'vs November 1–4');
   assert.strictEqual(logic.fairCompareTitle('November', 1), 'vs November 1');
   assert.strictEqual(logic.fairCompareTitle('in September', null), 'vs September');
+});
+
+// ---------- Task 5.2: bills and subscriptions ----------
+function makeBill(overrides) {
+  return { id: 'b1', name: 'Phone', amountCents: 3500, period: 'month', firstDue: '2026-12-15', createdAt: 1, ...overrides };
+}
+
+test('addMonths keeps the day, or the last day of a shorter month', () => {
+  assert.strictEqual(logic.addMonths('2027-01-31', 1), '2027-02-28');
+  assert.strictEqual(logic.addMonths('2027-01-31', 2), '2027-03-31');
+  assert.strictEqual(logic.addMonths('2026-12-15', 1), '2027-01-15');
+  assert.strictEqual(logic.addMonths('2028-02-29', 12), '2029-02-28');
+});
+
+test('nextDueDate: today or later, counted from the first date', () => {
+  const bill = makeBill({ firstDue: '2026-10-31' });
+  assert.strictEqual(logic.nextDueDate(bill, '2026-10-31'), '2026-10-31');
+  assert.strictEqual(logic.nextDueDate(bill, '2026-11-01'), '2026-11-30');
+  assert.strictEqual(logic.nextDueDate(bill, '2026-12-01'), '2026-12-31'); // back to the 31st
+  assert.strictEqual(logic.nextDueDate(makeBill({ period: 'year', firstDue: '2026-03-01' }), '2026-12-10'), '2027-03-01');
+});
+
+test('upcomingBills sorts soonest first; dueText and the yearly total', () => {
+  const rows = logic.upcomingBills([
+    makeBill({ id: 'a', name: 'Spotify', amountCents: 1199, firstDue: '2026-12-20' }),
+    makeBill({ id: 'b', name: 'Phone', firstDue: '2026-12-11' }),
+  ], '2026-12-10');
+  assert.deepStrictEqual(rows.map((r) => [r.bill.name, r.daysAway]), [['Phone', 1], ['Spotify', 10]]);
+  assert.strictEqual(logic.dueText('2026-12-11', 1), 'Tomorrow');
+  assert.strictEqual(logic.dueText('2026-12-13', 3), 'In 3 days');
+  assert.strictEqual(logic.billsTotalText([makeBill({ amountCents: 2600 })]), 'About $312 a year, or $26 a month.');
+  assert.strictEqual(logic.billsTotalText([]), '');
+});
+
+test('validateBillInput and cleanBills', () => {
+  assert.strictEqual(logic.validateBillInput('', '5', 'month', '2026-12-15').ok, false);
+  assert.strictEqual(logic.validateBillInput('Gym', 'abc', 'month', '2026-12-15').ok, false);
+  assert.strictEqual(logic.validateBillInput('Gym', '5', 'week', '2026-12-15').ok, false);
+  assert.strictEqual(logic.validateBillInput('Gym', '5', 'month', '2026-02-30').ok, false);
+  assert.deepStrictEqual(logic.validateBillInput(' Gym ', '25', 'month', '2026-12-15').fields,
+    { name: 'Gym', amountCents: 2500, period: 'month', firstDue: '2026-12-15' });
+  const result = logic.cleanBills([makeBill(), makeBill(), makeBill({ id: 'x', amountCents: -1 }), 'junk']);
+  assert.strictEqual(result.bills.length, 1);
+  assert.strictEqual(result.skipped, 3);
+});
+
+test('bills go into the backup and come back out', () => {
+  const backup = logic.buildBackup([], null, '2026-12-10T00:00:00.000Z', { bills: [makeBill()] });
+  const parsed = logic.parseBackup(JSON.stringify(backup));
+  assert.deepStrictEqual(parsed.bills, [makeBill()]);
+  const old = logic.parseBackup(JSON.stringify({ ...backup, bills: undefined }));
+  assert.deepStrictEqual(old.bills, []);
 });
 
 // ---------- Summary ----------

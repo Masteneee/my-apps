@@ -225,3 +225,29 @@ function saveQuotes(quotes) {
     return false;
   }
 }
+
+// ---------- Task 5.2: bills and subscriptions ----------
+const BILLS_KEY = 'budget-app.v1.bills';
+
+// Returns the saved bills, or an empty list. cleanBills (logic.js) drops broken ones.
+function loadBills() {
+  try {
+    const text = localStorage.getItem(BILLS_KEY);
+    if (text === null) return [];
+    return cleanBills(JSON.parse(text)).bills;
+  } catch (error) {
+    console.warn('Could not load bills:', error);
+    return [];
+  }
+}
+
+// Saves the whole list of bills. Returns true if it worked.
+function saveBills(bills) {
+  try {
+    localStorage.setItem(BILLS_KEY, JSON.stringify(bills));
+    return true;
+  } catch (error) {
+    console.warn('Could not save bills:', error);
+    return false;
+  }
+}
