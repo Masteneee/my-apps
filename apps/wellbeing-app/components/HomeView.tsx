@@ -73,10 +73,7 @@ function Welcome() {
   return (
     <div className="space-y-6 pt-4">
       <div>
-        <h1 className="text-3xl font-semibold leading-tight">A calm 5-minute check-in, every day.</h1>
-        <p className="mt-3 text-muted">
-          Track how you feel and the small habits that help, in one quick flow. Keep a streak going with a friend.
-        </p>
+        <h1 className="text-3xl font-semibold leading-tight">Five calm minutes a day.</h1>
       </div>
 
       <ul className="flex flex-wrap gap-2" aria-label="What the check-in covers">

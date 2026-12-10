@@ -42,7 +42,7 @@ function Streaks({ data }: { data: StreakData }) {
     <div className="space-y-5">
       <header>
         <h1 className="text-2xl font-semibold">Streaks</h1>
-        <p className="mt-1 text-sm text-muted">Days in a row. Today counts until midnight.</p>
+
       </header>
 
       <section className={card} aria-labelledby="checkin-streak">
@@ -173,7 +173,7 @@ function CalendarSection({ data }: { data: StreakData }) {
       <h2 id="calendar-title" className="font-semibold">
         Calendar
       </h2>
-      <p className="mt-1 text-sm text-muted">The last 12 weeks. Pick what to show:</p>
+      <p className="mt-1 text-sm text-muted">Last 12 weeks</p>
 
       {/* A row of buttons that scrolls sideways if there are many habits. */}
       <div className="-mx-1 mt-3 flex gap-2 overflow-x-auto px-1 pb-1" role="group" aria-label="Show the calendar for">

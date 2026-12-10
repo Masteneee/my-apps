@@ -51,7 +51,7 @@ export function TodayCheckinCard() {
       {!summary && !failed && <p className="mt-1 text-sm text-muted">Loading...</p>}
       {(failed || (summary && !summary.started)) && (
         <p className="mt-1 text-sm text-muted">
-          About 5 minutes: mood, screen time, three good things, a few lines and your habits. Skip anything.
+          About 5 minutes. Skip anything.
         </p>
       )}
       {summary?.started && (

@@ -182,8 +182,7 @@ export function DeckView({ deckId }: { deckId: string }) {
         <summary className="cursor-pointer font-semibold">Importer des cartes (CSV ou Anki)</summary>
         <div className="mt-3 space-y-3">
           <p className="text-sm text-muted">
-            Deux colonnes : recto, verso. Séparées par une virgule, un point-virgule (Excel en français) ou une tabulation
-            (Anki : Fichier &gt; Exporter &gt; « Notes en texte brut »). Les lignes vides ou incomplètes sont ignorées.
+            Deux colonnes : recto, verso. Anki : Fichier &gt; Exporter &gt; « Notes en texte brut ».
           </p>
           <label className={label}>
             Fichier
@@ -275,7 +274,7 @@ function TodayPlan({ deckId, cards, reviews, examDates }: { deckId: string; card
       <p className="text-sm text-muted">
         {plan.learned} apprise{plan.learned === 1 ? "" : "s"}
         {plan.newLeft > 0 && ` · ${plan.newLeft} nouvelle${plan.newLeft === 1 ? "" : "s"} pour les prochains jours`}
-        {exam && " · mode examen : les cartes reviennent plus souvent jusqu'à la veille"}
+        {exam && " · mode examen"}
       </p>
       <div className="flex flex-col gap-2 sm:flex-row">
         {toDo > 0 && (

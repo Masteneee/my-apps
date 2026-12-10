@@ -1351,3 +1351,50 @@ All the apps now share one palette: white + navy ink in light mode, black + navy
 ### Try it yourself
 
 Change `--accent` in the light block to another dark blue (for example `#2f5597`) and reload: every button changes. Then set your computer to dark mode and check the "Money in" green still reads well.
+
+
+## Polish pass: less text, journal feel, more charts (2026-12-06)
+
+### What we built
+
+The page now feels calmer, like Apple's Journal app: soft cards with no hard outline, one big number at the top ("Safe to spend"), and far fewer words. The add form moved into a sheet that slides up from a round **+** button. Settings, backup, "Set a budget" and "New goal" stay closed until you tap them. There are four charts now, all drawn by hand with SVG (no more Chart.js from the internet): a donut of where the money went, a "pace" line comparing this month with last month, a calendar where darker days mean more spent, and bars for money in and out over six months. Long sentences in the app were cut to a few words (for example "$12 past the plan" instead of two sentences).
+
+### New concepts
+
+**SVG.** A way to draw pictures with tags, like HTML for shapes: `<circle>`, `<path>`, `<polyline>`, `<rect>`. The `viewBox` is the drawing's own grid (we draw on 320 × 150), and the browser stretches it to fit the screen, so it stays sharp at any size.
+
+**An arc with `<path>`.** `M x y` moves the pen, `A r r 0 big 1 x y` draws a piece of circle to a new point. Each donut slice is one thick arc. `big` must be 1 when the slice is more than half the circle, or the browser takes the short way round.
+
+**`<dialog>`.** A built-in pop-up. `showModal()` opens it on top of the page and dims the rest (`::backdrop`), `close()` hides it, and Escape closes it for free. We listen to its `close` event to forget a half-done edit.
+
+**`<details>` and `<summary>`.** A built-in open/close box with no JavaScript at all. Good for things you need once in a while.
+
+**`color-mix()`.** Mixes two colours in CSS: `color-mix(in srgb, var(--accent) 38%, var(--card))` is 38% navy, 62% card colour. It gives the calendar four shades of the same ink, so the theme stays navy only.
+
+### Files changed
+
+- `charts.js` (new): draws the donut, the pace line, the calendar and the six-month bars.
+- `logic.js`: new pure functions `donutArcs`, `monthlyTrend`, `dailySpending`, `runningTotal`, `heatLevel`; shorter messages in `safeToSpendDetail`, `budgetStatusText`, `goalPlanText`, `splitRowText`.
+- `tests.js`: 5 new tests for the chart data, and the message tests updated to the shorter words.
+- `app.js`: draws the charts, opens and closes the sheet, shows "Saved" in a small toast, compact "▲ $12" comparison rows.
+- `index.html`: new layout (hero card, chart cards, sheet, + button), Chart.js script removed, and the page's security rule (CSP) no longer allows the CDN.
+- `style.css`: a "polish pass" block at the end that overrides the older look.
+
+### Decisions
+
+- Removed Chart.js instead of keeping it: it needed internet, and drawing four simple charts ourselves is about 150 lines and a good lesson.
+- The calendar starts on Sunday (like most Quebec calendars).
+
+### Try it yourself
+
+In `charts.js`, change the donut's `'stroke-width': 26` to `14` and reload. Then try making the six-month chart show 12 months (hint: the last number in `monthlyTrend(entries, viewedMonth, 6)`).
+
+### Quiz
+
+1. Why does `donutArcs` use cents instead of the rounded `percent`?
+2. What happens to the sheet when you press Escape while editing an entry?
+
+Answers
+
+1. Rounded percents can add up to 99 or 101, which would leave a gap or an overlap in the ring. Cents always add up exactly.
+2. The browser closes the `<dialog>`, its `close` event fires, and `resetForm()` forgets the edit.

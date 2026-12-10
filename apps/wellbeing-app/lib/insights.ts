@@ -304,13 +304,14 @@ export function trendSentence(trend: MoodTrend): string {
   const { thisWeek, lastWeek } = trend;
   switch (trend.direction) {
     case "not-enough":
-      return `Not enough days to compare yet: each week needs a mood on at least ${MIN_TREND_DAYS} days (this week ${thisWeek.moodDays}, last week ${lastWeek.moodDays}).`;
+      // Polish pass: short. The full rule is in "How these numbers are worked out".
+      return `Too few days to compare (this week ${thisWeek.moodDays}, last week ${lastWeek.moodDays}).`;
     case "steady":
       return `About the same as last week (${formatMood(thisWeek.average)} vs ${formatMood(lastWeek.average)}).`;
     case "up":
       return `Higher than last week (${formatMood(thisWeek.average)} vs ${formatMood(lastWeek.average)}).`;
     case "down":
-      return `Lower than last week (${formatMood(thisWeek.average)} vs ${formatMood(lastWeek.average)}). Weeks go up and down; be kind to yourself.`;
+      return `Lower than last week (${formatMood(thisWeek.average)} vs ${formatMood(lastWeek.average)}). Be kind to yourself.`;
   }
 }
 
@@ -319,7 +320,7 @@ export function habitSentence(insight: HabitMoodInsight): string {
   const name = insight.habit.name;
   switch (insight.verdict) {
     case "not-enough":
-      return `Not enough days yet. Needs at least ${MIN_DAYS_EACH_SIDE} days with a mood when you did ${name} and ${MIN_DAYS_EACH_SIDE} when you didn't (now ${insight.doneDays} and ${insight.notDoneDays}).`;
+      return `Too few days yet (now ${insight.doneDays} and ${insight.notDoneDays}).`;
     case "same":
       return `Your mood was about the same on days you did ${name} and days you didn't.`;
     case "better":

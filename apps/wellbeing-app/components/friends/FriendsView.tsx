@@ -44,7 +44,7 @@ function Friends({ data, reload }: { data: FriendsData; reload: () => void }) {
     <div className="space-y-5">
       <header>
         <h1 className="text-2xl font-semibold">Friends</h1>
-        <p className="mt-1 text-sm text-muted">Keep a streak going together. It only grows on days you both do it.</p>
+
       </header>
 
       {/* The gentle nudge. In-app only: no notifications. */}
@@ -74,10 +74,7 @@ function Friends({ data, reload }: { data: FriendsData; reload: () => void }) {
 
       <DemoFriendCard hasSam={accepted.some((f) => f.friend.id === DEMO_FRIEND.id)} reload={reload} />
 
-      <p className="text-xs text-muted">
-        What friends see: your username, your display name and, only for habits you share with them, which days you did
-        them. Never your mood, screen time, gratitude or journal.
-      </p>
+      <p className="text-xs text-muted">Friends only see your name and the habits you share. Never your mood or journal.</p>
     </div>
   );
 }
@@ -182,7 +179,7 @@ function FriendList({ friends, outgoing, reload }: { friends: FriendshipView[]; 
         Your friends
       </h2>
       {friends.length === 0 && outgoing.length === 0 && (
-        <p className="mt-1 text-sm text-muted">No friends yet. Ask a friend for their username (it&apos;s on their profile page).</p>
+        <p className="mt-1 text-sm text-muted">No friends yet.</p>
       )}
       <ul className="mt-2 divide-y divide-line">
         {friends.map((f) => (
@@ -225,8 +222,7 @@ function DemoFriendCard({ hasSam, reload }: { hasSam: boolean; reload: () => voi
         Demo mode: a pretend friend
       </h2>
       <p className="mt-1 text-sm text-muted">
-        Demo mode lives in this browser only, so there&apos;s nobody real to add. <strong>Sam</strong> is a demo account
-        that says yes to everything and has done shared habits on most of the last 2 weeks.
+        <strong>Sam</strong> is a pretend friend who says yes to everything.
       </p>
       <div className="mt-3 space-y-2">
         {!hasSam && (

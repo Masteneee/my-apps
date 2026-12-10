@@ -57,9 +57,6 @@ function Insights({ data }: { data: StreakData }) {
     <div className="space-y-5">
       <header>
         <h1 className="text-2xl font-semibold">This week</h1>
-        <p className="mt-1 text-sm text-muted">
-          From your own check-ins, with simple averages you could work out by hand. No AI.
-        </p>
       </header>
 
       <section className={card} aria-labelledby="mood-week">
@@ -98,13 +95,10 @@ function Insights({ data }: { data: StreakData }) {
 
       <section className="rounded-2xl bg-accent-soft p-5 text-sm" aria-labelledby="not-cause">
         <h2 id="not-cause" className="font-semibold">
-          Correlation, not cause
+          Together, not cause
         </h2>
         <p className="mt-2">
-          &quot;Higher on days you did it&quot; means the two happen together, not that one causes the other. Maybe the habit
-          lifts your mood. Maybe you only do it on days you already feel good. Maybe something else (sleep, weekends,
-          the weather) drives both. A few weeks of days can&apos;t tell these apart, so treat it as a hint to try things,
-          not a fact about you.
+          A habit and a better mood on the same days is a hint to try things, not proof.
         </p>
       </section>
 
@@ -143,7 +137,7 @@ function WeekByWeek({ summary }: { summary: WeeklySummary }) {
       <h2 id="by-week" className="font-semibold">
         Mood, week by week
       </h2>
-      <p className="mt-1 text-sm text-muted">Average mood of each week (1 to 5). The number of days is beside it.</p>
+      <p className="mt-1 text-sm text-muted">Average out of 5.</p>
       <ul className="mt-3 space-y-2">
         {[...summary.weeks].reverse().map((week) => (
           <li key={week.weekStart} className="grid grid-cols-[4.5rem_1fr_6.5rem] items-center gap-2 text-sm">
@@ -182,7 +176,7 @@ function HabitsAndMood({ summary }: { summary: WeeklySummary }) {
         Habits and mood
       </h2>
       <p className="mt-1 text-sm text-muted">
-        {shortDate(range.from)} to {shortDate(range.to)}, the last {INSIGHT_WEEKS} weeks. Today counts once it&apos;s over.
+        {shortDate(range.from)} to {shortDate(range.to)}
       </p>
 
       {habits.length === 0 && (
@@ -190,8 +184,7 @@ function HabitsAndMood({ summary }: { summary: WeeklySummary }) {
           No habits yet.{" "}
           <Link href="/habits" className={link}>
             Add one
-          </Link>{" "}
-          and check in for a couple of weeks to see this.
+          </Link>
         </p>
       )}
 

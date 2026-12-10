@@ -54,7 +54,7 @@ export function CoursesView() {
       {store && <TodayPlan store={store} courses={courses} />}
       <h1 className="text-2xl font-semibold">Mes cours</h1>
       {courses.length === 0 ? (
-        <p className="text-muted">Aucun cours pour l&apos;instant. Ajoute ton premier ci-dessous.</p>
+        <p className="text-muted">Aucun cours pour l&apos;instant.</p>
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2">
           {courses.map((course) => (
