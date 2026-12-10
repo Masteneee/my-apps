@@ -39,3 +39,29 @@ export function cleanLevel(value: unknown): Level {
 export function levelKey(subject: string): string {
   return `study-tools:explain-level:${subject}`;
 }
+
+// ---------- Cards (PLAN 5.7): some versions may be missing ----------
+// On your own cards you might write only one or two versions. These helpers
+// only ever offer the versions that exist.
+
+/** The levels that have text, from the shortest to the most detailed. */
+export function availableLevels(versions: Partial<Record<Level, string>>): Level[] {
+  return LEVELS.filter((l) => (versions[l] ?? "").trim() !== "");
+}
+
+/**
+ * The version to show first: your remembered choice if this card has it,
+ * otherwise the closest MORE detailed one, otherwise the closest shorter one.
+ */
+export function pickLevel(preferred: Level, available: Level[]): Level | null {
+  if (available.length === 0) return null;
+  if (available.includes(preferred)) return preferred;
+  const i = LEVELS.indexOf(preferred);
+  return available.find((l) => LEVELS.indexOf(l) > i) ?? available[available.length - 1];
+}
+
+/** "Je n'ai pas compris": the next more detailed version that exists, or null. */
+export function moreDetailIn(level: Level, available: Level[]): Level | null {
+  const i = LEVELS.indexOf(level);
+  return available.find((l) => LEVELS.indexOf(l) > i) ?? null;
+}

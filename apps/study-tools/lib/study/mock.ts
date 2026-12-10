@@ -4,6 +4,7 @@
 // what's inside it.
 
 import type { KeyValueStorage } from "../auth/mock";
+import { NO_EXPLANATIONS } from "./types";
 import type { Card, Course, Deck, Review, StudyStore } from "./types";
 import type { FocusSession } from "./focus";
 import { MAX_SLOTS, sortSlots, type StudySlot } from "./slots";
@@ -126,7 +127,11 @@ export function createMockStudyStore(
     },
 
     async listCards(deckId) {
-      return load().cards.filter((c) => c.deckId === deckId).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+      return load()
+        .cards.filter((c) => c.deckId === deckId)
+        .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+        // Cards saved before 5.7 have no explanations yet.
+        .map((c) => ({ ...c, explain: { ...NO_EXPLANATIONS, ...c.explain } }));
     },
     async createCard(deckId, input) {
       const checked = checkCard(input);

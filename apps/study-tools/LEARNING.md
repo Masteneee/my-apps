@@ -379,3 +379,44 @@ Answers
 
 ### Exercise
 Add a `DESCRIPTION` to each event with the link to start the timer on that course (`http://localhost:3002/concentration?cours=<id>`). Remember to escape it, and add a test that the line is folded if it's long.
+
+## Stage 5.7: Explanation levels on your own cards (2026-12-10)
+
+### What we built
+When you write a card, a new "Explication (facultatif)" section lets you write up to three versions of the explanation: **Rapide**, **Standard** and **Pas à pas**. In review, after you flip the card, "Voir l'explication" opens it. If you wrote more than one version, you switch between them with the same buttons as the practice solutions, and "Je n'ai pas compris" opens the next more detailed version you wrote. Your SM-2 grade isn't touched, and nothing counts how often you asked.
+
+Your choice is remembered per course, only in this browser. If a card doesn't have your usual version, the app shows the closest more detailed one (more steps never hurt), or the closest shorter one if there's none.
+
+Why not have the app write the explanations? Writing the same idea at three levels is itself a strong study technique (it's close to the Feynman technique: if you can't explain it simply, you've found the gap). So the cards are yours and nothing is generated. The practice exercises (Stage 4) still have their generated solutions.
+
+Calls I made on my own: all three versions are optional; the levels picker only shows the versions you wrote; the explanation stays closed until you ask (so it doesn't give away more than the answer).
+
+### New concepts
+
+**Adding columns to a table that already has data (`alter table ... add column`).** Cards made before 5.7 already exist. `not null default ''` gives every old card an empty explanation, so nothing breaks and no code has to deal with "missing". The `check (char_length(...) <= 4000)` limit is the same as the card's sides: the app checks it, and the database checks it again in case someone skips the app.
+
+**Old data in the browser (demo mode).** Cards saved in localStorage before 5.7 have no `explain` at all. `{ ...NO_EXPLANATIONS, ...c.explain }` fills in the blanks when they're read: the spread copies the empty defaults first, then whatever the card has on top.
+
+**Choosing among what exists (`pickLevel`, `moreDetailIn`).** These are small pure functions in `lib/practice/levels.ts`, so they're easy to test: you give them a list like `["rapide", "detaille"]` and a preference, and they answer which one to show. The React component only displays the answer.
+
+**`key` to start fresh.** `<CardExplanation key={shown.id} />` tells React "this is a different explanation when the card changes", so it reads your remembered level again instead of keeping the previous card's choice.
+
+### Files
+- `supabase/migrations/20261210100000_study_card_explanations.sql` (new): the 3 columns. Tested in `supabase/tests/explanations.sql`.
+- `lib/study/types.ts`, `validation.ts`, `mock.ts`, `supabase.ts`: a card now has `explain` (three texts, '' = not written).
+- `lib/practice/levels.ts`: `availableLevels`, `pickLevel`, `moreDetailIn`. Tested in `levels.test.ts`.
+- `components/CardExplanation.tsx` (new): the explanation after the flip.
+- `components/ReviewView.tsx`: "Voir l'explication", and the course id so the choice is remembered per course.
+- `components/DeckView.tsx`: the three optional text boxes.
+
+### Quiz
+1. You wrote only Rapide and Pas à pas, and your remembered choice is Standard. Which version opens first?
+2. Why does the migration say `default ''` instead of letting old cards have no value (null)?
+
+Answers
+
+1. Pas à pas: Standard doesn't exist, so the app takes the closest MORE detailed one.
+2. So every card, old or new, has the same shape. The code never has to check for "missing", and the `not null` rule can stay.
+
+### Exercise
+On the deck page, show a small "Explication : Rapide, Pas à pas" line under each card that has one (use `availableLevels` and `LEVEL_LABELS`). Hint: it's one line of JSX in the `cards.map(...)` list.

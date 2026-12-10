@@ -6,7 +6,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { friendlySupabaseError } from "../auth/supabase";
-import type { Card, Course, Deck, DeckWithCount, Grade, Review, StudyStore } from "./types";
+import type { Card, Course, Deck, DeckWithCount, Grade, Review, StudyStore, Explanations } from "./types";
 import type { FocusSession } from "./focus";
 import type { StudySlot } from "./slots";
 import { checkCard, checkCourse, checkDeckName, checkExamDates, checkFocusSession, checkSlot } from "./validation";
@@ -14,11 +14,27 @@ import { checkCard, checkCourse, checkDeckName, checkExamDates, checkFocusSessio
 // Rows as the database names them (snake_case), and how they become our types.
 type CourseRow = { id: string; name: string; code: string; exam_dates: string[]; created_at: string };
 type DeckRow = { id: string; course_id: string; name: string; created_at: string };
-type CardRow = { id: string; deck_id: string; front: string; back: string; created_at: string; updated_at: string };
+type CardRow = { id: string; deck_id: string; front: string; back: string; explain_quick: string; explain_standard: string; explain_detailed: string; created_at: string; updated_at: string };
 
 const toCourse = (r: CourseRow): Course => ({ id: r.id, name: r.name, code: r.code, examDates: r.exam_dates ?? [], createdAt: r.created_at });
 const toDeck = (r: DeckRow): Deck => ({ id: r.id, courseId: r.course_id, name: r.name, createdAt: r.created_at });
-const toCard = (r: CardRow): Card => ({ id: r.id, deckId: r.deck_id, front: r.front, back: r.back, createdAt: r.created_at, updatedAt: r.updated_at });
+const toCard = (r: CardRow): Card => ({
+  id: r.id,
+  deckId: r.deck_id,
+  front: r.front,
+  back: r.back,
+  explain: { rapide: r.explain_quick ?? "", standard: r.explain_standard ?? "", detaille: r.explain_detailed ?? "" },
+  createdAt: r.created_at,
+  updatedAt: r.updated_at,
+});
+/** A checked card as database columns (5.7: the three explanations get their own column each). */
+const cardColumns = (c: { front: string; back: string; explain: Explanations }) => ({
+  front: c.front,
+  back: c.back,
+  explain_quick: c.explain.rapide,
+  explain_standard: c.explain.standard,
+  explain_detailed: c.explain.detaille,
+});
 
 type ReviewRow = { id: string; card_id: string; grade: number; reviewed_at: string; interval_days: number | null; ease: number | null };
 const toReview = (r: ReviewRow): Review => ({
@@ -34,7 +50,7 @@ const toFocus = (r: FocusRow): FocusSession => ({ id: r.id, courseId: r.course_i
 
 const COURSE_COLUMNS = "id, name, code, exam_dates, created_at";
 const DECK_COLUMNS = "id, course_id, name, created_at";
-const CARD_COLUMNS = "id, deck_id, front, back, created_at, updated_at";
+const CARD_COLUMNS = "id, deck_id, front, back, explain_quick, explain_standard, explain_detailed, created_at, updated_at";
 
 function fail(error: { code?: string; message: string } | null): void {
   if (error) throw new Error(friendlySupabaseError(error));
@@ -122,12 +138,12 @@ export function createSupabaseStudyStore(supabase: SupabaseClient): StudyStore {
     async createCard(deckId, input) {
       const checked = checkCard(input);
       if (!checked.ok) throw new Error(checked.error);
-      const { data, error } = await supabase.from("study_cards").insert({ deck_id: deckId, ...checked.value }).select(CARD_COLUMNS).single();
+      const { data, error } = await supabase.from("study_cards").insert({ deck_id: deckId, ...cardColumns(checked.value) }).select(CARD_COLUMNS).single();
       fail(error);
       return toCard(data as CardRow);
     },
     async createCards(deckId, inputs) {
-      const rows = inputs.map(checkCard).flatMap((c) => (c.ok ? [{ deck_id: deckId, ...c.value }] : []));
+      const rows = inputs.map(checkCard).flatMap((c) => (c.ok ? [{ deck_id: deckId, ...cardColumns(c.value) }] : []));
       // 500 at a time keeps each request a reasonable size.
       for (let i = 0; i < rows.length; i += 500) {
         fail((await supabase.from("study_cards").insert(rows.slice(i, i + 500))).error);
@@ -139,7 +155,7 @@ export function createSupabaseStudyStore(supabase: SupabaseClient): StudyStore {
       if (!checked.ok) throw new Error(checked.error);
       const { data, error } = await supabase
         .from("study_cards")
-        .update({ ...checked.value, updated_at: new Date().toISOString() })
+        .update({ ...cardColumns(checked.value), updated_at: new Date().toISOString() })
         .eq("id", id)
         .select(CARD_COLUMNS)
         .single();

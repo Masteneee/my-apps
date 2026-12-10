@@ -2,7 +2,8 @@
 // (supabase/migrations/*_study_tables.sql), so both sides agree.
 import type { FocusSessionInput } from "./focus";
 import { MAX_SESSION_MINUTES } from "./focus";
-import type { CardInput, CourseInput } from "./types";
+import { LEVELS } from "../practice/levels";
+import { NO_EXPLANATIONS, type CardInput, type CourseInput, type Explanations } from "./types";
 import { MAX_PLACE_LENGTH, MAX_SLOT_MINUTES, MIN_SLOT_MINUTES, type StudySlotInput } from "./slots";
 
 export const LIMITS = { courseName: 80, courseCode: 20, deckName: 80, cardSide: 4000 };
@@ -25,7 +26,7 @@ export function checkDeckName(raw: string): Checked<string> {
   return { ok: true, value: name };
 }
 
-export function checkCard(input: CardInput): Checked<CardInput> {
+export function checkCard(input: CardInput): Checked<Required<CardInput> & { explain: Explanations }> {
   // Only trim the ends: spaces and line breaks inside can matter for math.
   const front = input.front.trim();
   const back = input.back.trim();
@@ -33,7 +34,14 @@ export function checkCard(input: CardInput): Checked<CardInput> {
   if (front.length > LIMITS.cardSide || back.length > LIMITS.cardSide) {
     return { ok: false, error: `Chaque côté doit faire au plus ${LIMITS.cardSide} caractères.` };
   }
-  return { ok: true, value: { front, back } };
+  // 5.7: the three optional explanations, trimmed, same size limit.
+  const explain = { ...NO_EXPLANATIONS };
+  for (const level of LEVELS) {
+    const text = (input.explain?.[level] ?? "").trim();
+    if (text.length > LIMITS.cardSide) return { ok: false, error: `Une explication fait au plus ${LIMITS.cardSide} caractères.` };
+    explain[level] = text;
+  }
+  return { ok: true, value: { front, back, explain } };
 }
 
 export const MAX_EXAM_DATES = 20;

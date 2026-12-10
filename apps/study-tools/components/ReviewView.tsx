@@ -12,8 +12,10 @@ import { useEffect, useState } from "react";
 import type { Card, Grade, Review, StudyStore } from "@/lib/study";
 import { answer, currentCard, GRADE_LABELS, isFinished, keyAction, mixedQueue, sameAnswer, startSession, type Session } from "@/lib/study/review";
 import { localDate, NEW_CARD, newStartedToday, nextExam, nextState, planDeck, stateFromReviews, type CardState } from "@/lib/study/sm2";
+import { availableLevels } from "@/lib/practice/levels";
+import { CardExplanation } from "./CardExplanation";
 import { RichText } from "./RichText";
-import { buttonPrimary, card, input, link } from "./ui";
+import { buttonPrimary, buttonSecondary, card, input, link } from "./ui";
 import { useStudy } from "./useStudy";
 
 const GRADES: Grade[] = [1, 2, 3, 4];
@@ -21,8 +23,11 @@ const GRADES: Grade[] = [1, 2, 3, 4];
 /** One deck, or several decks of one course mixed together (5.4). */
 export type ReviewSource = { kind: "deck"; deckId: string } | { kind: "mixed"; courseId: string; deckIds: string[] };
 
-/** What the page needs to know about what it reviews: a name and where "back" goes. */
-type Target = { name: string; backHref: string; againHref: string };
+/**
+ * What the page needs to know about what it reviews: a name, where "back"
+ * goes, and the course (5.7: the explanation level is remembered per course).
+ */
+type Target = { name: string; backHref: string; againHref: string; courseId: string };
 
 export function ReviewView({ source, all = false, max = null }: { source: ReviewSource; all?: boolean; max?: number | null }) {
   const { ready, store } = useStudy();
@@ -32,6 +37,8 @@ export function ReviewView({ source, all = false, max = null }: { source: Review
   const [flipped, setFlipped] = useState(false);
   // 5.1: what you typed before flipping (optional), shown next to the answer.
   const [attempt, setAttempt] = useState("");
+  // 5.7: the card's explanation (if you wrote one) opens on demand after the flip.
+  const [showExplain, setShowExplain] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Each card's SM-2 state, updated as you answer (a card answered twice in
   // one session builds on its first answer).
@@ -74,6 +81,7 @@ export function ReviewView({ source, all = false, max = null }: { source: Review
     setSession(answer(session, g));
     setFlipped(false);
     setAttempt("");
+    setShowExplain(false);
   }
 
   // Keyboard shortcuts. The listener is re-attached when the state changes,
@@ -149,7 +157,12 @@ export function ReviewView({ source, all = false, max = null }: { source: Review
             <RichText text={shown.back} />
           </div>
         )}
+        {/* key: a new card starts again from your remembered level. */}
+        {flipped && shown && showExplain && <CardExplanation key={shown.id} explain={shown.explain} courseId={target.courseId} />}
       </div>
+      {flipped && shown && !showExplain && availableLevels(shown.explain).length > 0 && (
+        <button type="button" className={buttonSecondary} onClick={() => setShowExplain(true)}>Voir l&apos;explication</button>
+      )}
       {!flipped ? (
         // 5.1: commit to an answer first (in your head, or typed), then flip.
         <form
@@ -203,7 +216,7 @@ async function loadSource(store: StudyStore, source: ReviewSource) {
     if (!deck) return null;
     const course = await store.getCourse(deck.courseId);
     return {
-      target: { name: deck.name, backHref: `/paquet/${deck.id}`, againHref: `/paquet/${deck.id}/reviser?tout=1` },
+      target: { name: deck.name, backHref: `/paquet/${deck.id}`, againHref: `/paquet/${deck.id}/reviser?tout=1`, courseId: deck.courseId },
       examDates: course?.examDates ?? [],
       decks: [await loadDeck(deck.id)],
     };
@@ -215,7 +228,7 @@ async function loadSource(store: StudyStore, source: ReviewSource) {
   if (decks.length === 0) return null;
   const query = source.deckIds.length ? `&paquets=${source.deckIds.join(",")}` : "";
   return {
-    target: { name: `${course.name} (mélangé)`, backHref: `/cours/${course.id}`, againHref: `/cours/${course.id}/reviser?tout=1${query}` },
+    target: { name: `${course.name} (mélangé)`, backHref: `/cours/${course.id}`, againHref: `/cours/${course.id}/reviser?tout=1${query}`, courseId: course.id },
     examDates: course.examDates,
     decks: await Promise.all(decks.map((d) => loadDeck(d.id))),
   };

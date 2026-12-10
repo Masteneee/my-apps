@@ -5,6 +5,8 @@
 // Nested data: a course holds decks, a deck holds cards, and each review
 // remembers how a card went (Stage 2 uses those reviews for spaced repetition).
 
+import type { Level } from "../practice/types";
+
 export type Course = {
   id: string;
   name: string; // "Calcul intégral"
@@ -22,11 +24,20 @@ export type Deck = {
 
 export type DeckWithCount = Deck & { cardCount: number };
 
+/**
+ * PLAN 5.7: a card's optional explanation, in up to three versions, from the
+ * shortest to the most detailed. "" = not written. Same levels as the
+ * exercise solutions (lib/practice/levels.ts).
+ */
+export type Explanations = Record<Level, string>;
+export const NO_EXPLANATIONS: Explanations = { rapide: "", standard: "", detaille: "" };
+
 export type Card = {
   id: string;
   deckId: string;
   front: string; // Markdown + LaTeX: "Dérivée de $\sin x$ ?"
   back: string;
+  explain: Explanations;
   createdAt: string;
   updatedAt: string;
 };
@@ -51,7 +62,7 @@ export type { StudySlot, StudySlotInput } from "./slots";
 import type { StudySlot, StudySlotInput } from "./slots";
 
 export type CourseInput = { name: string; code: string };
-export type CardInput = { front: string; back: string };
+export type CardInput = { front: string; back: string; explain?: Partial<Explanations> };
 
 export interface StudyStore {
   listCourses(): Promise<Course[]>;

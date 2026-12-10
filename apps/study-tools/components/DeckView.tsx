@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import type { Card, Course, Deck, Review } from "@/lib/study";
+import { availableLevels, LEVELS, LEVEL_LABELS } from "@/lib/practice/levels";
+import { NO_EXPLANATIONS, type Explanations } from "@/lib/study/types";
 import { MAX_IMPORT_BYTES, parseCardsCsv } from "@/lib/study/csv";
 import { localDate, newStartedToday, nextExam, planDeck } from "@/lib/study/sm2";
 import { RichText } from "./RichText";
@@ -19,6 +21,8 @@ export function DeckView({ deckId }: { deckId: string }) {
   const [editing, setEditing] = useState<Card | null>(null); // null = writing a new card
   const [front, setFront] = useState("");
   const [back, setBack] = useState("");
+  // 5.7: up to three versions of the explanation, all optional.
+  const [explain, setExplain] = useState<Explanations>(NO_EXPLANATIONS);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [reviews, setReviews] = useState<Review[]>([]);
@@ -64,6 +68,7 @@ export function DeckView({ deckId }: { deckId: string }) {
     setEditing(c);
     setFront(c?.front ?? "");
     setBack(c?.back ?? "");
+    setExplain(c?.explain ?? NO_EXPLANATIONS);
     setError(null);
   }
 
@@ -72,8 +77,8 @@ export function DeckView({ deckId }: { deckId: string }) {
     if (!store) return;
     setError(null);
     try {
-      if (editing) await store.updateCard(editing.id, { front, back });
-      else await store.createCard(deckId, { front, back });
+      if (editing) await store.updateCard(editing.id, { front, back, explain });
+      else await store.createCard(deckId, { front, back, explain });
       startEdit(null);
       await reload();
     } catch (e) {
@@ -136,6 +141,27 @@ export function DeckView({ deckId }: { deckId: string }) {
           <label htmlFor="back" className={label}>Verso (réponse)</label>
           <textarea id="back" required rows={3} maxLength={4000} value={back} onChange={(e) => setBack(e.target.value)} className={`${input} py-2`} placeholder="$x e^x - e^x + C$ (par parties : $u = x$, $dv = e^x dx$)" />
         </div>
+        {/* Opens by itself when the card you edit already has an explanation. The
+            value only changes with the card (key), never while you type. */}
+        <details key={editing?.id ?? "new"} open={editing ? availableLevels(editing.explain).length > 0 : undefined} className="rounded-xl border border-line p-3">
+          <summary className="cursor-pointer text-sm font-medium">Explication (facultatif)</summary>
+          <p className="mt-2 text-xs text-muted">
+            Écris une, deux ou trois versions. En révision, tu choisis la version, et « Je n&apos;ai pas compris » ouvre la suivante.
+          </p>
+          {LEVELS.map((l) => (
+            <div key={l} className="mt-3">
+              <label htmlFor={`explain-${l}`} className={label}>{LEVEL_LABELS[l]}</label>
+              <textarea
+                id={`explain-${l}`}
+                rows={l === "rapide" ? 2 : 4}
+                maxLength={4000}
+                value={explain[l]}
+                onChange={(e) => setExplain({ ...explain, [l]: e.target.value })}
+                className={`${input} py-2`}
+              />
+            </div>
+          ))}
+        </details>
         <p className="text-xs text-muted">
           Math : <code>$x^2$</code> dans la ligne, <code>$$\int_0^1 x\,dx$$</code> centré. <code>**gras**</code>, <code>*italique*</code>.
         </p>
