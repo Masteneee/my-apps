@@ -588,6 +588,170 @@ function monthRecap(lastEntries, beforeEntries, goals, limits, lastKey) {
   return { topCategory, wins };
 }
 
+// ---------- 5.4 Bank CSV import ----------
+// Your bank's website can download your transactions as a CSV file: plain
+// text, one line per transaction, values separated by commas (or ; or tabs).
+// You pick which column is the date, the amount and the description, check
+// a preview, then import. Lines already in the app are skipped. All of this
+// happens in your browser: the file is never sent anywhere.
+
+const MAX_BANK_FILE_BYTES = 1024 * 1024; // 1 MB is years of transactions
+const MAX_BANK_ROWS = 5000;
+const DATE_ORDERS = ['ymd', 'dmy', 'mdy'];
+
+// Splits CSV text into rows of cells. Handles "quoted, cells" and "" (a quote
+// inside quotes). The separator is whichever of , ; or tab appears most in
+// the first line. Empty lines are dropped.
+function parseCsv(text) {
+  const firstLine = text.split(/\r?\n/, 1)[0] || '';
+  const count = (ch) => firstLine.split(ch).length - 1;
+  const separator = [',', ';', '\t'].sort((a, b) => count(b) - count(a))[0];
+
+  const rows = [];
+  let row = [];
+  let cell = '';
+  let inQuotes = false;
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
+    if (inQuotes) {
+      if (ch === '"' && text[i + 1] === '"') { cell += '"'; i += 1; }
+      else if (ch === '"') inQuotes = false;
+      else cell += ch;
+    } else if (ch === '"') inQuotes = true;
+    else if (ch === separator) { row.push(cell.trim()); cell = ''; }
+    else if (ch === '\n' || ch === '\r') {
+      if (ch === '\r' && text[i + 1] === '\n') i += 1;
+      row.push(cell.trim());
+      if (row.some((c) => c !== '')) rows.push(row);
+      row = [];
+      cell = '';
+    } else cell += ch;
+  }
+  row.push(cell.trim());
+  if (row.some((c) => c !== '')) rows.push(row);
+  return rows;
+}
+
+// A bank amount as SIGNED cents: "-12.50" -> -1250, "(12.50)" -> -1250,
+// "1 234,56 $" -> 123456, "12.5" -> 1250. Not a number -> null.
+function parseBankAmount(text) {
+  if (typeof text !== 'string') return null;
+  let cleaned = text.replace(/[$\s ]|CAD/gi, '');
+  let negative = false;
+  if (/^\(.*\)$/.test(cleaned)) { negative = true; cleaned = cleaned.slice(1, -1); }
+  if (cleaned.startsWith('-')) { negative = !negative; cleaned = cleaned.slice(1); }
+  else if (cleaned.endsWith('-')) { negative = !negative; cleaned = cleaned.slice(0, -1); }
+  else if (cleaned.startsWith('+')) cleaned = cleaned.slice(1);
+  // "1,234.56" (English) or "1234,56" (French): the LAST . or , followed by
+  // 1 or 2 digits is the decimal point; any other . or , separates thousands.
+  const match = cleaned.match(/^([\d.,]*?)(?:[.,](\d{1,2}))?$/);
+  if (!match || !/^[\d.,]*$/.test(match[1])) return null;
+  const whole = match[1].replace(/[.,]/g, '');
+  if (whole === '' && match[2] === undefined) return null;
+  const cents = Number(whole || '0') * 100 + Number((match[2] || '').padEnd(2, '0'));
+  if (!Number.isFinite(cents) || cents > MAX_AMOUNT_CENTS) return null;
+  return negative ? -cents : cents;
+}
+
+// A bank date in the order you picked, as "YYYY-MM-DD", or null.
+// Accepts / - . or spaces between the parts, and 2-digit years (26 -> 2026).
+function parseBankDate(text, order) {
+  if (typeof text !== 'string') return null;
+  const parts = text.trim().split(/[\/\-. ]+/).slice(0, 3);
+  if (parts.length !== 3 || parts.some((p) => !/^\d+$/.test(p))) return null;
+  let [y, m, d] = order === 'ymd' ? parts : order === 'dmy' ? [parts[2], parts[1], parts[0]] : [parts[2], parts[0], parts[1]];
+  if (y.length === 2) y = '20' + y;
+  const iso = y + '-' + twoDigits(Number(m)) + '-' + twoDigits(Number(d));
+  return isRealDate(iso) ? iso : null;
+}
+
+// Guesses the date order from a few sample dates. A part bigger than 12 can't
+// be a month, which usually settles it. Year first when the first part has 4 digits.
+function guessDateOrder(samples) {
+  const split = samples.map((s) => String(s).trim().split(/[\/\-. ]+/)).filter((p) => p.length >= 3);
+  if (split.length === 0) return 'ymd';
+  if (split.every((p) => p[0].length === 4)) return 'ymd';
+  if (split.some((p) => Number(p[0]) > 12)) return 'dmy';
+  if (split.some((p) => Number(p[1]) > 12)) return 'mdy';
+  return 'dmy'; // Quebec banks usually write day/month/year
+}
+
+// Guesses which column is which from the header (French or English names)
+// or, without a header, from what the first line looks like.
+// Returns { hasHeader, date, amount, moneyIn, description } (column numbers, or -1).
+function guessBankColumns(rows) {
+  const first = rows[0] || [];
+  const find = (pattern) => first.findIndex((cell) => pattern.test(cell));
+  const date = find(/date/i);
+  const description = find(/desc|libell|d[ée]tail|payee|b[ée]n[ée]ficiaire|memo|transaction/i);
+  const moneyIn = find(/d[ée]p[ôo]t|deposit|credit|cr[ée]dit|entr[ée]e/i);
+  let amount = find(/montant|amount|retrait|withdraw|debit|d[ée]bit|sortie|cad/i);
+  if (amount === moneyIn) amount = -1;
+  if (date >= 0 && (amount >= 0 || moneyIn >= 0)) {
+    return { hasHeader: true, date, amount, moneyIn: amount >= 0 ? moneyIn : -1, description };
+  }
+  // No header: the first cell that reads as a date, the first that reads as an amount, the longest text.
+  const dateCol = first.findIndex((c) => parseBankDate(c, guessDateOrder([c])) !== null);
+  const amountCol = first.findIndex((c, i) => i !== dateCol && parseBankAmount(c) !== null && /\d/.test(c));
+  let descCol = -1;
+  first.forEach((c, i) => {
+    if (i !== dateCol && i !== amountCol && (descCol < 0 || c.length > first[descCol].length)) descCol = i;
+  });
+  return { hasHeader: false, date: dateCol, amount: amountCol, moneyIn: -1, description: descCol };
+}
+
+// Turns the file's rows into entry fields, using your column choices.
+// mapping = { hasHeader, date, amount, moneyIn, description, dateOrder, outIsNegative }
+// - One amount column: outIsNegative true means "-12.50" is spending (most banks).
+// - Two columns (moneyIn >= 0): `amount` is money out, `moneyIn` is money in.
+// Returns { items: [{ type, amountCents, date, note }], skipped } where skipped
+// counts lines that couldn't be read (no date, no amount, or 0).
+function bankRowsToItems(rows, mapping) {
+  const items = [];
+  let skipped = 0;
+  const body = (mapping.hasHeader ? rows.slice(1) : rows).slice(0, MAX_BANK_ROWS);
+  for (const row of body) {
+    const date = parseBankDate(row[mapping.date] || '', mapping.dateOrder);
+    let signed = null;
+    if (mapping.moneyIn >= 0) {
+      const out = parseBankAmount(row[mapping.amount] || '');
+      const inn = parseBankAmount(row[mapping.moneyIn] || '');
+      if (out) signed = -Math.abs(out);
+      else if (inn) signed = Math.abs(inn);
+    } else {
+      const value = parseBankAmount(row[mapping.amount] || '');
+      if (value !== null) signed = mapping.outIsNegative ? value : -value;
+    }
+    if (date === null || !signed) {
+      skipped += 1;
+      continue;
+    }
+    const note = mapping.description >= 0 ? String(row[mapping.description] || '').replace(/\s+/g, ' ').trim() : '';
+    items.push({ type: signed < 0 ? 'expense' : 'income', amountCents: Math.abs(signed), date, note: note.slice(0, MAX_NOTE_LENGTH) });
+  }
+  return { items, skipped };
+}
+
+// "Skip lines already imported": a line matches an entry with the same type,
+// date, amount and note. We count matches instead of just checking "is it
+// there", so two real $3 coffees on the same day both get in the first time,
+// and neither is added again when you import the same file twice.
+function onlyNewItems(existingEntries, items) {
+  const key = (e) => [e.type, e.date, e.amountCents, e.note.trim().toLowerCase()].join('|');
+  const have = new Map();
+  for (const entry of existingEntries) have.set(key(entry), (have.get(key(entry)) || 0) + 1);
+  const fresh = [];
+  let alreadyHere = 0;
+  for (const item of items) {
+    const k = key(item);
+    if ((have.get(k) || 0) > 0) {
+      have.set(k, have.get(k) - 1);
+      alreadyHere += 1;
+    } else fresh.push(item);
+  }
+  return { fresh, alreadyHere };
+}
+
 // ---------- 2.3 Hours of work ----------
 
 // The biggest hourly wage we accept: $1,000 an hour (in cents per hour).
@@ -1569,6 +1733,14 @@ if (typeof module !== 'undefined' && module.exports) {
     monthRange,
     clampMonth,
     previousMonthName,
+    MAX_BANK_FILE_BYTES,
+    parseCsv,
+    parseBankAmount,
+    parseBankDate,
+    guessDateOrder,
+    guessBankColumns,
+    bankRowsToItems,
+    onlyNewItems,
     RECAP_DAYS,
     showRecap,
     monthRecap,

@@ -217,6 +217,40 @@
       </div>
       <input type="file" id="import-file" accept=".json,application/json" hidden>
       <p id="backup-message" class="form-message" role="status" aria-live="polite"></p>
+
+      <!-- Task 5.4: a CSV file downloaded from your bank's website. -->
+      <h3 class="sub-title">From your bank</h3>
+      <p class="muted small">A CSV file from your bank's website. It stays in this browser.</p>
+      <label for="bank-file" class="field-label">File</label>
+      <input type="file" id="bank-file" accept=".csv,.txt,text/csv,text/plain">
+      <div id="bank-setup" hidden>
+        <label for="bank-date" class="field-label">Date column</label>
+        <select id="bank-date"></select>
+        <label for="bank-order" class="field-label">Dates are written</label>
+        <select id="bank-order">
+          <option value="ymd">Year-month-day</option>
+          <option value="dmy">Day/month/year</option>
+          <option value="mdy">Month/day/year</option>
+        </select>
+        <label for="bank-amount" class="field-label">Amount column</label>
+        <select id="bank-amount"></select>
+        <label for="bank-in" class="field-label">Money-in column <span class="muted">(if your bank has two)</span></label>
+        <select id="bank-in"></select>
+        <label for="bank-sign" class="field-label">Spending shows as</label>
+        <select id="bank-sign">
+          <option value="negative">-12.50 (minus)</option>
+          <option value="positive">12.50 (no minus)</option>
+        </select>
+        <label for="bank-desc" class="field-label">Description column</label>
+        <select id="bank-desc"></select>
+        <label class="check-line"><input type="checkbox" id="bank-header"> First line is column names</label>
+        <ul id="bank-preview" class="bank-preview" aria-label="Preview"></ul>
+        <p id="bank-summary" class="muted small" role="status"></p>
+        <div class="form-actions">
+          <button type="button" id="bank-import" class="primary-button">Import</button>
+        </div>
+      </div>
+      <p id="bank-message" class="form-message" role="status" aria-live="polite"></p>
     </details>
 
     <!-- Polish pass: the add form lives in a "sheet" that slides up from the

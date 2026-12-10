@@ -1093,3 +1093,8 @@ h1 { font-size: 1.6rem; white-space: nowrap; }
 .recap-wins { margin: 8px 0 4px; padding: 0; list-style: none; line-height: 1.5; }
 .recap-wins li + li { margin-top: 4px; }
 #recap-card .quiet-button { width: auto; }
+/* Task 5.4: the bank import preview, in a fixed-width font so columns line up. */
+.bank-preview { margin: 12px 0 4px; padding: 0; list-style: none; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.8rem; }
+.bank-preview li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 2px 0; }
+.check-line { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+.check-line input { width: auto; height: auto; min-height: 0; flex: none; margin: 0; }

@@ -1083,6 +1083,102 @@ async function handleImportFile() {
     : 'Loaded for now, but this browser would not save it. It may be in private mode.';
 }
 
+// ---------- Task 5.4: bank CSV import ----------
+let bankRows = []; // the file's rows, kept until you import or pick another file
+const bankFile = document.getElementById('bank-file');
+const bankSetup = document.getElementById('bank-setup');
+const bankMessage = document.getElementById('bank-message');
+const bankSelects = ['bank-date', 'bank-amount', 'bank-in', 'bank-desc'].map((id) => document.getElementById(id));
+
+// Your column choices, read from the form.
+function bankMapping() {
+  const [date, amount, moneyIn, description] = bankSelects.map((select) => Number(select.value));
+  return {
+    hasHeader: document.getElementById('bank-header').checked,
+    date, amount, moneyIn, description,
+    dateOrder: document.getElementById('bank-order').value,
+    outIsNegative: document.getElementById('bank-sign').value === 'negative',
+  };
+}
+
+// Fills the four column menus with "Column 2: Montant (-12.50)" style names.
+function fillBankSelects(guess) {
+  const first = bankRows[0] || [];
+  const sample = guess.hasHeader ? bankRows[1] || [] : first;
+  const names = first.map((cell, i) => 'Column ' + (i + 1) + ': ' + (guess.hasHeader ? cell : sample[i] || '').slice(0, 24));
+  bankSelects.forEach((select, n) => {
+    select.innerHTML = '';
+    if (n >= 2) select.add(new Option('None', '-1')); // money-in and description are optional
+    names.forEach((name, i) => select.add(new Option(name, String(i))));
+  });
+  const values = [guess.date, guess.amount, guess.moneyIn, guess.description];
+  bankSelects.forEach((select, n) => { select.value = String(values[n]); });
+  document.getElementById('bank-header').checked = guess.hasHeader;
+  const dates = (guess.hasHeader ? bankRows.slice(1) : bankRows).slice(0, 30).map((row) => row[guess.date] || '');
+  document.getElementById('bank-order').value = guessDateOrder(dates);
+}
+
+// The preview: the first 5 lines as they'd be imported, and the counts.
+function renderBankPreview() {
+  const mapping = bankMapping();
+  // "Spending shows as" only matters with ONE amount column.
+  const twoColumns = mapping.moneyIn >= 0;
+  document.getElementById('bank-sign').hidden = twoColumns;
+  document.querySelector('label[for="bank-sign"]').hidden = twoColumns;
+  const { items, skipped } = bankRowsToItems(bankRows, mapping);
+  const { fresh, alreadyHere } = onlyNewItems(entries, items);
+  const list = document.getElementById('bank-preview');
+  list.innerHTML = '';
+  for (const item of items.slice(0, 5)) {
+    const line = document.createElement('li');
+    line.textContent = item.date + '  ' + (item.type === 'income' ? '+' : '−') + formatCents(item.amountCents) + '  ' + item.note;
+    list.appendChild(line);
+  }
+  const parts = [fresh.length + ' new'];
+  if (alreadyHere > 0) parts.push(alreadyHere + ' already here');
+  if (skipped > 0) parts.push(skipped + ' unreadable');
+  document.getElementById('bank-summary').textContent = parts.join(' · ');
+  document.getElementById('bank-import').disabled = fresh.length === 0;
+}
+
+bankFile.addEventListener('change', async () => {
+  const file = bankFile.files[0];
+  bankMessage.textContent = '';
+  bankSetup.hidden = true;
+  if (!file) return;
+  if (file.size > MAX_BANK_FILE_BYTES) {
+    bankMessage.textContent = 'That file is bigger than 1 MB. Download a shorter period from your bank.';
+    return;
+  }
+  bankRows = parseCsv(await file.text());
+  const guess = guessBankColumns(bankRows);
+  if (bankRows.length === 0 || (bankRows[0] || []).length < 2) {
+    bankMessage.textContent = 'This doesn\'t look like a CSV file with columns. Nothing was changed.';
+    return;
+  }
+  fillBankSelects(guess);
+  bankSetup.hidden = false;
+  renderBankPreview();
+});
+
+// Any change to a menu or the checkbox updates the preview right away.
+bankSetup.addEventListener('change', renderBankPreview);
+
+document.getElementById('bank-import').addEventListener('click', () => {
+  const { items } = bankRowsToItems(bankRows, bankMapping());
+  const { fresh } = onlyNewItems(entries, items);
+  const now = Date.now();
+  // Category "Other" for now: you can change any entry by tapping it.
+  const newEntries = fresh.map((item, i) => ({ id: makeId(), ...item, category: 'Other', createdAt: now + i }));
+  const ok = commit([...entries, ...newEntries]);
+  bankSetup.hidden = true;
+  bankFile.value = '';
+  bankRows = [];
+  bankMessage.textContent = ok
+    ? 'Added ' + countEntries(newEntries.length) + ' as "Other". Tap one to change its category.'
+    : 'Loaded for now, but this browser would not save it. It may be in private mode.';
+});
+
 // ---------- Task 5.3: calm month recap ----------
 const recapCard = document.getElementById('recap-card');
 

@@ -1520,3 +1520,48 @@ Answers
 1. Yes. You closed "2026-11" (November's recap). In January, last month is "2026-12", a different key.
 2. So there's always one true, kind sentence, but it doesn't crowd out real wins when there are some.
 
+## Task 5.4: Bank CSV import (2026-12-10)
+
+### What we built
+Settings > **From your bank**: pick the CSV file you downloaded from your bank's website. The app guesses which column is the date, the amount and the description (it knows French and English column names like "Montant", "Retrait", "Dépôt"), and you can change any guess. It handles banks with one amount column (spending as -12.50) and banks with two (withdrawals and deposits, like Desjardins). A preview shows the first lines as they'll be added, and a count: "12 new · 30 already here · 1 unreadable". Import adds the new ones as "Other"; tap one to give it a category. Importing the same file twice adds nothing the second time. The file never leaves your browser.
+
+### New concepts
+
+**CSV, and why "just split on commas" breaks.** A description can contain a comma: `"TIM HORTONS, MONTREAL"`. CSV puts such cells in quotes, and a quote inside quotes is written twice (`""`). `parseCsv` reads one character at a time and remembers whether it's inside quotes, so commas in quotes stay part of the text. It also picks the separator (`,` `;` or tab) by counting which appears most in the first line, because French Excel uses `;`.
+
+**Amounts written many ways.** "-12.50", "(12.50)" (accountants' minus), "12.50-", "1 234,56 $" (French). `parseBankAmount` removes `$` and spaces, notes the sign, then treats the last `.` or `,` followed by 1 or 2 digits as the decimal point. Any other `.` or `,` separates thousands.
+
+**Ambiguous dates.** Is 03/04/2026 March 4 or April 3? Nobody can tell from one date. `guessDateOrder` looks at several: a first part above 12 can't be a month, so it's day/month. If nothing settles it, it guesses day/month (common in Quebec) and you can switch it in the menu.
+
+**Counting duplicates instead of just checking.** Two $3.25 Tim Hortons on the same day are two real coffees. If we only asked "is there already a $3.25 Tim Hortons that day?", the second coffee would be skipped the first time. `onlyNewItems` counts: the app has 0, the file has 2, so 2 are new. Next time the app has 2 and the file has 2, so 0 are new.
+
+### The important lines
+```js
+if ((have.get(k) || 0) > 0) {
+  have.set(k, have.get(k) - 1);
+  alreadyHere += 1;
+} else fresh.push(item);
+```
+Each line in the file "uses up" one matching entry already in the app. Only lines with nothing left to match are new.
+
+### Files changed
+- `logic.js`: `parseCsv`, `parseBankAmount`, `parseBankDate`, `guessDateOrder`, `guessBankColumns`, `bankRowsToItems`, `onlyNewItems`.
+- `app.js`: the file picker, the column menus, the live preview and Import.
+- `index.html`, `style.css`: the "From your bank" part of Settings.
+- `tests.js`: 6 new tests (147 in total), including a Desjardins-style file with two amount columns.
+
+### Decisions
+- **Imported lines get the category "Other".** Guessing "Food" from "IGA" would be wrong often enough to be annoying; you fix categories in a tap.
+- **Limits: 1 MB and 5,000 lines** per file, so a wrong file can't freeze the page.
+- **No bank connection.** Paid bank-sync services see your login and every transaction. A CSV you download yourself shares nothing.
+- **Not tested with a real bank file** (I only had made-up examples). If your bank's file doesn't read right, send me its column names (not the numbers).
+
+### Quiz
+1. Your bank writes amounts like `45,10` and the first line is `Date;Description;Montant`. Which separator does `parseCsv` choose, and what is 45,10 in cents?
+2. You import a file, then download a new file from your bank that overlaps by one week. What happens to that week?
+
+Answers
+
+1. `;` (it appears twice in the first line, `,` doesn't appear). 4510 cents: the comma followed by two digits is the decimal point.
+2. Those lines match entries already in the app, so they're counted as "already here" and skipped. Only the new days are added.
+

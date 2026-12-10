@@ -1341,6 +1341,62 @@ test('monthRecap: a hard month still gets one kind, true sentence', () => {
   assert.deepStrictEqual(recap.wins, ['You logged 1 entry. Keeping track is the hard part.']);
 });
 
+// ---------- Task 5.4: bank CSV import ----------
+test('parseCsv: quotes, ; separator, CRLF and empty lines', () => {
+  assert.deepStrictEqual(logic.parseCsv('a,b\r\n"x, y","say ""hi"""\n\n'), [['a', 'b'], ['x, y', 'say "hi"']]);
+  assert.deepStrictEqual(logic.parseCsv('Date;Montant\n2026-12-01;-12,50'), [['Date', 'Montant'], ['2026-12-01', '-12,50']]);
+});
+
+test('parseBankAmount: signs, parentheses, French and English formats', () => {
+  assert.strictEqual(logic.parseBankAmount('-12.50'), -1250);
+  assert.strictEqual(logic.parseBankAmount('(12.50)'), -1250);
+  assert.strictEqual(logic.parseBankAmount('1 234,56 $'), 123456);
+  assert.strictEqual(logic.parseBankAmount('1,234.56'), 123456);
+  assert.strictEqual(logic.parseBankAmount('12.5'), 1250);
+  assert.strictEqual(logic.parseBankAmount('12.50-'), -1250);
+  assert.strictEqual(logic.parseBankAmount(''), null);
+  assert.strictEqual(logic.parseBankAmount('abc'), null);
+});
+
+test('parseBankDate and guessDateOrder', () => {
+  assert.strictEqual(logic.parseBankDate('2026-12-01', 'ymd'), '2026-12-01');
+  assert.strictEqual(logic.parseBankDate('01/12/2026', 'dmy'), '2026-12-01');
+  assert.strictEqual(logic.parseBankDate('12/01/26', 'mdy'), '2026-12-01');
+  assert.strictEqual(logic.parseBankDate('31/02/2026', 'dmy'), null);
+  assert.strictEqual(logic.guessDateOrder(['2026/12/01']), 'ymd');
+  assert.strictEqual(logic.guessDateOrder(['03/12/2026', '25/11/2026']), 'dmy');
+  assert.strictEqual(logic.guessDateOrder(['11/25/2026']), 'mdy');
+});
+
+test('guessBankColumns: French header with two amount columns, and no header', () => {
+  const rows = logic.parseCsv('Date;Description;Retrait;Dépôt\n2026-12-01;IGA;45,10;\n2026-12-02;Paie;;600,00');
+  assert.deepStrictEqual(logic.guessBankColumns(rows), { hasHeader: true, date: 0, amount: 2, moneyIn: 3, description: 1 });
+  const bare = logic.parseCsv('12/01/2026,-4.25,TIM HORTONS #123');
+  assert.deepStrictEqual(logic.guessBankColumns(bare), { hasHeader: false, date: 0, amount: 1, moneyIn: -1, description: 2 });
+});
+
+test('bankRowsToItems: one signed column, or two columns', () => {
+  const two = logic.parseCsv('Date;Description;Retrait;Dépôt\n2026-12-01;IGA;45,10;\n2026-12-02;Paie;;600,00\nbad;x;;');
+  const result = logic.bankRowsToItems(two, { hasHeader: true, date: 0, amount: 2, moneyIn: 3, description: 1, dateOrder: 'ymd', outIsNegative: true });
+  assert.deepStrictEqual(result.items, [
+    { type: 'expense', amountCents: 4510, date: '2026-12-01', note: 'IGA' },
+    { type: 'income', amountCents: 60000, date: '2026-12-02', note: 'Paie' },
+  ]);
+  assert.strictEqual(result.skipped, 1);
+  const one = logic.parseCsv('12/01/2026,4.25,Coffee');
+  const flipped = logic.bankRowsToItems(one, { hasHeader: false, date: 0, amount: 1, moneyIn: -1, description: 2, dateOrder: 'mdy', outIsNegative: false });
+  assert.deepStrictEqual(flipped.items, [{ type: 'expense', amountCents: 425, date: '2026-12-01', note: 'Coffee' }]);
+});
+
+test('onlyNewItems: same file twice adds nothing; two real coffees both count once', () => {
+  const coffee = { type: 'expense', amountCents: 300, date: '2026-12-01', note: 'Coffee' };
+  const first = logic.onlyNewItems([], [coffee, coffee]);
+  assert.strictEqual(first.fresh.length, 2);
+  const existing = [makeEntry({ ...coffee }), makeEntry({ ...coffee })];
+  const again = logic.onlyNewItems(existing, [coffee, coffee, { ...coffee, amountCents: 350 }]);
+  assert.deepStrictEqual([again.fresh.length, again.alreadyHere], [1, 2]);
+});
+
 // ---------- Summary ----------
 
 (async () => {
