@@ -803,11 +803,15 @@ function renderSplits() {
       el('span', { class: 'chip' }, split.sessionLength),
       el('span', { class: 'chip' }, split.equipment === 'None' ? 'No equipment' : split.equipment),
     ]),
-    // Task 3.2: the "why this split" card.
-    el('dl', { class: 'why' }, [
-      el('dt', {}, 'Who it\'s for'), el('dd', {}, split.card.who),
-      el('dt', {}, 'The week'), el('dd', {}, split.card.week),
-      el('dt', {}, 'How to progress'), el('dd', {}, split.card.progress),
+    // Task 3.2: the "why this split" card. Polish pass: only "who it's for"
+    // shows; the rest opens on a tap, so the list stays easy to scan.
+    el('p', { class: 'muted' }, split.card.who),
+    el('details', { class: 'split-days' }, [
+      el('summary', {}, 'How it works'),
+      el('dl', { class: 'why' }, [
+        el('dt', {}, 'The week'), el('dd', {}, split.card.week),
+        el('dt', {}, 'How to progress'), el('dd', {}, split.card.progress),
+      ]),
     ]),
     el('details', { class: 'split-days' }, [
       el('summary', {}, 'What\'s inside (' + plural(split.days.length, 'day') + ')'),
@@ -889,8 +893,8 @@ function renderAccount() {
   $('account-in').hidden = !session;
   $('account-who').textContent = session ? session.user.email : '';
   $('storage-note').textContent = session
-    ? 'Your data is saved to your account, with a copy in this browser so it works offline.'
-    : 'Your data stays in this browser. Download a backup now and then, or to move to another device.';
+    ? 'Synced to your account. Works offline too.'
+    : 'Your data stays in this browser.';
   renderUploadOffer();
 }
 

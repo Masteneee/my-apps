@@ -1351,3 +1351,258 @@ All the apps now share one palette: white + navy ink in light mode, black + navy
 ### Try it yourself
 
 Change `--accent` in the light block to another dark blue (for example `#2f5597`) and reload: every button changes. Then set your computer to dark mode and check the "Money in" green still reads well.
+
+
+## Polish pass: less text, journal feel, more charts (2026-12-06)
+
+### What we built
+
+The page now feels calmer, like Apple's Journal app: soft cards with no hard outline, one big number at the top ("Safe to spend"), and far fewer words. The add form moved into a sheet that slides up from a round **+** button. Settings, backup, "Set a budget" and "New goal" stay closed until you tap them. There are four charts now, all drawn by hand with SVG (no more Chart.js from the internet): a donut of where the money went, a "pace" line comparing this month with last month, a calendar where darker days mean more spent, and bars for money in and out over six months. Long sentences in the app were cut to a few words (for example "$12 past the plan" instead of two sentences).
+
+### New concepts
+
+**SVG.** A way to draw pictures with tags, like HTML for shapes: `<circle>`, `<path>`, `<polyline>`, `<rect>`. The `viewBox` is the drawing's own grid (we draw on 320 × 150), and the browser stretches it to fit the screen, so it stays sharp at any size.
+
+**An arc with `<path>`.** `M x y` moves the pen, `A r r 0 big 1 x y` draws a piece of circle to a new point. Each donut slice is one thick arc. `big` must be 1 when the slice is more than half the circle, or the browser takes the short way round.
+
+**`<dialog>`.** A built-in pop-up. `showModal()` opens it on top of the page and dims the rest (`::backdrop`), `close()` hides it, and Escape closes it for free. We listen to its `close` event to forget a half-done edit.
+
+**`<details>` and `<summary>`.** A built-in open/close box with no JavaScript at all. Good for things you need once in a while.
+
+**`color-mix()`.** Mixes two colours in CSS: `color-mix(in srgb, var(--accent) 38%, var(--card))` is 38% navy, 62% card colour. It gives the calendar four shades of the same ink, so the theme stays navy only.
+
+### Files changed
+
+- `charts.js` (new): draws the donut, the pace line, the calendar and the six-month bars.
+- `logic.js`: new pure functions `donutArcs`, `monthlyTrend`, `dailySpending`, `runningTotal`, `heatLevel`; shorter messages in `safeToSpendDetail`, `budgetStatusText`, `goalPlanText`, `splitRowText`.
+- `tests.js`: 5 new tests for the chart data, and the message tests updated to the shorter words.
+- `app.js`: draws the charts, opens and closes the sheet, shows "Saved" in a small toast, compact "▲ $12" comparison rows.
+- `index.html`: new layout (hero card, chart cards, sheet, + button), Chart.js script removed, and the page's security rule (CSP) no longer allows the CDN.
+- `style.css`: a "polish pass" block at the end that overrides the older look.
+
+### Decisions
+
+- Removed Chart.js instead of keeping it: it needed internet, and drawing four simple charts ourselves is about 150 lines and a good lesson.
+- The calendar starts on Sunday (like most Quebec calendars).
+
+### Try it yourself
+
+In `charts.js`, change the donut's `'stroke-width': 26` to `14` and reload. Then try making the six-month chart show 12 months (hint: the last number in `monthlyTrend(entries, viewedMonth, 6)`).
+
+### Quiz
+
+1. Why does `donutArcs` use cents instead of the rounded `percent`?
+2. What happens to the sheet when you press Escape while editing an entry?
+
+Answers
+
+1. Rounded percents can add up to 99 or 101, which would leave a gap or an overlap in the ring. Cents always add up exactly.
+2. The browser closes the `<dialog>`, its `close` event fires, and `resetForm()` forgets the edit.
+
+## Task 5.1: Fair vs last month (2026-12-10)
+
+### What we built
+The "vs last month" card used to compare the first few days of this month with ALL of last month, so early in the month you always looked like you'd spent much less. Now, for the current month, it compares the same days: on December 10 it says **vs November 1–10** and only counts November's entries from day 1 to 10. Looking back at an older month still compares whole months ("vs September"). The pace chart already did this; now the category list agrees with it.
+
+### New concepts
+
+**Filtering by a piece of the date.** Dates are text like `2026-11-25`. `entry.date.slice(8, 10)` takes characters 8 and 9, the day ("25"), and `Number(...)` turns it into 25 so we can compare it with `<=`.
+
+**Short months take care of themselves.** On March 31 we keep February entries with day ≤ 31, which is all of February. No special case needed: the simple rule already gives the fair answer.
+
+**`null` as "not this case".** `renderComparison` gets the day number for the current month, or `null` for a past month. One `if (dayNumber === null)` picks the whole-month comparison.
+
+### The important lines
+```js
+function entriesUpToDay(entries, dayNumber) {
+  return entries.filter((entry) => Number(entry.date.slice(8, 10)) <= dayNumber);
+}
+```
+Keeps only last month's entries from day 1 up to today's day number.
+
+### Files changed
+- `logic.js`: `entriesUpToDay`, `fairCompareTitle`.
+- `app.js`: `renderComparison` filters last month when you're on the current month.
+- `tests.js`: 2 new tests (133 in total).
+
+### Decisions
+- Only the comparison card changed. The budget rollover still uses the whole previous month, because what's left over from a budget is about the full month.
+
+### Quiz
+1. Today is Dec 10. Last month you spent $20 on Nov 1 and $500 on Nov 25. This month, $30 so far. What does "All spending" show?
+2. Why don't we need special code for March 31 vs February?
+
+Answers
+
+1. ▲ $10. Only the $20 from Nov 1 counts (Nov 25 is after day 10), and $30 − $20 = $10.
+2. Every February day is ≤ 31, so the filter keeps the whole month, which is the fair comparison anyway.
+
+## Task 5.2: Bills and subscriptions (2026-12-10)
+
+### What we built
+A new **Bills** card lists what comes back every month or every year: phone, Spotify, bus pass, a yearly antivirus. Each bill shows its amount and when it's due next ("Tomorrow", "In 3 days", or a date). At the top, one calm line adds them up: "About $312 a year, or $26 a month". "New bill" asks for a name, an amount, month or year, and the next due date. Bills are saved in this browser and go into your backup file too.
+
+### New concepts
+
+**Counting from a fixed start, not from the last answer.** A bill due on Jan 31 is due Feb 28 next (February is short). If we then added one month to Feb 28, we'd get Mar 28, and the bill would stay stuck on the 28th forever. So `nextDueDate` always counts from the date you typed: first date + 1 month, + 2 months, and so on. `addMonths` picks the same day, or the month's last day if it doesn't have that day.
+
+**A loop with a safety limit.** `while (due < today && count < 1200)` keeps adding periods until the date reaches today. The `count < 1200` part (100 years of months) guarantees the loop ends, even with a strange date.
+
+**Backward compatible backups.** Backups now have a `bills` part. Older backup files don't have one, so `cleanBills` treats "missing" as an empty list. Older copies of the app simply ignore the new part, which is why the backup version could stay at 2.
+
+**Event delegation (again).** All the Remove buttons share one click listener on the list. `event.target.closest('button[data-id]')` finds which button was pressed, and `data-id` says which bill.
+
+### The important lines
+```js
+while (due < todayIsoDate && count < 1200) {
+  count += 1;
+  due = addMonths(bill.firstDue, count * step);
+}
+```
+`step` is 1 for a monthly bill and 12 for a yearly one. Dates like "2026-12-15" can be compared with `<` as text because they're written biggest unit first.
+
+### Files changed
+- `logic.js`: `addMonths`, `nextDueDate`, `billYearlyCents`, `upcomingBills`, `dueText`, `billsTotalText`, `validateBillInput`, `cleanBill`, `cleanBills`; bills in `buildBackup`, `parseBackup` and `importSummary`.
+- `storage.js`: `loadBills`, `saveBills` (key `budget-app.v1.bills`).
+- `app.js`: `renderBills`, the form and the Remove buttons, bills in export and import.
+- `index.html`, `style.css`: the Bills card.
+- `tests.js`: 5 new tests (138 in total).
+
+### Decisions
+- **Bills don't change "Safe to spend" yet.** That number already counts the "Bills" budget category. Counting both would subtract bills twice. A later task could link them.
+- **Remove has no "are you sure?".** A bill takes 10 seconds to add back, unlike a goal with its savings history.
+- **The total says "about"**, because monthly bills times 12 is a close estimate (prices change, you might cancel).
+
+### Quiz
+1. A monthly bill was first due on Oct 31. Today is Dec 1. When is it due next?
+2. Why is it safe to compare `due < todayIsoDate` as text?
+
+Answers
+
+1. Dec 31: counted from Oct 31 (+2 months), not from Nov 30.
+2. "YYYY-MM-DD" puts the year first, then the month, then the day, all with the same number of digits, so alphabetical order is the same as date order.
+
+## Task 5.3: Calm month recap (2026-12-10)
+
+### What we built
+During the first week of a month, a small card appears under "Safe to spend": **November in short**. It says where most of the money went ("Most went to 🍔 Food ($120)") and then only good things that are true: what you kept, if you spent less than the month before, how many budgets you stayed within, what you put toward goals. A hard month still gets one honest, kind line: "You logged 12 entries. Keeping track is the hard part." "Got it" closes it until next month.
+
+### New concepts
+
+**Only true good news.** The recap never says what went badly. That isn't hiding anything: every number is still on the page. It's a choice about what the app points at. Each sentence is only added when its fact is true (`if (beforeOut > 0 && totals.outCents < beforeOut)`), so it's never fake praise.
+
+**Remembering a dismissal.** "Got it" saves last month's key ("2026-11") in localStorage. Next month, last month becomes "2026-12", which isn't the saved key, so the new recap shows. One small value does the job of a whole "seen" list.
+
+**Testing with a pretend clock.** The card only shows in the first week, so the browser test sets the page's clock to Dec 3 (`page.clock.setFixedTime`) instead of waiting for the 1st.
+
+### The important lines
+```js
+return day <= RECAP_DAYS && lastMonthEntries.length > 0 && dismissedKey !== lastKey;
+```
+Three conditions for showing the card: first week, something to talk about, and not closed yet for that month.
+
+### Files changed
+- `logic.js`: `RECAP_DAYS`, `showRecap`, `monthRecap`.
+- `storage.js`: `loadRecapClosed`, `saveRecapClosed` (key `budget-app.v1.recap-closed`, not in backups: it only hides a card).
+- `app.js`: `renderRecap` and the "Got it" button. `index.html`, `style.css`: the card.
+- `tests.js`: 3 new tests (141 in total).
+
+### Decisions
+- **First 7 days, not only the 1st.** Plenty of people won't open the app on the 1st.
+- **Budgets are judged against what you set, not the rollover amounts.** Simpler to explain, and it can only make the recap more modest.
+
+### Quiz
+1. It's January 4 and you closed the recap on December 2. Does the January recap show?
+2. Why does `monthRecap` add a "You logged N entries" line only when `wins` is empty?
+
+Answers
+
+1. Yes. You closed "2026-11" (November's recap). In January, last month is "2026-12", a different key.
+2. So there's always one true, kind sentence, but it doesn't crowd out real wins when there are some.
+
+## Task 5.4: Bank CSV import (2026-12-10)
+
+### What we built
+Settings > **From your bank**: pick the CSV file you downloaded from your bank's website. The app guesses which column is the date, the amount and the description (it knows French and English column names like "Montant", "Retrait", "Dépôt"), and you can change any guess. It handles banks with one amount column (spending as -12.50) and banks with two (withdrawals and deposits, like Desjardins). A preview shows the first lines as they'll be added, and a count: "12 new · 30 already here · 1 unreadable". Import adds the new ones as "Other"; tap one to give it a category. Importing the same file twice adds nothing the second time. The file never leaves your browser.
+
+### New concepts
+
+**CSV, and why "just split on commas" breaks.** A description can contain a comma: `"TIM HORTONS, MONTREAL"`. CSV puts such cells in quotes, and a quote inside quotes is written twice (`""`). `parseCsv` reads one character at a time and remembers whether it's inside quotes, so commas in quotes stay part of the text. It also picks the separator (`,` `;` or tab) by counting which appears most in the first line, because French Excel uses `;`.
+
+**Amounts written many ways.** "-12.50", "(12.50)" (accountants' minus), "12.50-", "1 234,56 $" (French). `parseBankAmount` removes `$` and spaces, notes the sign, then treats the last `.` or `,` followed by 1 or 2 digits as the decimal point. Any other `.` or `,` separates thousands.
+
+**Ambiguous dates.** Is 03/04/2026 March 4 or April 3? Nobody can tell from one date. `guessDateOrder` looks at several: a first part above 12 can't be a month, so it's day/month. If nothing settles it, it guesses day/month (common in Quebec) and you can switch it in the menu.
+
+**Counting duplicates instead of just checking.** Two $3.25 Tim Hortons on the same day are two real coffees. If we only asked "is there already a $3.25 Tim Hortons that day?", the second coffee would be skipped the first time. `onlyNewItems` counts: the app has 0, the file has 2, so 2 are new. Next time the app has 2 and the file has 2, so 0 are new.
+
+### The important lines
+```js
+if ((have.get(k) || 0) > 0) {
+  have.set(k, have.get(k) - 1);
+  alreadyHere += 1;
+} else fresh.push(item);
+```
+Each line in the file "uses up" one matching entry already in the app. Only lines with nothing left to match are new.
+
+### Files changed
+- `logic.js`: `parseCsv`, `parseBankAmount`, `parseBankDate`, `guessDateOrder`, `guessBankColumns`, `bankRowsToItems`, `onlyNewItems`.
+- `app.js`: the file picker, the column menus, the live preview and Import.
+- `index.html`, `style.css`: the "From your bank" part of Settings.
+- `tests.js`: 6 new tests (147 in total), including a Desjardins-style file with two amount columns.
+
+### Decisions
+- **Imported lines get the category "Other".** Guessing "Food" from "IGA" would be wrong often enough to be annoying; you fix categories in a tap.
+- **Limits: 1 MB and 5,000 lines** per file, so a wrong file can't freeze the page.
+- **No bank connection.** Paid bank-sync services see your login and every transaction. A CSV you download yourself shares nothing.
+- **Not tested with a real bank file** (I only had made-up examples). If your bank's file doesn't read right, send me its column names (not the numbers).
+
+### Quiz
+1. Your bank writes amounts like `45,10` and the first line is `Date;Description;Montant`. Which separator does `parseCsv` choose, and what is 45,10 in cents?
+2. You import a file, then download a new file from your bank that overlaps by one week. What happens to that week?
+
+Answers
+
+1. `;` (it appears twice in the first line, `,` doesn't appear). 4510 cents: the comma followed by two digits is the decimal point.
+2. Those lines match entries already in the app, so they're counted as "already here" and skipped. Only the new days are added.
+
+## Task 5.5: Quick add from recent (2026-12-10)
+
+### What we built
+When you open the + sheet to add an expense, your last few different expenses show as small chips under Out / In: "🍔 Coffee $3.25", "🚌 Bus $3.75". Tap one and it's logged again for today, with the same category, note and amount, and the sheet closes. A coffee now takes one tap. The chips hide when you edit an entry or switch to In.
+
+### New concepts
+
+**"Different" needs a definition.** Two coffees on different days are the same kind of expense. `recentExpenses` builds a key from category + note (lowercase, no extra spaces) + amount, and keeps only the first time it sees each key. Because the list is sorted newest first, the first time is the most recent one.
+
+**A `Set` to remember what we've seen.** `seen.has(key)` answers "did we already keep one like this?" quickly. `seen.add(key)` remembers it.
+
+**`break` to stop early.** Once 4 chips are found, `break` ends the loop. No need to look through years of entries.
+
+**Chips that scroll sideways.** `display: flex` lines them up, `overflow-x: auto` lets a long row scroll left and right on a phone, and `white-space: nowrap` keeps "Coffee $3.25" on one line.
+
+### The important lines
+```js
+const key = [entry.category, entry.note.trim().toLowerCase(), entry.amountCents].join('|');
+if (seen.has(key)) continue;
+```
+"Coffee" and "coffee " count as the same expense, but a $4.10 coffee is a different chip from a $3.25 one.
+
+### Files changed
+- `logic.js`: `recentExpenses`, `recentLabel`.
+- `app.js`: `renderRecentRow` (called from `setType`, so it follows Out / In) and the tap handler.
+- `index.html`, `style.css`: the chip row.
+- `tests.js`: 1 new test (148 in total).
+
+### Decisions
+- **One tap saves right away**, no "are you sure". If it was a mistake, tap the entry and Delete.
+- **4 chips**, so they fit on a phone screen without scrolling most of the time.
+
+### Quiz
+1. You logged "Coffee $3.25" yesterday and "coffee $3.25" today. How many coffee chips show?
+2. Why is `renderRecentRow` called inside `setType` instead of only when the sheet opens?
+
+Answers
+
+1. One: the key ignores capitals and extra spaces.
+2. So switching to In hides the chips (and back to Out shows them) without any extra code.
+

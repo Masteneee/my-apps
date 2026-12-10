@@ -261,6 +261,69 @@ function chartDescription(rows) {
   return 'Spending by category: ' + parts.join(', ') + '.';
 }
 
+// ---------- Polish pass (2026-12): data for the hand-drawn SVG charts ----------
+// The charts used to come from Chart.js on a CDN. They're now drawn by
+// charts.js with plain SVG, so they work offline and need no library.
+// These functions only prepare the numbers; charts.js turns them into shapes.
+
+// Where each donut slice starts and ends, as fractions of the full circle
+// (0 = top, 1 = all the way round). Rows come from totalsByCategory.
+// We use exact cents, not the rounded percent, so the slices always add to 1.
+function donutArcs(rows) {
+  const total = rows.reduce((sum, row) => sum + row.cents, 0);
+  if (total === 0) return [];
+  let start = 0;
+  return rows.map((row) => {
+    const end = start + row.cents / total;
+    const arc = { category: row.category, cents: row.cents, start, end,
+      color: CATEGORY_COLORS[row.category] || FALLBACK_COLOR };
+    start = end;
+    return arc;
+  });
+}
+
+// Money in and out for the last `count` months, oldest first, ending at endKey.
+// Returns [{ key: '2026-12', label: 'Dec', inCents, outCents }, ...]
+function monthlyTrend(entries, endKey, count = 6) {
+  const months = [];
+  for (let i = count - 1; i >= 0; i -= 1) {
+    const key = shiftMonth(endKey, -i);
+    const totals = monthTotals(entriesInMonth(entries, key));
+    months.push({
+      key,
+      label: MONTH_NAMES[Number(key.slice(5, 7)) - 1].slice(0, 3),
+      inCents: totals.inCents,
+      outCents: totals.outCents,
+    });
+  }
+  return months;
+}
+
+// Spending on each day of a month: [day1Cents, day2Cents, ...], one number per day.
+function dailySpending(monthEntries, key) {
+  const days = new Array(daysInMonth(key)).fill(0);
+  for (const entry of monthEntries) {
+    if (entry.type !== 'expense' || monthKey(entry.date) !== key) continue;
+    days[Number(entry.date.slice(8, 10)) - 1] += entry.amountCents;
+  }
+  return days;
+}
+
+// Running total: how much had gone out by the end of each day.
+// [5, 0, 10] -> [5, 5, 15]. Used for the "pace" line (this month vs last).
+function runningTotal(days) {
+  let sum = 0;
+  return days.map((cents) => (sum += cents));
+}
+
+// How strong a day looks on the calendar: 0 (nothing) to 4 (your biggest day).
+// Relative to the month's biggest day. Any spending at all shows at least 1,
+// so a small day never looks the same as a day with nothing.
+function heatLevel(cents, maxCents) {
+  if (cents <= 0 || maxCents <= 0) return 0;
+  return Math.max(1, Math.ceil((cents / maxCents) * 4));
+}
+
 // ---------- 2.2 Month switcher and comparison ----------
 
 // Moves a month key by some months: shiftMonth("2026-01", -1) -> "2025-12".
@@ -340,6 +403,22 @@ function compareCategories(monthEntries, previousEntries) {
   return rows;
 }
 
+// Task 5.1: a fair comparison. On Dec 4 you've only had 4 days to spend, so
+// comparing with ALL of November makes December always look small. This
+// keeps only the entries from day 1 to `dayNumber` of the other month
+// (Nov 1 to 4). If that month is shorter (Mar 31 vs Feb), all of it counts.
+function entriesUpToDay(entries, dayNumber) {
+  return entries.filter((entry) => Number(entry.date.slice(8, 10)) <= dayNumber);
+}
+
+// The comparison title: "vs November 1–4" (this month), "vs November 1"
+// on the 1st, or "vs September" when you look back at a whole month.
+function fairCompareTitle(otherMonthName, dayNumber) {
+  const month = otherMonthName.replace(/^in /, '');
+  if (dayNumber === null) return 'vs ' + month;
+  return 'vs ' + month + ' 1' + (dayNumber > 1 ? '–' + dayNumber : '');
+}
+
 // A calm sentence for a difference: "$40 less than last month",
 // "$12.50 more than in September", "the same as last month".
 // Just facts, no judging words like "over" or "too much".
@@ -347,6 +426,354 @@ function comparisonText(diffCents, otherMonthName) {
   if (diffCents === 0) return 'the same as ' + otherMonthName;
   const word = diffCents < 0 ? ' less than ' : ' more than ';
   return formatCentsShort(Math.abs(diffCents)) + word + otherMonthName;
+}
+
+// ---------- 5.2 Bills and subscriptions ----------
+// A bill looks like:
+// { id: 'b1', name: 'Phone', amountCents: 3500, period: 'month' (or 'year'),
+//   firstDue: '2026-12-15', createdAt: 1793900000000 }
+// firstDue is the date you typed. We never change it: every later due date is
+// worked out from it, so a bill due on the 31st comes back on the 31st (or the
+// last day of shorter months) instead of sliding to the 28th forever.
+
+const BILL_PERIODS = ['month', 'year'];
+const MAX_BILL_NAME_LENGTH = 40; // same as maxlength on the bill name box
+
+// Moves a date by whole months, keeping the day when the month has it:
+// addMonths("2027-01-31", 1) -> "2027-02-28", addMonths("2027-01-31", 2) -> "2027-03-31".
+function addMonths(isoDate, months) {
+  const [year, month, day] = isoDate.split('-').map(Number);
+  const total = (month - 1) + months;
+  const newYear = year + Math.floor(total / 12);
+  const newMonth = ((total % 12) + 12) % 12 + 1;
+  const key = newYear + '-' + twoDigits(newMonth);
+  return key + '-' + twoDigits(Math.min(day, daysInMonth(key)));
+}
+
+// The next due date on or after today. Counting from firstDue each time
+// (firstDue + 1 period, + 2 periods...) is what keeps the 31st on the 31st.
+function nextDueDate(bill, todayIsoDate) {
+  const step = bill.period === 'year' ? 12 : 1;
+  let count = 0;
+  let due = bill.firstDue;
+  // A loop with a limit: even a bill from 100 years ago stops (1,200 months).
+  while (due < todayIsoDate && count < 1200) {
+    count += 1;
+    due = addMonths(bill.firstDue, count * step);
+  }
+  return due;
+}
+
+// What a bill costs in a year: 12 times the amount if it's monthly.
+function billYearlyCents(bill) {
+  return bill.period === 'year' ? bill.amountCents : bill.amountCents * 12;
+}
+
+// The bills, soonest first, with their next due date and how many days away.
+function upcomingBills(bills, todayIsoDate) {
+  return bills
+    .map((bill) => {
+      const due = nextDueDate(bill, todayIsoDate);
+      const daysAway = Math.round((Date.parse(due + 'T12:00:00Z') - Date.parse(todayIsoDate + 'T12:00:00Z')) / 86400000);
+      return { bill, due, daysAway };
+    })
+    .sort((a, b) => (a.due < b.due ? -1 : a.due > b.due ? 1 : a.bill.name.localeCompare(b.bill.name)));
+}
+
+// "Today", "Tomorrow", "In 5 days", then a date for anything further than a week.
+function dueText(due, daysAway) {
+  if (daysAway === 0) return 'Today';
+  if (daysAway === 1) return 'Tomorrow';
+  if (daysAway <= 7) return 'In ' + daysAway + ' days';
+  return formatLongDate(due);
+}
+
+// The yearly total as one calm sentence (no judging words).
+function billsTotalText(bills) {
+  const yearly = bills.reduce((sum, bill) => sum + billYearlyCents(bill), 0);
+  if (yearly === 0) return '';
+  return 'About ' + formatCentsShort(yearly) + ' a year, or ' + formatCentsShort(Math.round(yearly / 12)) + ' a month.';
+}
+
+// Reads the "New bill" form. Returns { ok: true, fields } or { ok: false, message }.
+function validateBillInput(nameText, amountText, period, dateText) {
+  const name = nameText.trim();
+  if (name === '') return { ok: false, message: 'Give it a name, like "Phone".' };
+  const amountCents = parseAmountToCents(amountText);
+  if (amountCents === null) return { ok: false, message: 'Type an amount, like 12.99.' };
+  if (!BILL_PERIODS.includes(period)) return { ok: false, message: 'Pick monthly or yearly.' };
+  if (!isRealDate(dateText)) return { ok: false, message: 'Pick the next date it\'s due.' };
+  return { ok: true, fields: { name: name.slice(0, MAX_BILL_NAME_LENGTH), amountCents, period, firstDue: dateText } };
+}
+
+// Checks one bill (from localStorage or a backup) and returns a clean copy, or null.
+function cleanBill(raw) {
+  if (typeof raw !== 'object' || raw === null) return null;
+  if (typeof raw.id !== 'string' || raw.id === '' || raw.id.length > MAX_ID_LENGTH) return null;
+  if (typeof raw.name !== 'string' || raw.name.trim() === '') return null;
+  if (!Number.isInteger(raw.amountCents) || raw.amountCents <= 0 || raw.amountCents > MAX_AMOUNT_CENTS) return null;
+  if (!BILL_PERIODS.includes(raw.period) || !isRealDate(raw.firstDue)) return null;
+  if (!Number.isFinite(raw.createdAt)) return null;
+  return {
+    id: raw.id,
+    name: raw.name.trim().slice(0, MAX_BILL_NAME_LENGTH),
+    amountCents: raw.amountCents,
+    period: raw.period,
+    firstDue: raw.firstDue,
+    createdAt: raw.createdAt,
+  };
+}
+
+// Cleans a whole list (bad ones and repeated ids are dropped).
+function cleanBills(raw) {
+  if (!Array.isArray(raw)) return { bills: [], skipped: 0 };
+  const bills = [];
+  const seen = new Set();
+  let skipped = 0;
+  for (const item of raw) {
+    const bill = cleanBill(item);
+    if (bill === null || seen.has(bill.id)) {
+      skipped += 1;
+      continue;
+    }
+    seen.add(bill.id);
+    bills.push(bill);
+  }
+  return { bills, skipped };
+}
+
+// ---------- 5.3 Calm month recap ----------
+// The recap shows during the first week of a month, about the month before.
+const RECAP_DAYS = 7;
+
+// True when the recap card should show: this month, first week, last month
+// had entries, and you haven't closed this month's recap yet.
+function showRecap(todayIsoDate, lastMonthEntries, dismissedKey) {
+  const day = Number(todayIsoDate.slice(8, 10));
+  const lastKey = shiftMonth(monthKey(todayIsoDate), -1);
+  return day <= RECAP_DAYS && lastMonthEntries.length > 0 && dismissedKey !== lastKey;
+}
+
+// What to say about last month. Facts first (where the money went), then
+// only GOOD things that are true. Nothing about what went badly: the
+// numbers are on the page if you want them, the recap doesn't point at them.
+// Returns { topCategory: { category, cents } or null, wins: [sentences] }.
+function monthRecap(lastEntries, beforeEntries, goals, limits, lastKey) {
+  const totals = monthTotals(lastEntries);
+  const byCategory = totalsByCategory(lastEntries);
+  const topCategory = byCategory.length ? { category: byCategory[0].category, cents: byCategory[0].cents } : null;
+  const wins = [];
+
+  if (totals.inCents > 0 && totals.leftCents > 0) {
+    wins.push('You kept ' + formatCentsShort(totals.leftCents) + ' of what came in.');
+  }
+  const beforeOut = monthTotals(beforeEntries).outCents;
+  if (beforeOut > 0 && totals.outCents < beforeOut) {
+    wins.push('You spent ' + formatCentsShort(beforeOut - totals.outCents) + ' less than the month before.');
+  }
+  const rows = budgetRows(lastEntries, limits);
+  const within = rows.filter((row) => !row.isOver).length;
+  if (within > 0) {
+    wins.push(within === rows.length
+      ? 'You stayed within ' + (rows.length === 1 ? 'your budget.' : 'all ' + rows.length + ' budgets.')
+      : 'You stayed within ' + within + ' of ' + rows.length + ' budgets.');
+  }
+  const saved = goals.reduce((sum, goal) =>
+    sum + goal.deposits.filter((d) => monthKey(d.date) === lastKey).reduce((s, d) => s + d.amountCents, 0), 0);
+  if (saved > 0) wins.push('You put ' + formatCentsShort(saved) + ' toward your goals.');
+  // Always at least one true, kind sentence.
+  if (wins.length === 0) {
+    wins.push('You logged ' + countEntries(lastEntries.length) + '. Keeping track is the hard part.');
+  }
+  return { topCategory, wins };
+}
+
+// ---------- 5.4 Bank CSV import ----------
+// Your bank's website can download your transactions as a CSV file: plain
+// text, one line per transaction, values separated by commas (or ; or tabs).
+// You pick which column is the date, the amount and the description, check
+// a preview, then import. Lines already in the app are skipped. All of this
+// happens in your browser: the file is never sent anywhere.
+
+const MAX_BANK_FILE_BYTES = 1024 * 1024; // 1 MB is years of transactions
+const MAX_BANK_ROWS = 5000;
+const DATE_ORDERS = ['ymd', 'dmy', 'mdy'];
+
+// Splits CSV text into rows of cells. Handles "quoted, cells" and "" (a quote
+// inside quotes). The separator is whichever of , ; or tab appears most in
+// the first line. Empty lines are dropped.
+function parseCsv(text) {
+  const firstLine = text.split(/\r?\n/, 1)[0] || '';
+  const count = (ch) => firstLine.split(ch).length - 1;
+  const separator = [',', ';', '\t'].sort((a, b) => count(b) - count(a))[0];
+
+  const rows = [];
+  let row = [];
+  let cell = '';
+  let inQuotes = false;
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
+    if (inQuotes) {
+      if (ch === '"' && text[i + 1] === '"') { cell += '"'; i += 1; }
+      else if (ch === '"') inQuotes = false;
+      else cell += ch;
+    } else if (ch === '"') inQuotes = true;
+    else if (ch === separator) { row.push(cell.trim()); cell = ''; }
+    else if (ch === '\n' || ch === '\r') {
+      if (ch === '\r' && text[i + 1] === '\n') i += 1;
+      row.push(cell.trim());
+      if (row.some((c) => c !== '')) rows.push(row);
+      row = [];
+      cell = '';
+    } else cell += ch;
+  }
+  row.push(cell.trim());
+  if (row.some((c) => c !== '')) rows.push(row);
+  return rows;
+}
+
+// A bank amount as SIGNED cents: "-12.50" -> -1250, "(12.50)" -> -1250,
+// "1 234,56 $" -> 123456, "12.5" -> 1250. Not a number -> null.
+function parseBankAmount(text) {
+  if (typeof text !== 'string') return null;
+  let cleaned = text.replace(/[$\s ]|CAD/gi, '');
+  let negative = false;
+  if (/^\(.*\)$/.test(cleaned)) { negative = true; cleaned = cleaned.slice(1, -1); }
+  if (cleaned.startsWith('-')) { negative = !negative; cleaned = cleaned.slice(1); }
+  else if (cleaned.endsWith('-')) { negative = !negative; cleaned = cleaned.slice(0, -1); }
+  else if (cleaned.startsWith('+')) cleaned = cleaned.slice(1);
+  // "1,234.56" (English) or "1234,56" (French): the LAST . or , followed by
+  // 1 or 2 digits is the decimal point; any other . or , separates thousands.
+  const match = cleaned.match(/^([\d.,]*?)(?:[.,](\d{1,2}))?$/);
+  if (!match || !/^[\d.,]*$/.test(match[1])) return null;
+  const whole = match[1].replace(/[.,]/g, '');
+  if (whole === '' && match[2] === undefined) return null;
+  const cents = Number(whole || '0') * 100 + Number((match[2] || '').padEnd(2, '0'));
+  if (!Number.isFinite(cents) || cents > MAX_AMOUNT_CENTS) return null;
+  return negative ? -cents : cents;
+}
+
+// A bank date in the order you picked, as "YYYY-MM-DD", or null.
+// Accepts / - . or spaces between the parts, and 2-digit years (26 -> 2026).
+function parseBankDate(text, order) {
+  if (typeof text !== 'string') return null;
+  const parts = text.trim().split(/[\/\-. ]+/).slice(0, 3);
+  if (parts.length !== 3 || parts.some((p) => !/^\d+$/.test(p))) return null;
+  let [y, m, d] = order === 'ymd' ? parts : order === 'dmy' ? [parts[2], parts[1], parts[0]] : [parts[2], parts[0], parts[1]];
+  if (y.length === 2) y = '20' + y;
+  const iso = y + '-' + twoDigits(Number(m)) + '-' + twoDigits(Number(d));
+  return isRealDate(iso) ? iso : null;
+}
+
+// Guesses the date order from a few sample dates. A part bigger than 12 can't
+// be a month, which usually settles it. Year first when the first part has 4 digits.
+function guessDateOrder(samples) {
+  const split = samples.map((s) => String(s).trim().split(/[\/\-. ]+/)).filter((p) => p.length >= 3);
+  if (split.length === 0) return 'ymd';
+  if (split.every((p) => p[0].length === 4)) return 'ymd';
+  if (split.some((p) => Number(p[0]) > 12)) return 'dmy';
+  if (split.some((p) => Number(p[1]) > 12)) return 'mdy';
+  return 'dmy'; // Quebec banks usually write day/month/year
+}
+
+// Guesses which column is which from the header (French or English names)
+// or, without a header, from what the first line looks like.
+// Returns { hasHeader, date, amount, moneyIn, description } (column numbers, or -1).
+function guessBankColumns(rows) {
+  const first = rows[0] || [];
+  const find = (pattern) => first.findIndex((cell) => pattern.test(cell));
+  const date = find(/date/i);
+  const description = find(/desc|libell|d[ée]tail|payee|b[ée]n[ée]ficiaire|memo|transaction/i);
+  const moneyIn = find(/d[ée]p[ôo]t|deposit|credit|cr[ée]dit|entr[ée]e/i);
+  let amount = find(/montant|amount|retrait|withdraw|debit|d[ée]bit|sortie|cad/i);
+  if (amount === moneyIn) amount = -1;
+  if (date >= 0 && (amount >= 0 || moneyIn >= 0)) {
+    return { hasHeader: true, date, amount, moneyIn: amount >= 0 ? moneyIn : -1, description };
+  }
+  // No header: the first cell that reads as a date, the first that reads as an amount, the longest text.
+  const dateCol = first.findIndex((c) => parseBankDate(c, guessDateOrder([c])) !== null);
+  const amountCol = first.findIndex((c, i) => i !== dateCol && parseBankAmount(c) !== null && /\d/.test(c));
+  let descCol = -1;
+  first.forEach((c, i) => {
+    if (i !== dateCol && i !== amountCol && (descCol < 0 || c.length > first[descCol].length)) descCol = i;
+  });
+  return { hasHeader: false, date: dateCol, amount: amountCol, moneyIn: -1, description: descCol };
+}
+
+// Turns the file's rows into entry fields, using your column choices.
+// mapping = { hasHeader, date, amount, moneyIn, description, dateOrder, outIsNegative }
+// - One amount column: outIsNegative true means "-12.50" is spending (most banks).
+// - Two columns (moneyIn >= 0): `amount` is money out, `moneyIn` is money in.
+// Returns { items: [{ type, amountCents, date, note }], skipped } where skipped
+// counts lines that couldn't be read (no date, no amount, or 0).
+function bankRowsToItems(rows, mapping) {
+  const items = [];
+  let skipped = 0;
+  const body = (mapping.hasHeader ? rows.slice(1) : rows).slice(0, MAX_BANK_ROWS);
+  for (const row of body) {
+    const date = parseBankDate(row[mapping.date] || '', mapping.dateOrder);
+    let signed = null;
+    if (mapping.moneyIn >= 0) {
+      const out = parseBankAmount(row[mapping.amount] || '');
+      const inn = parseBankAmount(row[mapping.moneyIn] || '');
+      if (out) signed = -Math.abs(out);
+      else if (inn) signed = Math.abs(inn);
+    } else {
+      const value = parseBankAmount(row[mapping.amount] || '');
+      if (value !== null) signed = mapping.outIsNegative ? value : -value;
+    }
+    if (date === null || !signed) {
+      skipped += 1;
+      continue;
+    }
+    const note = mapping.description >= 0 ? String(row[mapping.description] || '').replace(/\s+/g, ' ').trim() : '';
+    items.push({ type: signed < 0 ? 'expense' : 'income', amountCents: Math.abs(signed), date, note: note.slice(0, MAX_NOTE_LENGTH) });
+  }
+  return { items, skipped };
+}
+
+// "Skip lines already imported": a line matches an entry with the same type,
+// date, amount and note. We count matches instead of just checking "is it
+// there", so two real $3 coffees on the same day both get in the first time,
+// and neither is added again when you import the same file twice.
+function onlyNewItems(existingEntries, items) {
+  const key = (e) => [e.type, e.date, e.amountCents, e.note.trim().toLowerCase()].join('|');
+  const have = new Map();
+  for (const entry of existingEntries) have.set(key(entry), (have.get(key(entry)) || 0) + 1);
+  const fresh = [];
+  let alreadyHere = 0;
+  for (const item of items) {
+    const k = key(item);
+    if ((have.get(k) || 0) > 0) {
+      have.set(k, have.get(k) - 1);
+      alreadyHere += 1;
+    } else fresh.push(item);
+  }
+  return { fresh, alreadyHere };
+}
+
+// ---------- 5.5 Quick add from recent ----------
+// Your last few DIFFERENT expenses (same category, note and amount count as
+// one), newest first. Tapping one logs it again today: a coffee in one tap.
+const RECENT_COUNT = 4;
+
+function recentExpenses(entries, count = RECENT_COUNT) {
+  const newestFirst = sortNewestFirst(entries.filter((e) => e.type === 'expense'));
+  const seen = new Set();
+  const result = [];
+  for (const entry of newestFirst) {
+    const key = [entry.category, entry.note.trim().toLowerCase(), entry.amountCents].join('|');
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push({ category: entry.category, note: entry.note.trim(), amountCents: entry.amountCents });
+    if (result.length === count) break;
+  }
+  return result;
+}
+
+// "Coffee $3.25" (or the category when there's no note).
+function recentLabel(recent) {
+  return (recent.note || recent.category) + ' ' + formatCentsShort(recent.amountCents);
 }
 
 // ---------- 2.3 Hours of work ----------
@@ -404,6 +831,7 @@ function buildBackup(entries, hourlyWageCents, exportedAt, extras = {}) {
     goals: extras.goals || [],
     budgets: extras.budgets || {},
     settings: cleanSettings(extras.settings), // task 3.4
+    bills: extras.bills || [], // task 5.2
   };
 }
 
@@ -512,6 +940,9 @@ function parseBackup(text) {
     budgets: cleanBudgets(data.budgets), // task 3.2; missing or broken gives {}
     // Task 3.4: null means "this file has no settings" (so nothing is restored).
     settings: data.settings === undefined ? null : cleanSettings(data.settings),
+    // Task 5.2: an older backup has no bills, so missing means none.
+    bills: cleanBills(data.bills).bills,
+    skippedBillCount: cleanBills(data.bills).skipped,
   };
 }
 
@@ -567,6 +998,7 @@ function importSummary(addedCount, alreadyHereCount, skippedCount, wageRestored,
     parts.push('Restored ' + extras.budgetsRestored + (extras.budgetsRestored === 1 ? ' budget.' : ' budgets.'));
   }
   if (extras.settingsRestored) parts.push('Your budget settings were restored too.');
+  if (extras.billsAdded > 0) parts.push('Added ' + extras.billsAdded + (extras.billsAdded === 1 ? ' bill.' : ' bills.'));
   return parts.join(' ');
 }
 
@@ -723,10 +1155,10 @@ function budgetRows(monthEntries, limits, rolledOver = {}) {
 
 // A calm sentence for one budget row. Facts only, no "warning" or "too much".
 function budgetStatusText(row) {
-  if (row.spentCents === 0) return 'Nothing spent yet, ' + formatCentsShort(row.limitCents) + ' to use';
+  if (row.spentCents === 0) return formatCentsShort(row.limitCents) + ' to use';
   if (row.leftCents > 0) return formatCentsShort(row.leftCents) + ' left of ' + formatCentsShort(row.limitCents);
-  if (row.leftCents === 0) return 'All ' + formatCentsShort(row.limitCents) + ' used, right on plan';
-  return formatCentsShort(-row.leftCents) + ' more than planned. A plan is a guide, not a test.';
+  if (row.leftCents === 0) return 'All ' + formatCentsShort(row.limitCents) + ' used';
+  return formatCentsShort(-row.leftCents) + ' past the plan';
 }
 
 // Import rule for budgets: like the wage, what's here wins. A category from the
@@ -847,30 +1279,31 @@ function safeToSpend(monthEntries, goals, limits, todayIsoDate) {
 
 // The calm sentence under the big number.
 function safeToSpendDetail(safe) {
-  if (safe.inCents === 0) return 'Add your money in (job pay, gifts) to see what\'s safe to spend.';
+  // Polish pass (2026-12): shorter lines. People glance at this, they don't read it.
+  if (safe.inCents === 0) return 'Add money in to see this.';
   if (safe.availableCents <= 0) {
     if (safe.goalsCents + safe.billsCents > 0 && safe.leftCents > 0) {
-      return 'Nothing extra for now: what\'s left is already set aside for your goals and bills. Your plans come first, and that\'s a good thing.';
+      return 'What\'s left is set aside for goals and bills.';
     }
-    return 'Nothing extra to spend for now. New money in will show up here.';
+    return 'Nothing extra for now.';
   }
 
-  const when = safe.daysLeft === 1 ? 'for today, the last day of the month' : 'for the next ' + safe.daysLeft + ' days';
+  const when = safe.daysLeft === 1 ? 'for today' : 'for ' + safe.daysLeft + ' days';
   const minus = [];
-  if (safe.goalsCents > 0) minus.push(formatCents(safe.goalsCents) + ' for goals');
-  if (safe.billsCents > 0) minus.push(formatCents(safe.billsCents) + ' for bills');
-  const breakdown = minus.length === 0 ? '' : ' (' + formatCents(safe.leftCents) + ' left, minus ' + minus.join(' and ') + ')';
-  return formatCents(safe.availableCents) + ' ' + when + breakdown + '.';
+  if (safe.goalsCents > 0) minus.push(formatCentsShort(safe.goalsCents) + ' goals');
+  if (safe.billsCents > 0) minus.push(formatCentsShort(safe.billsCents) + ' bills');
+  const breakdown = minus.length === 0 ? '' : ' · after ' + minus.join(', ');
+  return formatCents(safe.availableCents) + ' ' + when + breakdown;
 }
 
 // The short line under a goal about this month: "This month's plan: $50.00 ($20.00 added)".
 // Empty text when the goal has no date or is reached.
 function goalPlanText(goal, key) {
   if (goal.targetDate === null || goalSavedCents(goal) >= goal.targetCents) return '';
-  if (monthKey(goal.targetDate) < key) return 'The date has passed. No rush: add money whenever you can.';
+  if (monthKey(goal.targetDate) < key) return 'Date passed. No rush.';
   const planCents = goalMonthlyPlanCents(goal, key);
   const addedCents = goalAddedInMonth(goal, key);
-  return 'This month\'s plan: ' + formatCents(planCents) + (addedCents > 0 ? ' (' + formatCents(addedCents) + ' added)' : '');
+  return formatCents(planCents) + ' this month' + (addedCents > 0 ? ' (' + formatCents(addedCents) + ' added)' : '');
 }
 
 // ---------- 3.4 Budget styles ----------
@@ -960,8 +1393,8 @@ function splitRowText(row) {
   const actual = formatCentsShort(row.actualCents);
   const target = formatCentsShort(row.targetCents);
   if (row.actualCents <= row.targetCents) return actual + ' of ' + target;
-  if (row.group === 'Savings') return actual + ', above the ' + target + ' guide. Nice!';
-  return actual + ', a bit above the ' + target + ' guide';
+  if (row.group === 'Savings') return actual + ' of ' + target + ', nice!';
+  return actual + ' of ' + target;
 }
 
 // ---------- 3.5 Rollover ----------
@@ -1324,6 +1757,31 @@ if (typeof module !== 'undefined' && module.exports) {
     monthRange,
     clampMonth,
     previousMonthName,
+    recentExpenses,
+    recentLabel,
+    MAX_BANK_FILE_BYTES,
+    parseCsv,
+    parseBankAmount,
+    parseBankDate,
+    guessDateOrder,
+    guessBankColumns,
+    bankRowsToItems,
+    onlyNewItems,
+    RECAP_DAYS,
+    showRecap,
+    monthRecap,
+    BILL_PERIODS,
+    addMonths,
+    nextDueDate,
+    billYearlyCents,
+    upcomingBills,
+    dueText,
+    billsTotalText,
+    validateBillInput,
+    cleanBill,
+    cleanBills,
+    entriesUpToDay,
+    fairCompareTitle,
     formatCentsShort,
     compareCategories,
     comparisonText,
@@ -1376,5 +1834,10 @@ if (typeof module !== 'undefined' && module.exports) {
     splitRowText,
     effectiveLimits,
     rolloverText,
+    donutArcs,
+    monthlyTrend,
+    dailySpending,
+    runningTotal,
+    heatLevel,
   };
 }

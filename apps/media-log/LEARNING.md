@@ -1446,3 +1446,21 @@ existing "In other formats" rule (same title, another type) now links the Inters
 ### Practice exercise
 Album covers are square, but `Poster` draws every cover as a tall 2:3 rectangle. Find where `Poster` sets its shape and
 make it square when the item is an album (hint: pass the type, or an `aspect` prop). Check it on the home screen.
+
+
+## Polish pass: less text, calmer look (2026-12-06)
+
+The owner felt the apps had too much writing. Research (Apple's writing guidelines, Nielsen Norman Group on mobile reading, Apple's Journal app) agreed: on a phone, text is about twice as hard to follow, so every word has to earn its place. Long explanations were cut to a few words or moved behind a tap, and cards got a softer "journal" look.
+
+### New concept
+
+**CSS outside a layer beats Tailwind.** Tailwind puts its classes in a CSS *layer*. A plain rule written outside any layer wins over layered rules, so one rule like `.bg-card.border { border-color: transparent; }` restyles every card in the app without editing each file. (In plain-CSS apps the same idea is simpler: a rule further down the file wins over an equal one above it.)
+
+### Files changed
+
+- The stylesheet: soft cards (no outline, rounder corners, light shadow in light mode).
+- Several components: shorter text, and some forms tucked into `<details>` so they stay closed until needed.
+
+### Try it yourself
+
+Find one more sentence in the app longer than 12 words and rewrite it in 6 or fewer. Read it out loud: if it still makes sense, keep it.

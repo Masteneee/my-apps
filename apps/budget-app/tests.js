@@ -305,6 +305,65 @@ test('chartSlices: no spending gives empty lists, unknown category gets a colour
   assert.strictEqual(typeof slices.colors[0], 'string');
 });
 
+// ---------- Polish pass: chart data ----------
+
+test('donutArcs: slices add up to the full circle, in order', () => {
+  const arcs = logic.donutArcs([
+    { category: 'Food', cents: 300, percent: 75 },
+    { category: 'Fun', cents: 100, percent: 25 },
+  ]);
+  assert.strictEqual(arcs.length, 2);
+  assert.strictEqual(arcs[0].start, 0);
+  assert.strictEqual(arcs[0].end, 0.75);
+  assert.strictEqual(arcs[1].start, 0.75);
+  assert.strictEqual(arcs[1].end, 1);
+  assert.strictEqual(arcs[0].color, logic.CATEGORY_COLORS.Food);
+  assert.deepStrictEqual(logic.donutArcs([]), []);
+});
+
+test('monthlyTrend: six months, oldest first, crossing a new year', () => {
+  const entries = [
+    makeEntry({ date: '2026-01-10', amountCents: 500 }),
+    makeEntry({ date: '2025-12-31', amountCents: 200 }),
+    makeEntry({ date: '2026-01-02', amountCents: 1000, type: 'income', category: 'Job' }),
+  ];
+  const months = logic.monthlyTrend(entries, '2026-01', 6);
+  assert.strictEqual(months.length, 6);
+  assert.strictEqual(months[0].key, '2025-08');
+  assert.strictEqual(months[5].label, 'Jan');
+  assert.strictEqual(months[5].outCents, 500);
+  assert.strictEqual(months[5].inCents, 1000);
+  assert.strictEqual(months[4].outCents, 200);
+  assert.strictEqual(months[0].outCents, 0);
+});
+
+test('dailySpending: one number per day, expenses only', () => {
+  const entries = [
+    makeEntry({ date: '2026-02-01', amountCents: 300 }),
+    makeEntry({ date: '2026-02-01', amountCents: 200 }),
+    makeEntry({ date: '2026-02-28', amountCents: 100 }),
+    makeEntry({ date: '2026-02-10', amountCents: 999, type: 'income', category: 'Job' }),
+  ];
+  const days = logic.dailySpending(entries, '2026-02');
+  assert.strictEqual(days.length, 28);
+  assert.strictEqual(days[0], 500);
+  assert.strictEqual(days[27], 100);
+  assert.strictEqual(days[9], 0);
+});
+
+test('runningTotal: adds up day by day', () => {
+  assert.deepStrictEqual(logic.runningTotal([5, 0, 10]), [5, 5, 15]);
+  assert.deepStrictEqual(logic.runningTotal([]), []);
+});
+
+test('heatLevel: 0 for nothing, at least 1 for any spending, 4 for the biggest day', () => {
+  assert.strictEqual(logic.heatLevel(0, 1000), 0);
+  assert.strictEqual(logic.heatLevel(1, 1000), 1);
+  assert.strictEqual(logic.heatLevel(1000, 1000), 4);
+  assert.strictEqual(logic.heatLevel(500, 1000), 2);
+  assert.strictEqual(logic.heatLevel(50, 0), 0);
+});
+
 test('chartDescription: a sentence for screen readers', () => {
   const rows = [
     { category: 'Fun', cents: 3000, percent: 75 },
@@ -438,6 +497,7 @@ test('buildBackup: app name, version, wage and entries', () => {
     goals: [],
     budgets: {}, // task 3.2
     settings: { budgetStyle: 'simple', rollover: false }, // tasks 3.4 and 3.5: the defaults
+    bills: [], // task 5.2
   });
   assert.strictEqual(logic.buildBackup([], null, 'x').hourlyWageCents, null);
   assert.strictEqual(logic.backupFileName('2026-11-05'), 'pocket-budget-backup-2026-11-05.json');
@@ -708,11 +768,11 @@ test('budgetRows: going over keeps the bar at 100 and left goes below zero', () 
 
 test('budgetStatusText: calm sentences, no alarm words', () => {
   const row = (spentCents, limitCents) => ({ spentCents, limitCents, leftCents: limitCents - spentCents });
-  assert.strictEqual(logic.budgetStatusText(row(0, 20000)), 'Nothing spent yet, $200 to use');
+  assert.strictEqual(logic.budgetStatusText(row(0, 20000)), '$200 to use');
   assert.strictEqual(logic.budgetStatusText(row(7550, 20000)), '$124.50 left of $200');
-  assert.strictEqual(logic.budgetStatusText(row(20000, 20000)), 'All $200 used, right on plan');
+  assert.strictEqual(logic.budgetStatusText(row(20000, 20000)), 'All $200 used');
   const over = logic.budgetStatusText(row(21200, 20000));
-  assert.strictEqual(over, '$12 more than planned. A plan is a guide, not a test.');
+  assert.strictEqual(over, '$12 past the plan');
   assert.ok(!/over budget|warning|too much|-\$/i.test(over));
 });
 
@@ -827,7 +887,7 @@ test('safeToSpend: on the last day of the month, everything left is for today', 
   const safe = logic.safeToSpend([pay(4567)], [], {}, '2026-11-30');
   assert.strictEqual(safe.daysLeft, 1);
   assert.strictEqual(safe.perDayCents, 4567);
-  assert.strictEqual(logic.safeToSpendDetail(safe), '$45.67 for today, the last day of the month.');
+  assert.strictEqual(logic.safeToSpendDetail(safe), '$45.67 for today');
 });
 
 test('safeToSpend: never negative per day', () => {
@@ -846,21 +906,21 @@ test('safeToSpendDetail: calm sentences, never a minus sign', () => {
   const entries = [pay(60000), makeEntry({ category: 'Bills', amountCents: 3000 })];
   const safe = logic.safeToSpend(entries, [makeGoal({ targetDate: '2027-03-31' })], { Bills: 8000 }, '2026-11-05');
   assert.strictEqual(logic.safeToSpendDetail(safe),
-    '$460.00 for the next 26 days ($570.00 left, minus $60.00 for goals and $50.00 for bills).');
+    '$460.00 for 26 days · after $60 goals, $50 bills');
   assert.strictEqual(logic.safeToSpendDetail(logic.safeToSpend([pay(5000)], [], {}, '2026-11-05')),
-    '$50.00 for the next 26 days.');
+    '$50.00 for 26 days');
   const noIncome = logic.safeToSpendDetail(logic.safeToSpend([makeEntry({})], [], {}, '2026-11-05'));
-  assert.ok(/Add your money in/.test(noIncome));
+  assert.ok(/Add money in/.test(noIncome));
   const allPlanned = logic.safeToSpendDetail(logic.safeToSpend([pay(5000)], [makeGoal({ targetDate: '2026-11-30' })], {}, '2026-11-05'));
-  assert.ok(/already set aside/.test(allPlanned));
+  assert.ok(/set aside/.test(allPlanned));
   const below = logic.safeToSpendDetail(logic.safeToSpend([pay(1000), makeEntry({ amountCents: 5000 })], [], {}, '2026-11-05'));
   for (const text of [noIncome, allPlanned, below]) assert.ok(!/-\$|warning|over/i.test(text), text);
 });
 
 test('goalPlanText: plan this month, past date, or nothing', () => {
   const goal = makeGoal({ targetDate: '2027-03-31', deposits: [{ amountCents: 2000, date: '2026-11-03' }] });
-  assert.strictEqual(logic.goalPlanText(goal, '2026-11'), 'This month\'s plan: $60.00 ($20.00 added)');
-  assert.strictEqual(logic.goalPlanText(makeGoal({ targetDate: '2027-03-31' }), '2026-11'), 'This month\'s plan: $60.00');
+  assert.strictEqual(logic.goalPlanText(goal, '2026-11'), '$60.00 this month ($20.00 added)');
+  assert.strictEqual(logic.goalPlanText(makeGoal({ targetDate: '2027-03-31' }), '2026-11'), '$60.00 this month');
   assert.ok(/No rush/.test(logic.goalPlanText(makeGoal({ targetDate: '2026-10-01' }), '2026-11')));
   assert.strictEqual(logic.goalPlanText(makeGoal({}), '2026-11'), '');
 });
@@ -915,8 +975,8 @@ test('fiftyThirtyTwenty: no money in gives zero guides and empty bars', () => {
 test('splitRowText: plain facts, and saving more is good news', () => {
   const row = (group, actualCents, targetCents) => ({ group, actualCents, targetCents });
   assert.strictEqual(logic.splitRowText(row('Needs', 35000, 50000)), '$350 of $500');
-  assert.strictEqual(logic.splitRowText(row('Wants', 41000, 30000)), '$410, a bit above the $300 guide');
-  assert.strictEqual(logic.splitRowText(row('Savings', 25000, 20000)), '$250, above the $200 guide. Nice!');
+  assert.strictEqual(logic.splitRowText(row('Wants', 41000, 30000)), '$410 of $300');
+  assert.strictEqual(logic.splitRowText(row('Savings', 25000, 20000)), '$250 of $200, nice!');
 });
 
 test('cleanSettings: unknown or missing values fall back to the defaults', () => {
@@ -1177,6 +1237,180 @@ const priceTests = [
     assert.strictEqual(offline.offline, true);
   }],
 ];
+
+// ---------- Task 5.1: fair vs last month ----------
+test('entriesUpToDay keeps day 1 to N, and a whole shorter month', () => {
+  const nov = [
+    makeEntry({ date: '2026-11-01' }), makeEntry({ date: '2026-11-04' }),
+    makeEntry({ date: '2026-11-05' }), makeEntry({ date: '2026-11-30' }),
+  ];
+  assert.deepStrictEqual(logic.entriesUpToDay(nov, 4).map((e) => e.date), ['2026-11-01', '2026-11-04']);
+  const feb = [makeEntry({ date: '2027-02-28' })];
+  assert.strictEqual(logic.entriesUpToDay(feb, 31).length, 1); // Mar 31: all of February counts
+});
+
+test('fairCompareTitle', () => {
+  assert.strictEqual(logic.fairCompareTitle('November', 4), 'vs November 1–4');
+  assert.strictEqual(logic.fairCompareTitle('November', 1), 'vs November 1');
+  assert.strictEqual(logic.fairCompareTitle('in September', null), 'vs September');
+});
+
+// ---------- Task 5.2: bills and subscriptions ----------
+function makeBill(overrides) {
+  return { id: 'b1', name: 'Phone', amountCents: 3500, period: 'month', firstDue: '2026-12-15', createdAt: 1, ...overrides };
+}
+
+test('addMonths keeps the day, or the last day of a shorter month', () => {
+  assert.strictEqual(logic.addMonths('2027-01-31', 1), '2027-02-28');
+  assert.strictEqual(logic.addMonths('2027-01-31', 2), '2027-03-31');
+  assert.strictEqual(logic.addMonths('2026-12-15', 1), '2027-01-15');
+  assert.strictEqual(logic.addMonths('2028-02-29', 12), '2029-02-28');
+});
+
+test('nextDueDate: today or later, counted from the first date', () => {
+  const bill = makeBill({ firstDue: '2026-10-31' });
+  assert.strictEqual(logic.nextDueDate(bill, '2026-10-31'), '2026-10-31');
+  assert.strictEqual(logic.nextDueDate(bill, '2026-11-01'), '2026-11-30');
+  assert.strictEqual(logic.nextDueDate(bill, '2026-12-01'), '2026-12-31'); // back to the 31st
+  assert.strictEqual(logic.nextDueDate(makeBill({ period: 'year', firstDue: '2026-03-01' }), '2026-12-10'), '2027-03-01');
+});
+
+test('upcomingBills sorts soonest first; dueText and the yearly total', () => {
+  const rows = logic.upcomingBills([
+    makeBill({ id: 'a', name: 'Spotify', amountCents: 1199, firstDue: '2026-12-20' }),
+    makeBill({ id: 'b', name: 'Phone', firstDue: '2026-12-11' }),
+  ], '2026-12-10');
+  assert.deepStrictEqual(rows.map((r) => [r.bill.name, r.daysAway]), [['Phone', 1], ['Spotify', 10]]);
+  assert.strictEqual(logic.dueText('2026-12-11', 1), 'Tomorrow');
+  assert.strictEqual(logic.dueText('2026-12-13', 3), 'In 3 days');
+  assert.strictEqual(logic.billsTotalText([makeBill({ amountCents: 2600 })]), 'About $312 a year, or $26 a month.');
+  assert.strictEqual(logic.billsTotalText([]), '');
+});
+
+test('validateBillInput and cleanBills', () => {
+  assert.strictEqual(logic.validateBillInput('', '5', 'month', '2026-12-15').ok, false);
+  assert.strictEqual(logic.validateBillInput('Gym', 'abc', 'month', '2026-12-15').ok, false);
+  assert.strictEqual(logic.validateBillInput('Gym', '5', 'week', '2026-12-15').ok, false);
+  assert.strictEqual(logic.validateBillInput('Gym', '5', 'month', '2026-02-30').ok, false);
+  assert.deepStrictEqual(logic.validateBillInput(' Gym ', '25', 'month', '2026-12-15').fields,
+    { name: 'Gym', amountCents: 2500, period: 'month', firstDue: '2026-12-15' });
+  const result = logic.cleanBills([makeBill(), makeBill(), makeBill({ id: 'x', amountCents: -1 }), 'junk']);
+  assert.strictEqual(result.bills.length, 1);
+  assert.strictEqual(result.skipped, 3);
+});
+
+test('bills go into the backup and come back out', () => {
+  const backup = logic.buildBackup([], null, '2026-12-10T00:00:00.000Z', { bills: [makeBill()] });
+  const parsed = logic.parseBackup(JSON.stringify(backup));
+  assert.deepStrictEqual(parsed.bills, [makeBill()]);
+  const old = logic.parseBackup(JSON.stringify({ ...backup, bills: undefined }));
+  assert.deepStrictEqual(old.bills, []);
+});
+
+// ---------- Task 5.3: calm month recap ----------
+test('showRecap: first week only, last month had entries, not closed', () => {
+  const some = [makeEntry({ date: '2026-11-05' })];
+  assert.strictEqual(logic.showRecap('2026-12-03', some, null), true);
+  assert.strictEqual(logic.showRecap('2026-12-08', some, null), false);
+  assert.strictEqual(logic.showRecap('2026-12-03', [], null), false);
+  assert.strictEqual(logic.showRecap('2026-12-03', some, '2026-11'), false);
+  assert.strictEqual(logic.showRecap('2027-01-02', some, '2026-11'), true); // January recaps December
+});
+
+test('monthRecap: where it went, and only true good things', () => {
+  const nov = [
+    makeEntry({ type: 'income', category: 'Job', amountCents: 50000, date: '2026-11-01' }),
+    makeEntry({ category: 'Food', amountCents: 12000, date: '2026-11-03' }),
+    makeEntry({ category: 'Fun', amountCents: 9000, date: '2026-11-09' }),
+  ];
+  const oct = [makeEntry({ category: 'Food', amountCents: 30000, date: '2026-10-03' })];
+  const goals = [{ id: 'g', name: 'Bike', targetCents: 30000, targetDate: null, createdAt: 1,
+    deposits: [{ amountCents: 2500, date: '2026-11-20' }, { amountCents: 1000, date: '2026-10-02' }] }];
+  const recap = logic.monthRecap(nov, oct, goals, { Food: 15000, Fun: 5000 }, '2026-11');
+  assert.deepStrictEqual(recap.topCategory, { category: 'Food', cents: 12000 });
+  assert.deepStrictEqual(recap.wins, [
+    'You kept $290 of what came in.',
+    'You spent $90 less than the month before.',
+    'You stayed within 1 of 2 budgets.',
+    'You put $25 toward your goals.',
+  ]);
+});
+
+test('monthRecap: a hard month still gets one kind, true sentence', () => {
+  const recap = logic.monthRecap([makeEntry({ amountCents: 5000, date: '2026-11-02' })], [], [], {}, '2026-11');
+  assert.deepStrictEqual(recap.wins, ['You logged 1 entry. Keeping track is the hard part.']);
+});
+
+// ---------- Task 5.4: bank CSV import ----------
+test('parseCsv: quotes, ; separator, CRLF and empty lines', () => {
+  assert.deepStrictEqual(logic.parseCsv('a,b\r\n"x, y","say ""hi"""\n\n'), [['a', 'b'], ['x, y', 'say "hi"']]);
+  assert.deepStrictEqual(logic.parseCsv('Date;Montant\n2026-12-01;-12,50'), [['Date', 'Montant'], ['2026-12-01', '-12,50']]);
+});
+
+test('parseBankAmount: signs, parentheses, French and English formats', () => {
+  assert.strictEqual(logic.parseBankAmount('-12.50'), -1250);
+  assert.strictEqual(logic.parseBankAmount('(12.50)'), -1250);
+  assert.strictEqual(logic.parseBankAmount('1 234,56 $'), 123456);
+  assert.strictEqual(logic.parseBankAmount('1,234.56'), 123456);
+  assert.strictEqual(logic.parseBankAmount('12.5'), 1250);
+  assert.strictEqual(logic.parseBankAmount('12.50-'), -1250);
+  assert.strictEqual(logic.parseBankAmount(''), null);
+  assert.strictEqual(logic.parseBankAmount('abc'), null);
+});
+
+test('parseBankDate and guessDateOrder', () => {
+  assert.strictEqual(logic.parseBankDate('2026-12-01', 'ymd'), '2026-12-01');
+  assert.strictEqual(logic.parseBankDate('01/12/2026', 'dmy'), '2026-12-01');
+  assert.strictEqual(logic.parseBankDate('12/01/26', 'mdy'), '2026-12-01');
+  assert.strictEqual(logic.parseBankDate('31/02/2026', 'dmy'), null);
+  assert.strictEqual(logic.guessDateOrder(['2026/12/01']), 'ymd');
+  assert.strictEqual(logic.guessDateOrder(['03/12/2026', '25/11/2026']), 'dmy');
+  assert.strictEqual(logic.guessDateOrder(['11/25/2026']), 'mdy');
+});
+
+test('guessBankColumns: French header with two amount columns, and no header', () => {
+  const rows = logic.parseCsv('Date;Description;Retrait;Dépôt\n2026-12-01;IGA;45,10;\n2026-12-02;Paie;;600,00');
+  assert.deepStrictEqual(logic.guessBankColumns(rows), { hasHeader: true, date: 0, amount: 2, moneyIn: 3, description: 1 });
+  const bare = logic.parseCsv('12/01/2026,-4.25,TIM HORTONS #123');
+  assert.deepStrictEqual(logic.guessBankColumns(bare), { hasHeader: false, date: 0, amount: 1, moneyIn: -1, description: 2 });
+});
+
+test('bankRowsToItems: one signed column, or two columns', () => {
+  const two = logic.parseCsv('Date;Description;Retrait;Dépôt\n2026-12-01;IGA;45,10;\n2026-12-02;Paie;;600,00\nbad;x;;');
+  const result = logic.bankRowsToItems(two, { hasHeader: true, date: 0, amount: 2, moneyIn: 3, description: 1, dateOrder: 'ymd', outIsNegative: true });
+  assert.deepStrictEqual(result.items, [
+    { type: 'expense', amountCents: 4510, date: '2026-12-01', note: 'IGA' },
+    { type: 'income', amountCents: 60000, date: '2026-12-02', note: 'Paie' },
+  ]);
+  assert.strictEqual(result.skipped, 1);
+  const one = logic.parseCsv('12/01/2026,4.25,Coffee');
+  const flipped = logic.bankRowsToItems(one, { hasHeader: false, date: 0, amount: 1, moneyIn: -1, description: 2, dateOrder: 'mdy', outIsNegative: false });
+  assert.deepStrictEqual(flipped.items, [{ type: 'expense', amountCents: 425, date: '2026-12-01', note: 'Coffee' }]);
+});
+
+test('onlyNewItems: same file twice adds nothing; two real coffees both count once', () => {
+  const coffee = { type: 'expense', amountCents: 300, date: '2026-12-01', note: 'Coffee' };
+  const first = logic.onlyNewItems([], [coffee, coffee]);
+  assert.strictEqual(first.fresh.length, 2);
+  const existing = [makeEntry({ ...coffee }), makeEntry({ ...coffee })];
+  const again = logic.onlyNewItems(existing, [coffee, coffee, { ...coffee, amountCents: 350 }]);
+  assert.deepStrictEqual([again.fresh.length, again.alreadyHere], [1, 2]);
+});
+
+// ---------- Task 5.5: quick add from recent ----------
+test('recentExpenses: newest first, no repeats, expenses only, max 4', () => {
+  const list = [
+    makeEntry({ note: 'Coffee', amountCents: 325, category: 'Food', date: '2026-12-09' }),
+    makeEntry({ note: 'coffee ', amountCents: 325, category: 'Food', date: '2026-12-08' }),
+    makeEntry({ note: 'Bus', amountCents: 375, category: 'Transport', date: '2026-12-10' }),
+    makeEntry({ type: 'income', note: 'Pay', category: 'Job', amountCents: 50000, date: '2026-12-10' }),
+    makeEntry({ note: '', amountCents: 1000, category: 'Fun', date: '2026-12-01' }),
+    makeEntry({ note: 'A', amountCents: 100, category: 'Other', date: '2026-11-30' }),
+    makeEntry({ note: 'B', amountCents: 100, category: 'Other', date: '2026-11-29' }),
+  ];
+  const recents = logic.recentExpenses(list);
+  assert.deepStrictEqual(recents.map(logic.recentLabel), ['Bus $3.75', 'Coffee $3.25', 'Fun $10', 'A $1']);
+});
 
 // ---------- Summary ----------
 

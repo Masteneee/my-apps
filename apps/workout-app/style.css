@@ -419,3 +419,20 @@ textarea { padding: 10px 12px; resize: vertical; line-height: 1.4; }
 .hidden-badge { display: inline-block; margin: 0 0 8px; padding: 2px 10px; border: 1px dashed var(--line-strong); border-radius: 999px; font-size: 0.8rem; color: var(--muted); }
 .report-form { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
 .report-quote { white-space: pre-line; border-left: 3px solid var(--line-strong); padding-left: 10px; margin: 8px 0; }
+
+/* ---------- Polish pass (2026-12): a calmer, "journal" look ----------
+   Same idea in every app: soft cards with no hard outline, rounder corners,
+   more room inside, and a very light shadow in light mode. These rules come
+   last, so they win over the older ones above. */
+:root { --shadow-soft: 0 1px 2px rgba(31, 47, 74, 0.05), 0 8px 24px rgba(31, 47, 74, 0.06); }
+@media (prefers-color-scheme: dark) { :root { --shadow-soft: none; } }
+.card {
+  border-color: transparent;
+  border-radius: 22px;
+  box-shadow: var(--shadow-soft);
+  padding: 20px;
+  margin-bottom: 16px;
+}
+h1 { font-size: 1.9rem; letter-spacing: -0.02em; }
+h2 { font-size: 1.1rem; font-weight: 650; }
+.app-header { padding-top: 28px; }

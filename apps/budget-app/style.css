@@ -818,3 +818,286 @@ button:disabled {
   color: var(--muted);
   font-weight: 600;
 }
+
+/* =====================================================================
+   Polish pass (2026-12): a calmer, "journal" feel.
+   Ideas borrowed from Apple's Journal app and the iOS writing guidelines:
+   - soft cards on a plain page, no hard borders, lots of breathing room
+   - one big number per card, small grey labels, very few words
+   - the add form hides in a sheet that slides up from a round + button
+   These rules come LAST on purpose: in CSS, a later rule with the same
+   strength wins, so they override the older ones above.
+   ===================================================================== */
+:root {
+  --radius: 22px;
+  --shadow: 0 1px 2px rgba(31, 47, 74, 0.06), 0 6px 20px rgba(31, 47, 74, 0.06);
+  --bar-in: #c0cde3;  /* pale navy: money in */
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --shadow: none;    /* shadows don't show on black; the card colour does the job */
+    --bar-in: #3a4a66;
+  }
+}
+
+body { line-height: 1.4; }
+
+.app-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 28px;
+  padding-bottom: 18px;
+}
+h1 { font-size: 1.9rem; letter-spacing: -0.02em; }
+h2 { font-size: 1.05rem; font-weight: 650; margin-bottom: 14px; }
+
+.card {
+  border: 0;
+  box-shadow: var(--shadow);
+  padding: 20px;
+  margin-bottom: 18px;
+}
+
+/* Tabs: a small segmented control in the header instead of two big pills. */
+.tabs {
+  margin: 0;
+  padding: 3px;
+  gap: 0;
+  background: var(--card);
+  border-radius: 999px;
+}
+.tabs button {
+  flex: none;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 0;
+  background: transparent;
+  font-size: 0.9rem;
+}
+
+/* ---------- Hero card ---------- */
+.month-switcher {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+.month-switcher h2 { margin: 0; font-size: 1rem; color: var(--muted); font-weight: 600; }
+.icon-button {
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text);
+  font-size: 1.6rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.icon-button:not(:disabled):hover { background: var(--accent-soft); }
+#back-to-today { display: block; margin: -8px auto 8px; }
+
+.safe-box {
+  background: transparent;
+  padding: 4px 0 18px;
+  margin: 0;
+  text-align: center;
+}
+.safe-value { font-size: 3rem; letter-spacing: -0.03em; color: var(--text); }
+.safe-detail { font-size: 0.85rem; }
+
+.summary { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.summary-item {
+  align-items: center;
+  padding: 10px 6px;
+  border-radius: 14px;
+}
+.summary-label { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; }
+.summary-value { font-size: 1.05rem; }
+.gentle-note { text-align: center; font-size: 0.85rem; }
+
+/* ---------- Charts (charts.js) ---------- */
+.chart-svg { display: block; width: 100%; height: auto; overflow: visible; }
+.chart-box { height: auto; margin-bottom: 8px; }
+.donut-box { max-width: 220px; margin: 0 auto 14px; }
+.donut-big { font-size: 26px; font-weight: 700; fill: var(--text); }
+.donut-small { font-size: 12px; fill: var(--muted); }
+.bar-out { fill: var(--accent); }
+.bar-in { fill: var(--bar-in); }
+.axis-label { font-size: 11px; fill: var(--muted); }
+.axis-line { stroke: var(--border); stroke-width: 1; }
+.pace-this { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.pace-last { fill: none; stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 4 4; opacity: 0.7; }
+.pace-dot { fill: var(--accent); }
+
+/* Little key under a chart: "— This month  - - Last month" */
+.chart-key {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.key-line { width: 18px; border-top: 2.5px solid var(--accent); }
+.key-line.is-dashed { border-top: 1.5px dashed var(--muted); margin-left: 8px; }
+.key-dot { width: 10px; height: 10px; border-radius: 3px; }
+.key-dot.is-in { background: var(--bar-in); }
+.key-dot.is-out { background: var(--accent); margin-left: 8px; }
+
+/* Legend under the donut: dot, name, amount, share. */
+.legend-list { list-style: none; margin: 0; padding: 0; }
+.legend-row {
+  display: grid;
+  grid-template-columns: 12px 1fr auto 3rem;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+}
+.legend-dot { width: 12px; height: 12px; border-radius: 50%; }
+.legend-amount { font-weight: 600; font-variant-numeric: tabular-nums; }
+.legend-percent { text-align: right; color: var(--muted); font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+
+/* Spending calendar: 7 columns, a square per day. */
+.heat-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 5px;
+}
+.heat-head { text-align: center; font-size: 0.7rem; color: var(--muted); }
+.heat-cell {
+  aspect-ratio: 1;  /* as tall as it is wide */
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  font-size: 0.72rem;
+  color: var(--muted);
+  background: var(--background);
+}
+/* Darker navy = more spent. Mixing the accent with the card colour gives
+   four steps of the same ink, so the theme stays navy-only. */
+.heat-1 { background: color-mix(in srgb, var(--accent) 18%, var(--card)); }
+.heat-2 { background: color-mix(in srgb, var(--accent) 38%, var(--card)); }
+.heat-3 { background: color-mix(in srgb, var(--accent) 62%, var(--card)); color: var(--accent-ink); }
+.heat-4 { background: var(--accent); color: var(--accent-ink); }
+.heat-cell.is-today { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* Compare list: name on the left, "▲ $12" on the right. */
+.compare-row { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; }
+.compare-diff { font-variant-numeric: tabular-nums; color: var(--muted); }
+.compare-total .compare-diff { color: var(--text); }
+
+/* ---------- Lists: lighter lines ---------- */
+.entry { border-radius: 14px; }
+.budget-row, .goal, .compare-row, .entry { border-color: color-mix(in srgb, var(--border) 70%, transparent); }
+
+/* "Set a budget", "New goal", "Settings": closed until you need them. */
+.add-more { margin-top: 14px; }
+.add-more summary,
+.more-card summary {
+  cursor: pointer;
+  min-height: var(--tap);
+  display: flex;
+  align-items: center;
+  font-weight: 600;
+  color: var(--accent);
+  list-style: none;   /* hide the default triangle... */
+}
+.add-more summary::-webkit-details-marker,
+.more-card summary::-webkit-details-marker { display: none; } /* ...in Safari too */
+.add-more summary::before { content: "+"; margin-right: 8px; font-size: 1.2rem; }
+.more-card summary { color: var(--text); justify-content: space-between; }
+.more-card summary::after { content: "›"; color: var(--muted); font-size: 1.4rem; transition: transform 0.2s; }
+.more-card[open] summary::after { transform: rotate(90deg); }
+.inline-title { margin: 0; }
+.budget-form, .goal-form { margin-top: 4px; padding-top: 0; border-top: 0; }
+
+/* ---------- The + button and the sheet ---------- */
+.fab {
+  position: fixed;
+  right: max(20px, calc(50% - 17rem + 4px)); /* stay inside the column on wide screens */
+  bottom: 24px;
+  width: 60px;
+  height: 60px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 2rem;
+  line-height: 1;
+  box-shadow: 0 8px 24px rgba(31, 47, 74, 0.28);
+  cursor: pointer;
+  z-index: 5;
+}
+main { padding-bottom: 96px; } /* room so the + button never covers the last card */
+
+.sheet {
+  width: 100%;
+  max-width: 34rem;
+  max-height: 92vh;
+  margin: auto auto 0;   /* sits at the bottom of the screen */
+  padding: 20px 20px 28px;
+  border: 0;
+  border-radius: 24px 24px 0 0;
+  background: var(--background);
+  color: var(--text);
+  overflow-y: auto;
+}
+.sheet[open] { animation: sheet-up 0.22s ease-out; }
+.sheet::backdrop { background: rgba(11, 12, 15, 0.4); }
+@keyframes sheet-up { from { transform: translateY(40px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .sheet[open] { animation: none; } }
+.sheet-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.sheet-top h2 { margin: 0; }
+.sheet .amount-input {
+  margin: 14px 0;
+  border: 0;
+  background: transparent;
+  text-align: center;
+  font-size: 2.6rem;
+  font-weight: 700;
+}
+.sheet .amount-input:focus { outline: 0; }
+.sheet input:not(.amount-input) { margin-top: 10px; }
+.primary-button.wide { width: 100%; }
+
+/* Toast: the small "Saved" bubble at the bottom. */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 100px;
+  transform: translate(-50%, 20px);
+  margin: 0;
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: var(--text);
+  color: var(--background);
+  font-size: 0.9rem;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s, transform 0.2s;
+  z-index: 6;
+}
+.toast.is-shown { opacity: 1; transform: translate(-50%, 0); }
+h1 { font-size: 1.6rem; white-space: nowrap; }
+.sheet-top h2 { white-space: nowrap; }
+.sheet-top .quiet-button { flex: none; width: auto; margin: 0; }
+
+/* Task 5.2: a bill's due date and its Remove button on one line. */
+.bill-meta { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.bill-meta .quiet-button { width: auto; margin: 0; padding: 4px 0; }
+/* Task 5.3: the recap's good things, as a quiet list. */
+.recap-wins { margin: 8px 0 4px; padding: 0; list-style: none; line-height: 1.5; }
+.recap-wins li + li { margin-top: 4px; }
+#recap-card .quiet-button { width: auto; }
+/* Task 5.4: the bank import preview, in a fixed-width font so columns line up. */
+.bank-preview { margin: 12px 0 4px; padding: 0; list-style: none; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.8rem; }
+.bank-preview li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 2px 0; }
+.check-line { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+.check-line input { width: auto; height: auto; min-height: 0; flex: none; margin: 0; }
+/* Task 5.5: recent expenses as small chips that scroll sideways on a phone. */
+.recent-row { display: flex; gap: 8px; overflow-x: auto; margin: 12px 0 4px; padding-bottom: 2px; }
+.recent-chip { flex: none; width: auto; min-height: 36px; padding: 0 12px; border: 1px solid var(--border); border-radius: 999px; background: var(--card); color: var(--text); font: inherit; font-size: 0.85rem; white-space: nowrap; cursor: pointer; }

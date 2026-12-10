@@ -73,7 +73,7 @@ export function SlotPlanner({ store, courses, footer }: { store: StudyStore; cou
     <section className={`${card} space-y-4`} aria-labelledby="slots-title">
       <div>
         <h2 id="slots-title" className="font-semibold">Mes plages d&apos;étude</h2>
-        <p className="text-sm text-muted">Décider d&apos;avance quand et où tu étudies rend le départ beaucoup plus facile. Elles reviennent chaque semaine.</p>
+        <p className="text-sm text-muted">Chaque semaine.</p>
       </div>
 
       {slots && slots.length > 0 && (
@@ -92,7 +92,10 @@ export function SlotPlanner({ store, courses, footer }: { store: StudyStore; cou
         </ul>
       )}
 
-      <form onSubmit={add} className="space-y-3">
+      {/* Polish pass: the form stays closed until you need it (<details> opens and closes by itself). */}
+      <details>
+        <summary className="cursor-pointer font-medium text-accent">+ Ajouter une plage</summary>
+      <form onSubmit={add} className="mt-3 space-y-3">
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label htmlFor="slot-day" className={label}>Jour</label>
@@ -131,10 +134,11 @@ export function SlotPlanner({ store, courses, footer }: { store: StudyStore; cou
         {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
         <button type="submit" className={buttonPrimary}>Ajouter la plage</button>
       </form>
+      </details>
       {slots && slots.length > 0 && (
         <div className="space-y-1">
           <button type="button" className={buttonSecondary} onClick={download}>Ajouter à mon calendrier (.ics)</button>
-          <p className="text-xs text-muted">Ouvre le fichier : Google Agenda, Calendrier d&apos;Apple ou Outlook l&apos;ajoute, avec un rappel 10 minutes avant.</p>
+          <p className="text-xs text-muted">Google Agenda, Apple ou Outlook, avec un rappel 10 min avant.</p>
         </div>
       )}
       {slots && slots.length > 0 && footer}

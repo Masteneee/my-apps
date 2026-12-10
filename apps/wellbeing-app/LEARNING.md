@@ -674,3 +674,21 @@ All the apps now share one palette: white + navy ink in light mode, black + navy
 ### Try it yourself
 
 Run `npm run icons` after changing `BACKGROUND` in `scripts/make-icons.mjs` to `[43, 68, 112]` (a lighter navy). Look at the new PNG, then change it back.
+
+
+## Polish pass: less text, calmer look (2026-12-06)
+
+The owner felt the apps had too much writing. Research (Apple's writing guidelines, Nielsen Norman Group on mobile reading, Apple's Journal app) agreed: on a phone, text is about twice as hard to follow, so every word has to earn its place. Long explanations were cut to a few words or moved behind a tap, and cards got a softer "journal" look.
+
+### New concept
+
+**CSS outside a layer beats Tailwind.** Tailwind puts its classes in a CSS *layer*. A plain rule written outside any layer wins over layered rules, so one rule like `.bg-card.border { border-color: transparent; }` restyles every card in the app without editing each file. (In plain-CSS apps the same idea is simpler: a rule further down the file wins over an equal one above it.)
+
+### Files changed
+
+- The stylesheet: soft cards (no outline, rounder corners, light shadow in light mode).
+- Several components: shorter text, and some forms tucked into `<details>` so they stay closed until needed.
+
+### Try it yourself
+
+Find one more sentence in the app longer than 12 words and rewrite it in 6 or fewer. Read it out loud: if it still makes sense, keep it.

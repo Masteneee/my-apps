@@ -41,12 +41,16 @@ const safeUnit = document.getElementById('safe-unit');
 const safeDetail = document.getElementById('safe-detail');
 const categoryTotalsList = document.getElementById('category-totals');
 const categoriesEmpty = document.getElementById('categories-empty');
-const chartBox = document.getElementById('chart-box');
-const chartCanvas = document.getElementById('category-chart');
-const chartOffline = document.getElementById('chart-offline');
+const donutBox = document.getElementById('donut-box');
+const paceCard = document.getElementById('pace-card');
+const paceBox = document.getElementById('pace-box');
+const paceLastLabel = document.getElementById('pace-last-label');
+const heatBox = document.getElementById('heat-box');
+const trendBox = document.getElementById('trend-box');
+const entrySheet = document.getElementById('entry-sheet');
+const addButton = document.getElementById('add-button');
 const entryList = document.getElementById('entry-list');
 const listEmpty = document.getElementById('list-empty');
-const listHint = document.getElementById('list-hint');
 const wageForm = document.getElementById('wage-form');
 const wageInput = document.getElementById('wage');
 const wageMessage = document.getElementById('wage-message');
@@ -83,16 +87,10 @@ let currentType = 'expense'; // which toggle is on: 'expense' or 'income'
 let selectedCategory = null; // the category button that's pressed, or null
 let editingId = null; // id of the entry being edited, or null when adding
 let messageTimer = null; // used to clear the "Saved" message after a moment
-// Reads a colour from the CSS variables in style.css (they change in dark mode),
-// so the gaps between chart slices match the card behind the chart.
-function cssColor(name) {
-  return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || '#ffffff';
-}
-
-let categoryChart = null; // the Chart.js chart, created the first time it's needed
 let viewedMonth = monthKey(todayISO()); // the month on screen, like "2026-11" (task 2.2)
 let hourlyWageCents = loadHourlyWageCents(); // cents per hour, or null if not set (task 2.3)
 let goals = loadGoals(); // savings goals (task 3.1)
+let bills = loadBills(); // bills and subscriptions (task 5.2)
 let goalNotice = null; // { id, text }: a short message under one goal, like "Added $20."
 let confirmingGoalId = null; // the goal showing "Delete this goal?", or null
 let budgets = loadBudgets(); // { Food: 20000, ... } monthly limits in cents (task 3.2)
@@ -105,13 +103,15 @@ function makeId() {
 
 // ---------- Small helpers ----------
 
+// Polish pass: success messages show in a small "toast" at the bottom of the
+// screen (the form is in the sheet, which is closed by then).
+const toast = document.getElementById('toast');
 function showMessage(text) {
-  formMessage.textContent = text;
+  toast.textContent = text;
+  toast.classList.add('is-shown');
   clearTimeout(messageTimer);
-  // Success messages fade away by themselves after 4 seconds.
-  messageTimer = setTimeout(() => {
-    formMessage.textContent = '';
-  }, 4000);
+  // It fades away by itself after 3 seconds.
+  messageTimer = setTimeout(() => toast.classList.remove('is-shown'), 3000);
 }
 
 // Draws the category buttons for the current type (expense or income).
@@ -136,14 +136,14 @@ function setType(type) {
   // "Food" makes no sense for income, so forget a category that doesn't fit.
   if (!categoriesFor(type).includes(selectedCategory)) selectedCategory = null;
   renderCategoryButtons();
+  renderRecentRow();
 }
 
 // Puts the form back to "Add an entry" with empty fields and today's date.
 function resetForm() {
   editingId = null;
-  formTitle.textContent = 'Add an entry';
+  formTitle.textContent = 'New entry';
   saveButton.textContent = 'Save';
-  cancelEditButton.hidden = true;
   deleteArea.hidden = true;
   deleteConfirm.hidden = true;
   deleteButton.hidden = false;
@@ -152,7 +152,15 @@ function resetForm() {
   dateInput.value = todayISO();
   selectedCategory = null;
   setType(currentType); // keep the toggle where it was: handy for several expenses in a row
+}
+
+// Polish pass: the add/edit form lives in a bottom sheet (a <dialog>).
+function openSheet() {
+  if (!entrySheet.open) entrySheet.showModal();
   amountInput.focus();
+}
+function closeSheet() {
+  if (entrySheet.open) entrySheet.close();
 }
 
 // ---------- Drawing the page from the data ----------
@@ -171,13 +179,16 @@ function render() {
 
   renderMonthSwitcher(range, isThisMonth);
   renderSafeToSpend(monthEntries, today, isThisMonth);
+  renderRecap(today, isThisMonth);
   renderSummary(monthEntries, isThisMonth);
   renderBudgetStyle(monthEntries);
   renderBudgets(monthEntries, previousEntries);
   renderCategoryTotals(monthEntries, isThisMonth);
-  renderComparison(monthEntries, previousEntries, todayKey);
+  renderCharts(monthEntries, previousEntries, today, isThisMonth);
+  renderComparison(monthEntries, previousEntries, todayKey, isThisMonth ? Number(today.slice(8, 10)) : null);
   renderEntryList(monthEntries, today, isThisMonth);
   renderGoals();
+  renderBills(today);
 }
 
 // Task 2.2: the month name, and which switcher buttons make sense right now.
@@ -210,17 +221,16 @@ function renderSummary(monthEntries, isThisMonth) {
   totalInText.textContent = formatCents(totals.inCents);
   totalOutText.textContent = formatCents(totals.outCents);
   totalLeftText.textContent = formatCents(totals.leftCents);
-  leftLabel.textContent = isThisMonth ? 'Left this month' : 'Left that month';
+  leftLabel.textContent = 'Left';
 
   // Below zero is shown calmly, in the same colour, with a kind note.
   // If no income is logged yet, "left" is negative only because it's missing,
   // so we invite adding it instead.
   if (totals.inCents === 0 && totals.outCents > 0) {
-    leftNote.textContent = 'Add your money in (job pay, gifts) with the "Money in" button to see what\'s left.';
+    leftNote.textContent = 'Add money in to see what\'s left.';
     leftNote.hidden = false;
   } else if (totals.leftCents < 0) {
-    leftNote.textContent = 'A bit more went out than came in ' + (isThisMonth ? 'this' : 'that') +
-      ' month. That happens, and seeing it is the first step.';
+    leftNote.textContent = 'A bit more out than in. It happens.';
     leftNote.hidden = false;
   } else {
     leftNote.hidden = true;
@@ -231,98 +241,73 @@ function renderCategoryTotals(monthEntries, isThisMonth) {
   const rows = totalsByCategory(monthEntries);
   categoryTotalsList.innerHTML = '';
   categoriesEmpty.hidden = rows.length > 0;
-  categoriesEmpty.textContent = isThisMonth
-    ? 'Nothing spent yet this month.'
-    : 'Nothing spent in ' + monthLabel(viewedMonth) + '.';
+  categoriesEmpty.textContent = isThisMonth ? 'Nothing spent yet.' : 'Nothing spent.';
+  donutBox.hidden = rows.length === 0;
 
+  // The legend: a coloured dot, the name, the amount and the share.
   for (const row of rows) {
     const item = document.createElement('li');
-    item.className = 'category-row';
-
+    item.className = 'legend-row';
+    const dot = document.createElement('span');
+    dot.className = 'legend-dot';
+    dot.style.background = CATEGORY_COLORS[row.category] || FALLBACK_COLOR;
+    dot.setAttribute('aria-hidden', 'true');
     const name = document.createElement('span');
-    name.textContent = (CATEGORY_ICONS[row.category] || '') + ' ' + row.category;
-
+    name.className = 'legend-name';
+    name.textContent = row.category;
     const amount = document.createElement('span');
-    amount.className = 'category-amount';
+    amount.className = 'legend-amount';
     amount.textContent = formatCents(row.cents);
-
-    // A thin bar whose width is this category's share of all spending.
-    // Same colour as its slice in the chart, so the list doubles as the legend.
-    const bar = document.createElement('span');
-    bar.className = 'category-bar';
-    bar.style.width = row.percent + '%';
-    bar.style.background = CATEGORY_COLORS[row.category] || '';
-    bar.setAttribute('aria-hidden', 'true'); // decoration only
-
-    item.append(name, amount, bar);
+    const percent = document.createElement('span');
+    percent.className = 'legend-percent';
+    percent.textContent = row.percent + '%';
+    item.append(dot, name, amount, percent);
     categoryTotalsList.appendChild(item);
   }
 
-  renderChart(rows);
-}
-
-// Task 2.1: the doughnut chart. Chart.js comes from a CDN, so it may be missing
-// (no internet). typeof Chart is 'undefined' then, and we keep only the list.
-function renderChart(rows) {
-  const chartLoaded = typeof Chart !== 'undefined';
-  const hasSpending = rows.length > 0;
-  chartOffline.hidden = chartLoaded || !hasSpending;
-  chartBox.hidden = !chartLoaded || !hasSpending;
-  if (chartBox.hidden) return;
-
-  const slices = chartSlices(rows);
-  chartCanvas.setAttribute('aria-label', chartDescription(rows));
-
-  try {
-    if (categoryChart === null) {
-      // First time: create the chart. "new Chart(where, settings)".
-      categoryChart = new Chart(chartCanvas, {
-        type: 'doughnut',
-        data: {
-          labels: slices.labels,
-          datasets: [{ data: slices.cents, backgroundColor: slices.colors, borderColor: cssColor('--card'), borderWidth: 2 }],
-        },
-        options: {
-          responsive: true, // follow the width of #chart-box
-          maintainAspectRatio: false, // use the height from style.css
-          cutout: '60%', // size of the hole in the middle
-          plugins: {
-            legend: { display: false }, // the list below is the legend
-            tooltip: {
-              // The data is in cents, so show it as money: 2500 -> "$25.00".
-              callbacks: { label: (context) => ' ' + formatCents(context.parsed) },
-            },
-          },
-        },
-      });
-    } else {
-      // Later: change the data of the same chart and ask it to redraw.
-      // Creating a new chart every time would stack them on one canvas.
-      categoryChart.data.labels = slices.labels;
-      categoryChart.data.datasets[0].data = slices.cents;
-      categoryChart.data.datasets[0].backgroundColor = slices.colors;
-      categoryChart.update();
-    }
-  } catch (error) {
-    // If the library misbehaves, the list still has everything.
-    console.warn('Could not draw the chart:', error);
-    chartBox.hidden = true;
+  if (rows.length > 0) {
+    const total = rows.reduce((sum, row) => sum + row.cents, 0);
+    drawDonut(donutBox, donutArcs(rows), formatCentsShort(total), 'spent', chartDescription(rows));
   }
 }
 
+// Polish pass: the pace line, the spending calendar and the six-month bars.
+function renderCharts(monthEntries, previousEntries, today, isThisMonth) {
+  const previousKey = shiftMonth(viewedMonth, -1);
+  const thisDays = dailySpending(monthEntries, viewedMonth);
+  // For a past month the whole month is "so far"; for this month, up to today.
+  const daysSoFar = isThisMonth ? Number(today.slice(8, 10)) : thisDays.length;
+
+  const lastRunning = runningTotal(dailySpending(previousEntries, previousKey));
+  const hasPace = thisDays.some((c) => c > 0) || lastRunning.some((c) => c > 0);
+  paceCard.hidden = !hasPace;
+  paceLastLabel.textContent = monthLabel(previousKey).split(' ')[0];
+  if (hasPace) {
+    drawPace(paceBox, runningTotal(thisDays), lastRunning, daysSoFar,
+      'Spending so far this month compared with ' + monthLabel(previousKey));
+  }
+
+  drawHeat(heatBox, thisDays, viewedMonth, isThisMonth ? daysSoFar : 0);
+  drawTrend(trendBox, monthlyTrend(entries, viewedMonth, 6), 'Money in and out over the last six months');
+}
+
 // Task 2.2: "Food: $40 less than last month", one line per category.
-function renderComparison(monthEntries, previousEntries, todayKey) {
+// Task 5.1: this month is compared with the SAME days of last month
+// (dayNumber = today's day), a past month with the whole month before.
+function renderComparison(monthEntries, allPreviousEntries, todayKey, dayNumber) {
   const otherMonthName = previousMonthName(viewedMonth, todayKey);
+  const previousEntries = dayNumber === null ? allPreviousEntries : entriesUpToDay(allPreviousEntries, dayNumber);
   const rows = compareCategories(monthEntries, previousEntries);
   const previousOut = monthTotals(previousEntries).outCents;
 
-  // "in September" -> "Compared with September"
-  compareTitle.textContent = 'Compared with ' + otherMonthName.replace(/^in /, '');
+  // This month: "vs last month" becomes "vs November 1–4".
+  const previousName = MONTH_NAMES[Number(shiftMonth(viewedMonth, -1).slice(5, 7)) - 1];
+  compareTitle.textContent = fairCompareTitle(dayNumber === null ? otherMonthName : previousName, dayNumber);
   compareList.innerHTML = '';
 
   // Nothing spent the month before: there's nothing fair to compare with.
   if (previousOut === 0) {
-    compareEmpty.textContent = 'Nothing was spent ' + otherMonthName + ', so there\'s nothing to compare with.';
+    compareEmpty.textContent = 'Nothing to compare yet.';
     compareEmpty.hidden = false;
     return;
   }
@@ -330,23 +315,29 @@ function renderComparison(monthEntries, previousEntries, todayKey) {
 
   // First line: all spending together.
   const totalDiff = monthTotals(monthEntries).outCents - previousOut;
-  compareList.appendChild(makeCompareRow('All spending', comparisonText(totalDiff, otherMonthName), true));
+  compareList.appendChild(makeCompareRow('All spending', totalDiff, true));
 
   for (const row of rows) {
     const name = (CATEGORY_ICONS[row.category] || '') + ' ' + row.category;
-    compareList.appendChild(makeCompareRow(name, comparisonText(row.diffCents, otherMonthName), false));
+    compareList.appendChild(makeCompareRow(name, row.diffCents, false));
   }
 }
 
-function makeCompareRow(name, text, isTotal) {
+// Polish pass: "▲ $12" or "▼ $8" instead of a full sentence. Same colour
+// either way: spending more isn't an emergency.
+function makeCompareRow(name, diffCents, isTotal) {
   const item = document.createElement('li');
   item.className = 'compare-row' + (isTotal ? ' compare-total' : '');
   const nameSpan = document.createElement('span');
   nameSpan.className = 'compare-name';
-  nameSpan.textContent = name + ':';
-  const textSpan = document.createElement('span');
-  textSpan.textContent = text;
-  item.append(nameSpan, ' ', textSpan);
+  nameSpan.textContent = name;
+  const diffSpan = document.createElement('span');
+  diffSpan.className = 'compare-diff';
+  diffSpan.textContent = diffCents === 0 ? 'same'
+    : (diffCents > 0 ? '▲ ' : '▼ ') + formatCentsShort(Math.abs(diffCents));
+  // Screen readers get the full sentence.
+  diffSpan.setAttribute('aria-label', comparisonText(diffCents, 'last month'));
+  item.append(nameSpan, diffSpan);
   return item;
 }
 
@@ -354,10 +345,9 @@ function renderEntryList(monthEntries, today, isThisMonth) {
   const sorted = sortNewestFirst(monthEntries);
   entryList.innerHTML = '';
   listEmpty.hidden = sorted.length > 0;
-  listHint.hidden = sorted.length === 0;
   listEmpty.textContent = isThisMonth
-    ? 'Nothing logged yet this month. Your first entry takes about 5 seconds.'
-    : 'Nothing logged in ' + monthLabel(viewedMonth) + '.';
+    ? 'Nothing yet. Tap + to add.'
+    : 'Nothing logged.';
 
   for (const entry of sorted) {
     const item = document.createElement('li');
@@ -393,7 +383,7 @@ function renderEntryList(monthEntries, today, isThisMonth) {
     if (workText !== '') {
       const work = document.createElement('span');
       work.className = 'entry-work';
-      work.textContent = workText + ' of work';
+      work.textContent = workText;
       middle.appendChild(work);
     }
 
@@ -430,12 +420,12 @@ function handleSubmit(event) {
 
   const amountCents = parseAmountToCents(amountInput.value);
   if (amountCents === null) {
-    formMessage.textContent = 'Type an amount like 12, 12.50 or 12,50.';
+    formMessage.textContent = 'Type an amount, like 12.50.';
     amountInput.focus();
     return;
   }
   if (selectedCategory === null) {
-    formMessage.textContent = 'Pick a category, then tap Save.';
+    formMessage.textContent = 'Pick a category.';
     return;
   }
 
@@ -452,16 +442,17 @@ function handleSubmit(event) {
   if (editingId === null) {
     const entry = { id: makeId(), ...fields, createdAt: Date.now() };
     newEntries = [...entries, entry];
-    message = 'Saved: ' + formatCents(amountCents) + ' for ' + fields.category + '.';
+    message = 'Saved ' + formatCents(amountCents) + '.';
   } else {
     newEntries = updateEntry(entries, editingId, fields);
-    message = 'Changes saved.';
+    message = 'Saved.';
   }
 
   // Reset first (this clears editingId), then save and redraw once.
   // Show the month the entry belongs to, so you always see what you just saved
   // (even if you were looking at another month, or changed its date).
   resetForm();
+  closeSheet();
   viewedMonth = monthKey(fields.date);
   const ok = commit(newEntries);
   showMessage(ok ? message : 'Added for now, but this browser would not save it. It may be in private mode.');
@@ -481,23 +472,22 @@ function startEditing(id) {
   dateInput.value = entry.date;
 
   formTitle.textContent = 'Edit entry';
-  saveButton.textContent = 'Save changes';
-  cancelEditButton.hidden = false;
+  saveButton.textContent = 'Save';
   deleteArea.hidden = false;
   deleteButton.hidden = false;
   deleteConfirm.hidden = true;
   formMessage.textContent = '';
 
   render(); // to highlight the entry being edited
-  form.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  amountInput.focus({ preventScroll: true });
+  openSheet();
 }
 
 function handleDeleteConfirmed() {
   const newEntries = deleteEntry(entries, editingId);
   resetForm();
+  closeSheet();
   const ok = commit(newEntries);
-  showMessage(ok ? 'Entry deleted.' : 'Deleted for now, but this browser would not save the change.');
+  showMessage(ok ? 'Deleted.' : 'Deleted for now, but this browser would not save the change.');
 }
 
 // ---------- Event listeners: "when this happens, run that function" ----------
@@ -523,10 +513,26 @@ entryList.addEventListener('click', (event) => {
   if (button) startEditing(button.dataset.id);
 });
 
-cancelEditButton.addEventListener('click', () => {
+cancelEditButton.addEventListener('click', closeSheet);
+
+addButton.addEventListener('click', () => {
   resetForm();
-  render();
   formMessage.textContent = '';
+  openSheet();
+});
+
+// However the sheet closes (Cancel, Escape, Save), forget a half-done edit.
+entrySheet.addEventListener('close', () => {
+  if (editingId !== null) {
+    resetForm();
+    render();
+  }
+});
+
+// Tapping the dim area outside the sheet closes it, like on a phone.
+// A click on the dialog itself (not on something inside it) means the backdrop.
+entrySheet.addEventListener('click', (event) => {
+  if (event.target === entrySheet) closeSheet();
 });
 
 deleteButton.addEventListener('click', () => {
@@ -715,8 +721,8 @@ rolloverToggle.addEventListener('change', () => {
   const ok = saveSettings(settings);
   render();
   if (!ok) rolloverMessage.textContent = 'Changed for now, but this browser would not save it.';
-  else if (settings.rollover) rolloverMessage.textContent = 'Rollover is on. Unspent budget from last month is added to this month.';
-  else rolloverMessage.textContent = 'Rollover is off. Each month starts with its plain budget.';
+  else if (settings.rollover) rolloverMessage.textContent = 'Rollover on.';
+  else rolloverMessage.textContent = 'Rollover off.';
 });
 
 // ---------- Task 3.4: budget styles ----------
@@ -735,7 +741,7 @@ function renderBudgetStyle(monthEntries) {
   splitList.innerHTML = '';
   // The guide is a share of money in: with no money in, there's nothing to share.
   splitEmpty.hidden = split.inCents > 0;
-  splitEmpty.textContent = 'Add your money in for ' + monthLabel(viewedMonth) + ' to see your 50/30/20 split.';
+  splitEmpty.textContent = 'Add money in to see the split.';
   if (split.inCents === 0) return;
 
   for (const row of split.rows) {
@@ -837,7 +843,7 @@ function renderGoals() {
     const practiceButton = document.createElement('button');
     practiceButton.type = 'button';
     practiceButton.className = 'quiet-button';
-    practiceButton.textContent = 'Practice investing this amount';
+    practiceButton.textContent = 'What could this become?';
     practiceButton.addEventListener('click', () => openPracticeFor(goal));
     item.appendChild(practiceButton);
 
@@ -889,7 +895,7 @@ function makeGoalDeleteArea(goal) {
     button.className = 'quiet-button';
     button.dataset.action = 'ask-delete-goal';
     button.dataset.id = goal.id;
-    button.textContent = 'Delete goal';
+    button.textContent = 'Delete';
     area.appendChild(button);
     return area;
   }
@@ -904,12 +910,12 @@ function makeGoalDeleteArea(goal) {
   yes.className = 'secondary-button';
   yes.dataset.action = 'delete-goal';
   yes.dataset.id = goal.id;
-  yes.textContent = 'Yes, delete';
+  yes.textContent = 'Delete';
   const keep = document.createElement('button');
   keep.type = 'button';
   keep.className = 'primary-button';
   keep.dataset.action = 'keep-goal';
-  keep.textContent = 'Keep it';
+  keep.textContent = 'Keep';
   actions.append(yes, keep);
   confirmBox.append(question, actions);
   area.appendChild(confirmBox);
@@ -983,7 +989,7 @@ goalList.addEventListener('click', (event) => {
 
 // Builds the backup as text and makes the browser download it as a file.
 function handleExport() {
-  const backup = buildBackup(entries, hourlyWageCents, new Date().toISOString(), { goals, budgets, settings });
+  const backup = buildBackup(entries, hourlyWageCents, new Date().toISOString(), { goals, budgets, settings, bills });
   // null, 2 = indent with 2 spaces, so the file is readable in a text editor.
   const text = JSON.stringify(backup, null, 2);
 
@@ -1060,17 +1066,254 @@ async function handleImportFile() {
   settings = mergedSettings.settings;
   const settingsOk = saveSettings(settings);
 
-  const ok = commit(merged.entries) && goalsOk && budgetsOk && settingsOk; // commit() also redraws the page
+  // Task 5.2: bills follow the same rule as goals (add, never delete).
+  const mergedBills = mergeById(bills, result.bills);
+  bills = mergedBills.items;
+  const billsOk = saveBills(bills);
+
+  const ok = commit(merged.entries) && goalsOk && budgetsOk && settingsOk && billsOk; // commit() also redraws the page
   const extras = {
     goalsAdded: mergedGoals.addedCount,
     goalsSkipped: result.skippedGoalCount,
     budgetsRestored: mergedBudgets.restoredCount,
     settingsRestored: mergedSettings.restored,
+    billsAdded: mergedBills.addedCount,
   };
   backupMessage.textContent = ok
     ? importSummary(merged.addedCount, merged.alreadyHereCount, result.skippedCount, wageRestored, extras)
     : 'Loaded for now, but this browser would not save it. It may be in private mode.';
 }
+
+// ---------- Task 5.5: quick add from recent ----------
+const recentRow = document.getElementById('recent-row');
+
+// Only when adding a new expense (not when editing, not for income).
+function renderRecentRow() {
+  const recents = editingId === null && currentType === 'expense' ? recentExpenses(entries) : [];
+  recentRow.hidden = recents.length === 0;
+  recentRow.innerHTML = '';
+  recents.forEach((recent, i) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'recent-chip';
+    button.dataset.index = String(i);
+    button.textContent = (CATEGORY_ICONS[recent.category] || '') + ' ' + recentLabel(recent);
+    button.setAttribute('aria-label', 'Log ' + recentLabel(recent) + ' again today');
+    recentRow.appendChild(button);
+  });
+}
+
+recentRow.addEventListener('click', (event) => {
+  const button = event.target.closest('button[data-index]');
+  if (!button) return;
+  const recent = recentExpenses(entries)[Number(button.dataset.index)];
+  if (!recent) return;
+  const today = todayISO();
+  const entry = { id: makeId(), type: 'expense', ...recent, date: today, createdAt: Date.now() };
+  resetForm();
+  closeSheet();
+  viewedMonth = monthKey(today);
+  const ok = commit([...entries, entry]);
+  showMessage(ok ? 'Saved ' + formatCents(recent.amountCents) + '.' : 'Added for now, but this browser would not save it. It may be in private mode.');
+});
+
+// ---------- Task 5.4: bank CSV import ----------
+let bankRows = []; // the file's rows, kept until you import or pick another file
+const bankFile = document.getElementById('bank-file');
+const bankSetup = document.getElementById('bank-setup');
+const bankMessage = document.getElementById('bank-message');
+const bankSelects = ['bank-date', 'bank-amount', 'bank-in', 'bank-desc'].map((id) => document.getElementById(id));
+
+// Your column choices, read from the form.
+function bankMapping() {
+  const [date, amount, moneyIn, description] = bankSelects.map((select) => Number(select.value));
+  return {
+    hasHeader: document.getElementById('bank-header').checked,
+    date, amount, moneyIn, description,
+    dateOrder: document.getElementById('bank-order').value,
+    outIsNegative: document.getElementById('bank-sign').value === 'negative',
+  };
+}
+
+// Fills the four column menus with "Column 2: Montant (-12.50)" style names.
+function fillBankSelects(guess) {
+  const first = bankRows[0] || [];
+  const sample = guess.hasHeader ? bankRows[1] || [] : first;
+  const names = first.map((cell, i) => 'Column ' + (i + 1) + ': ' + (guess.hasHeader ? cell : sample[i] || '').slice(0, 24));
+  bankSelects.forEach((select, n) => {
+    select.innerHTML = '';
+    if (n >= 2) select.add(new Option('None', '-1')); // money-in and description are optional
+    names.forEach((name, i) => select.add(new Option(name, String(i))));
+  });
+  const values = [guess.date, guess.amount, guess.moneyIn, guess.description];
+  bankSelects.forEach((select, n) => { select.value = String(values[n]); });
+  document.getElementById('bank-header').checked = guess.hasHeader;
+  const dates = (guess.hasHeader ? bankRows.slice(1) : bankRows).slice(0, 30).map((row) => row[guess.date] || '');
+  document.getElementById('bank-order').value = guessDateOrder(dates);
+}
+
+// The preview: the first 5 lines as they'd be imported, and the counts.
+function renderBankPreview() {
+  const mapping = bankMapping();
+  // "Spending shows as" only matters with ONE amount column.
+  const twoColumns = mapping.moneyIn >= 0;
+  document.getElementById('bank-sign').hidden = twoColumns;
+  document.querySelector('label[for="bank-sign"]').hidden = twoColumns;
+  const { items, skipped } = bankRowsToItems(bankRows, mapping);
+  const { fresh, alreadyHere } = onlyNewItems(entries, items);
+  const list = document.getElementById('bank-preview');
+  list.innerHTML = '';
+  for (const item of items.slice(0, 5)) {
+    const line = document.createElement('li');
+    line.textContent = item.date + '  ' + (item.type === 'income' ? '+' : '−') + formatCents(item.amountCents) + '  ' + item.note;
+    list.appendChild(line);
+  }
+  const parts = [fresh.length + ' new'];
+  if (alreadyHere > 0) parts.push(alreadyHere + ' already here');
+  if (skipped > 0) parts.push(skipped + ' unreadable');
+  document.getElementById('bank-summary').textContent = parts.join(' · ');
+  document.getElementById('bank-import').disabled = fresh.length === 0;
+}
+
+bankFile.addEventListener('change', async () => {
+  const file = bankFile.files[0];
+  bankMessage.textContent = '';
+  bankSetup.hidden = true;
+  if (!file) return;
+  if (file.size > MAX_BANK_FILE_BYTES) {
+    bankMessage.textContent = 'That file is bigger than 1 MB. Download a shorter period from your bank.';
+    return;
+  }
+  bankRows = parseCsv(await file.text());
+  const guess = guessBankColumns(bankRows);
+  if (bankRows.length === 0 || (bankRows[0] || []).length < 2) {
+    bankMessage.textContent = 'This doesn\'t look like a CSV file with columns. Nothing was changed.';
+    return;
+  }
+  fillBankSelects(guess);
+  bankSetup.hidden = false;
+  renderBankPreview();
+});
+
+// Any change to a menu or the checkbox updates the preview right away.
+bankSetup.addEventListener('change', renderBankPreview);
+
+document.getElementById('bank-import').addEventListener('click', () => {
+  const { items } = bankRowsToItems(bankRows, bankMapping());
+  const { fresh } = onlyNewItems(entries, items);
+  const now = Date.now();
+  // Category "Other" for now: you can change any entry by tapping it.
+  const newEntries = fresh.map((item, i) => ({ id: makeId(), ...item, category: 'Other', createdAt: now + i }));
+  const ok = commit([...entries, ...newEntries]);
+  bankSetup.hidden = true;
+  bankFile.value = '';
+  bankRows = [];
+  bankMessage.textContent = ok
+    ? 'Added ' + countEntries(newEntries.length) + ' as "Other". Tap one to change its category.'
+    : 'Loaded for now, but this browser would not save it. It may be in private mode.';
+});
+
+// ---------- Task 5.3: calm month recap ----------
+const recapCard = document.getElementById('recap-card');
+
+function renderRecap(today, isThisMonth) {
+  const lastKey = shiftMonth(monthKey(today), -1);
+  const lastEntries = entriesInMonth(entries, lastKey);
+  recapCard.hidden = !isThisMonth || !showRecap(today, lastEntries, loadRecapClosed());
+  if (recapCard.hidden) return;
+  const recap = monthRecap(lastEntries, entriesInMonth(entries, shiftMonth(lastKey, -1)), goals, budgets, lastKey);
+  document.getElementById('recap-title').textContent = monthLabel(lastKey).split(' ')[0] + ' in short';
+  document.getElementById('recap-top').textContent = recap.topCategory
+    ? 'Most went to ' + (CATEGORY_ICONS[recap.topCategory.category] || '') + ' ' + recap.topCategory.category +
+      ' (' + formatCentsShort(recap.topCategory.cents) + ').'
+    : '';
+  const list = document.getElementById('recap-wins');
+  list.innerHTML = '';
+  for (const win of recap.wins) {
+    const item = document.createElement('li');
+    item.textContent = win;
+    list.appendChild(item);
+  }
+}
+
+document.getElementById('recap-close').addEventListener('click', () => {
+  saveRecapClosed(shiftMonth(monthKey(todayISO()), -1));
+  recapCard.hidden = true;
+});
+
+// ---------- Task 5.2: bills and subscriptions ----------
+const billList = document.getElementById('bill-list');
+const billsEmpty = document.getElementById('bills-empty');
+const billsTotal = document.getElementById('bills-total');
+const billForm = document.getElementById('bill-form');
+const billMessage = document.getElementById('bill-message');
+
+function renderBills(today) {
+  billList.innerHTML = '';
+  billsEmpty.hidden = bills.length > 0;
+  billsTotal.textContent = billsTotalText(bills);
+  billsTotal.hidden = bills.length === 0;
+  for (const row of upcomingBills(bills, today)) {
+    const item = document.createElement('li');
+    item.className = 'goal';
+    const top = document.createElement('div');
+    top.className = 'goal-top';
+    const name = document.createElement('span');
+    name.className = 'goal-name';
+    name.textContent = row.bill.name;
+    const amount = document.createElement('span');
+    amount.className = 'goal-amounts';
+    amount.textContent = formatCents(row.bill.amountCents) + (row.bill.period === 'year' ? ' / year' : ' / month');
+    top.append(name, amount);
+    // The due date and Remove share one line, so each bill stays short.
+    const meta = document.createElement('div');
+    meta.className = 'bill-meta';
+    const detail = document.createElement('span');
+    detail.className = 'goal-detail';
+    detail.textContent = dueText(row.due, row.daysAway);
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'quiet-button';
+    remove.dataset.id = row.bill.id;
+    remove.textContent = 'Remove';
+    remove.setAttribute('aria-label', 'Remove ' + row.bill.name);
+    meta.append(detail, remove);
+    item.append(top, meta);
+    billList.appendChild(item);
+  }
+}
+
+function commitBills(newBills) {
+  bills = newBills;
+  const ok = saveBills(bills);
+  render();
+  return ok;
+}
+
+billForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  const result = validateBillInput(
+    document.getElementById('bill-name').value,
+    document.getElementById('bill-amount').value,
+    document.getElementById('bill-period').value,
+    document.getElementById('bill-date').value,
+  );
+  if (!result.ok) {
+    billMessage.textContent = result.message;
+    return;
+  }
+  const bill = { id: makeId(), ...result.fields, createdAt: Date.now() };
+  const ok = commitBills([...bills, bill]);
+  billForm.reset();
+  billMessage.textContent = ok ? 'Added.' : 'Added for now, but this browser would not save it.';
+});
+
+// One listener for every Remove button (event delegation, like the goals).
+billList.addEventListener('click', (event) => {
+  const button = event.target.closest('button[data-id]');
+  if (!button) return;
+  commitBills(bills.filter((bill) => bill.id !== button.dataset.id));
+});
 
 exportButton.addEventListener('click', handleExport);
 importButton.addEventListener('click', () => importFile.click()); // opens the file picker

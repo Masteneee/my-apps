@@ -225,3 +225,49 @@ function saveQuotes(quotes) {
     return false;
   }
 }
+
+// ---------- Task 5.2: bills and subscriptions ----------
+const BILLS_KEY = 'budget-app.v1.bills';
+
+// Returns the saved bills, or an empty list. cleanBills (logic.js) drops broken ones.
+function loadBills() {
+  try {
+    const text = localStorage.getItem(BILLS_KEY);
+    if (text === null) return [];
+    return cleanBills(JSON.parse(text)).bills;
+  } catch (error) {
+    console.warn('Could not load bills:', error);
+    return [];
+  }
+}
+
+// Saves the whole list of bills. Returns true if it worked.
+function saveBills(bills) {
+  try {
+    localStorage.setItem(BILLS_KEY, JSON.stringify(bills));
+    return true;
+  } catch (error) {
+    console.warn('Could not save bills:', error);
+    return false;
+  }
+}
+
+// ---------- Task 5.3: which month's recap you closed ----------
+// Just a month key like "2026-11". Not in the backup: it only hides a card.
+const RECAP_KEY = 'budget-app.v1.recap-closed';
+
+function loadRecapClosed() {
+  try {
+    return localStorage.getItem(RECAP_KEY);
+  } catch (error) {
+    return null; // storage blocked: the card shows, which is fine
+  }
+}
+
+function saveRecapClosed(key) {
+  try {
+    localStorage.setItem(RECAP_KEY, key);
+  } catch (error) {
+    // not saved: the card will show again next visit, no harm done
+  }
+}

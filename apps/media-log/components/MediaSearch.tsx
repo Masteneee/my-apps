@@ -189,7 +189,6 @@ export function MediaSearch() {
   return (
     <div>
       <h1 className="text-3xl font-bold">Search</h1>
-      <p className="mt-1 text-muted">Movies, series, anime, manga, books, games and albums, all in one place.</p>
 
       {sampleSources.length > 0 && (
         <div className="mt-4 rounded-md border border-warn/40 bg-warn/10 px-4 py-3 text-sm text-warn">
@@ -200,8 +199,7 @@ export function MediaSearch() {
               {s.label} ({s.sampleReason ? SAMPLE_REASONS[s.sampleReason] : "sample"})
             </span>
           ))}
-          . Those sources only know a few saved titles (try <em>Dune</em>, <em>Attack on Titan</em>,{" "}
-          <em>Witcher</em> or <em>Spirited Away</em>). See the README to connect the real APIs.
+          . Try <em>Dune</em> or <em>Spirited Away</em>.
         </div>
       )}
 

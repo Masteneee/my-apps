@@ -37,7 +37,7 @@ export function SharedStreaksSection({ data, friends, reload }: Props) {
       </h2>
 
       {data.summaries.length === 0 && invites.length === 0 && waiting.length === 0 && (
-        <p className="mt-1 text-sm text-muted">None yet. Pick a friend and one of your habits below.</p>
+        <p className="mt-1 text-sm text-muted">None yet.</p>
       )}
 
       <ul className="mt-2 divide-y divide-line">
@@ -153,7 +153,7 @@ function StartSharedStreak({ data, friends, busy, run }: { data: FriendsData; fr
   const [habitId, setHabitId] = useState("");
 
   if (friends.length === 0) {
-    return <p className="mt-3 text-sm text-muted">Add a friend first, then you can share a habit with them.</p>;
+    return <p className="mt-3 text-sm text-muted">Add a friend first.</p>;
   }
   if (data.habits.length === 0) {
     return (

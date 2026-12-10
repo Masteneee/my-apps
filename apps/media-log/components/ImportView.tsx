@@ -114,7 +114,7 @@ function ImportPanel({
       </form>
       {extra}
       <button type="button" onClick={() => void preview(true)} className="mt-2 text-xs text-accent hover:underline">
-        Try a demo list instead (made-up, works without internet)
+        Try a demo list
       </button>
 
       <div className="mt-4" aria-live="polite">
@@ -245,10 +245,7 @@ export function ImportView() {
     <div className="mx-auto max-w-2xl space-y-8">
       <header>
         <h1 className="text-3xl font-bold">Import</h1>
-        <p className="mt-1 text-muted">
-          Bring in what you already tracked somewhere else. You see everything before it&apos;s saved, and titles already in
-          your diary are skipped.
-        </p>
+        <p className="mt-1 text-muted">Preview first. Nothing is saved twice.</p>
       </header>
 
       <ImportPanel
@@ -256,10 +253,9 @@ export function ImportView() {
         title="AniList (anime and manga)"
         intro={
           <>
-            <p>Type your AniList username. Your lists must be public (they are by default). Scores become stars, episode and chapter counts become progress.</p>
+            <p>Your lists must be public.</p>
             <p>
-              <strong className="text-ink">Tachiyomi / Mihon:</strong> they have no online account, but Mihon can sync to AniList: open a manga,
-              tap Tracking, add AniList. Then import from AniList here.
+              <strong className="text-ink">Mihon:</strong> sync to AniList first (manga › Tracking).
             </p>
           </>
         }
@@ -273,9 +269,7 @@ export function ImportView() {
         title="Steam (games)"
         intro={
           <p>
-            Paste your Steam profile link. Your profile and &quot;Game details&quot; must be public. You get every game you played, with your
-            hours. Steam has no ratings and doesn&apos;t know if you finished a game, so games played in the last 30 days come in as
-            Playing and older ones as Paused: change them on each game&apos;s page.
+            Profile and &quot;Game details&quot; must be public. Recent games come in as Playing, older ones as Paused.
           </p>
         }
         label="Steam profile link or SteamID"

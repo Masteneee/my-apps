@@ -201,7 +201,7 @@ export function HabitsStep({
   if (habits.length === 0) {
     return (
       <div className={card}>
-        <p>No habits yet. Add a few small things you want to do most days (drink water, stretch, read).</p>
+        <p>No habits yet.</p>
         <Link href="/habits" className={`mt-4 ${buttonSecondary}`}>
           Add habits
         </Link>

@@ -2,7 +2,7 @@
 
 A quick, guilt-free budgeting page for young people. Log money out (Food, Transport, Fun, School, Bills, Other) and money in (Job, Gift, Other) in a few seconds, see "Money in", "Money out" and "Left this month", where the money went per category (with a doughnut chart), and this month's entries newest first. Tap an entry to edit or delete it. Look back at earlier months and see each category compared with the month before ("Food: $40 less than last month"). Optionally set your hourly wage to see what each expense cost in hours of work. Export a backup file and import it back. See **Safe to spend** per day at the top, create savings goals with progress bars, set a monthly budget per category (neutral colours, calm messages), switch between a "Simple" and a "50/30/20" budget style, and let unspent budget roll over to next month.
 
-Plain HTML, CSS and JavaScript. No build step, no packages. The only outside code is [Chart.js](https://www.chartjs.org/) 4.4.9, loaded from the jsDelivr CDN with a pinned version and an integrity check; without internet the page still works and shows the totals as a list. Data stays in your browser (localStorage), on this device only, until you export a backup.
+Plain HTML, CSS and JavaScript. No build step, no packages. No outside code: the charts are drawn by hand with SVG in `charts.js`, so they also work offline. Data stays in your browser (localStorage), on this device only, until you export a backup.
 
 ## Open it
 

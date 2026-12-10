@@ -58,7 +58,7 @@ export function FriendsCard() {
       )}
 
       {data && data.summaries.length === 0 && myTurn.length === 0 && requests === 0 && (
-        <p className="mt-1 text-sm text-muted">Keep a streak going with a friend: it only grows on days you both do it.</p>
+        <p className="mt-1 text-sm text-muted">Streaks you keep together.</p>
       )}
 
       <Link href="/friends" className={`${link} mt-1 inline-flex min-h-11 items-center text-sm`}>
