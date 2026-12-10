@@ -7,6 +7,7 @@ A Chrome extension that hides short-form video, with one on/off switch per site 
 - **TikTok:** the whole site is replaced by a friendly "go do something else" page.
 - **Facebook:** Reels in the feed and the Reels menu link are hidden; opening a Reel shows the friendly page.
 - **Snapchat (www.snapchat.com):** links to Spotlight are hidden; opening Spotlight shows the friendly page.
+- **Focus mode (with Révise):** while a focus timer runs in the study app (apps/study-tools, `http://localhost:3002`), every site is blocked, even the ones switched off. See LEARNING.md for how the two talk.
 
 Plain JavaScript, Chrome Manifest V3, no build step. Vitest is used only to test the pure logic (URLs, settings, counter) and to check `manifest.json`. GitHub Actions runs the tests on every push that touches this folder (`.github/workflows/shorts-blocker.yml` at the repo root).
 

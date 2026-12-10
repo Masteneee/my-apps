@@ -1,0 +1,1522 @@
+// app.js: everything you see and click. It reads and saves data through
+// storage.js and does math through logic.js, but never touches localStorage.
+
+// ---------- Small helpers ----------
+
+// Shortcut for document.getElementById.
+function $(id) {
+  return document.getElementById(id);
+}
+
+// Builds an element: el('button', { class: 'primary', type: 'button' }, 'Save').
+// Text goes in with textContent, never innerHTML, so a routine called
+// "<b>hi</b>" shows those characters instead of being run as HTML.
+function el(tag, attributes, children) {
+  const node = document.createElement(tag);
+  Object.entries(attributes || {}).forEach(([name, value]) => {
+    if (value === false || value === null || value === undefined) return;
+    if (name === 'hidden') node.hidden = Boolean(value);
+    else node.setAttribute(name, value === true ? '' : String(value));
+  });
+  [].concat(children === undefined ? [] : children).forEach((child) => {
+    if (child === null || child === undefined || child === false) return;
+    node.append(child instanceof Node ? child : document.createTextNode(String(child)));
+  });
+  return node;
+}
+
+// A unique-enough id: the time in base 36 plus a few random characters.
+function makeId(prefix) {
+  return prefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+}
+
+// ---------- Tabs ----------
+// Each tab button controls the panel named in its aria-controls attribute.
+function showTab(tabButton) {
+  document.querySelectorAll('[role="tab"]').forEach((button) => {
+    const isThisOne = button === tabButton;
+    button.setAttribute('aria-selected', String(isThisOne));
+    $(button.getAttribute('aria-controls')).hidden = !isThisOne;
+  });
+  window.scrollTo(0, 0);
+}
+
+document.querySelectorAll('[role="tab"]').forEach((button) => {
+  button.addEventListener('click', () => showTab(button));
+});
+
+// ---------- App state ----------
+// The data the page shows. We load it once, change it in memory, and save it
+// back through storage.js after every change.
+const state = {
+  routines: loadRoutines(),
+  workouts: loadWorkouts(),         // finished workouts
+  active: loadActiveWorkout(),      // the workout in progress, or null
+  settings: loadSettings(),         // { unit: 'kg' or 'lb' }
+  draft: null,          // the routine being edited (a copy), or null
+  confirmDeleteId: null, // which routine shows "Delete? Keep it / Delete"
+};
+
+function saveAllRoutines() {
+  if (!saveRoutines(state.routines)) {
+    alertCalm('Could not save on this browser (storage is full or blocked).');
+  }
+  renderStartCard(); // the "Start a workout" dropdown lists the routines
+}
+
+// A calm message above the routines list instead of a pop-up.
+function alertCalm(text) {
+  $('routines-message').textContent = text;
+}
+
+// ---------- Routine list (tasks 1.2 to 1.4) ----------
+
+function renderRoutines() {
+  const list = $('routine-list');
+  list.replaceChildren();
+  $('routines-empty').hidden = state.routines.length > 0;
+
+  state.routines.forEach((routine) => {
+    const confirming = state.confirmDeleteId === routine.id;
+    const card = el('li', { class: 'card routine-card', 'data-id': routine.id }, [
+      el('h3', {}, routine.name),
+      routine.forkedFrom ? el('p', { class: 'forked' }, (routine.forkedFrom.community ? 'From the community: ' : 'Forked from ') + routine.forkedFrom.name) : null,
+      el('p', { class: 'muted' }, routineSummary(routine)),
+      el('p', { class: 'exercise-names' }, routine.exercises.map((ex) => ex.name).join(', ')),
+      el('div', { class: 'button-row', hidden: confirming }, [
+        el('button', { type: 'button', class: 'primary', 'data-action': 'start' }, 'Start'),
+        el('button', { type: 'button', class: 'secondary', 'data-action': 'edit' }, 'Edit'),
+        el('button', { type: 'button', class: 'secondary', 'data-action': 'fork' }, 'Make a copy'),
+        // Task 5.1: only when online accounts exist in this copy of the app.
+        cloudIsOn() ? el('button', { type: 'button', class: 'secondary', 'data-action': 'share' }, 'Share') : null,
+        el('button', { type: 'button', class: 'quiet', 'data-action': 'delete' }, 'Delete'),
+      ]),
+      // Task 1.3: the confirm step lives inside the card, not in a browser
+      // pop-up, and the safe choice ("Keep it") comes first.
+      confirming ? el('div', { class: 'confirm', role: 'group', 'aria-label': 'Confirm delete' }, [
+        el('p', {}, 'Delete "' + routine.name + '"? Workouts you already logged stay in your history.'),
+        el('div', { class: 'button-row' }, [
+          el('button', { type: 'button', class: 'secondary', 'data-action': 'keep' }, 'Keep it'),
+          el('button', { type: 'button', class: 'danger', 'data-action': 'confirm-delete' }, 'Delete'),
+        ]),
+      ]) : null,
+    ]);
+    list.append(card);
+  });
+
+  if (state.confirmDeleteId) {
+    const keep = list.querySelector('[data-action="keep"]');
+    if (keep) keep.focus();
+  }
+}
+
+// One click listener for the whole list ("event delegation"): we look at
+// which button was clicked and which card it's in, instead of adding a
+// listener to every single button.
+$('routine-list').addEventListener('click', (event) => {
+  const button = event.target.closest('button[data-action]');
+  if (!button) return;
+  const id = button.closest('[data-id]').getAttribute('data-id');
+  const routine = state.routines.find((r) => r.id === id);
+  if (!routine) return;
+  const action = button.getAttribute('data-action');
+
+  if (action === 'edit') openEditor(routine);
+  if (action === 'start') startWorkoutFor(routine);
+  if (action === 'share') openShareForm(routine);
+  if (action === 'fork') {
+    const copy = forkRoutine(routine, makeId('r'), new Date().toISOString());
+    // Put the copy right under the original so you can see it appear.
+    const index = state.routines.indexOf(routine);
+    state.routines.splice(index + 1, 0, copy);
+    saveAllRoutines();
+    renderRoutines();
+  }
+  if (action === 'delete') {
+    state.confirmDeleteId = id;
+    renderRoutines();
+  }
+  if (action === 'keep') {
+    state.confirmDeleteId = null;
+    renderRoutines();
+  }
+  if (action === 'confirm-delete') {
+    state.routines = state.routines.filter((r) => r.id !== id);
+    state.confirmDeleteId = null;
+    saveAllRoutines();
+    renderRoutines();
+  }
+});
+
+// ---------- Editor (tasks 1.2 and 1.3) ----------
+
+// Opens the editor on a COPY of the routine, so Cancel can just throw the
+// copy away and the saved routine never changed.
+function openEditor(routine) {
+  state.draft = routine
+    ? deepCopy(routine)
+    : { id: makeId('r'), name: '', createdAt: new Date().toISOString(), forkedFrom: null, exercises: [] };
+  $('editor-title').textContent = routine ? 'Edit routine' : 'New routine';
+  $('routine-name').value = state.draft.name;
+  $('exercise-search').value = '';
+  $('editor-message').textContent = '';
+  $('routine-list-view').hidden = true;
+  $('routine-editor').hidden = false;
+  renderDraft();
+  renderSearchResults();
+  $('routine-name').focus();
+}
+
+function closeEditor() {
+  state.draft = null;
+  $('routine-editor').hidden = true;
+  $('routine-list-view').hidden = false;
+  renderRoutines();
+}
+
+// Draws the exercises in the draft, each with sets / reps / rest boxes and
+// up, down and remove buttons.
+function renderDraft() {
+  const list = $('editor-exercises');
+  list.replaceChildren();
+  const exercises = state.draft.exercises;
+  $('editor-no-exercises').hidden = exercises.length > 0;
+
+  exercises.forEach((ex, index) => {
+    const sets = ex.sets.length;
+    const reps = ex.sets.length ? ex.sets[0].reps : 10;
+    list.append(el('li', { class: 'editor-row', 'data-index': index }, [
+      el('div', { class: 'editor-row-head' }, [
+        el('span', { class: 'editor-row-name' }, ex.name),
+        el('span', { class: 'chip' }, ex.muscle),
+      ]),
+      el('div', { class: 'number-fields' }, [
+        numberField('Sets', 'sets', sets),
+        numberField('Reps', 'reps', reps),
+        numberField('Rest (sec)', 'rest', ex.restSec),
+      ]),
+      el('div', { class: 'button-row compact' }, [
+        el('button', { type: 'button', class: 'secondary', 'data-move': '-1', disabled: index === 0, 'aria-label': 'Move ' + ex.name + ' up' }, '↑ Up'),
+        el('button', { type: 'button', class: 'secondary', 'data-move': '1', disabled: index === exercises.length - 1, 'aria-label': 'Move ' + ex.name + ' down' }, '↓ Down'),
+        el('button', { type: 'button', class: 'quiet', 'data-remove': 'yes', 'aria-label': 'Remove ' + ex.name }, 'Remove'),
+      ]),
+    ]));
+  });
+}
+
+// inputmode="numeric" shows the number keypad on phones.
+function numberField(label, field, value) {
+  return el('label', { class: 'field small-field' }, [
+    el('span', {}, label),
+    el('input', { type: 'text', inputmode: 'numeric', 'data-field': field, value: String(value), maxlength: 3 }),
+  ]);
+}
+
+// Reads every sets / reps / rest box back into the draft. Returns '' if all
+// are fine, or a sentence about the first one that isn't.
+function syncDraftFromInputs() {
+  state.draft.name = $('routine-name').value.trim();
+  let problem = '';
+  document.querySelectorAll('#editor-exercises .editor-row').forEach((row) => {
+    const index = Number(row.getAttribute('data-index'));
+    const ex = state.draft.exercises[index];
+    const read = (field) => row.querySelector('[data-field="' + field + '"]');
+    const sets = parseWholeNumber(read('sets').value, 1, LIMITS.maxSets);
+    const reps = parseWholeNumber(read('reps').value, 1, LIMITS.maxReps);
+    const rest = parseWholeNumber(read('rest').value, 0, LIMITS.maxRestSec);
+    read('sets').setAttribute('aria-invalid', String(sets === null));
+    read('reps').setAttribute('aria-invalid', String(reps === null));
+    read('rest').setAttribute('aria-invalid', String(rest === null));
+    if (!problem && sets === null) problem = ex.name + ': sets should be 1 to ' + LIMITS.maxSets + '.';
+    if (!problem && reps === null) problem = ex.name + ': reps should be 1 to ' + LIMITS.maxReps + '.';
+    if (!problem && rest === null) problem = ex.name + ': rest should be 0 to ' + LIMITS.maxRestSec + ' seconds.';
+    // Only keep numbers that make sense; a bad box keeps the old value.
+    if (sets !== null && reps !== null) state.draft.exercises[index] = withSetsAndReps(ex, sets, reps);
+    if (rest !== null) state.draft.exercises[index].restSec = rest;
+  });
+  return problem;
+}
+
+$('editor-exercises').addEventListener('click', (event) => {
+  const button = event.target.closest('button');
+  if (!button) return;
+  syncDraftFromInputs(); // keep what was typed before redrawing
+  const index = Number(button.closest('[data-index]').getAttribute('data-index'));
+  if (button.hasAttribute('data-move')) {
+    const direction = Number(button.getAttribute('data-move'));
+    state.draft.exercises = moveItem(state.draft.exercises, index, direction);
+    renderDraft();
+    // Keep the focus on the same button of the moved row, so tapping "Up"
+    // three times moves the exercise three places.
+    const moved = document.querySelector('#editor-exercises [data-index="' + (index + direction) + '"] [data-move="' + direction + '"]');
+    if (moved && !moved.disabled) moved.focus();
+  }
+  if (button.hasAttribute('data-remove')) {
+    state.draft.exercises = removeAt(state.draft.exercises, index);
+    renderDraft();
+  }
+});
+
+// Task 1.1: search results. Shows at most 8 so the list stays short on a phone.
+function renderSearchResults() {
+  const results = $('exercise-results');
+  results.replaceChildren();
+  const query = $('exercise-search').value;
+  if (query.trim() === '') return;
+  const found = searchExercises(EXERCISES, query);
+  if (found.length === 0) {
+    results.append(el('li', { class: 'empty-note' }, 'Nothing matches "' + query.trim() + '".'));
+    return;
+  }
+  found.slice(0, 8).forEach((exercise) => {
+    results.append(el('li', {}, el('button', { type: 'button', class: 'result', 'data-exercise': exercise.id }, [
+      el('span', {}, exercise.name),
+      el('span', { class: 'muted' }, exercise.muscle + ' · ' + exercise.equipment),
+    ])));
+  });
+}
+
+$('exercise-search').addEventListener('input', renderSearchResults);
+
+$('exercise-results').addEventListener('click', (event) => {
+  const button = event.target.closest('[data-exercise]');
+  if (!button) return;
+  syncDraftFromInputs();
+  if (state.draft.exercises.length >= LIMITS.maxExercises) {
+    $('editor-message').textContent = 'That is a lot of exercises: keep it to ' + LIMITS.maxExercises + '.';
+    return;
+  }
+  const exercise = EXERCISES.find((e) => e.id === button.getAttribute('data-exercise'));
+  // Default: 3 sets of 10 with 90 seconds of rest, a common starting point.
+  state.draft.exercises.push(makeRoutineExercise(exercise, 3, 10, 90));
+  $('exercise-search').value = '';
+  $('editor-message').textContent = exercise.name + ' added.';
+  renderSearchResults();
+  renderDraft();
+  $('exercise-search').focus();
+});
+
+$('new-routine').addEventListener('click', () => openEditor(null));
+$('cancel-edit').addEventListener('click', closeEditor);
+
+$('save-routine').addEventListener('click', () => {
+  const problem = syncDraftFromInputs() || routineProblem(state.draft);
+  if (problem) {
+    $('editor-message').textContent = problem;
+    return;
+  }
+  state.routines = upsertById(state.routines, state.draft);
+  saveAllRoutines();
+  closeEditor();
+});
+
+// ---------- Log tab: start a workout (task 2.1) ----------
+
+function todayString() {
+  return localDateString(new Date());
+}
+
+function renderStartCard() {
+  const hasRoutines = state.routines.length > 0;
+  $('start-card').hidden = Boolean(state.active);
+  $('start-empty').hidden = hasRoutines;
+  $('start-form').hidden = !hasRoutines;
+  const select = $('start-routine');
+  const previous = select.value;
+  select.replaceChildren(...state.routines.map((r) => el('option', { value: r.id }, r.name)));
+  if (state.routines.some((r) => r.id === previous)) select.value = previous;
+}
+
+function startWorkoutFor(routine) {
+  showTab($('tab-log'));
+  if (state.active) {
+    $('finish-message').textContent = 'Finish or discard this workout before starting another.';
+    return;
+  }
+  state.active = startWorkout(routine, state.workouts, makeId('w'), todayString(), new Date().toISOString());
+  saveActiveWorkout(state.active);
+  renderLog();
+}
+
+$('start-button').addEventListener('click', () => {
+  const routine = state.routines.find((r) => r.id === $('start-routine').value);
+  if (routine) startWorkoutFor(routine);
+});
+
+// ---------- Log tab: the workout in progress (tasks 2.1 to 2.3) ----------
+
+function unit() {
+  return state.settings.unit;
+}
+
+// Draws every exercise of the active workout as a card with one row per set:
+// "Last: 60 kg × 8" | weight box | reps box | big tick button.
+function renderActive() {
+  const workout = state.active;
+  $('active-workout').hidden = !workout;
+  if (!workout) return;
+  $('active-title').textContent = workout.routineName;
+  updateActiveProgress();
+
+  const list = $('active-exercises');
+  list.replaceChildren();
+  workout.exercises.forEach((ex, exIndex) => {
+    const last = lastTimeFor(state.workouts, ex.exerciseId);
+    list.append(el('li', { class: 'card log-exercise', 'data-ex': exIndex }, [
+      el('div', { class: 'log-exercise-head' }, [
+        el('h3', {}, ex.name),
+        el('span', { class: 'muted small-text' }, 'Rest ' + formatSeconds(ex.restSec)),
+      ]),
+      // Filled in task 3.3 (progression hints). Empty paragraphs are hidden.
+      el('p', { class: 'hint', 'data-hint': exIndex }),
+      el('div', { class: 'set-head', 'aria-hidden': 'true' }, [
+        el('span', {}, 'Set'), el('span', {}, unit()), el('span', {}, 'Reps'), el('span', {}, 'Done'),
+      ]),
+      el('ol', { class: 'set-list' }, ex.sets.map((set, setIndex) => el('li', {
+        class: 'set-row' + (set.done ? ' is-done' : ''), 'data-set': setIndex,
+      }, [
+        el('span', { class: 'set-number' }, [
+          String(setIndex + 1),
+          el('span', { class: 'last-time' }, lastSetText(last, setIndex, unit())),
+        ]),
+        el('input', {
+          type: 'text', inputmode: 'decimal', class: 'weight-input', 'data-field': 'weight',
+          value: set.weightKg ? String(Math.round(kgToUnit(set.weightKg, unit()) * 10) / 10) : '',
+          placeholder: '0', 'aria-label': ex.name + ' set ' + (setIndex + 1) + ' weight in ' + unit(),
+        }),
+        el('input', {
+          type: 'text', inputmode: 'numeric', class: 'reps-input', 'data-field': 'reps',
+          value: String(set.reps), 'aria-label': ex.name + ' set ' + (setIndex + 1) + ' reps (target ' + set.targetReps + ')',
+        }),
+        el('button', {
+          type: 'button', class: 'tick', 'data-tick': 'yes', 'aria-pressed': String(set.done),
+          'aria-label': 'Set ' + (setIndex + 1) + ' done',
+        }, '✓'),
+      ]))),
+    ]));
+  });
+  renderHints();
+}
+
+function updateActiveProgress() {
+  const total = state.active.exercises.reduce((sum, ex) => sum + ex.sets.length, 0);
+  $('active-progress').textContent = workoutSummary(state.active).setsDone + ' / ' + total + ' sets';
+}
+
+// Reads one set row's boxes into the workout. Returns '' or a problem.
+function readSetRow(row) {
+  const exIndex = Number(row.closest('[data-ex]').getAttribute('data-ex'));
+  const setIndex = Number(row.getAttribute('data-set'));
+  const set = state.active.exercises[exIndex].sets[setIndex];
+  const weightBox = row.querySelector('[data-field="weight"]');
+  const repsBox = row.querySelector('[data-field="reps"]');
+  const weight = parseWeight(weightBox.value);
+  const reps = parseWholeNumber(repsBox.value, 0, LIMITS.maxReps);
+  weightBox.setAttribute('aria-invalid', String(weight === null));
+  repsBox.setAttribute('aria-invalid', String(reps === null));
+  if (weight !== null) set.weightKg = unitToKg(weight, unit());
+  if (reps !== null) set.reps = reps;
+  if (weight === null) return 'Weight should be a number like 60 or 62.5 (leave it empty for bodyweight).';
+  if (reps === null) return 'Reps should be a whole number from 0 to ' + LIMITS.maxReps + '.';
+  return '';
+}
+
+// Typing in a box saves it straight away (the "change" event fires when you
+// leave the box), so nothing is lost if the phone locks.
+$('active-exercises').addEventListener('change', (event) => {
+  const row = event.target.closest('.set-row');
+  if (!row) return;
+  $('finish-message').textContent = readSetRow(row);
+  saveActiveWorkout(state.active);
+});
+
+$('active-exercises').addEventListener('click', (event) => {
+  const tick = event.target.closest('[data-tick]');
+  if (!tick) return;
+  const row = tick.closest('.set-row');
+  const problem = readSetRow(row);
+  const exIndex = Number(row.closest('[data-ex]').getAttribute('data-ex'));
+  const exercise = state.active.exercises[exIndex];
+  const set = exercise.sets[Number(row.getAttribute('data-set'))];
+  if (problem && !set.done) {
+    $('finish-message').textContent = problem;
+    return; // don't tick a set with a typo in it
+  }
+  set.done = !set.done;
+  row.classList.toggle('is-done', set.done);
+  tick.setAttribute('aria-pressed', String(set.done));
+  $('finish-message').textContent = '';
+  saveActiveWorkout(state.active);
+  updateActiveProgress();
+  // Task 2.3: ticking a set starts the rest timer with that exercise's rest.
+  if (set.done && exercise.restSec > 0) startRestTimer(exercise.restSec);
+});
+
+$('finish-workout').addEventListener('click', () => {
+  // Read every row once more, in case a box was typed in but not left yet.
+  document.querySelectorAll('#active-exercises .set-row').forEach(readSetRow);
+  const problem = workoutProblem(state.active);
+  if (problem) {
+    $('finish-message').textContent = problem;
+    return;
+  }
+  const finished = { ...state.active, finishedAt: new Date().toISOString() };
+  state.workouts = state.workouts.concat([finished]);
+  if (!saveWorkouts(state.workouts)) {
+    $('finish-message').textContent = 'Could not save on this browser (storage is full or blocked). Your workout is still here.';
+    return;
+  }
+  state.active = null;
+  clearActiveWorkout();
+  stopRestTimer();
+  const summary = workoutSummary(finished);
+  renderLog();
+  $('log-message').textContent = 'Saved: ' + plural(summary.setsDone, 'set') + '. Nice work.';
+});
+
+$('discard-workout').addEventListener('click', () => {
+  $('finish-row').hidden = true;
+  $('discard-confirm').hidden = false;
+  $('discard-keep').focus();
+});
+$('discard-keep').addEventListener('click', () => {
+  $('finish-row').hidden = false;
+  $('discard-confirm').hidden = true;
+});
+$('discard-yes').addEventListener('click', () => {
+  state.active = null;
+  clearActiveWorkout();
+  stopRestTimer();
+  $('finish-row').hidden = false;
+  $('discard-confirm').hidden = true;
+  renderLog();
+});
+
+// ---------- Rest timer (task 2.3) ----------
+// setInterval runs a function again and again, every N milliseconds, until
+// clearInterval stops it. We DON'T count down by subtracting 1 each tick:
+// phones slow down timers in the background, so ticks can be late. Instead
+// we remember when the rest ENDS and, at each tick, show "end minus now".
+
+const timer = { endsAt: 0, intervalId: null, hideId: null };
+
+function startRestTimer(seconds) {
+  stopRestTimer();
+  timer.endsAt = Date.now() + seconds * 1000;
+  $('rest-timer').hidden = false;
+  $('rest-timer').classList.remove('is-over');
+  $('rest-label').textContent = 'Rest';
+  tickRestTimer();
+  timer.intervalId = setInterval(tickRestTimer, 250); // 4 times a second, so it never looks stuck
+}
+
+function tickRestTimer() {
+  const left = secondsLeft(timer.endsAt, Date.now());
+  $('rest-time').textContent = formatSeconds(left);
+  if (left > 0) return;
+  clearInterval(timer.intervalId);
+  timer.intervalId = null;
+  $('rest-label').textContent = 'Rest done';
+  $('rest-time').textContent = 'Next set when ready';
+  $('rest-timer').classList.add('is-over');
+  // A short buzz on phones that support it (iPhones ignore this quietly).
+  if (navigator.vibrate) navigator.vibrate(200);
+  timer.hideId = setTimeout(stopRestTimer, 8000);
+}
+
+function stopRestTimer() {
+  clearInterval(timer.intervalId);
+  clearTimeout(timer.hideId);
+  timer.intervalId = null;
+  $('rest-timer').hidden = true;
+}
+
+$('rest-more').addEventListener('click', () => {
+  if (timer.intervalId === null) {
+    startRestTimer(15); // the rest was already over: start a fresh 15 s
+    return;
+  }
+  timer.endsAt += 15000;
+  tickRestTimer();
+});
+$('rest-skip').addEventListener('click', stopRestTimer);
+
+// ---------- History and progress (task 2.4) ----------
+
+function renderHistory() {
+  const list = $('history-list');
+  list.replaceChildren();
+  const today = todayString();
+  const workouts = sortNewestFirst(state.workouts);
+  $('history-empty').hidden = workouts.length > 0;
+  workouts.forEach((workout) => {
+    const summary = workoutSummary(workout);
+    const doneExercises = workout.exercises.filter((ex) => ex.sets.some((set) => set.done));
+    // <details> is a built-in open/close box: no JavaScript needed to expand it.
+    list.append(el('li', {}, el('details', { class: 'history-item' }, [
+      el('summary', {}, [
+        el('span', { class: 'history-date' }, friendlyDate(workout.date, today)),
+        el('span', { class: 'history-name' }, workout.routineName),
+        el('span', { class: 'muted small-text' }, plural(summary.setsDone, 'set') +
+          (summary.volumeKg ? ' · ' + formatWeight(summary.volumeKg, unit()) + ' moved' : '')),
+      ]),
+      el('ul', { class: 'history-sets' }, doneExercises.map((ex) => el('li', {}, [
+        el('strong', {}, ex.name + ': '),
+        ex.sets.filter((set) => set.done).map((set) => formatSet(set, unit())).join(', '),
+      ]))),
+    ])));
+  });
+}
+
+// ---------- Muscle map (task 6.1) ----------
+
+// SVG elements need createElementNS: plain createElement('ellipse') would
+// make an HTML element the browser doesn't know how to draw.
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+function svgShape(shape) {
+  const [kind, ...v] = shape;
+  let node;
+  if (kind === 'ellipse') {
+    node = document.createElementNS(SVG_NS, 'ellipse');
+    [['cx', v[0]], ['cy', v[1]], ['rx', v[2]], ['ry', v[3]]].forEach(([k, n]) => node.setAttribute(k, n));
+  } else if (kind === 'rect') {
+    node = document.createElementNS(SVG_NS, 'rect');
+    [['x', v[0]], ['y', v[1]], ['width', v[2]], ['height', v[3]], ['rx', v[4]]].forEach(([k, n]) => node.setAttribute(k, n));
+  } else {
+    node = document.createElementNS(SVG_NS, 'polygon');
+    node.setAttribute('points', v[0]);
+  }
+  return node;
+}
+
+// One view (front or back): the grey body, then each muscle on top, filled
+// with the accent colour at an opacity from 0 to 1 (shades[muscle]).
+function bodyView(title, shapes, shades) {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 120 240');
+  svg.setAttribute('aria-hidden', 'true'); // the list below says the same in words
+  BODY_OUTLINE.forEach((shape) => {
+    const node = svgShape(shape);
+    node.setAttribute('class', 'body-base');
+    svg.append(node);
+  });
+  shapes.forEach(([muscle, shape]) => {
+    const node = svgShape(shape);
+    node.setAttribute('class', 'body-muscle');
+    // A floor of 0.12 for any work at all, so one set is still visible.
+    const shade = shades[muscle] || 0;
+    node.setAttribute('fill-opacity', shade > 0 ? Math.max(shade, 0.12).toFixed(2) : '0');
+    svg.append(node);
+  });
+  return el('figure', {}, [svg, el('figcaption', {}, title)]);
+}
+
+// Task 6.2: 'sets' (how much this week) or 'recent' (how lately).
+let muscleView = 'sets';
+
+const MUSCLE_NOTES = {
+  sets: 'Sets in the last 7 days. The line marks about 10, a common starting guide.',
+  recent: 'Darker = worked more recently, fading over about a week. An estimate from your log, not a measure of recovery.',
+};
+
+function renderMuscleMap() {
+  $('muscle-view-sets').setAttribute('aria-pressed', String(muscleView === 'sets'));
+  $('muscle-view-recent').setAttribute('aria-pressed', String(muscleView === 'recent'));
+  $('muscle-note').textContent = MUSCLE_NOTES[muscleView];
+  const sets = weeklyMuscleSets(state.workouts, EXERCISES, todayString());
+  const recent = recentMuscles(state.workouts, EXERCISES, todayString());
+  const shades = {};
+  MUSCLES.forEach((m) => {
+    shades[m.id] = muscleView === 'sets' ? muscleShade(sets[m.id] || 0) : (recent[m.id] ? recent[m.id].shade : 0);
+  });
+  $('muscle-map').replaceChildren(
+    bodyView('Front', BODY_SHAPES.front, shades),
+    bodyView('Back', BODY_SHAPES.back, shades),
+  );
+  if (muscleView === 'recent') {
+    // The list: when each muscle was last worked, or a dash if not this week.
+    $('muscle-list').replaceChildren(...MUSCLES.map((m) => el('li', { class: 'recent-row' }, [
+      el('span', {}, m.name),
+      el('span', { class: 'muscle-count' }, recent[m.id] ? daysAgoText(recent[m.id].daysAgo) : '\u2013'),
+    ])));
+    return;
+  }
+  // The list: every muscle, its sets, and a bar with the guide line at 10.
+  // The bar goes up to 15 sets so the line sits two thirds of the way.
+  const scale = MUSCLE_GUIDE_SETS * 1.5;
+  $('muscle-list').replaceChildren(...MUSCLES.map((m) => {
+    const count = sets[m.id] || 0;
+    // Widths are set with .style in JavaScript, not a style="" attribute:
+    // the page's security rule (style-src 'self') blocks style attributes.
+    const fill = el('span', { class: 'muscle-fill' });
+    fill.style.width = Math.min(count / scale, 1) * 100 + '%';
+    const guide = el('span', { class: 'muscle-guide' });
+    guide.style.left = (MUSCLE_GUIDE_SETS / scale) * 100 + '%';
+    const bar = el('span', { class: 'muscle-bar' }, [fill, guide]);
+    return el('li', {}, [el('span', {}, m.name), bar, el('span', { class: 'muscle-count' }, setsText(count))]);
+  }));
+}
+
+$('muscle-view-sets').addEventListener('click', () => { muscleView = 'sets'; renderMuscleMap(); });
+$('muscle-view-recent').addEventListener('click', () => { muscleView = 'recent'; renderMuscleMap(); });
+
+let chart = null; // the Chart.js chart, so we can destroy it before redrawing
+
+function renderProgress() {
+  const exercises = loggedExercises(state.workouts);
+  $('progress-empty').hidden = exercises.length > 0;
+  $('progress-body').hidden = exercises.length === 0;
+  if (exercises.length === 0) return;
+
+  const select = $('progress-exercise');
+  const previous = select.value;
+  select.replaceChildren(...exercises.map((ex) => el('option', { value: ex.exerciseId }, ex.name)));
+  if (exercises.some((ex) => ex.exerciseId === previous)) select.value = previous;
+
+  const points = bestWeightHistory(state.workouts, select.value);
+  const today = todayString();
+
+  // The list is always there: it has the exact numbers, and it's what you
+  // see offline when Chart.js couldn't load.
+  const list = $('progress-list');
+  list.replaceChildren();
+  if (points.length === 0) {
+    list.append(el('li', { class: 'empty-note' }, 'Only bodyweight sets so far, so there is no weight to chart.'));
+  }
+  points.slice().reverse().slice(0, 5).forEach((point) => {
+    list.append(el('li', {}, [
+      el('span', {}, friendlyDate(point.date, today)),
+      el('strong', {}, formatWeight(point.weightKg, unit())),
+    ]));
+  });
+
+  if (chart) {
+    chart.destroy();
+    chart = null;
+  }
+  const canChart = typeof Chart !== 'undefined' && points.length > 0;
+  document.querySelector('.chart-box').hidden = !canChart;
+  if (!canChart) return;
+
+  // Read our CSS colours so the chart matches light and dark mode.
+  const css = getComputedStyle(document.documentElement);
+  const ink = css.getPropertyValue('--ink').trim();
+  const accent = css.getPropertyValue('--accent').trim();
+  const line = css.getPropertyValue('--line').trim();
+  const muted = css.getPropertyValue('--muted').trim();
+  chart = new Chart($('progress-chart'), {
+    type: 'line',
+    data: {
+      labels: points.map((p) => friendlyDate(p.date, today)),
+      datasets: [{
+        label: 'Best set (' + unit() + ')',
+        data: points.map((p) => Math.round(kgToUnit(p.weightKg, unit()) * 10) / 10),
+        borderColor: accent,
+        backgroundColor: accent,
+        pointRadius: 4,
+        tension: 0.2,
+      }],
+    },
+    options: {
+      maintainAspectRatio: false,
+      animation: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { color: muted }, grid: { color: line } },
+        y: { ticks: { color: muted }, grid: { color: line }, title: { display: true, text: unit(), color: ink } },
+      },
+    },
+  });
+}
+
+$('progress-exercise').addEventListener('change', renderProgress);
+
+// ---------- Settings and backup (task 2.5) ----------
+
+function renderSettings() {
+  document.querySelectorAll('input[name="unit"]').forEach((radio) => {
+    radio.checked = radio.value === unit();
+  });
+}
+
+document.querySelectorAll('input[name="unit"]').forEach((radio) => {
+  radio.addEventListener('change', () => {
+    // Anything typed but not ticked yet is read in the OLD unit first.
+    if (state.active) document.querySelectorAll('#active-exercises .set-row').forEach(readSetRow);
+    state.settings = cleanSettings({ unit: radio.value });
+    saveSettings(state.settings);
+    if (state.active) saveActiveWorkout(state.active);
+    renderLog();
+  });
+});
+
+// Downloading a file from a web page: put the text in a "Blob" (a file in
+// memory), make a temporary link to it, click the link, then clean up.
+$('export-button').addEventListener('click', () => {
+  const backup = makeBackup({ routines: state.routines, workouts: state.workouts, settings: state.settings }, new Date().toISOString());
+  const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const link = el('a', { href: url, download: 'rep-book-backup-' + todayString() + '.json' });
+  document.body.append(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+  $('backup-message').textContent = 'Backup downloaded: ' + plural(state.routines.length, 'routine') + ', ' + plural(state.workouts.length, 'workout') + '.';
+});
+
+$('import-file').addEventListener('change', async (event) => {
+  const file = event.target.files[0];
+  event.target.value = ''; // so picking the same file again still fires "change"
+  if (!file) return;
+  if (file.size > 5 * 1024 * 1024) {
+    $('backup-message').textContent = 'That file is too big to be a backup.';
+    return;
+  }
+  const result = readBackup(await file.text());
+  if (!result.ok) {
+    $('backup-message').textContent = result.message + ' Nothing changed.';
+    return;
+  }
+  const routines = mergeById(state.routines, result.routines);
+  const workouts = mergeById(state.workouts, result.workouts);
+  state.routines = routines.list;
+  state.workouts = workouts.list;
+  saveRoutines(state.routines);
+  saveWorkouts(state.workouts);
+  renderRoutines();
+  renderLog();
+  $('backup-message').textContent = 'Loaded ' + plural(routines.added, 'new routine') + ' and ' +
+    plural(workouts.added, 'new workout') + '.' +
+    (result.skipped ? ' ' + plural(result.skipped, 'broken item') + ' left out.' : '') +
+    (routines.added + workouts.added === 0 ? ' (Everything in it was already here.)' : '');
+});
+
+// ---------- Starter splits (tasks 3.1 and 3.2) ----------
+
+function renderSplits() {
+  const list = $('split-list');
+  list.replaceChildren(...STARTER_SPLITS.map((split) => el('li', { class: 'card split-card', 'data-split': split.id }, [
+    el('h3', {}, split.name),
+    el('div', { class: 'chips' }, [
+      el('span', { class: 'chip' }, split.daysPerWeek + ' a week'),
+      el('span', { class: 'chip' }, split.sessionLength),
+      el('span', { class: 'chip' }, split.equipment === 'None' ? 'No equipment' : split.equipment),
+    ]),
+    // Task 3.2: the "why this split" card.
+    el('dl', { class: 'why' }, [
+      el('dt', {}, 'Who it\'s for'), el('dd', {}, split.card.who),
+      el('dt', {}, 'The week'), el('dd', {}, split.card.week),
+      el('dt', {}, 'How to progress'), el('dd', {}, split.card.progress),
+    ]),
+    el('details', { class: 'split-days' }, [
+      el('summary', {}, 'What\'s inside (' + plural(split.days.length, 'day') + ')'),
+      ...split.days.map((day) => el('div', { class: 'split-day' }, [
+        el('strong', {}, day.name),
+        el('ul', {}, day.exercises.map(([exerciseId, sets, reps]) => {
+          const exercise = EXERCISES.find((e) => e.id === exerciseId);
+          return el('li', {}, exercise.name + ' · ' + sets + ' × ' + reps);
+        })),
+      ])),
+    ]),
+    el('button', { type: 'button', class: 'secondary wide', 'data-copy-split': split.id }, 'Copy to my routines'),
+  ])));
+}
+
+$('split-list').addEventListener('click', (event) => {
+  const button = event.target.closest('[data-copy-split]');
+  if (!button) return;
+  const split = STARTER_SPLITS.find((sp) => sp.id === button.getAttribute('data-copy-split'));
+  const ids = split.days.map(() => makeId('r'));
+  const routines = copySplit(split, EXERCISES, ids, new Date().toISOString());
+  state.routines = state.routines.concat(routines);
+  saveAllRoutines();
+  renderRoutines();
+  $('splits-message').textContent = 'Added ' + routines.map((r) => r.name).join(', ') + ' to My routines.';
+  // Scroll up so you can see the new routines appear.
+  $('routine-list').lastElementChild.scrollIntoView({ behavior: 'smooth', block: 'center' });
+});
+
+// ---------- Progression hints (task 3.3) ----------
+// Fills the small hint box on each exercise of the workout in progress, with
+// a button that puts the suggested weight in every set not ticked yet.
+
+function renderHints() {
+  if (!state.active) return;
+  state.active.exercises.forEach((ex, exIndex) => {
+    const box = document.querySelector('[data-hint="' + exIndex + '"]');
+    if (!box) return;
+    const hint = progressionHint(state.workouts, ex.exerciseId, unit());
+    box.replaceChildren();
+    if (!hint) return;
+    box.append(progressionText(hint, unit()));
+    if (hint.kind === 'weight') {
+      box.append(' ', el('button', { type: 'button', class: 'link-button', 'data-use-weight': hint.toKg }, 'Use ' + formatWeight(hint.toKg, unit())));
+    }
+  });
+}
+
+$('active-exercises').addEventListener('click', (event) => {
+  const button = event.target.closest('[data-use-weight]');
+  if (!button) return;
+  const exIndex = Number(button.closest('[data-ex]').getAttribute('data-ex'));
+  const weightKg = Number(button.getAttribute('data-use-weight'));
+  state.active.exercises[exIndex].sets.forEach((set) => {
+    if (!set.done) set.weightKg = weightKg;
+  });
+  saveActiveWorkout(state.active);
+  renderActive();
+});
+
+// ---------- Start ----------
+
+function renderLog() {
+  renderStartCard();
+  renderActive();
+  renderHistory();
+  renderMuscleMap();
+  renderProgress();
+  renderSettings();
+}
+
+// ---------- Account (tasks 4.1 and 4.2) ----------
+// Three looks for one card: accounts off, logged out (form), logged in.
+
+function renderAccount() {
+  const session = loadSession();
+  $('account-off').hidden = cloudIsOn();
+  $('account-form').hidden = !cloudIsOn() || Boolean(session);
+  $('account-in').hidden = !session;
+  $('account-who').textContent = session ? session.user.email : '';
+  $('storage-note').textContent = session
+    ? 'Your data is saved to your account, with a copy in this browser so it works offline.'
+    : 'Your data stays in this browser. Download a backup now and then, or to move to another device.';
+  renderUploadOffer();
+}
+
+// Logging in or out switches which data storage.js hands us (your account's
+// copy or this device's), so reload everything and redraw.
+// switchedAccount: also close the routine editor, since the routine being
+// edited belongs to the other account's data.
+function reloadData(switchedAccount) {
+  state.routines = loadRoutines();
+  state.workouts = loadWorkouts();
+  state.confirmDeleteId = null;
+  if (switchedAccount) closeEditor();
+  renderRoutines();
+  renderLog();
+  renderAccount();
+}
+
+// storage.js calls this while it syncs.
+onSyncChange((status, message) => {
+  $('sync-status').textContent =
+    status === 'saving' ? 'Saving online...' :
+    status === 'saved' ? 'Everything is saved online.' :
+    message + ' Your changes are safe in this browser and will be sent later.';
+});
+
+// Get the account's data, then show it.
+// pulledOnce: the upload offer waits for this, so it compares with the
+// account's real data and not an empty copy.
+let pulledOnce = false;
+async function syncAndShow() {
+  const result = await pullFromCloud();
+  if (result.ok) {
+    pulledOnce = true;
+    reloadData(false);
+  }
+  return result;
+}
+
+function renderUploadOffer() {
+  const offer = loadSession() && pulledOnce ? uploadOffer() : null;
+  $('upload-offer').hidden = !offer;
+  if (offer) {
+    $('upload-text').textContent = 'This browser has ' + plural(offer.routines.length, 'routine') + ' and ' +
+      plural(offer.workouts.length, 'workout') + ' from before you logged in. Add them to your account?';
+  }
+}
+
+function answerOffer(yes) {
+  const added = answerUploadOffer(yes);
+  reloadData(false);
+  $('account-message').textContent = yes
+    ? 'Added ' + plural(added.routines, 'routine') + ' and ' + plural(added.workouts, 'workout') + ' to your account.'
+    : 'OK. They stay in this browser for when you are logged out.';
+}
+$('upload-yes').addEventListener('click', () => answerOffer(true));
+$('upload-no').addEventListener('click', () => answerOffer(false));
+
+// Both buttons read the same two boxes. isNew picks the password rule and
+// which cloud call to make.
+async function submitAccount(isNew) {
+  const email = $('account-email').value;
+  const password = $('account-password').value;
+  const problem = credentialsProblem(email, password, isNew);
+  if (problem) {
+    $('account-message').textContent = problem;
+    return;
+  }
+  // Disable the buttons while waiting so a double click doesn't send twice.
+  $('login-button').disabled = true;
+  $('signup-button').disabled = true;
+  $('account-message').textContent = isNew ? 'Creating your account...' : 'Logging in...';
+  const result = isNew ? await signUp(email, password) : await logIn(email, password);
+  $('login-button').disabled = false;
+  $('signup-button').disabled = false;
+  if (!result.ok) {
+    $('account-message').textContent = result.message;
+    return;
+  }
+  $('account-password').value = ''; // don't leave the password sitting in the page
+  $('account-message').textContent = result.needsConfirm
+    ? 'Almost done: open the email Supabase sent you, click the link, then come back and log in.'
+    : 'Logged in.';
+  if (result.session) {
+    pulledOnce = false;
+    reloadData(true); // switch to the account's copy right away
+    await syncAndShow();
+  }
+}
+
+$('account-form').addEventListener('submit', (event) => {
+  event.preventDefault(); // stay on the page instead of sending the form away
+  submitAccount(false);
+});
+$('signup-button').addEventListener('click', () => submitAccount(true));
+$('sync-button').addEventListener('click', syncAndShow);
+
+async function doLogOut(force) {
+  $('logout-button').disabled = true;
+  const result = await logOut(force);
+  $('logout-button').disabled = false;
+  $('logout-anyway').hidden = result.ok;
+  if (!result.ok) {
+    $('account-message').textContent = 'Your last changes are not online yet (' + result.message +
+      ') Connect to the internet and try again, or log out anyway: they will be sent next time you log in here.';
+    return;
+  }
+  $('account-message').textContent = 'Logged out. You are back to the data saved in this browser.';
+  pulledOnce = false;
+  reloadData(true);
+}
+$('logout-button').addEventListener('click', () => doLogOut(false));
+$('logout-anyway').addEventListener('click', () => doLogOut(true));
+
+// On page load: if logged in, fetch the latest from the account (another
+// device may have changed things). If that fails, the saved copy is shown.
+if (loadSession()) syncAndShow().then(renderAccount);
+
+
+// ---------- Community (task 5.1) ----------
+// The posts are other people's: they're only kept in memory while the page
+// is open, never in localStorage. Text goes in with el() (textContent), so a
+// post titled "<script>" just shows those characters.
+const community = {
+  posts: [],
+  me: null,              // your user id, to mark your own posts
+  sharing: null,         // the routine in the Share form, or null
+  confirmUnshareId: null, // which post shows "Unshare? Keep / Unshare"
+  savedIds: [],          // posts you saved a copy of during this visit
+  sort: 'top',           // task 5.2: 'top' or 'new'
+  filter: null,          // task 5.4: null (all posts), or { forksOf, title } / { id, title }
+  voting: [],            // posts whose vote is on its way (ignore extra clicks)
+  // Task 5.3: one post's comments are open at a time.
+  openComments: null,    // the post id, or null
+  comments: [],
+  commentsStatus: '',
+  commentDraft: { body: '', author: '' }, // kept here so a redraw doesn't erase what you typed
+  // Task 5.5
+  member: false,
+  admin: false,
+  reporting: null,       // { kind: 'post' | 'comment', id } while a report form is open
+  reportDraft: { reason: '', note: '' },
+  reportedIds: [],       // what you reported during this visit
+  showReports: false,    // admins: the reports view instead of the posts
+  reports: [],
+};
+
+function communityStatus(text) {
+  $('community-status').textContent = text;
+}
+
+async function refreshCommunity() {
+  communityStatus('Loading...');
+  $('community-refresh').disabled = true;
+  // Task 5.4: a bar says what you're looking at, and the sort hides.
+  $('community-filter').hidden = !community.filter;
+  $('community-filter-title').textContent = community.filter ? community.filter.title : '';
+  document.querySelector('.sort-toggle').hidden = Boolean(community.filter);
+  const result = await loadCommunity(community.sort, community.filter);
+  $('community-refresh').disabled = false;
+  if (!result.ok) {
+    community.posts = [];
+    communityStatus(result.message);
+  } else {
+    community.posts = result.posts;
+    community.me = result.me;
+    community.member = result.member;
+    community.admin = result.admin;
+    communityStatus(!result.member ? ''
+      : result.posts.length === 0 ? 'Nothing shared yet. Be the first: press Share on one of your routines.'
+      : '');
+  }
+  // Task 5.5: not joined yet, the join card replaces the list.
+  const joining = result.ok && !result.member;
+  $('community-join').hidden = !joining;
+  document.querySelector('.sort-toggle').hidden = joining || Boolean(community.filter);
+  $('reports-button').hidden = !community.admin;
+  renderCommunity();
+}
+
+function renderCommunity() {
+  const list = $('community-list');
+  list.replaceChildren();
+  const today = todayString();
+  community.posts.forEach((post) => {
+    const mine = post.userId === community.me;
+    const confirming = community.confirmUnshareId === post.id;
+    const saved = community.savedIds.includes(post.id);
+    list.append(el('li', { class: 'card', 'data-post': post.id }, [
+      el('h3', {}, [post.title, mine ? el('span', { class: 'mine-badge' }, 'You') : null]),
+      el('p', { class: 'post-meta' }, 'by ' + post.author + ' · ' + friendlyDate(localDateString(new Date(post.createdAt)), today)),
+      // Task 5.5: only the author and admins ever receive a hidden post.
+      post.hidden ? el('p', { class: 'hidden-badge' }, mine ? 'Hidden by a moderator: only you can see it' : 'Hidden') : null,
+      // Task 5.4: where it came from, and how many shared posts came from it.
+      (post.parent || post.forkCount > 0) ? el('p', { class: 'post-lineage' }, [
+        post.parent ? el('button', { type: 'button', class: 'link-button', 'data-action': 'show-parent' }, '⑂ Forked from ' + post.parent.title) : null,
+        post.forkCount > 0 ? el('button', { type: 'button', class: 'link-button', 'data-action': 'show-forks' }, forkCountText(post.forkCount)) : null,
+      ]) : null,
+      post.description ? el('p', { class: 'post-description' }, post.description) : null,
+      el('p', { class: 'muted' }, routineSummary(post.routine)),
+      el('p', { class: 'exercise-names' }, post.routine.exercises.map((ex) => ex.name).join(', ')),
+      el('div', { class: 'button-row', hidden: confirming }, [
+        // Task 5.2: one button that switches on and off, like the set ticks.
+        el('button', {
+          type: 'button',
+          class: 'vote-button',
+          'data-action': 'vote',
+          'aria-pressed': String(post.voted),
+          'aria-label': (post.voted ? 'Remove your upvote' : 'Upvote') + ' (' + plural(post.votes, 'upvote') + ')',
+        }, '▲ ' + post.votes),
+        el('button', { type: 'button', class: 'primary', 'data-action': 'save-copy', disabled: saved }, saved ? 'Saved to your routines' : 'Save a copy'),
+        el('button', {
+          type: 'button',
+          class: 'secondary',
+          'data-action': 'comments',
+          'aria-expanded': String(community.openComments === post.id),
+        }, 'Comments (' + post.commentCount + ')'),
+        mine ? el('button', { type: 'button', class: 'quiet', 'data-action': 'unshare' }, 'Unshare') : null,
+        !mine ? reportButton('post', post.id) : null,
+      ]),
+      isReporting('post', post.id) ? renderReportForm() : null,
+      community.openComments === post.id ? renderComments() : null,
+      confirming ? el('div', { class: 'confirm', role: 'group', 'aria-label': 'Confirm unshare' }, [
+        el('p', {}, 'Stop sharing "' + post.title + '"? Your own routine stays as it is.'),
+        el('div', { class: 'button-row' }, [
+          el('button', { type: 'button', class: 'secondary', 'data-action': 'keep-shared' }, 'Keep sharing'),
+          el('button', { type: 'button', class: 'danger', 'data-action': 'confirm-unshare' }, 'Unshare'),
+        ]),
+      ]) : null,
+    ]));
+  });
+  if (community.confirmUnshareId) {
+    const keep = list.querySelector('[data-action="keep-shared"]');
+    if (keep) keep.focus();
+  }
+}
+
+$('community-list').addEventListener('click', async (event) => {
+  const button = event.target.closest('button[data-action]');
+  if (!button) return;
+  const post = community.posts.find((p) => p.id === button.closest('[data-post]').getAttribute('data-post'));
+  if (!post) return;
+  const action = button.getAttribute('data-action');
+
+  if (action === 'save-copy') {
+    state.routines.push(routineFromPost(post, makeId('r'), new Date().toISOString()));
+    saveAllRoutines();
+    renderRoutines();
+    community.savedIds.push(post.id);
+    renderCommunity();
+  }
+  if (action === 'vote') {
+    // "Optimistic": show the new count right away, then tell the database.
+    // If that fails, put the old post back and say why.
+    // A second click while the first is still travelling is ignored, so an
+    // "unvote" can never arrive before its "vote".
+    if (community.voting.includes(post.id)) return;
+    community.voting.push(post.id);
+    const before = post;
+    const after = withVote(post, !post.voted);
+    replacePost(after);
+    renderCommunity();
+    const result = await setVote(post.id, after.voted);
+    community.voting = community.voting.filter((id) => id !== post.id);
+    if (!result.ok) {
+      replacePost(before);
+      communityStatus(result.message);
+      renderCommunity();
+    }
+    return;
+  }
+  if (action === 'show-forks') {
+    showFiltered({ forksOf: post.id, title: 'Forks of "' + post.title + '"' });
+    return;
+  }
+  if (action === 'show-parent' && post.parent) {
+    showFiltered({ id: post.parent.id, title: 'The original of "' + post.title + '"' });
+    return;
+  }
+  if (action === 'report' || action === 'report-cancel') {
+    const kind = button.getAttribute('data-kind');
+    const id = button.getAttribute('data-id');
+    community.reporting = action === 'report' ? { kind, id } : null;
+    community.reportDraft = { reason: '', note: '' };
+    renderCommunity();
+    return;
+  }
+  if (action === 'report-send') {
+    submitReport(button);
+    return;
+  }
+  if (action === 'comments') {
+    toggleComments(post);
+    return;
+  }
+  if (action === 'delete-comment') {
+    deleteOneComment(post, button.closest('[data-comment]').getAttribute('data-comment'));
+    return;
+  }
+  if (action === 'unshare') community.confirmUnshareId = post.id;
+  if (action === 'keep-shared') community.confirmUnshareId = null;
+  if (action === 'confirm-unshare') {
+    community.confirmUnshareId = null;
+    const result = await unshareRoutine(post.id);
+    if (!result.ok) {
+      communityStatus(result.message);
+      renderCommunity();
+      return;
+    }
+    await refreshCommunity();
+    return;
+  }
+  renderCommunity();
+});
+
+// ---------- Comments (task 5.3) ----------
+// Drawn inside the open post's card.
+function renderComments() {
+  return el('div', { class: 'comments' }, [
+    el('p', { class: 'form-message', role: 'status' }, community.commentsStatus),
+    el('ul', { class: 'comment-list' }, community.comments.map((comment) =>
+      el('li', { 'data-comment': comment.id }, [
+        el('p', { class: 'post-meta' }, comment.author + ' · ' + friendlyDate(localDateString(new Date(comment.createdAt)), todayString())),
+        el('p', { class: 'post-description' }, comment.body),
+        comment.hidden ? el('p', { class: 'hidden-badge' }, comment.userId === community.me ? 'Hidden by a moderator: only you can see it' : 'Hidden') : null,
+        comment.userId === community.me
+          ? el('button', { type: 'button', class: 'quiet small', 'data-action': 'delete-comment' }, 'Delete')
+          : reportButton('comment', comment.id),
+        isReporting('comment', comment.id) ? renderReportForm() : null,
+      ]))),
+    el('form', { class: 'comment-form', novalidate: true }, [
+      el('label', { class: 'field' }, [
+        el('span', {}, 'Your comment'),
+        (() => {
+          const box = el('textarea', { name: 'comment-body', rows: 2, maxlength: COMMENT_LENGTH });
+          box.value = community.commentDraft.body;
+          return box;
+        })(),
+      ]),
+      el('label', { class: 'field' }, [
+        el('span', {}, 'Name shown'),
+        el('input', { type: 'text', name: 'comment-author', maxlength: COMMUNITY.authorLength, value: community.commentDraft.author, autocomplete: 'nickname' }),
+      ]),
+      el('button', { type: 'submit', class: 'primary' }, 'Post comment'),
+    ]),
+  ]);
+}
+
+async function loadOpenComments(postId) {
+  const result = await loadComments(postId);
+  if (community.openComments !== postId) return; // closed or switched while loading
+  community.comments = result.ok ? result.comments : [];
+  community.commentsStatus = !result.ok ? result.message
+    : result.comments.length === 0 ? 'No comments yet. Say something kind or useful.' : '';
+  renderCommunity();
+}
+
+async function toggleComments(post) {
+  if (community.openComments === post.id) {
+    community.openComments = null;
+    renderCommunity();
+    return;
+  }
+  community.openComments = post.id;
+  community.comments = [];
+  community.commentsStatus = 'Loading comments...';
+  community.commentDraft = { body: '', author: community.commentDraft.author || loadPublishName() };
+  renderCommunity();
+  await loadOpenComments(post.id);
+}
+
+// Typing is saved in the state, so a redraw (say, an upvote) keeps it.
+$('community-list').addEventListener('input', (event) => {
+  if (event.target.name === 'comment-body') community.commentDraft.body = event.target.value;
+  if (event.target.name === 'comment-author') community.commentDraft.author = event.target.value;
+});
+
+$('community-list').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const post = community.posts.find((p) => p.id === community.openComments);
+  if (!post) return;
+  const button = event.target.querySelector('button[type="submit"]');
+  const problem = commentProblem(community.commentDraft);
+  if (problem) {
+    community.commentsStatus = problem;
+    renderCommunity();
+    return;
+  }
+  button.disabled = true; // no double comments from a double click
+  const result = await postComment(post.id, community.commentDraft);
+  if (!result.ok) {
+    button.disabled = false;
+    community.commentsStatus = result.message;
+    renderCommunity();
+    return;
+  }
+  community.commentDraft.body = '';
+  replacePost({ ...post, commentCount: post.commentCount + 1 });
+  await loadOpenComments(post.id);
+});
+
+async function deleteOneComment(post, commentId) {
+  const result = await removeComment(commentId);
+  if (!result.ok) {
+    community.commentsStatus = result.message;
+    renderCommunity();
+    return;
+  }
+  replacePost({ ...post, commentCount: Math.max(0, post.commentCount - 1) });
+  await loadOpenComments(post.id);
+}
+
+// ---------- Moderation (task 5.5) ----------
+
+function isReporting(kind, id) {
+  return Boolean(community.reporting && community.reporting.kind === kind && community.reporting.id === id);
+}
+
+function reportButton(kind, id) {
+  const done = community.reportedIds.includes(id);
+  return el('button', {
+    type: 'button',
+    class: 'quiet small',
+    'data-action': 'report',
+    'data-kind': kind,
+    'data-id': id,
+    disabled: done,
+  }, done ? 'Reported' : 'Report');
+}
+
+// A small form inside the card: a reason (required) and a note (optional).
+function renderReportForm() {
+  const { kind, id } = community.reporting;
+  const reason = el('select', { name: 'report-reason', 'aria-label': 'Why are you reporting this?' }, [
+    el('option', { value: '' }, 'Pick a reason'),
+    ...REPORT_REASONS.map((r) => el('option', { value: r.value }, r.label)),
+  ]);
+  reason.value = community.reportDraft.reason;
+  const note = el('input', { type: 'text', name: 'report-note', maxlength: REPORT_NOTE_LENGTH, placeholder: 'Anything to add? (optional)', 'aria-label': 'Note for the admin' });
+  note.value = community.reportDraft.note;
+  return el('div', { class: 'report-form', role: 'group', 'aria-label': 'Report' }, [
+    el('p', { class: 'small' }, 'Only an admin sees reports. The person is not told who reported.'),
+    el('label', { class: 'field' }, [el('span', {}, 'Reason'), reason]),
+    el('label', { class: 'field' }, [el('span', {}, 'Note'), note]),
+    el('div', { class: 'button-row' }, [
+      el('button', { type: 'button', class: 'primary', 'data-action': 'report-send', 'data-kind': kind, 'data-id': id }, 'Send report'),
+      el('button', { type: 'button', class: 'secondary', 'data-action': 'report-cancel', 'data-kind': kind, 'data-id': id }, 'Cancel'),
+    ]),
+  ]);
+}
+
+$('community-list').addEventListener('change', (event) => {
+  if (event.target.name === 'report-reason') community.reportDraft.reason = event.target.value;
+});
+$('community-list').addEventListener('input', (event) => {
+  if (event.target.name === 'report-note') community.reportDraft.note = event.target.value;
+});
+
+async function submitReport(button) {
+  const { kind, id } = community.reporting;
+  const problem = reportProblem(community.reportDraft);
+  if (problem) {
+    communityStatus(problem);
+    return;
+  }
+  button.disabled = true;
+  const target = kind === 'comment' ? { commentId: id } : { postId: id };
+  const result = await sendReport(target, community.reportDraft);
+  button.disabled = false;
+  if (!result.ok) {
+    communityStatus(result.message);
+    return;
+  }
+  community.reporting = null;
+  community.reportedIds.push(id);
+  communityStatus(result.already ? 'You had already reported this. Thanks.' : 'Thanks. An admin will look at it.');
+  renderCommunity();
+}
+
+$('join-button').addEventListener('click', async () => {
+  if (!$('join-adult').checked) {
+    $('join-message').textContent = 'Tick the box to confirm you are 18 or older.';
+    return;
+  }
+  $('join-button').disabled = true;
+  const result = await joinCommunity();
+  $('join-button').disabled = false;
+  $('join-message').textContent = result.ok ? '' : result.message;
+  if (result.ok) await refreshCommunity();
+});
+
+// Admins: the list of reports, instead of the posts.
+async function showReports(on) {
+  community.showReports = on;
+  $('admin-reports').hidden = !on;
+  $('community-list').hidden = on;
+  document.querySelector('.sort-toggle').hidden = on || Boolean(community.filter);
+  if (!on) return refreshCommunity();
+  $('reports-status').textContent = 'Loading...';
+  const result = await loadReports();
+  community.reports = result.ok ? result.reports : [];
+  $('reports-status').textContent = !result.ok ? result.message
+    : result.reports.length === 0 ? 'No reports. All calm.' : '';
+  renderReports();
+}
+
+function renderReports() {
+  const list = $('report-list');
+  list.replaceChildren();
+  community.reports.forEach((report) => {
+    list.append(el('li', { class: 'card', 'data-report': report.id }, [
+      el('p', { class: 'post-meta' }, (report.kind === 'post' ? 'Post' : 'Comment') + ' by ' + report.about.author + ' · ' + reportReasonLabel(report.reason)),
+      el('p', { class: 'report-quote' }, report.about.text),
+      report.note ? el('p', { class: 'small' }, 'Note: ' + report.note) : null,
+      report.about.hidden ? el('p', { class: 'hidden-badge' }, 'Hidden') : null,
+      el('div', { class: 'button-row' }, [
+        el('button', { type: 'button', class: 'primary', 'data-action': report.about.hidden ? 'unhide' : 'hide' }, report.about.hidden ? 'Show it again' : 'Hide it'),
+        el('button', { type: 'button', class: 'secondary', 'data-action': 'dismiss' }, 'Dismiss report'),
+      ]),
+    ]));
+  });
+}
+
+$('report-list').addEventListener('click', async (event) => {
+  const button = event.target.closest('button[data-action]');
+  if (!button) return;
+  const report = community.reports.find((r) => r.id === button.closest('[data-report]').getAttribute('data-report'));
+  if (!report) return;
+  const action = button.getAttribute('data-action');
+  button.disabled = true;
+  const result = action === 'dismiss'
+    ? await dismissOneReport(report.id)
+    : await hideThing(report.kind, report.targetId, action === 'hide');
+  if (!result.ok) {
+    button.disabled = false;
+    $('reports-status').textContent = result.message;
+    return;
+  }
+  await showReports(true);
+});
+
+$('reports-button').addEventListener('click', () => showReports(true));
+$('reports-back').addEventListener('click', () => showReports(false));
+
+// Task 5.4: show only some posts (forks of one, or one original).
+function showFiltered(filter) {
+  community.filter = filter;
+  community.openComments = null;
+  refreshCommunity();
+  window.scrollTo(0, 0);
+}
+$('community-back').addEventListener('click', () => showFiltered(null));
+
+function replacePost(post) {
+  community.posts = community.posts.map((p) => (p.id === post.id ? post : p));
+}
+
+// Top / New. The list is fetched again in the new order.
+function setSort(sort) {
+  community.sort = sort;
+  $('sort-top').setAttribute('aria-pressed', String(sort === 'top'));
+  $('sort-new').setAttribute('aria-pressed', String(sort === 'new'));
+  refreshCommunity();
+}
+$('sort-top').addEventListener('click', () => setSort('top'));
+$('sort-new').addEventListener('click', () => setSort('new'));
+
+// Opens the Share form for one of your routines, filled with what you shared
+// last time if you already shared it (sharing again updates the same post).
+async function openShareForm(routine) {
+  showTab($('tab-community'));
+  community.sharing = routine;
+  $('publish-message').textContent = '';
+  $('publish-form').hidden = false;
+  $('publish-title').focus();
+  await refreshCommunity();
+  // Task 5.5: join first (the join card is showing), then press Share again.
+  if (!community.member) {
+    closeShareForm();
+    return;
+  }
+  const existing = myPostFor(community.posts, community.me, routine.id);
+  $('publish-heading').textContent = existing ? 'Update what you shared' : 'Share "' + routine.name + '"';
+  $('publish-submit').textContent = existing ? 'Update' : 'Share';
+  $('publish-title').value = existing ? existing.title : routine.name;
+  $('publish-description').value = existing ? existing.description : '';
+  $('publish-author').value = existing ? existing.author : loadPublishName();
+}
+
+function closeShareForm() {
+  community.sharing = null;
+  $('publish-form').hidden = true;
+}
+
+$('publish-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (!community.sharing) return;
+  const form = {
+    title: $('publish-title').value,
+    description: $('publish-description').value,
+    author: $('publish-author').value,
+  };
+  const problem = publishProblem(form);
+  if (problem) {
+    $('publish-message').textContent = problem;
+    return;
+  }
+  $('publish-submit').disabled = true; // no double posts from a double click
+  $('publish-message').textContent = 'Sharing...';
+  const result = await shareRoutine(community.sharing, form);
+  $('publish-submit').disabled = false;
+  if (!result.ok) {
+    $('publish-message').textContent = result.message;
+    return;
+  }
+  closeShareForm();
+  await refreshCommunity();
+});
+$('publish-cancel').addEventListener('click', closeShareForm);
+$('community-refresh').addEventListener('click', refreshCommunity);
+// Opening the tab always shows the latest posts.
+$('tab-community').addEventListener('click', refreshCommunity);
+
+
+renderRoutines();
+renderSplits();
+renderLog();
+renderAccount();
+// If a workout was going when the page was closed, open straight on it.
+if (state.active) showTab($('tab-log'));

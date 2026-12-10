@@ -1,0 +1,143 @@
+"use client";
+// PLAN 5.5: plan WHEN and WHERE you'll study, every week.
+// Shown on the Concentration page. Each slot has a "Juste 5 minutes" link
+// that starts the timer on its course.
+
+import { useCallback, useEffect, useState } from "react";
+import type { Course, StudySlot, StudyStore } from "@/lib/study";
+import { slotsToIcs } from "@/lib/study/ics";
+import { localDate } from "@/lib/study/sm2";
+import { describeSlot, WEEKDAYS } from "@/lib/study/slots";
+import { buttonPrimary, buttonSecondary, card, input, label, link } from "./ui";
+
+export function SlotPlanner({ store, courses, footer }: { store: StudyStore; courses: Course[]; footer?: React.ReactNode }) {
+  const [slots, setSlots] = useState<StudySlot[] | null>(null);
+  const [weekday, setWeekday] = useState(1);
+  const [start, setStart] = useState("16:00");
+  const [minutes, setMinutes] = useState(45);
+  const [place, setPlace] = useState("");
+  const [courseId, setCourseId] = useState<string>("");
+  const [error, setError] = useState<string | null>(null);
+
+  const reload = useCallback(async () => setSlots(await store.listSlots()), [store]);
+  useEffect(() => {
+    let cancelled = false;
+    store
+      .listSlots()
+      .then((list) => !cancelled && setSlots(list))
+      .catch((e: Error) => !cancelled && setError(e.message));
+    return () => {
+      cancelled = true;
+    };
+  }, [store]);
+
+  async function add(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError(null);
+    try {
+      await store.createSlot({ courseId: courseId || null, weekday, start, minutes, place });
+      setPlace("");
+      await reload();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
+  async function remove(id: string) {
+    try {
+      await store.deleteSlot(id);
+      await reload();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
+  const courseName = (id: string | null) => (id ? courses.find((c) => c.id === id)?.name ?? "" : "");
+
+  // 5.6: one .ics file with every slot, repeating weekly until your last
+  // exam (or 15 weeks). Made in the browser: nothing is sent anywhere.
+  function download() {
+    if (!slots) return;
+    const today = localDate(new Date().toISOString());
+    const exams = courses.flatMap((c) => c.examDates).filter((d) => d >= today).sort();
+    const text = slotsToIcs(slots, (id) => courseName(id) || null, today, exams.at(-1) ?? null, Date.now());
+    const url = URL.createObjectURL(new Blob([text], { type: "text/calendar;charset=utf-8" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "plages-etude.ics";
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  return (
+    <section className={`${card} space-y-4`} aria-labelledby="slots-title">
+      <div>
+        <h2 id="slots-title" className="font-semibold">Mes plages d&apos;étude</h2>
+        <p className="text-sm text-muted">Décider d&apos;avance quand et où tu étudies rend le départ beaucoup plus facile. Elles reviennent chaque semaine.</p>
+      </div>
+
+      {slots && slots.length > 0 && (
+        <ul className="divide-y divide-line">
+          {slots.map((s) => (
+            <li key={s.id} className="flex items-center justify-between gap-3 py-2">
+              <span className="min-w-0">
+                <span className="block first-letter:uppercase">{describeSlot(s)}</span>
+                {s.courseId && <span className="text-sm text-muted">{courseName(s.courseId)}</span>}
+              </span>
+              <button type="button" className={`${link} shrink-0 text-sm text-muted`} onClick={() => remove(s.id)} aria-label={`Retirer ${describeSlot(s)}`}>
+                Retirer
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <form onSubmit={add} className="space-y-3">
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label htmlFor="slot-day" className={label}>Jour</label>
+            <select id="slot-day" className={input} value={weekday} onChange={(e) => setWeekday(Number(e.target.value))}>
+              {WEEKDAYS.map((d, i) => (
+                <option key={d} value={i + 1}>{d}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label htmlFor="slot-start" className={label}>Heure</label>
+            <input id="slot-start" type="time" required className={input} value={start} onChange={(e) => setStart(e.target.value)} />
+          </div>
+          <div>
+            <label htmlFor="slot-minutes" className={label}>Durée</label>
+            <select id="slot-minutes" className={input} value={minutes} onChange={(e) => setMinutes(Number(e.target.value))}>
+              {[15, 25, 30, 45, 60, 90, 120].map((m) => (
+                <option key={m} value={m}>{m} min</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label htmlFor="slot-course" className={label}>Cours</label>
+            <select id="slot-course" className={input} value={courseId} onChange={(e) => setCourseId(e.target.value)}>
+              <option value="">Aucun</option>
+              {courses.map((c) => (
+                <option key={c.id} value={c.id}>{c.name}</option>
+              ))}
+            </select>
+          </div>
+        </div>
+        <div>
+          <label htmlFor="slot-place" className={label}>Où ? <span className="font-normal text-muted">(facultatif)</span></label>
+          <input id="slot-place" maxLength={60} className={input} value={place} onChange={(e) => setPlace(e.target.value)} placeholder="Bibliothèque, 2e étage" />
+        </div>
+        {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+        <button type="submit" className={buttonPrimary}>Ajouter la plage</button>
+      </form>
+      {slots && slots.length > 0 && (
+        <div className="space-y-1">
+          <button type="button" className={buttonSecondary} onClick={download}>Ajouter à mon calendrier (.ics)</button>
+          <p className="text-xs text-muted">Ouvre le fichier : Google Agenda, Calendrier d&apos;Apple ou Outlook l&apos;ajoute, avec un rappel 10 minutes avant.</p>
+        </div>
+      )}
+      {slots && slots.length > 0 && footer}
+    </section>
+  );
+}

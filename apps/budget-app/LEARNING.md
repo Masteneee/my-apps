@@ -42,7 +42,11 @@ Choices made when the task left something open (the simplest option each time):
 - **Settings in backups (3.4):** settings always have a value (the defaults), so "what's here wins" means the file's settings are used only if the settings here were never changed from the defaults. Files without settings (version 1, or made before 3.4) change nothing.
 - **Rollover (3.5): off by default, one switch for all budgets.** When on, what you didn't spend of a budget last month is added to the same budget this month (Fun $50, spent $30 in October: November's Fun is $70, with "Includes $20 not spent in October"). Only last month counts: it doesn't pile up over many months, so you can check every number by hand. Spending more than planned never makes next month smaller (no negative rollover). If last month has no entries at all, nothing rolls over: you probably weren't using the app yet, and a "free" doubled budget would be misleading.
 - **Rollover doesn't change "safe to spend" (3.5).** Safe to spend counts only this month's money, and the rolled-over part of the Bills budget is last month's money, so "bills still to pay" keeps using the plain Bills budget. Otherwise turning rollover on would lower safe to spend, which would feel backwards.
-- **Stock-price data source (4.0): PENDING AMASTEN'S CHOICE.** Recommended: **Finnhub's free plan, with each person typing their own free key into the Practice tab** (saved in localStorage, never in the code and never in backups). Second choice: Twelve Data the same way. Details and the other options are in the "Task 4.0" section below. Nothing gets built until Amasten picks.
+- **Stock-price data source (4.0): Finnhub, each person's own free key (option A).** Chosen by Claude on 2026-12-04, because Amasten said to decide on the overnight run. The key is typed in the Practice tab, kept in localStorage, never in the code, never in backups. Switching to another option later only changes `prices.js`.
+- **Without a key: 5 made-up sample prices (SPY, VTI, QQQ, AAPL, MSFT), always labelled "sample".** So the tab is usable on day one. They're round numbers on purpose so nobody mistakes them for real prices.
+- **Whole shares only, no trading fees in the simulator (4.2).** Fractional shares need decimals in the share count, which makes every calculation harder to check by hand. Fees are explained in a lesson card instead.
+- **Average cost for gains (4.2).** Selling some shares removes the same fraction of what you paid, so "paid $X each" doesn't change when you sell. It's how Canadian tax rules count it too (adjusted cost base).
+- **The practice wallet is not in backups.** It's pretend money and easy to restart. The key is never in backups either (a test checks).
 
 ---
 
@@ -1223,6 +1227,107 @@ After making a free Finnhub account, paste this into your browser's address bar 
 - Finnhub 60 calls/min (third party): https://metacpan.org/pod/Finance::Quote::Finnhub and https://github.com/Finnhub-Stock-API/finnhub-js/issues/2 ; official: https://finnhub.io/pricing
 - Free API comparison (third party, mentions the possible Finnhub daily cap): https://qveris.ai/guides/stock-api-free-comparison/
 - Hiding keys in frontend code: https://corsfix.com/hide-api-key
+
+## Tasks 4.0 to 4.3: Practice investing (2026-12-04)
+
+**4.0 decided:** option A, Finnhub with your own key (my call, see Decisions). 4.1, 4.2 and 4.3 were built in the same overnight session and committed together, because the wallet, the buy/sell math and the lessons all live on one new tab. 4.4 (savings link) is not started.
+
+### What we built
+A second tab, **Practice investing**, next to **Budget**. It has a wallet with $1,000 of pretend cash, a "Look up a price" box (type a ticker like SPY, press Get price), Buy and Sell for whole shares, a "What you own" list with what you paid, what it's worth now and the gain or loss, a "Refresh prices" button, a "Start over with $1,000" button with an in-page confirm, six short lesson cards, and a "Live prices" box for your free Finnhub key. Without a key, five sample tickers work with made-up prices. With a key, any US stock or ETF works, and each price is reused for 5 minutes so you don't burn through the free limit.
+
+### New concepts
+**Tabs with `aria-selected` and `hidden`.** The two tab buttons each point at a panel (`aria-controls`). Clicking one sets `aria-selected="true"` on it (so screen readers know which is open) and `hidden` on the other panel. No page reload: both panels are always in the page, only one is shown.
+
+**Calling an API with fetch.** `prices.js` builds `https://finnhub.io/api/v1/quote?symbol=SPY&token=YOUR_KEY` and asks for it with `fetch`. Finnhub answers JSON like `{"c": 512.34, "dp": 0.41}`. `encodeURIComponent` makes sure a ticker like `BRK.B` (or something sneaky) can't break the address, and `cleanTicker` refuses anything that isn't ticker-shaped before we even ask.
+
+**Caching.** Remembering an answer so you don't ask again. Each price is saved with the time it arrived (`at`). `isFreshQuote` says it's still good for 5 minutes. Reloading the page uses the saved prices instead of spending calls.
+
+**Average cost basis.** If you buy 2 shares at $200 and 2 at $300, you paid $1,000 for 4 shares: $250 each on average. Sell 2 and you remove half of what you paid ($500), so the 2 left still show "paid $250 each". Gain = what they're worth now minus what you paid.
+
+**Never trusting saved numbers.** `cleanPortfolio` doesn't read the saved cash. It replays every trade from $1,000 and skips any trade that couldn't have happened. So editing localStorage by hand to give yourself $1,000,000 doesn't work. (It's pretend money, but it's the same habit real apps need.)
+
+**`<details>` and `<summary>`.** An HTML element that opens and closes by itself when you tap the summary line. The lesson cards use it, with zero JavaScript.
+
+### The important lines
+```js
+const removed = Math.round(holding.costCents * trade.shares / holding.shares);
+```
+Selling: remove the same fraction of the cost as the fraction of shares sold. `Math.round` keeps it in whole cents.
+
+```js
+if (isFreshQuote(saved, Date.now()) && !(saved.sample && key)) return { ok: true, quote: saved };
+```
+Reuse a recent price, except a sample one once you have a key (you want the real price then).
+
+```js
+const canAfford = Math.floor(portfolio.cashCents / priceCents);
+```
+When you try to buy too much, the message tells you the most you can buy. `Math.floor` because you can't buy part of a share here.
+
+### Files changed
+- `index.html`: the tab bar, the Practice panel and its 4 cards, 2 new scripts, Finnhub added to the Content-Security-Policy.
+- `practice.js` (new): the Practice tab's buttons and drawing. Kept out of `app.js` so the budget code doesn't grow.
+- `prices.js` (new): the Finnhub request. The only file that uses the internet.
+- `logic.js`: ticker and key checks, quotes, the wallet, buy/sell rules, holdings, totals.
+- `storage.js`: the key, the wallet and the price cache.
+- `style.css`: tabs, holdings, lessons.
+- `tests.js`: 16 new tests, including the lesson word counts and "the key is never in a backup".
+
+### Try it yourself
+Add a sixth sample ticker. Hint: it's one line in `SAMPLE_PRICES_CENTS` in `logic.js`, and one word in the "Live prices" text in `index.html`. Then look up your ticker without a key.
+
+### Quiz
+1. You buy 3 shares at $100, then 1 share at $200. What does "paid ... each" show? Then you sell 2: what does it show now, and what is the cost of what's left?
+2. Why does the app refuse a ticker like `SPY&token=abc` instead of just sending it to Finnhub?
+
+Answers
+
+1. $125 each ($500 / 4). After selling 2 it still says $125 each, and what's left cost $250 (half of $500 was removed).
+2. The `&` would start a new part of the web address, so someone could change what gets sent (like a different token). `cleanTicker` only allows letters, digits, dots and dashes, and `encodeURIComponent` is a second safety net.
+
+## Task 4.4: Savings link (2026-12-04)
+
+### What we built
+Each savings goal now has a **Practice investing this amount** button. It opens the Practice tab on a "What could $300.00 become?" card: a small table of what the goal's amount would be worth after 1, 5, 10 and 20 years if it grew 3% or 6% a year, with a plain warning under it (examples, not predictions; real years can lose 30% or more; past results don't predict the future). **Add it to my practice wallet** adds that amount as pretend cash, so you can try investing it. "Since you started" counts it as money you put in, not as a gain.
+
+### Decisions
+- **"The goal's amount" = its target** (what you're saving for), not what's saved so far. A goal at $0 saved would otherwise show nothing.
+- **Two example rates, 3% and 6%.** 3% is roughly a high-interest savings account; 6% is a cautious long-run guess for a broad stock fund after inflation. No "best case" column, so nothing looks like a promise.
+- **"Start over" removes added money too**, back to exactly $1,000.
+
+### New concepts
+**Compound growth.** Each year grows by the rate on top of last year's total, not just on the first amount. That's `amount × (1 + rate)^years`. $100 at 6% is $106 after a year, but $321 after 20, because the growth itself keeps growing. In JavaScript, `Math.pow(1.06, 20)` is 1.06 multiplied by itself 20 times.
+
+**Calling a function from another file.** The goal button is drawn in `app.js`, but `openPracticeFor` lives in `practice.js`. Plain `<script>` files share one global space, so that works, as long as the function exists when the button is *clicked* (practice.js is loaded by then), even though app.js runs first.
+
+**`<table>` with `<th scope>`.** A real HTML table, with the header cells marked `scope="col"` (column titles) and `scope="row"` (the "5 years" cells). Screen readers then read each number with its row and column, like "5 years, at 6% a year, $401.47".
+
+### The important lines
+```js
+return Math.round(amountCents * Math.pow(1 + ratePercent / 100, years));
+```
+The whole formula. `Math.round` keeps it in whole cents.
+
+```js
+const deposits = Array.isArray(raw.deposits) ? raw.deposits.filter(isValidPracticeDeposit) : [];
+```
+When loading, the starting money is $1,000 plus valid deposits, rebuilt from scratch: a hand-edited `startCents` is ignored.
+
+### Files changed
+- `logic.js`: `projectGrowth`, `projectionRows`, `addPracticeMoney`, deposits in the wallet.
+- `app.js`: the button on each goal.
+- `practice.js`: the "What could it become?" card.
+- `index.html` / `style.css`: the card and its table.
+- `tests.js`: 3 new tests.
+
+### Quiz
+1. Without running it: about how much is $1,000 after 10 years at 6% a year? (Hint: at 6%, money roughly doubles in 12 years.)
+2. Why does adding $300 from a goal not change "since you started"?
+
+Answers
+
+1. About $1,791. (1.06 to the power 10 is about 1.79.)
+2. Because `addPracticeMoney` raises `startCents` by the same $300. "Since you started" is total minus what you put in, so new money you put in isn't a gain.
 
 
 ## Navy-ink theme (2026-12-01)

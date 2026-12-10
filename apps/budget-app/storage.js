@@ -152,3 +152,76 @@ function saveSettings(settings) {
     return false;
   }
 }
+
+// ---------- Practice investing (phase 4) ----------
+
+const FINNHUB_KEY_KEY = 'budget-app.v1.finnhubKey';
+const PORTFOLIO_KEY = 'budget-app.v1.practicePortfolio';
+const QUOTES_KEY = 'budget-app.v1.priceCache';
+
+// Your own Finnhub key. Kept only in this browser. buildBackup never sees it,
+// so exporting or sharing a backup never shares the key.
+function loadFinnhubKey() {
+  try {
+    return cleanApiKey(localStorage.getItem(FINNHUB_KEY_KEY));
+  } catch (error) {
+    return null;
+  }
+}
+
+function saveFinnhubKey(key) {
+  try {
+    localStorage.setItem(FINNHUB_KEY_KEY, key);
+    return true;
+  } catch (error) {
+    console.warn('Could not save the key:', error);
+    return false;
+  }
+}
+
+function clearFinnhubKey() {
+  try {
+    localStorage.removeItem(FINNHUB_KEY_KEY);
+  } catch (error) {
+    console.warn('Could not remove the key:', error);
+  }
+}
+
+function loadPortfolio() {
+  try {
+    return cleanPortfolio(JSON.parse(localStorage.getItem(PORTFOLIO_KEY)));
+  } catch (error) {
+    return newPortfolio();
+  }
+}
+
+function savePortfolio(portfolio) {
+  try {
+    localStorage.setItem(PORTFOLIO_KEY, JSON.stringify(portfolio));
+    return true;
+  } catch (error) {
+    console.warn('Could not save the practice wallet:', error);
+    return false;
+  }
+}
+
+// The last price seen for each ticker, so a reload doesn't spend calls.
+function loadQuotes() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(QUOTES_KEY)) || {};
+    const quotes = {};
+    Object.values(raw).filter(isValidQuote).forEach((quote) => { quotes[quote.symbol] = quote; });
+    return quotes;
+  } catch (error) {
+    return {};
+  }
+}
+
+function saveQuotes(quotes) {
+  try {
+    localStorage.setItem(QUOTES_KEY, JSON.stringify(quotes));
+    return true;
+  } catch (error) {
+    return false;
+  }
+}

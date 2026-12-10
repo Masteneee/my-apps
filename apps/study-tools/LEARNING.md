@@ -1,0 +1,422 @@
+# LEARNING.md: Révise (study-tools)
+
+## Stage 1: Courses + flashcards (2026-12-04)
+
+### What we built
+A French flashcard app. You log in, make courses, put decks in them, write cards with Markdown and LaTeX math, and review a deck with the keyboard. Like media-log, it has two backends behind one interface: Supabase (when keys are in `.env.local`) and a demo mode that saves everything in your browser. The database tables live in the same Supabase project as media-log, with a `study_` prefix so names never collide.
+
+Two calls I made on my own (you said not to wait for questions): the app is called **Révise** (rename it anytime in `components/NavBar.tsx` and `app/layout.tsx`), and courses don't have a color yet (the plan lists one; it's cosmetic and easy to add in Stage 3 when the focus stats need it).
+
+### New concepts
+
+**KaTeX (new dependency).** KaTeX turns LaTeX like `\frac{x^3}{3}` into real math on the page. We use it because writing a math renderer ourselves would take weeks, and it's the fastest one (it renders in one pass, no flicker). It's the only new library this stage. It runs with `trust: false`, which means a card can't use LaTeX commands that make links or load things, and `maxSize`/`maxExpand` stop a card from making giant or endless output.
+
+**Tokenizing text instead of using innerHTML.** `lib/study/rich-text.ts` reads the card text and cuts it into pieces ("tokens"): plain text, bold, italic, code, line break, math. React then draws each piece as a normal element. Because plain text always goes through React, a card that says `<script>` is shown as those letters and never runs. The only HTML we insert directly is KaTeX's own output, which it builds itself from the math. This is the main defense against XSS (someone sneaking code into a page).
+
+**Row Level Security with parent checks.** Each `study_` table has a `user_id` column that defaults to `auth.uid()` (the logged-in person). The policies say "you can only see or change rows where `user_id` is you". On top of that, adding a card checks that the deck is yours, and adding a deck checks the course is yours, so nobody can attach a card to someone else's deck even by guessing its id. The test file reads the SQL and fails if a policy is missing or ever says `using (true)`.
+
+**Salted password hashing in demo mode.** Demo mode keeps accounts in `localStorage`. Instead of the password itself, it stores `SHA-256(salt + password)`, where the salt is random per account. A hash is a one-way scramble: you can check a password matches, but you can't turn the hash back into the password. The salt means two people with the same password get different hashes. It's still demo-only (anyone with your computer can read localStorage), which is why the yellow strip says not to use a real password.
+
+**A review session as pure functions.** `lib/study/review.ts` doesn't know about React. `startSession` shuffles cards, `answer` records a grade and returns a new session, `keyAction` turns a key press into an action. Because they only take values and return values, the tests can play a whole session in a few lines. Stage 2 replaces the "see each card once" rule with SM-2 spaced repetition in the same style.
+
+**Async route params (Next.js 16).** In `app/paquet/[id]/page.tsx`, `params` is a Promise: you `await params` to get the id. Newer Next.js does this so a page can start rendering before it knows everything.
+
+### Files
+- `lib/study/types.ts`: the shapes of Course, Deck, Card, Review and the `StudyStore` interface.
+- `lib/study/validation.ts`: length limits and cleanup for names, course codes (uppercased) and card text.
+- `lib/study/rich-text.ts`: card text to tokens, and math to KaTeX HTML.
+- `lib/study/review.ts`: the review session (shuffle, flip, grade, "À revoir" goes back to the end, keyboard shortcuts).
+- `lib/study/mock.ts` / `supabase.ts` / `index.ts`: the demo store, the Supabase store, and the one that picks between them.
+- `lib/study/study.test.ts`: 20+ tests: validation, store, rich text (including the XSS tests), review, and the RLS check on the SQL file.
+- `lib/auth/*`: login, copied from media-log's pattern, translated to French, with salted hashes.
+- `supabase/migrations/20261204100000_study_tables.sql`: the 4 tables, indexes, RLS policies.
+- `components/*View.tsx`: the screens (courses list, one course, one deck with the card editor, review).
+- `components/RichText.tsx`: draws the tokens; the only place KaTeX HTML is inserted.
+- `app/*`: the URLs. `next.config.ts` adds security headers (no framing, no sniffing, strict referrer).
+- `.github/workflows/study-tools.yml`: lint, tests and build on every push.
+
+### Exercise
+Add underline support: `__texte__` should show underlined. In `rich-text.ts`, add an `"underline"` token next to `"bold"`, draw it with `<u>` in `RichText.tsx`, and add a test in `study.test.ts` that checks `__a__` gives one underline token (and that `<u>` typed by hand still shows as text).
+
+## Stage 2: Spaced repetition + exam mode + import (2026-12-04)
+
+### What we built
+"Réviser" no longer shows every card every time. Each deck now has a plan for today: the cards that are due, plus up to 20 new ones. Cards you know well come back after days or weeks; cards you miss come back tomorrow. Each course can hold exam dates, and when an exam is coming, no card is allowed to wait past the day before it. You can also import a whole deck from a CSV file or an Anki "Notes in Plain Text" export, with a preview before anything is saved. If you want to cram anyway, "Tout revoir" reviews the whole deck.
+
+Calls I made on my own: 20 new cards a day (Anki's default), the 4 buttons map to SM-2 grades 1, 3, 4 and 5, and the ease is capped at 5 and the wait at 10 years so nothing grows forever (the database has the same limit on ease).
+
+### SM-2, step by step
+SM-2 is the algorithm behind SuperMemo and (a version of) Anki. It's in `lib/study/sm2.ts`, function `nextState`. Every card keeps three numbers: how many good answers in a row (`repetitions`), the current wait in days (`intervalDays`) and how easy the card is for you (`ease`, starts at 2.5).
+
+1. **Turn your button into a grade `q` from 0 to 5.** "À revoir" = 1, "Difficile" = 3, "Bien" = 4, "Facile" = 5.
+2. **Update the ease** with the formula `ease + (0.1 - (5 - q) × (0.08 + (5 - q) × 0.02))`. With q = 5 it adds 0.1, q = 4 keeps it, q = 3 removes 0.14, q = 1 removes 0.54. It never goes under 1.3, because below that a card would come back so often it gets annoying.
+3. **If q is below 3, it's a fail:** repetitions go back to 0 and the wait is 1 day.
+4. **Otherwise it's a pass:** the 1st pass waits 1 day, the 2nd waits 6 days, and after that the wait is the old wait × ease (rounded).
+
+A card answered "Bien" every time (ease stays 2.5):
+
+    review 1: wait 1 day
+    review 2: wait 6 days
+    review 3: 6 × 2.5 = 15 days
+    review 4: 15 × 2.5 = 37.5 ≈ 38 days
+
+We don't store the state of each card. We store every answer (`study_reviews`), and `stateFromReviews` replays them in order to get today's state. The history is never lost, and the rules can change later without breaking old data.
+
+### New concepts
+
+**Pure functions with "today" passed in.** Nothing in `sm2.ts` reads the clock. Every function takes `today` as a `"YYYY-MM-DD"` string, which is what lets the tests jump 40 days into the future in one line. `addDays` works in UTC so a time zone change can't move a day, and `localDate` turns a review's timestamp into YOUR date, so a review at 11 PM in Québec counts for that day.
+
+**Exam mode (`dueDate`).** Normally a card is due on `last review + wait`. If an exam is coming, the due date is capped at the day before the exam, so every card gets one last look. Two edge rules: never the same day you just reviewed it, and once the exam is past, the normal schedule comes back. The exam used is the first one on or after today (`nextExam`).
+
+**A daily plan (`planDeck`).** It takes all the deck's cards and reviews and sorts them into: due today (most overdue first), new (up to 20, minus the new ones you already started today), learned (waiting), and the date the next card comes back. The deck page and the review page both use it, so they always agree.
+
+**Parsing CSV by hand (`lib/study/csv.ts`).** A CSV line can't just be split on commas, because `"a, b",c` is two cells, not three. `parseRows` reads one character at a time and remembers whether it's inside quotes (`""` inside quotes means one `"`). `detectDelimiter` looks at the first lines and picks tab, `;` or `,` (Anki uses tabs, Excel in French uses `;`). Lines starting with `#` (Anki's settings) and a header row like `recto,verso` are skipped. No library: the job is small and this way you can read every line of it.
+
+**Removing only known HTML tags.** Anki exports contain bits of HTML like `<b>` or `<div>`. A first version removed everything between `<` and `>`, and a test caught that it ate math like `x < 3 et y > 2`. Now only a fixed list of formatting tags is removed, `<br>` and `</div>` become line breaks, and entities like `&lt;` are decoded. The text still goes through the safe renderer from Stage 1, so even an import full of `<script>` only shows as letters.
+
+**Limits on imports.** At most 2000 cards and 1 MB per file, each card goes through `checkCard` (same rules as typing one), and the inserts go 500 rows at a time. A bad file can't freeze the page or send a giant request.
+
+### Files
+- `lib/study/sm2.ts` (new): SM-2, exam mode, the daily plan.
+- `lib/study/csv.ts` (new): CSV and Anki import.
+- `lib/study/sm2.test.ts` (new): tests for both (ease, waits, fails, caps, exam edge cases, the daily limit, quotes in CSV, the `x < 3` case).
+- `lib/study/types.ts`: `Review` gained `intervalDays` and `ease`; the store gained `setExamDates`, `createCards`, `recordReview(..., schedule)` and `listReviews`.
+- `lib/study/validation.ts`: `checkExamDates` (real dates only, no duplicates, at most 20, same as the database).
+- `lib/study/mock.ts`, `lib/study/supabase.ts`: the new store methods for demo mode and Supabase. `listReviews` joins reviews to their cards (`study_cards!inner(deck_id)`) and reads them 1000 at a time.
+- `components/CourseView.tsx`: the "Examens" section.
+- `components/DeckView.tsx`: today's plan and the import box with its preview.
+- `components/ReviewView.tsx`: the queue now comes from `planDeck`; each answer saves the new wait and ease.
+- `app/paquet/[id]/reviser/page.tsx`: `?tout=1` reviews every card.
+- No database change: Stage 1 already had `exam_dates`, `interval_days` and `ease`.
+
+### Quiz
+1. A card has ease 2.5, 3 good answers in a row and a wait of 15 days. You press "Difficile" (q = 3). What are the new ease and wait?
+2. Your exam is on 2026-12-20. A card was reviewed on 2026-12-10 with a wait of 38 days. When is it due?
+
+Answers
+
+1. Ease: 2.5 - 0.14 = 2.36. Wait: 15 × 2.36 = 35.4, rounded to 35 days.
+2. Normally 2027-01-17, but the exam caps it at the day before: 2026-12-19.
+
+### Exercise
+Add a "Facile" bonus like Anki's: when q = 5, multiply the new wait by 1.3. Change `nextState` in `sm2.ts`, then add a test in `sm2.test.ts` that checks a card with 2 good answers, a wait of 6 and ease 2.5, answered "Facile", gets `Math.round(6 × 2.6 × 1.3)` = 20 days. Run `npx vitest run` and look at which old tests change, and why.
+
+## Stage 3: Focus timer + anti-procrastination (2026-12-04)
+
+### What we built
+A "Concentration" page (`/concentration`, link at the top once you're logged in). You pick a course (or none) and start one of two timers. "Juste 5 minutes" is the main button: the hardest part of studying is starting, and five minutes feels easy. When the 5 minutes end, the page offers 20 more, which makes one full pomodoro. "Pomodoro" is the classic 25 minutes, then a 5-minute break message. "Arrêter" saves the whole minutes you did, so stopping early still counts. Under the timer, "Ta semaine" shows minutes per course since Monday as bars, and your streak: days in a row with at least one session, plus your record. Each course page also shows this week's focus time and a "Juste 5 minutes" button for that course. Finally, the Shorts blocker extension (apps/shorts-blocker) hears when a session runs and blocks every site until it ends.
+
+Calls I made on my own: sessions under a minute are not saved; a session is capped at 180 minutes (the database has the same check); weeks start on Monday; a streak stays alive until the end of today (if you studied yesterday but not yet today, it still counts); the streak text never scolds: with no streak it says "Une session aujourd'hui en commence une."
+
+### New concepts
+
+**Time from an end date, not from ticking.** A tempting timer is "every second, subtract 1". But browsers slow down timers in background tabs, so after 25 real minutes that counter might say 21. Instead we save the end time (`endsAt`) once, and every second we compute `endsAt - now` (`msLeft` in `lib/study/focus.ts`). The tick only decides how often the screen updates, never the time itself. The clock rounds up (`formatClock`), so it shows 0:00 only at the real end.
+
+**Saving the timer in localStorage.** The running timer (kind, course, start, end) is saved in the browser under `study-tools:focus-timer:<your id>`. Refresh the page or close the tab by accident, and the timer comes back. If it ended while the tab was closed, the page saves the session on its next load. What we read back goes through `cleanTimer`, which refuses anything odd (wrong kind, a 10-hour "pomodoro", a start in the future): a broken value must never block the page.
+
+**Week stats and streaks.** `minutesThisWeek` adds the minutes per course from Monday to today, biggest first. `focusStreak` makes a sorted list of the days you studied, then walks through it: if a day is exactly one day after the previous one, the run grows; otherwise it restarts at 1. The longest run is the record. All of it uses your local date (`localDate` from Stage 2), so a session at 11 PM counts for that day.
+
+**Talking to a browser extension (postMessage).** A web page can't call an extension directly. But an extension's content script runs inside the page and shares its `window`. So Révise does `window.postMessage({ source: "revise-focus", until }, location.origin)` (`lib/study/focus-signal.ts`), and the extension's script listens for it. The page also writes the end time on `<html data-revise-focus="...">` in case the extension loads after the message was sent, and repeats the message every 20 seconds. If the extension isn't installed, nobody listens and nothing happens.
+
+**A database rule with no "update".** Sessions can be read, added and deleted by their owner, but never changed (`grant select, insert, delete`, no `update`). A session is a record of something that happened; nothing in the app needs to edit one, so the database doesn't allow it. Supabase gives new tables every right by default, which is why the migration starts with `revoke all ... from anon, authenticated` (a test caught that update was still allowed before that line).
+
+### Files
+- `supabase/migrations/20261204300000_study_focus.sql` (new): the `study_focus_sessions` table, its checks (1 to 180 minutes, no start in the future) and its 3 rules (read, add, delete your own; a course you name must be yours).
+- `supabase/tests/focus.sql` (new): 9 checks of those rules with two pretend people, run by `tools/supabase-test/run.sh apps/study-tools`.
+- `lib/study/focus.ts` (new): the timer and the stats, pure functions only.
+- `lib/study/focus.test.ts` (new): tests for the timer, saving, `cleanTimer`, the week, the streak, the demo store and the migration's rules.
+- `lib/study/focus-signal.ts` (new): the message to the Shorts blocker.
+- `lib/study/types.ts`, `validation.ts`, `mock.ts`, `supabase.ts`: the store gained `recordFocusSession` and `listFocusSessions`; `checkFocusSession` has the same limits as the database; deleting a course in demo mode deletes its sessions (the database does it with `on delete cascade`).
+- `components/FocusView.tsx`, `app/concentration/page.tsx` (new): the page.
+- `components/NavBar.tsx`: the "Concentration" link. `components/CourseView.tsx`: this week's focus time for the course.
+
+### Quiz
+1. You start a pomodoro at 14:00, switch tabs, and Chrome slows the page's timer to one tick a minute. What does the clock show when you come back at 14:10, and why?
+2. You studied on Monday, Tuesday and Thursday. It's Friday morning and you haven't studied yet. What are your current streak and your record?
+
+Answers
+
+1. 15:00. The clock is `endsAt - now` = 14:25 - 14:10, computed fresh at each tick; how many ticks happened doesn't matter.
+2. Current 1 (Thursday, still alive because Friday isn't over), record 2 (Monday and Tuesday).
+
+### Exercise
+Add a "long break": after 4 completed pomodoros in the same day, the end message should say to take 15 minutes instead of 5. Write a pure function `breakMinutes(sessions, today)` in `focus.ts` that counts today's completed sessions of 25 minutes or more and returns 15 every 4th one, else 5. Test it in `focus.test.ts` first, then use it in `EndedMessage` in `FocusView.tsx`.
+
+## Stage 4: Practice generators + explanation levels (2026-12-05)
+
+### What we built
+A new "Exercices" page (link at the top, no account needed). Four generators make endless exercises with random numbers: **Intégration par parties** (polynomial times e^x, sin, cos, or ln), **Substitution** (powers, x(x²+a)^n, sin·cos^n, e^x/(e^x+b)), **Stœchiométrie** (grams to moles to moles to grams with a balanced equation) and **Concentrations et conversions** (mol/L, the mass to weigh, km/h to m/s). Chemistry answers are typed and checked (within 1 %, comma or dot both work). Calcul answers are done on paper and compared with the solution. Every solution comes in three versions, **Rapide**, **Standard** and **Pas à pas**, and "Je n'ai pas compris" opens the next, more detailed one. This is the first half of your explanation-levels idea (PLAN 5.7); the second half, explanations on your own cards, comes with Stage 5.
+
+Calls I made on my own:
+- No math library. The plan said "use a math library to verify answers"; instead, each Calcul exercise carries its integrand and its answer as JavaScript functions, and a test checks, for 150 random exercises of every kind and 7 values of x, that the derivative of the answer equals the integrand. Same proof, no 500 KB dependency.
+- Calcul answers aren't typed: checking a typed formula needs a formula parser (that's where a library would earn its place). Doing it on paper is also closer to the exam.
+- Molar masses rounded to 2 decimals, answers to 3 significant figures.
+- The levels are remembered per subject, only in your browser. Nothing counts how often anyone asks for more detail, and the labels describe the explanation ("Chaque petite étape, avec le pourquoi"), never the student. A test checks the labels never contain words like "faible", "moyen" or "%".
+- "Deploy" (the last line of Stage 4 in PLAN.md) waits for your go.
+
+### New concepts
+
+**A seeded random generator.** `Math.random()` gives different numbers every time and can't be replayed. `seeded(42)` in `lib/practice/random.ts` gives the SAME list of "random" numbers every time you start it with 42. The seed is in the address (`/exercices/parties?graine=42`), so a refresh keeps your exercise, you can send the link to a friend, and tests always see the same exercises.
+
+**Checking calculus with numbers.** If F is a primitive of f, then F'(x) = f(x). A computer can estimate F'(x) without algebra: (F(x + h) − F(x − h)) / 2h with a tiny h. The test does that at 7 points for 150 exercises of each kind. If one coefficient in a formula were wrong, the numbers wouldn't match.
+
+**Fractions without decimals.** `1/3` in JavaScript is 0.3333..., which would print badly. `lib/practice/tex.ts` keeps fractions as two whole numbers (`{ n: 1, d: 3 }`), simplifies them with the greatest common divisor, and writes them as `\frac{1}{3}`. `texTerms` writes sums the way a teacher would: no "1x", no "0x", no "+ -3".
+
+**String.raw for LaTeX.** In a normal JavaScript string, `\f` is a special invisible character (form feed), so `"\frac"` breaks. `String.raw` keeps backslashes as they are. A browser test caught one place where a normal string had slipped inside, so a test now fails if any exercise text contains one of those invisible characters.
+
+**Québec number format.** `Intl.NumberFormat("fr-CA")` writes 1234,5 as "1 234,5". Inside LaTeX, the comma needs braces (`12{,}3`), or it gets an extra space after it. Typed answers accept "12,5", "12.5" and "1 250".
+
+### Files
+- `lib/practice/types.ts`: what an exercise and a generator are.
+- `lib/practice/random.ts`: the seeded random numbers.
+- `lib/practice/tex.ts`: fractions, LaTeX sums, Québec numbers, "close enough".
+- `lib/practice/levels.ts`: the three levels, their wording, "more detail", the saved choice.
+- `lib/practice/calculus.ts`, `lib/practice/chemistry.ts`: the generators, with the solution at three levels.
+- `lib/practice/index.ts`: the list of generators. **To add a subject:** write a file that exports a `Generator` (copy `conversionGenerator` as a model) and add it to the list there.
+- `lib/practice/practice.test.ts`: 17 tests (derivatives, chemistry by hand, levels from short to long, the no-labels-about-students rule).
+- `app/exercices/page.tsx`, `app/exercices/[id]/page.tsx`, `components/PracticeView.tsx`: the pages.
+- `components/NavBar.tsx`: the "Exercices" link (smaller text on phones so 4 links fit).
+
+### Quiz
+1. Why does `/exercices/parties?graine=42` show the same integral every time, but "Nouvel exercice" shows a new one?
+2. You type "36.1" and the right answer is 36,11 g. Is it accepted? And 37?
+
+Answers
+
+1. The seed 42 always produces the same random numbers, so the same exercise. "Nouvel exercice" puts a new seed in the address.
+2. 36.1 yes (dot and comma both work, and it's within 1 %). 37 no: it's 2,5 % away.
+
+### Exercise
+Add a fifth generator for Chimie: dilution, `c1 × V1 = c2 × V2`. Make `dilution.ts` with a `Generator` that picks c1, V1 and c2 and asks for V2 (in mL), with the three levels. Add it to `index.ts`, then add a test in `practice.test.ts` that checks `c1 × V1` equals `c2 × V2` for 50 seeds. Open `/exercices` to see it in the list.
+
+## Stage 5.1: Answer before you flip (2026-12-05)
+
+### What we built
+In review mode, "Voir la réponse" became "J'ai ma réponse". Before flipping you can type your answer in a box (optional), or just answer in your head and press the button, Entrée or Espace. After the flip, what you typed shows above the card's answer, so you compare the two before grading yourself. If it's exactly the card's answer (ignoring accents, capitals and punctuation), a small "Même réponse que la carte" appears. You still choose the grade: a typed answer can be right in other words.
+
+### New concepts
+
+**The testing effect.** Trying to remember something before seeing it makes the memory stronger than reading it again, even when your try is wrong. The button's new name asks for that try. Typing is optional on purpose: on a phone, typing every answer would make people quit.
+
+**Comparing answers fairly (`normalizeAnswer` in `lib/study/review.ts`).** `"Électron "` and `"électron"` are different strings for a computer. We first split letters from their accents with `normalize("NFD")` (é becomes e + ´), delete the accents, put everything in lowercase, and replace anything that isn't a letter or a digit with one space. Both become `"electron"`, and then they're equal.
+
+**Keyboard shortcuts vs. typing.** The page listens to Espace to flip the card. In the answer box, Espace must type a space instead. The listener now ignores keys pressed inside an input (`event.target.closest("input, textarea")`), and Entrée in the box sends the form, which flips the card.
+
+### Files
+- `lib/study/review.ts`: `normalizeAnswer` and `sameAnswer`.
+- `lib/study/study.test.ts`: tests for them (accents, capitals, Markdown, empty answers).
+- `components/ReviewView.tsx`: the answer box, "J'ai ma réponse", and your answer shown after the flip.
+- `components/NavBar.tsx`: a bit less space between links on phones (checked at 360 px wide).
+
+### Quiz
+1. You type "La Mitochondrie!" and the card says "mitochondrie". Does "Même réponse" appear?
+2. Why isn't the grade chosen automatically when the answers match?
+
+Answers
+
+1. No: "la mitochondrie" and "mitochondrie" differ by the word "la". Only accents, capitals and punctuation are ignored. (You'd still grade yourself "Bien".)
+2. Because a right answer can be written in other words ("charge négative" vs "électron"), and the computer can't judge that. Grading yourself also makes you check your answer honestly.
+
+### Exercise
+Make `normalizeAnswer` also ignore a starting "le", "la", "les" or "l'" so question 1 matches. Write the test first in `study.test.ts`, then change the function.
+
+## Stage 5.2: Exam-aware spacing (2026-12-05)
+
+### What we built
+Before, exam mode only promised one last look the day before the exam. Now, as the exam gets close, cards come back more and more often. The rule is one line: **never wait more than half the days left before the eve of the exam.** A card you know well (normal wait 30 days), reviewed on December 1 for an exam on December 18, now comes back on Dec 9, 13, 15, 16 and 17. A card you just learned keeps its own short wait. After the exam, SM-2's normal schedule comes back, because we never changed the wait SM-2 saved; we only change the date it's due.
+
+### New concept
+
+**Halving the gap.** Each time you review, the days left before the eve get cut in half: 16, 8, 4, 2, 1. That's why the number of extra reviews stays small (about one more per halving), even with an exam far away, and why they bunch up at the end, which is when they help most. `Math.ceil` rounds half-days up (9 days left gives 5, not 4), and `Math.max(1, ...)` makes sure a card never comes back the same day.
+
+### Files
+- `lib/study/sm2.ts`: `dueDate` has the new rule (5 lines).
+- `lib/study/sm2.test.ts`: the Dec 9, 13, 15, 16, 17 walk-through, and a short-wait card that isn't changed.
+- `components/CourseView.tsx`, `components/DeckView.tsx`: the exam-mode sentence says what happens now.
+
+### Quiz
+1. A card was reviewed on Dec 10, its exam is Dec 18, and SM-2 says wait 3 days. When is it due?
+2. Same card, but SM-2 says wait 20 days?
+
+Answers
+
+1. Dec 13. The eve is Dec 17 (7 days away), half is 4 (rounded up), so the cap is Dec 14; SM-2's Dec 13 comes first.
+2. Dec 14 (the cap).
+
+### Exercise
+Some teachers say "the last review should be 2 days before, not the eve, so you sleep well". Add an optional `lastDay` parameter to `dueDate` (default: the eve) and a test with exams on Dec 18 and `lastDay` Dec 16.
+
+## Stage 5.3: Today's plan across courses (2026-12-05)
+
+### What we built
+The home screen now starts with "Aujourd'hui : 45 cartes" and one line per deck that has something to do: "Chimie · Atomes, Examen dans 4 jours, 20 →". The course with the soonest exam is first, courses without an exam come last. A tap opens that deck's review, which stops after its share of the day. Across all courses, the day never goes over 80 cards (about 25 minutes); if more is waiting, a line says how many cards wait for the next days.
+
+Calls I made on my own: 80 cards a day; due cards are served before new ones (forgetting a card you already learned costs more than learning a new one a day later); the 20-new-cards-per-deck limit from Stage 2 still applies inside each deck.
+
+### New concepts
+
+**Sorting on several keys.** `planToday` sorts with `a.exam.localeCompare(b.exam) || b.due - a.due || ...`. `||` moves to the next rule only when the previous one says "equal" (0). Decks without an exam use "9999" as their date, so they sort after every real date.
+
+**Sharing a budget.** The cap is spent in two passes over the sorted decks: first the due cards, then the new ones. Each pass takes `Math.min(what the deck has, what's left)`. Same idea as paying the most urgent bills first.
+
+**Passing a limit in the address.** The line links to `/paquet/<id>/reviser?max=20`. The review page cuts its queue to 20. Due cards are at the front of the queue, so the cut only leaves new cards for later.
+
+### Files
+- `lib/study/today.ts` (new): `planToday` and `DAILY_CAP`.
+- `lib/study/today.test.ts` (new): exam order, due before new, the 300-card import, the empty day.
+- `components/TodayPlan.tsx` (new): the home-screen box. `components/CoursesView.tsx` shows it.
+- `app/paquet/[id]/reviser/page.tsx`, `components/ReviewView.tsx`: the `?max=` limit.
+
+### Quiz
+1. Chimie (exam in 3 days) has 10 due + 20 new, Bio (no exam) has 70 due. With a cap of 80, what does each get?
+2. Why is "9999" used for decks without an exam?
+
+Answers
+
+1. Due cards first, in order: Chimie 10, Bio 70 (80 reached). New cards: none left. So Chimie 10, Bio 70, and 20 cards wait.
+2. So they sort after every real date: "9999" is bigger than any "2026-..." when compared as text.
+
+### Exercise
+Let the cap be a setting: add a number box "Cartes par jour" on the home screen (between 20 and 200), saved in localStorage, and pass it to `planToday`. Add a test that a cap of 20 gives 20.
+
+## Stage 5.4: Mixed review (2026-12-05)
+
+### What we built
+On a course page with at least 2 decks of cards, a "Révision mélangée" box lists the decks with a checkbox each (all checked). "Réviser 2 paquets mélangés" opens one review where the cards of those decks are shuffled together. Each deck still plans its own day (due cards, and at most 20 new ones), then all due cards are shuffled together, then all new ones. "← Calcul (mélangé)" brings you back to the course.
+
+Also fixed on the way: on a phone, the "Ajouter" button next to the exam date and the "Juste 5 minutes" button on the course page stuck out of their card. Cause: `${buttonSecondary} w-auto` puts both `w-full` and `w-auto` on the button, and Tailwind's own order picked `w-full`. There's now a `buttonSecondaryInline` in `components/ui.ts` that replaces `w-full` instead of adding to it. A browser check at 360 px wide confirms no page is wider than the screen.
+
+### New concepts
+
+**Interleaving.** Reviewing chapter by chapter, you always know which method to use before you even read the question. Mixed, you first have to recognise what kind of question it is, which is exactly what an exam asks. It feels harder and slower, and studies find it helps more on the test.
+
+**One component, two sources.** The review screen used to know only "a deck". Now it takes a `source`: `{ kind: "deck", deckId }` or `{ kind: "mixed", courseId, deckIds }`. A small function, `loadSource`, turns either one into the same thing (a name, where "back" goes, and a list of decks with cards and reviews), so the rest of the screen didn't change. TypeScript checks that every `kind` is handled.
+
+**Never trust ids from the address.** `?paquets=a,b` comes from the address bar, so anyone can type anything there. `loadSource` only keeps decks that really belong to that course (`listDecks(course.id)` filtered by the ids), and the database's rules (RLS) would refuse someone else's decks anyway.
+
+### Files
+- `lib/study/review.ts`: `mixedQueue`, tested in `study.test.ts` (due before new, decks really mixed).
+- `components/ReviewView.tsx`: the `source` prop and `loadSource`.
+- `app/cours/[id]/reviser/page.tsx` (new): the mixed review address.
+- `components/CourseView.tsx`: the "Révision mélangée" box; `components/ui.ts`: `buttonSecondaryInline`.
+
+### Quiz
+1. Deck A has 3 due cards and 25 new ones, deck B has 0 due and 5 new. How many cards are in today's mixed review, and in what order?
+2. Why does `ReviewView` turn `source` into text (`JSON.stringify`) before using it in `useEffect`?
+
+Answers
+
+1. 28: A's 3 due cards first, then 20 new from A (its daily limit) and 5 from B, shuffled together.
+2. The page makes a new `deckIds` array on every render. For React, a new array is "changed" even with the same ids, so the effect would reload forever. The text version only changes when the ids really change.
+
+### Exercise
+Remember which decks were unchecked: save the `off` set in localStorage per course (key `study-tools:mixed:<courseId>`), read it when the page opens. Remember to wrap localStorage in try/catch like `FocusView.tsx` does.
+
+## Stage 5.5: Study slot planner (2026-12-05)
+
+### What we built
+On the Concentration page, "Mes plages d'étude": pick a day, a time, a length, a course (optional) and a place ("Bibliothèque, 2e étage"). Slots repeat every week and are listed Monday first ("Mardi, 16 h à 16 h 45 · Bibliothèque"). On the home screen, today's slots show under the plan: "Prévu aujourd'hui : 16 h 30 à 17 h 15 · Bibliothèque · Chimie". Slots are saved in a new database table (or in the browser in demo mode).
+
+### New concepts
+
+**Implementation intentions.** "I'll study more this week" rarely happens. "Tuesday at 4 PM, at the library, I study Chimie" happens much more often, because the decision is already made when the moment comes. That's the whole feature: a when, a where, and a reminder on the screen you open anyway.
+
+**A weekly slot has no date.** A slot is "every Tuesday", so the table stores a day of the week (1 = Monday ... 7 = Sunday, the ISO standard) and a time, not a date. `weekdayOf` turns a date into its day number, and `slotsOn(slots, today)` picks today's slots.
+
+**Column grants.** The app may only send 5 columns: `grant insert (course_id, weekday, start_time, minutes, place)`. `user_id` comes from `auth.uid()` and `created_at` from `now()`, so nobody can create a slot for someone else or pick its date. A database test checks that sending `user_id` is refused.
+
+**A row cap with a trigger.** Before each insert, `study_slots_cap()` counts your slots and refuses the 31st. A full week is about 10 slots, so 30 is plenty, and nobody can fill the database with millions of rows.
+
+### Files
+- `supabase/migrations/20261205100000_study_slots.sql` (new): the table, its checks, 3 rules, column grants, the 30-slot cap.
+- `supabase/tests/slots.sql` (new): 11 database checks with Eve and Finn.
+- `lib/study/slots.ts` (new): days, sorting, Québec times ("16 h 30"), `describeSlot`. Tested in `slots.test.ts`.
+- `lib/study/validation.ts`: `checkSlot`, same rules as the database.
+- `lib/study/types.ts`, `mock.ts`, `supabase.ts`: `listSlots`, `createSlot`, `deleteSlot`.
+- `components/SlotPlanner.tsx` (new), shown in `FocusView.tsx`; `components/TodayPlan.tsx` shows today's slots.
+
+### Quiz
+1. Why is there no `update` on slots?
+2. A slot starts at 23:30 and lasts 60 minutes. What does `endTime` return, and why?
+
+Answers
+
+1. Changing a slot is rare, and deleting then adding a new one does the same thing. One less permission is one less thing that can go wrong.
+2. "00:30": the minutes are counted from midnight and wrapped with `% (24 * 60)`, so 24:30 becomes 00:30.
+
+### Exercise
+Show the NEXT slot on the Concentration page ("Prochaine plage : mardi, 16 h"). Write `nextSlot(slots, today, nowTime)` in `slots.ts`: today's slots that haven't started yet, otherwise the first slot of the following days. Test it with a Tuesday at 17:00 and slots on Tuesday 16:00 and Thursday 9:00 (answer: Thursday).
+
+## Stage 5.6: Study slots in your calendar (.ics) (2026-12-10)
+
+### What we built
+Under "Mes plages d'étude", a button "Ajouter à mon calendrier (.ics)" downloads one file, `plages-etude.ics`. Open it and Google Agenda, Apple's Calendar or Outlook adds every slot as a weekly event ("Étude · Chimie", at the library), with a reminder 10 minutes before. The slots repeat until your last exam date, or for 15 weeks (one cégep semester) if you haven't entered any. The file is made in your browser: no calendar account, nothing sent anywhere.
+
+Calls I made on my own: the end date (last exam or 15 weeks), the 10-minute reminder, and "floating" times (no time zone in the file, so 16:00 means 16:00 wherever your calendar is set).
+
+### New concepts
+
+**The .ics format (RFC 5545).** A calendar file is plain text: `BEGIN:VEVENT`, then one property per line (`DTSTART:20261215T160000` for Dec 15 at 16:00), then `END:VEVENT`. `RRULE:FREQ=WEEKLY;BYDAY=TU;UNTIL=...` says "every Tuesday until...", so one event covers the whole semester. `UID` gives each event a permanent name, so importing the file twice updates the events instead of doubling them (in most apps).
+
+**Strict little rules.** Lines end with `\r\n` (Windows style), not just `\n`. A line can't be longer than 75 bytes: longer lines are cut and the next piece starts with a space (`foldLine`). And `,` `;` `\` mean something in the format, so inside text they get a backslash (`escapeText`): "Bibliothèque, 2e" becomes `Bibliothèque\, 2e`.
+
+**Bytes vs letters.** "é" is one letter but 2 bytes in UTF-8. The 75 limit is in bytes, so `foldLine` measures each letter with `TextEncoder` and never cuts an "é" in half (a test checks it with 60 é's).
+
+**Downloading a file you made in the page.** `new Blob([text])` wraps the text as a file, `URL.createObjectURL` gives it a temporary address, and clicking a hidden `<a download="plages-etude.ics">` saves it.
+
+### Files
+- `lib/study/ics.ts` (new): `escapeText`, `foldLine`, `slotsToIcs`. Tested in `ics.test.ts`.
+- `components/SlotPlanner.tsx`: the download button.
+
+### Quiz
+1. Why does each event have a `UID`?
+2. Your slot is Tuesday 16:00 and today is Thursday Dec 10. What is the event's first `DTSTART`?
+
+Answers
+
+1. So the calendar app knows it's the same event if you import the file again: it updates it instead of making a copy.
+2. `20261215T160000`: the next Tuesday, Dec 15.
+
+### Exercise
+Add a `DESCRIPTION` to each event with the link to start the timer on that course (`http://localhost:3002/concentration?cours=<id>`). Remember to escape it, and add a test that the line is folded if it's long.
+
+## Stage 5.7: Explanation levels on your own cards (2026-12-10)
+
+### What we built
+When you write a card, a new "Explication (facultatif)" section lets you write up to three versions of the explanation: **Rapide**, **Standard** and **Pas à pas**. In review, after you flip the card, "Voir l'explication" opens it. If you wrote more than one version, you switch between them with the same buttons as the practice solutions, and "Je n'ai pas compris" opens the next more detailed version you wrote. Your SM-2 grade isn't touched, and nothing counts how often you asked.
+
+Your choice is remembered per course, only in this browser. If a card doesn't have your usual version, the app shows the closest more detailed one (more steps never hurt), or the closest shorter one if there's none.
+
+Why not have the app write the explanations? Writing the same idea at three levels is itself a strong study technique (it's close to the Feynman technique: if you can't explain it simply, you've found the gap). So the cards are yours and nothing is generated. The practice exercises (Stage 4) still have their generated solutions.
+
+Calls I made on my own: all three versions are optional; the levels picker only shows the versions you wrote; the explanation stays closed until you ask (so it doesn't give away more than the answer).
+
+### New concepts
+
+**Adding columns to a table that already has data (`alter table ... add column`).** Cards made before 5.7 already exist. `not null default ''` gives every old card an empty explanation, so nothing breaks and no code has to deal with "missing". The `check (char_length(...) <= 4000)` limit is the same as the card's sides: the app checks it, and the database checks it again in case someone skips the app.
+
+**Old data in the browser (demo mode).** Cards saved in localStorage before 5.7 have no `explain` at all. `{ ...NO_EXPLANATIONS, ...c.explain }` fills in the blanks when they're read: the spread copies the empty defaults first, then whatever the card has on top.
+
+**Choosing among what exists (`pickLevel`, `moreDetailIn`).** These are small pure functions in `lib/practice/levels.ts`, so they're easy to test: you give them a list like `["rapide", "detaille"]` and a preference, and they answer which one to show. The React component only displays the answer.
+
+**`key` to start fresh.** `<CardExplanation key={shown.id} />` tells React "this is a different explanation when the card changes", so it reads your remembered level again instead of keeping the previous card's choice.
+
+### Files
+- `supabase/migrations/20261210100000_study_card_explanations.sql` (new): the 3 columns. Tested in `supabase/tests/explanations.sql`.
+- `lib/study/types.ts`, `validation.ts`, `mock.ts`, `supabase.ts`: a card now has `explain` (three texts, '' = not written).
+- `lib/practice/levels.ts`: `availableLevels`, `pickLevel`, `moreDetailIn`. Tested in `levels.test.ts`.
+- `components/CardExplanation.tsx` (new): the explanation after the flip.
+- `components/ReviewView.tsx`: "Voir l'explication", and the course id so the choice is remembered per course.
+- `components/DeckView.tsx`: the three optional text boxes.
+
+### Quiz
+1. You wrote only Rapide and Pas à pas, and your remembered choice is Standard. Which version opens first?
+2. Why does the migration say `default ''` instead of letting old cards have no value (null)?
+
+Answers
+
+1. Pas à pas: Standard doesn't exist, so the app takes the closest MORE detailed one.
+2. So every card, old or new, has the same shape. The code never has to check for "missing", and the `not null` rule can stay.
+
+### Exercise
+On the deck page, show a small "Explication : Rapide, Pas à pas" line under each card that has one (use `availableLevels` and `LEVEL_LABELS`). Hint: it's one line of JSX in the `cards.map(...)` list.

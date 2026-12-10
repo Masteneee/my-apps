@@ -1,0 +1,257 @@
+"use client";
+// One course: its decks, add a deck, rename or delete the course.
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useState } from "react";
+import type { Course, DeckWithCount } from "@/lib/study";
+import { formatDuration, minutesThisWeek, weekStart } from "@/lib/study/focus";
+import { daysBetween, localDate, nextExam } from "@/lib/study/sm2";
+import { buttonPrimary, buttonSecondary, buttonSecondaryInline, card, input, label, link } from "./ui";
+import { useStudy } from "./useStudy";
+
+export function CourseView({ courseId }: { courseId: string }) {
+  const router = useRouter();
+  const { ready, store } = useStudy();
+  const [course, setCourse] = useState<Course | null | undefined>(undefined);
+  const [decks, setDecks] = useState<DeckWithCount[]>([]);
+  const [deckName, setDeckName] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [examDate, setExamDate] = useState("");
+  const [examError, setExamError] = useState<string | null>(null);
+  const [focusMinutes, setFocusMinutes] = useState<number | null>(null);
+
+  // Reads the course and its decks without touching the state, so both the
+  // first load (effect) and later reloads (after a click) can use it.
+  const fetchAll = useCallback(async () => {
+    if (!store) return null;
+    const found = await store.getCourse(courseId);
+    if (!found) return { found, decks: [], focus: 0 };
+    // Stage 3: this week's focus minutes for this course (from Monday).
+    const today = localDate(new Date().toISOString());
+    const sessions = await store.listFocusSessions(new Date(`${weekStart(today)}T00:00:00`).toISOString());
+    const mine = minutesThisWeek(sessions, today).find((w) => w.courseId === courseId);
+    return { found, decks: await store.listDecks(courseId), focus: mine?.minutes ?? 0 };
+  }, [store, courseId]);
+
+  const apply = (result: Awaited<ReturnType<typeof fetchAll>>) => {
+    if (!result) return;
+    setCourse(result.found);
+    setDecks(result.decks);
+    setFocusMinutes(result.focus);
+  };
+  const reload = async () => apply(await fetchAll());
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchAll()
+      .then((result) => {
+        if (cancelled || !result) return;
+        setCourse(result.found);
+        setDecks(result.decks);
+        setFocusMinutes(result.focus);
+      })
+      .catch((e: Error) => !cancelled && setError(e.message));
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchAll]);
+
+  async function addDeck(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!store) return;
+    setError(null);
+    try {
+      await store.createDeck(courseId, deckName);
+      setDeckName("");
+      await reload();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
+  // Stage 2: exam dates. The review scheduler makes sure every card gets one
+  // last look before the next exam (see dueDate in lib/study/sm2.ts).
+  async function saveExamDates(dates: string[]) {
+    if (!store) return;
+    setExamError(null);
+    try {
+      setCourse(await store.setExamDates(courseId, dates));
+      setExamDate("");
+    } catch (e) {
+      setExamError((e as Error).message);
+    }
+  }
+
+  async function deleteCourse() {
+    if (!store) return;
+    await store.deleteCourse(courseId);
+    router.push("/");
+  }
+
+  if (!ready || course === undefined) return <p className="text-muted">Chargement...</p>;
+  if (course === null) return <p className={card}>Ce cours n&apos;existe pas (ou n&apos;est pas à toi). <Link href="/" className={link}>Retour</Link></p>;
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <Link href="/" className={`${link} text-sm`}>← Mes cours</Link>
+        <h1 className="mt-2 text-2xl font-semibold">{course.name}</h1>
+        {course.code && <p className="text-muted">{course.code}</p>}
+      </div>
+
+      <ExamDates
+        dates={course.examDates}
+        value={examDate}
+        onChange={setExamDate}
+        onAdd={() => examDate && saveExamDates([...course.examDates, examDate])}
+        onRemove={(d) => saveExamDates(course.examDates.filter((x) => x !== d))}
+        error={examError}
+      />
+
+      <section className={`${card} flex items-center justify-between gap-3`} aria-label="Concentration">
+        <p className="text-sm">
+          {focusMinutes ? (
+            <><span className="font-semibold">{formatDuration(focusMinutes)}</span> de concentration cette semaine</>
+          ) : (
+            <span className="text-muted">Pas encore de session cette semaine.</span>
+          )}
+        </p>
+        <Link href={`/concentration?cours=${course.id}`} className={`${buttonSecondaryInline} px-4 text-sm`}>
+          Juste 5 minutes
+        </Link>
+      </section>
+
+      {decks.length === 0 ? (
+        <p className="text-muted">Pas encore de paquet. Un paquet = un chapitre ou un thème (ex. « Intégration par parties »).</p>
+      ) : (
+        <ul className="space-y-3">
+          {decks.map((deck) => (
+            <li key={deck.id} className={`${card} flex items-center justify-between gap-3`}>
+              <Link href={`/paquet/${deck.id}`} className="min-w-0 flex-1">
+                <span className="block font-semibold">{deck.name}</span>
+                <span className="text-sm text-muted">{deck.cardCount} carte{deck.cardCount === 1 ? "" : "s"}</span>
+              </Link>
+              {deck.cardCount > 0 && (
+                <Link href={`/paquet/${deck.id}/reviser`} className="rounded-xl bg-accent px-4 py-3 text-sm font-medium text-accent-ink">
+                  Réviser
+                </Link>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <MixedReview courseId={course.id} decks={decks.filter((d) => d.cardCount > 0)} />
+
+      <form onSubmit={addDeck} className={`${card} space-y-3`}>
+        <label htmlFor="deck-name" className={label}>Nouveau paquet</label>
+        <input id="deck-name" required maxLength={80} value={deckName} onChange={(e) => setDeckName(e.target.value)} placeholder="Intégration par parties" className={input} />
+        {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+        <button type="submit" className={buttonPrimary}>Créer le paquet</button>
+      </form>
+
+      {/* Delete asks first, inside the page; the safe choice comes first. */}
+      {confirmDelete ? (
+        <div className={`${card} space-y-3`}>
+          <p>Supprimer « {course.name} » avec tous ses paquets et cartes ? C&apos;est définitif.</p>
+          <button type="button" className={buttonSecondary} onClick={() => setConfirmDelete(false)} autoFocus>Garder le cours</button>
+          <button type="button" className={`${buttonSecondary} text-red-600 dark:text-red-400`} onClick={deleteCourse}>Supprimer</button>
+        </div>
+      ) : (
+        <button type="button" className={`${link} text-sm text-muted`} onClick={() => setConfirmDelete(true)}>Supprimer ce cours</button>
+      )}
+    </div>
+  );
+}
+
+const longDate = (d: string) =>
+  new Date(`${d}T12:00:00`).toLocaleDateString("fr-CA", { weekday: "long", day: "numeric", month: "long" });
+
+function ExamDates(props: {
+  dates: string[];
+  value: string;
+  onChange: (v: string) => void;
+  onAdd: () => void;
+  onRemove: (d: string) => void;
+  error: string | null;
+}) {
+  const today = localDate(new Date().toISOString());
+  const next = nextExam(props.dates, today);
+  const days = next ? daysBetween(today, next) : null;
+  return (
+    <section className={`${card} space-y-3`} aria-labelledby="exams-title">
+      <h2 id="exams-title" className="font-semibold">Examens</h2>
+      {next && days !== null ? (
+        <p className="text-accent">
+          {days === 0 ? "Examen aujourd'hui. Bonne chance !" : `Examen dans ${days} jour${days === 1 ? "" : "s"} (${longDate(next)}).`}{" "}
+          <span className="text-muted">Plus l&apos;examen approche, plus les cartes reviennent souvent, jusqu&apos;à la veille.</span>
+        </p>
+      ) : (
+        <p className="text-sm text-muted">Ajoute la date de ton examen : les cartes seront planifiées pour que tu les revoies toutes avant.</p>
+      )}
+      {props.dates.length > 0 && (
+        <ul className="space-y-1 text-sm">
+          {props.dates.map((d) => (
+            <li key={d} className="flex items-center justify-between gap-3">
+              <span className={d < today ? "text-muted line-through" : ""}>{longDate(d)}</span>
+              <button type="button" className={`${link} text-muted`} onClick={() => props.onRemove(d)} aria-label={`Retirer l'examen du ${longDate(d)}`}>Retirer</button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <form
+        className="flex gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          props.onAdd();
+        }}
+      >
+        <label htmlFor="exam-date" className="sr-only">Date d&apos;examen</label>
+        <input id="exam-date" type="date" value={props.value} onChange={(e) => props.onChange(e.target.value)} className={`${input} mt-0 min-w-0 flex-1`} />
+        <button type="submit" className={buttonSecondaryInline}>Ajouter</button>
+      </form>
+      {props.error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{props.error}</p>}
+    </section>
+  );
+}
+
+/**
+ * PLAN 5.4: review several decks of this course mixed together. Shown only
+ * when there are at least 2 decks with cards. All checked by default.
+ */
+function MixedReview({ courseId, decks }: { courseId: string; decks: DeckWithCount[] }) {
+  const [off, setOff] = useState<Set<string>>(new Set());
+  if (decks.length < 2) return null;
+  const chosen = decks.filter((d) => !off.has(d.id));
+  const toggle = (id: string) => setOff((prev) => {
+    const next = new Set(prev);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    return next;
+  });
+  return (
+    <section className={`${card} space-y-3`} aria-labelledby="mixed-title">
+      <h2 id="mixed-title" className="font-semibold">Révision mélangée</h2>
+      <p className="text-sm text-muted">Les cartes de plusieurs chapitres, mêlées. Plus dur sur le coup, mais c&apos;est comme à l&apos;examen : il faut d&apos;abord reconnaître de quel chapitre vient la question.</p>
+      <ul className="space-y-1">
+        {decks.map((d) => (
+          <li key={d.id}>
+            <label className="flex min-h-10 items-center gap-3">
+              <input type="checkbox" className="size-5 accent-[var(--accent)]" checked={!off.has(d.id)} onChange={() => toggle(d.id)} />
+              <span>{d.name}</span>
+            </label>
+          </li>
+        ))}
+      </ul>
+      {chosen.length >= 2 ? (
+        <Link href={`/cours/${courseId}/reviser?paquets=${chosen.map((d) => d.id).join(",")}`} className={buttonPrimary}>
+          Réviser {chosen.length} paquets mélangés
+        </Link>
+      ) : (
+        <p className="text-sm text-muted">Coche au moins 2 paquets.</p>
+      )}
+    </section>
+  );
+}

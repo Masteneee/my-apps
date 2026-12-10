@@ -1,0 +1,146 @@
+// The focus timer (Stage 3). Pure functions only: the time "now" is always
+// passed in (in milliseconds), so the tests can jump 25 minutes in one line.
+//
+// Two ways to start:
+// - "Juste 5 minutes": the hardest part of studying is starting. Five minutes
+//   feels easy, and once you've started, keeping going is much easier. At the
+//   end, the page offers 20 more minutes (5 + 20 = one pomodoro).
+// - "Pomodoro": 25 minutes of focus, then a 5-minute break.
+
+import { addDays, daysBetween, localDate } from "./sm2";
+
+export const STARTER_MINUTES = 5;
+export const POMODORO_MINUTES = 25;
+export const KEEP_GOING_MINUTES = 20; // after "Juste 5 minutes"
+export const BREAK_MINUTES = 5;
+export const MAX_SESSION_MINUTES = 180; // same limit as the database
+
+export type TimerKind = "start5" | "pomodoro" | "more20";
+
+/** A timer in progress. Kept in the browser (localStorage) until it ends. */
+export type FocusTimer = {
+  kind: TimerKind;
+  courseId: string | null;
+  startedAt: number; // ms since 1970
+  endsAt: number;
+};
+
+/** A finished session, as the database keeps it. */
+export type FocusSession = {
+  id: string;
+  courseId: string | null;
+  startedAt: string; // ISO
+  minutes: number;
+  completed: boolean; // went to the end of the timer
+};
+
+export type FocusSessionInput = Omit<FocusSession, "id">;
+
+const MINUTE = 60_000;
+
+export function lengthOf(kind: TimerKind): number {
+  return kind === "start5" ? STARTER_MINUTES : kind === "more20" ? KEEP_GOING_MINUTES : POMODORO_MINUTES;
+}
+
+export function startTimer(kind: TimerKind, courseId: string | null, nowMs: number): FocusTimer {
+  return { kind, courseId, startedAt: nowMs, endsAt: nowMs + lengthOf(kind) * MINUTE };
+}
+
+export function msLeft(timer: FocusTimer, nowMs: number): number {
+  return Math.max(0, timer.endsAt - nowMs);
+}
+
+export function isOver(timer: FocusTimer, nowMs: number): boolean {
+  return nowMs >= timer.endsAt;
+}
+
+/** 754_000 ms -> "12:34". Rounds UP, so the clock shows 0:00 only at the very end. */
+export function formatClock(ms: number): string {
+  const total = Math.ceil(Math.max(0, ms) / 1000);
+  const m = Math.floor(total / 60);
+  const s = total % 60;
+  return `${m}:${String(s).padStart(2, "0")}`;
+}
+
+/** Whole minutes of focus so far (never past the end of the timer). */
+export function minutesDone(timer: FocusTimer, nowMs: number): number {
+  return Math.floor((Math.min(nowMs, timer.endsAt) - timer.startedAt) / MINUTE);
+}
+
+/**
+ * The session to save when a timer stops, or null if there's nothing worth
+ * saving (less than a minute). completed = it went to the end.
+ */
+export function sessionFrom(timer: FocusTimer, nowMs: number): FocusSessionInput | null {
+  const minutes = Math.min(MAX_SESSION_MINUTES, minutesDone(timer, nowMs));
+  if (minutes < 1) return null;
+  return {
+    courseId: timer.courseId,
+    startedAt: new Date(timer.startedAt).toISOString(),
+    minutes,
+    completed: isOver(timer, nowMs),
+  };
+}
+
+/**
+ * A timer read back from localStorage, checked: anything odd gives null
+ * (a broken value must never block the page).
+ */
+export function cleanTimer(value: unknown, nowMs: number): FocusTimer | null {
+  if (!value || typeof value !== "object") return null;
+  const t = value as Record<string, unknown>;
+  if (t.kind !== "start5" && t.kind !== "pomodoro" && t.kind !== "more20") return null;
+  if (t.courseId !== null && typeof t.courseId !== "string") return null;
+  if (typeof t.startedAt !== "number" || typeof t.endsAt !== "number") return null;
+  if (!Number.isFinite(t.startedAt) || !Number.isFinite(t.endsAt)) return null;
+  if (t.startedAt > nowMs + 5 * MINUTE) return null; // starts in the future
+  if (t.endsAt - t.startedAt !== lengthOf(t.kind) * MINUTE) return null;
+  return { kind: t.kind, courseId: t.courseId as string | null, startedAt: t.startedAt, endsAt: t.endsAt };
+}
+
+// ---------- Stats ----------
+
+/** The Monday of the week of `today` ("YYYY-MM-DD"). Weeks start on Monday, like at the cégep. */
+export function weekStart(today: string): string {
+  const day = new Date(`${today}T00:00:00Z`).getUTCDay(); // 0 = Sunday
+  return addDays(today, -((day + 6) % 7));
+}
+
+/** Minutes per course this week (Monday to today), biggest first. Null = no course. */
+export function minutesThisWeek(sessions: FocusSession[], today: string): { courseId: string | null; minutes: number }[] {
+  const monday = weekStart(today);
+  const totals = new Map<string | null, number>();
+  for (const s of sessions) {
+    const day = localDate(s.startedAt);
+    if (day < monday || day > today) continue;
+    totals.set(s.courseId, (totals.get(s.courseId) ?? 0) + s.minutes);
+  }
+  return [...totals].map(([courseId, minutes]) => ({ courseId, minutes })).sort((a, b) => b.minutes - a.minutes);
+}
+
+/** 25 -> "25 min", 60 -> "1 h", 85 -> "1 h 25". */
+export function formatDuration(minutes: number): string {
+  if (minutes < 60) return `${minutes} min`;
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return m === 0 ? `${h} h` : `${h} h ${String(m).padStart(2, "0")}`;
+}
+
+/**
+ * Days in a row with at least one focus session.
+ * current: the streak still alive. If you haven't studied YET today, a streak
+ * that ended yesterday still counts: the day isn't over.
+ * best: the longest streak ever (so a break never erases what you did).
+ */
+export function focusStreak(sessions: FocusSession[], today: string): { current: number; best: number; today: boolean } {
+  const days = [...new Set(sessions.map((s) => localDate(s.startedAt)))].filter((d) => d <= today).sort();
+  let best = 0;
+  let run = 0;
+  for (let i = 0; i < days.length; i++) {
+    run = i > 0 && daysBetween(days[i - 1], days[i]) === 1 ? run + 1 : 1;
+    best = Math.max(best, run);
+  }
+  const last = days.at(-1);
+  const alive = last !== undefined && (last === today || last === addDays(today, -1));
+  return { current: alive ? run : 0, best, today: last === today };
+}

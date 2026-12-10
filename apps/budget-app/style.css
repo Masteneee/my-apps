@@ -717,3 +717,104 @@ select:focus {
 .rollover-note {
   margin: 0;
 }
+
+/* ---------- Tabs (task 4.1) ---------- */
+.tabs {
+  display: flex;
+  gap: 8px;
+  max-width: 34rem;  /* same width as main */
+  margin: 0 auto 16px;
+  padding: 0 16px;
+}
+
+.tabs button {
+  flex: 1;
+  min-height: var(--tap);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.tabs button[aria-selected="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  /* --accent-ink comes with the navy theme (PR 1); white until then. */
+  color: var(--accent-ink, #fff);
+}
+
+/* ---------- Practice investing (phase 4) ---------- */
+.quote-result {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.quote-line {
+  font-size: 1.3rem;
+}
+
+.holdings-list {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+}
+
+.holdings-list li {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.holdings-list li p {
+  margin: 0;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* Task 4.3: lesson cards. <details> opens and closes by itself, no JS. */
+.lesson {
+  border-top: 1px solid var(--border);
+  padding: 4px 0;
+}
+
+.lesson summary {
+  min-height: var(--tap);
+  display: flex;
+  align-items: center;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.lesson p {
+  margin: 0 0 12px;
+}
+
+/* Task 4.4: the "what could it become" table. */
+.whatif-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 8px 0 12px;
+  font-variant-numeric: tabular-nums; /* digits line up in columns */
+}
+
+.whatif-table th,
+.whatif-table td {
+  padding: 8px 4px;
+  border-bottom: 1px solid var(--border);
+  text-align: right;
+}
+
+.whatif-table th:first-child {
+  text-align: left;
+  white-space: nowrap; /* "10 years" on one line */
+}
+
+.whatif-table thead th {
+  font-size: 0.9rem;
+  color: var(--muted);
+  font-weight: 600;
+}

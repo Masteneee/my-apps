@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <!-- Use the real phone width instead of a zoomed-out desktop view. -->
+  <!-- Security (2026-12-04): Content-Security-Policy. It tells the browser
+       which places this page may load code and data from. If someone ever
+       sneaked a <script> into a note or an imported file, the browser would
+       refuse to run it, because inline scripts aren't on the list. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://*.supabase.co; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rep Book</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="app-header">
+    <h1>Rep Book</h1>
+    <p class="tagline">Plan it, lift it, write it down.</p>
+  </header>
+
+  <!-- The tabs. Each button controls one <section> below.
+       aria-selected tells screen readers which tab is open. -->
+  <nav class="tabs" role="tablist" aria-label="Sections">
+    <button type="button" role="tab" id="tab-routines" aria-controls="panel-routines" aria-selected="true">Routines</button>
+    <button type="button" role="tab" id="tab-log" aria-controls="panel-log" aria-selected="false">Log</button>
+    <button type="button" role="tab" id="tab-learn" aria-controls="panel-learn" aria-selected="false">Learn</button>
+    <button type="button" role="tab" id="tab-community" aria-controls="panel-community" aria-selected="false">Community</button>
+  </nav>
+
+  <main>
+    <section id="panel-routines" role="tabpanel" aria-labelledby="tab-routines">
+      <!-- The list of my routines (tasks 1.2 to 1.4). app.js fills #routine-list. -->
+      <div id="routine-list-view">
+        <div class="section-head">
+          <h2>My routines</h2>
+          <button type="button" id="new-routine" class="primary">New routine</button>
+        </div>
+        <p id="routines-empty" class="empty-note">No routines yet. Make one, or copy a starter split below.</p>
+        <p id="routines-message" class="form-message" role="status"></p>
+        <ul id="routine-list" class="stack"></ul>
+
+        <!-- Tasks 3.1 and 3.2: starter splits with a short "why" card each. -->
+        <div class="section-head starter-head">
+          <h2>Starter splits</h2>
+        </div>
+        <p class="muted">Not sure where to start? Copy one. It becomes your own routines, and you can change anything.</p>
+        <p id="splits-message" class="form-message" role="status"></p>
+        <ul id="split-list" class="stack"></ul>
+      </div>
+
+      <!-- The editor, used for both "New routine" and "Edit" (tasks 1.2, 1.3). -->
+      <div id="routine-editor" class="card" hidden>
+        <h2 id="editor-title">New routine</h2>
+        <label class="field">
+          <span>Name</span>
+          <input id="routine-name" type="text" maxlength="40" autocomplete="off" placeholder="Push day, Full body A...">
+        </label>
+
+        <ol id="editor-exercises" class="editor-exercises"></ol>
+        <p id="editor-no-exercises" class="empty-note">No exercises yet. Search below to add one.</p>
+
+        <!-- Task 1.1: search the exercise list. Tapping a result adds it. -->
+        <div class="add-exercise">
+          <label class="field">
+            <span>Add an exercise</span>
+            <input id="exercise-search" type="search" autocomplete="off" placeholder="Try squat, chest or dumbbell">
+          </label>
+          <ul id="exercise-results" class="exercise-results"></ul>
+        </div>
+
+        <p id="editor-message" class="form-message" role="status"></p>
+        <div class="button-row sticky-actions">
+          <button type="button" id="save-routine" class="primary">Save routine</button>
+          <button type="button" id="cancel-edit" class="secondary">Cancel</button>
+        </div>
+      </div>
+    </section>
+    <section id="panel-log" role="tabpanel" aria-labelledby="tab-log" hidden>
+      <!-- Task 2.1: pick a routine and start. Hidden while a workout is going. -->
+      <div id="start-card" class="card">
+        <h2>Start a workout</h2>
+        <p id="start-empty" class="empty-note">Make a routine in the Routines tab first.</p>
+        <div id="start-form">
+          <label class="field">
+            <span>Routine</span>
+            <select id="start-routine"></select>
+          </label>
+          <button type="button" id="start-button" class="primary wide">Start workout</button>
+        </div>
+        <p id="log-message" class="form-message" role="status"></p>
+      </div>
+
+      <!-- Task 2.1 to 2.3: the workout in progress. app.js fills #active-exercises. -->
+      <div id="active-workout" hidden>
+        <div class="section-head">
+          <h2 id="active-title">Workout</h2>
+          <span id="active-progress" class="chip"></span>
+        </div>
+        <ol id="active-exercises" class="stack"></ol>
+        <p id="finish-message" class="form-message" role="status"></p>
+        <div class="button-row" id="finish-row">
+          <button type="button" id="finish-workout" class="primary wide">Finish and save</button>
+          <button type="button" id="discard-workout" class="quiet">Discard</button>
+        </div>
+        <div id="discard-confirm" class="confirm" hidden>
+          <p>Throw this workout away? Nothing from it will be saved.</p>
+          <div class="button-row">
+            <button type="button" id="discard-keep" class="secondary">Keep going</button>
+            <button type="button" id="discard-yes" class="danger">Discard</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Task 6.1: sets per muscle over the last 7 days, on a body drawing.
+           app.js draws the SVG; the list has the exact numbers. -->
+      <div id="muscle-card" class="card">
+        <h2>This week</h2>
+        <!-- Task 6.2: two ways to colour the same body. -->
+        <div class="view-toggle" role="group" aria-label="Muscle map view">
+          <button type="button" id="muscle-view-sets" aria-pressed="true">Sets</button>
+          <button type="button" id="muscle-view-recent" aria-pressed="false">Recent</button>
+        </div>
+        <div id="muscle-map" class="muscle-map"></div>
+        <ul id="muscle-list" class="muscle-list"></ul>
+        <p id="muscle-note" class="muted small"></p>
+      </div>
+
+      <!-- Task 2.4: progress chart for one exercise. -->
+      <div id="progress-card" class="card">
+        <h2>Progress</h2>
+        <p id="progress-empty" class="empty-note">Finish a workout with weights to see your progress here.</p>
+        <div id="progress-body">
+          <label class="field">
+            <span>Exercise</span>
+            <select id="progress-exercise"></select>
+          </label>
+          <div class="chart-box"><canvas id="progress-chart" aria-label="Best weight over time"></canvas></div>
+          <ul id="progress-list" class="progress-list"></ul>
+        </div>
+      </div>
+
+      <!-- Task 2.4: past workouts, newest first. Tap one to see every set. -->
+      <div class="card">
+        <h2>History</h2>
+        <p id="history-empty" class="empty-note">No workouts yet. Missed days are fine: start whenever you're ready.</p>
+        <ul id="history-list" class="stack history-list"></ul>
+      </div>
+
+      <!-- Task 4.1: optional account. app.js shows one of the three parts:
+           accounts off (config.js empty), the login form, or "logged in". -->
+      <div class="card" id="account-card">
+        <h2>Account</h2>
+        <p id="account-off" class="muted small">Online accounts aren't switched on for this copy of the app, so everything saves in this browser. That works fine: keep a backup now and then.</p>
+        <form id="account-form" novalidate hidden>
+          <p class="muted small">Optional. Log in to keep your routines and workouts online and open them on another device. Without an account, nothing changes.</p>
+          <label class="field"><span>Email</span>
+            <input type="email" id="account-email" autocomplete="email" maxlength="254"></label>
+          <label class="field"><span>Password</span>
+            <input type="password" id="account-password" autocomplete="current-password" maxlength="72"></label>
+          <div class="button-row">
+            <button type="submit" id="login-button" class="primary">Log in</button>
+            <button type="button" id="signup-button" class="secondary">Create account</button>
+          </div>
+        </form>
+        <div id="account-in" hidden>
+          <p>Logged in as <strong id="account-who"></strong>.</p>
+          <p id="sync-status" class="muted small" role="status"></p>
+          <!-- Task 4.2: asked once, if this browser has logged-out data. -->
+          <div id="upload-offer" class="offer" hidden>
+            <p id="upload-text"></p>
+            <div class="button-row">
+              <button type="button" id="upload-yes" class="primary">Add them to my account</button>
+              <button type="button" id="upload-no" class="secondary">No thanks</button>
+            </div>
+          </div>
+          <div class="button-row">
+            <button type="button" id="sync-button" class="secondary">Sync now</button>
+            <button type="button" id="logout-button" class="secondary">Log out</button>
+            <button type="button" id="logout-anyway" class="danger" hidden>Log out anyway</button>
+          </div>
+        </div>
+        <p id="account-message" class="form-message" role="status"></p>
+      </div>
+
+      <!-- Units and task 2.5: backup. -->
+      <div class="card">
+        <h2>Settings and backup</h2>
+        <fieldset class="unit-switch">
+          <legend>Show weights in</legend>
+          <label><input type="radio" name="unit" value="kg"> kg</label>
+          <label><input type="radio" name="unit" value="lb"> lb</label>
+        </fieldset>
+        <p id="storage-note" class="muted small">Your data stays in this browser. Download a backup now and then, or to move to another device.</p>
+        <div class="button-row">
+          <button type="button" id="export-button" class="secondary">Download backup</button>
+          <label class="secondary file-button">
+            Load a backup
+            <input type="file" id="import-file" accept=".json,application/json">
+          </label>
+        </div>
+        <p id="backup-message" class="form-message" role="status"></p>
+      </div>
+    </section>
+    <!-- Task 3.4: six short cards. Plain HTML: they never change, so they
+         don't need JavaScript. -->
+    <section id="panel-learn" role="tabpanel" aria-labelledby="tab-learn" hidden>
+      <h2>The basics</h2>
+      <p class="muted">Six short reads. None of this is medical advice: if something hurts (sharp pain, not effort), stop and ask a professional.</p>
+
+      <article class="card learn-card">
+        <h3>Progressive overload</h3>
+        <p>Muscles adapt to what you ask of them, then stop changing once it gets easy. So over weeks, ask a little more: one more rep, or a small step up in weight. Small and steady beats big jumps. Rep Book shows a hint when you have hit every rep two sessions in a row.</p>
+      </article>
+
+      <article class="card learn-card">
+        <h3>Sets and reps</h3>
+        <p>A rep is one lift. A set is a group of reps done without stopping. "3 × 10" means 3 sets of 10. For most beginners, sets of 6 to 12 reps work well, ending each set with 1 to 3 reps left in the tank. Going to total failure every set isn't needed.</p>
+      </article>
+
+      <article class="card learn-card">
+        <h3>Rest days</h3>
+        <p>Muscles get stronger while you recover, not while you lift. Leave at least a day before training the same muscles hard again. A missed day isn't a failure: the plan simply continues next time. Walking or light activity on rest days is fine.</p>
+      </article>
+
+      <article class="card learn-card">
+        <h3>Warm-up</h3>
+        <p>Spend 5 minutes moving (fast walk, bike, jumping jacks), then do 1 or 2 light sets of your first exercise before the real ones, for example the empty bar, then half your working weight. It prepares your joints and lets you check how the movement feels today.</p>
+      </article>
+
+      <article class="card learn-card">
+        <h3>Form over weight</h3>
+        <p>A lighter weight lifted with control trains the muscle better, and is safer, than a heavy one you have to swing. Move slowly enough to feel the muscle work, use a full range you can control, and film a set now and then to check yourself.</p>
+      </article>
+
+      <article class="card learn-card">
+        <h3>Sleep and food basics</h3>
+        <p>Training is the signal; sleep and food are what let your body answer it. Aim for 8 to 10 hours of sleep as a teen, around 7 to 9 as an adult. Eat regular meals with some protein in each (eggs, milk, yogurt, beans, lentils, tofu, chicken, fish). Cheap staples work as well as supplements.</p>
+      </article>
+    </section>
+    <!-- Task 5.1: routines people chose to share. Needs an account. -->
+    <section id="panel-community" role="tabpanel" aria-labelledby="tab-community" hidden>
+      <div class="section-head">
+        <h2>Community</h2>
+        <div class="button-row compact">
+          <!-- Task 5.5: only shown to admins. -->
+          <button type="button" id="reports-button" class="secondary" hidden>Reports</button>
+          <button type="button" id="community-refresh" class="secondary">Refresh</button>
+        </div>
+      </div>
+
+      <!-- Task 5.5: the community is 18+ for now. Shown until you join. -->
+      <div id="community-join" class="card" hidden>
+        <h3>Before you join</h3>
+        <p>For now, the community is for people 18 and older. People you don't know can comment here, and until there's a team to keep an eye on it, adults only is the safer choice. Everything else in Rep Book stays open to everyone.</p>
+        <p class="muted small">Be kind, no selling, and no advice that could hurt someone. You can report anything that breaks these rules.</p>
+        <label class="check-line"><input type="checkbox" id="join-adult"> I'm 18 or older</label>
+        <p id="join-message" class="form-message" role="status"></p>
+        <button type="button" id="join-button" class="primary">Join the community</button>
+      </div>
+
+      <!-- Task 5.5: admins only. What people reported, with Hide and Dismiss. -->
+      <div id="admin-reports" hidden>
+        <div class="filter-bar">
+          <p>Reports</p>
+          <button type="button" id="reports-back" class="secondary">Back to all posts</button>
+        </div>
+        <p id="reports-status" class="form-message" role="status"></p>
+        <ul id="report-list" class="stack"></ul>
+      </div>
+      <!-- Task 5.4: when looking at one post's forks (or its original). -->
+      <div id="community-filter" class="filter-bar" hidden>
+        <p id="community-filter-title"></p>
+        <button type="button" id="community-back" class="secondary">Back to all posts</button>
+      </div>
+      <!-- Task 5.2: aria-pressed tells screen readers which sort is on. -->
+      <div class="sort-toggle" role="group" aria-label="Sort posts">
+        <button type="button" id="sort-top" aria-pressed="true">Top</button>
+        <button type="button" id="sort-new" aria-pressed="false">New</button>
+      </div>
+      <p id="community-status" class="form-message" role="status"></p>
+
+      <!-- The "Share" form opens here when you press Share on one of your routines. -->
+      <form id="publish-form" class="card" novalidate hidden>
+        <h2 id="publish-heading">Share a routine</h2>
+        <p class="muted small">Everyone with an account will see the exercises, sets, reps and rest times, plus the title, description and name below. Never your email, your workouts or your weights.</p>
+        <label class="field">
+          <span>Title</span>
+          <input id="publish-title" type="text" maxlength="60" autocomplete="off">
+        </label>
+        <label class="field">
+          <span>Description (optional): who is it for, how often</span>
+          <textarea id="publish-description" maxlength="500" rows="3"></textarea>
+        </label>
+        <label class="field">
+          <span>Name shown (a nickname)</span>
+          <input id="publish-author" type="text" maxlength="30" autocomplete="nickname">
+        </label>
+        <p id="publish-message" class="form-message" role="status"></p>
+        <div class="button-row">
+          <button type="submit" id="publish-submit" class="primary">Share</button>
+          <button type="button" id="publish-cancel" class="secondary">Cancel</button>
+        </div>
+      </form>
+
+      <ul id="community-list" class="stack"></ul>
+    </section>
+  </main>
+
+  <!-- Task 2.3: the rest timer, stuck above the tab bar while it runs. -->
+  <div id="rest-timer" class="rest-timer" role="timer" aria-live="off" hidden>
+    <div class="rest-text">
+      <span id="rest-label">Rest</span>
+      <strong id="rest-time">1:30</strong>
+    </div>
+    <button type="button" id="rest-more" class="secondary">+15 s</button>
+    <button type="button" id="rest-skip" class="secondary">Skip</button>
+  </div>
+
+  <!-- Task 2.4: Chart.js, a charting library someone else wrote, from a CDN.
+       The exact version is pinned, and "integrity" is a fingerprint of that
+       exact file: if the CDN ever sent different code, the browser would
+       refuse to run it. Offline, it fails quietly and app.js shows a plain
+       list instead of the chart (same file and fingerprint as budget-app). -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.9/dist/chart.umd.js"
+          integrity="sha384-4W8gMhOYqk0FPg9sAMkb3g/P2fXtzbUyDUUgMlA1EEig8z/U/13EYUjErc1H382b"
+          crossorigin="anonymous"></script>
+
+  <!-- Plain scripts in order (no modules, so it works when opened as a file). -->
+  <script src="data/exercises.js"></script>
+  <script src="data/splits.js"></script>
+  <script src="data/muscles.js"></script>
+  <script src="logic.js"></script>
+  <script src="config.js"></script>
+  <script src="cloud.js"></script>
+  <script src="storage.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

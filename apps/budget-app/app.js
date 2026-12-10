@@ -833,6 +833,14 @@ function renderGoals() {
     item.append(top, bar, detail, plan);
     item.appendChild(makeDepositForm(goal));
 
+    // Task 4.4: openPracticeFor lives in practice.js (loaded after this file).
+    const practiceButton = document.createElement('button');
+    practiceButton.type = 'button';
+    practiceButton.className = 'quiet-button';
+    practiceButton.textContent = 'Practice investing this amount';
+    practiceButton.addEventListener('click', () => openPracticeFor(goal));
+    item.appendChild(practiceButton);
+
     const notice = document.createElement('p');
     notice.className = 'form-message goal-notice';
     notice.setAttribute('role', 'status');

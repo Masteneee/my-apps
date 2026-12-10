@@ -3,8 +3,8 @@
 Legend: `[ ]` to do, `[x]` done, `[?]` needs my choice, `[!]` failed (reason noted)
 
 ## Status
-Done: shorts-blocker (3/3), wondered-site (4/4), media-log (7/7), wellbeing-app (5/5), budget-app phases 0 to 3. Nothing is deployed, and media-log and wellbeing-app run in demo mode with sample data until Supabase/TMDB/IGDB keys exist.
-Waiting on me: budget-app 4.0, pick a stock-price data source (options A to E in apps/budget-app/LEARNING.md; recommended: Finnhub with each person's own key). workout-app and study-tools are for later.
+Done: shorts-blocker (3/3), wondered-site (4/4), media-log (7/7), wellbeing-app (5/5), budget-app phases 0 to 4, workout-app phases 0 to 5, study-tools stages 1 to 5. Nothing is deployed, and media-log and wellbeing-app run in demo mode with sample data until Supabase/TMDB/IGDB keys exist.
+Waiting on me: nothing is blocked. Optional: a free Finnhub key for live prices in budget-app's Practice tab.
 Best next thing for me to do: create one Supabase project and run the media-log migrations (SETUP-NEEDED.md), so the flagship app can be tested for real before deploying.
 
 ## 1. shorts-blocker (Chrome extension)
@@ -46,19 +46,22 @@ Group small tasks: one subagent per phase is fine for phases 0 to 2.
 - [x] Phase 1: Log money (1.1 to 1.6)
 - [x] Phase 2: See it (2.1 to 2.4)
 - [x] Phase 3: Goals without guilt (3.1 to 3.5)
-- [?] Phase 4: Learn investing, needs Amasten's choice (4.0 research done, see budget-app LEARNING.md)
+- [x] Phase 4: Learn investing (Finnhub with your own key, Claude's call on 2026-12-04)
+- [ ] Phase 5: Must-haves (fair vs last month, bills, bank CSV import...)
 
 ## 6. workout-app (plain HTML/JS, see its CLAUDE.md)
 Group small tasks: one subagent per phase is fine for phases 0 to 3.
 - [x] Phase 0: Setup (0.1)
-- [ ] Phase 1: Routine builder (1.1 to 1.5)
-- [ ] Phase 2: Log workouts (2.1 to 2.5)
-- [ ] Phase 3: Beginner layer (3.1 to 3.4)
-- [ ] Phase 4: Accounts (starts with 4.0, which needs my choice)
-- [ ] Phase 5: Community (needs phase 4)
+- [x] Phase 1: Routine builder (1.1 to 1.5)
+- [x] Phase 2: Log workouts (2.1 to 2.5)
+- [x] Phase 3: Beginner layer (3.1 to 3.4)
+- [x] Phase 4: Accounts (4.1 to 4.3; stays off until config.js has the shared Supabase project's URL and anon key)
+- [x] Phase 5: Community (sharing, upvotes, comments, forks, moderation, 18+)
+- [ ] Phase 6: Must-haves (muscle map, food diary, reading cards...). 6.1 and 6.2 done.
 
 ## 7. study-tools
-- [ ] Stage 1: Courses + flashcards
-- [ ] Stage 2: Spaced repetition + exam mode
-- [ ] Stage 3: Focus timer + anti-procrastination
-- [ ] Stage 4: Practice generators
+- [x] Stage 1: Courses + flashcards
+- [x] Stage 2: Spaced repetition + exam mode
+- [x] Stage 3: Focus timer + anti-procrastination (with the Shorts blocker link)
+- [x] Stage 4: Practice generators (with the explanation levels; going online waits for the owner)
+- [x] Stage 5: Must-haves + explanation levels (5.1 to 5.7, done 2026-12-10)

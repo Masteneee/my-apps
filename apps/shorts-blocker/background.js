@@ -8,9 +8,10 @@
 // It also helps with redirects: a tab that is about to leave the page can
 // still send a message, but it might not live long enough to finish a save.
 
-importScripts('src/counter.js');
+importScripts('src/counter.js', 'src/focus.js');
 
 const { COUNTS_KEY, localDayKey, addBlocked } = globalThis.BlockerCounter;
+const { FOCUS_KEY, cleanFocusUntil, isReviseUrl } = globalThis.BlockerFocus;
 
 // A chain of promises: each save waits for the previous one to finish.
 let saveQueue = Promise.resolve();
@@ -26,8 +27,29 @@ function recordBlocked(amount) {
     .catch((error) => console.error('Short-Form Blocker: could not save count', error));
 }
 
-chrome.runtime.onMessage.addListener((message) => {
+// Focus mode (src/focus.js): Révise says a focus session runs until `until`
+// (or stopped: null). We save it where every tab can see it.
+// null means "stopped". A bad time (past, junk, over 3 hours) is IGNORED,
+// not treated as a stop: a broken message must not cancel a real session.
+function recordFocus(until) {
+  let saving;
+  if (until === null) {
+    saving = chrome.storage.local.remove(FOCUS_KEY);
+  } else {
+    const clean = cleanFocusUntil(until, Date.now());
+    if (clean === null) return;
+    saving = chrome.storage.local.set({ [FOCUS_KEY]: clean });
+  }
+  saving.catch((error) => console.error('Short-Form Blocker: could not save focus', error));
+}
+
+// sender.url is the address of the tab that sent the message, filled in by
+// Chrome itself (a page can't fake it).
+chrome.runtime.onMessage.addListener((message, sender) => {
   if (message && message.type === 'blocked') {
     recordBlocked(message.amount);
+  }
+  if (message && message.type === 'focus' && isReviseUrl(sender.url)) {
+    recordFocus(message.until);
   }
 });

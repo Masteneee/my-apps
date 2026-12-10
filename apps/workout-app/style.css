@@ -1,0 +1,421 @@
+/* style.css: all the styling. Phone first: base rules are for a narrow
+   screen; the @media rule at the bottom adds space on bigger screens. */
+
+/* ---------- Colours: the shared navy-ink palette ----------
+   Copied from design/theme.css at the root of the repo (every app keeps its
+   own copy because each one is deployed on its own). Light mode = white +
+   navy ink, dark mode = black + navy ink. Same names as theme.css, so a
+   change there is easy to find here. */
+:root {
+  color-scheme: light dark;
+  --page: #ffffff;
+  --card: #f5f7fa;
+  --raised: #ebeff5;
+  --line: #dde2ea;
+  --line-strong: #c3cbd8;
+  --ink: #1f2f4a;          /* navy ink: the signature colour */
+  --muted: #55627a;
+  --faint: #7a859a;
+  --accent: #1f2f4a;
+  --accent-hover: #2b4470;
+  --accent-ink: #ffffff;   /* text ON an accent button */
+  --accent-soft: #e8edf5;
+  --danger: #b42318;
+  --warn: #8a5a00;
+  --ok: #1e7a46;
+
+  --radius: 12px;
+  --tap: 48px;             /* minimum height of anything you tap */
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #0b0c0f;
+    --card: #121722;
+    --raised: #1a2232;
+    --line: #222b3b;
+    --line-strong: #34405a;
+    --ink: #f2f4f8;
+    --muted: #a3adbf;
+    --faint: #6e788c;
+    /* Navy is unreadable on black, so buttons flip to light navy. */
+    --accent: #a9bee0;
+    --accent-hover: #c3d2ec;
+    --accent-ink: #1f2f4a;
+    --accent-soft: #1a2540;
+    --danger: #ff8a80;
+    --warn: #f2c04e;
+    --ok: #6fd39a;
+  }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+/* "hidden" must always win, even over display: flex further down. */
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  line-height: 1.45;
+}
+
+.app-header, main {
+  max-width: 36rem;
+  margin: 0 auto;
+  padding: 0 16px;
+}
+
+.app-header { padding-top: 20px; }
+h1 { margin: 0; font-size: 1.6rem; letter-spacing: -0.01em; }
+.tagline, .muted { color: var(--muted); }
+.tagline { margin: 4px 0 12px; }
+
+.tabs { display: flex; gap: 4px; }
+.tabs button {
+  flex: 1;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.tabs button[aria-selected="true"] { color: var(--ink); }
+
+/* ---------- Building blocks ---------- */
+main { padding-bottom: 96px; } /* room for the bottom tab bar */
+h2 { margin: 0 0 12px; font-size: 1.2rem; }
+h3 { margin: 0 0 4px; font-size: 1.05rem; }
+p { margin: 0 0 8px; }
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 16px;
+  margin-bottom: 12px;
+}
+.stack { list-style: none; margin: 0; padding: 0; }
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 8px 0 12px;
+}
+.section-head h2 { margin: 0; }
+.empty-note { color: var(--muted); font-style: italic; }
+.forked { color: var(--muted); font-size: 0.9rem; }
+.forked::before { content: "⑂ "; }
+.exercise-names { color: var(--faint); font-size: 0.9rem; }
+.chip {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--ink);
+  font-size: 0.8rem;
+}
+
+/* ---------- Buttons: big enough for a thumb (task 1.5) ---------- */
+button { font: inherit; cursor: pointer; }
+.primary, .secondary, .quiet, .danger {
+  min-height: var(--tap);
+  padding: 0 18px;
+  border-radius: var(--radius);
+  font-weight: 600;
+}
+.primary { background: var(--accent); color: var(--accent-ink); border: 1px solid var(--accent); }
+.primary:hover { background: var(--accent-hover); }
+.secondary { background: var(--page); color: var(--ink); border: 1px solid var(--line-strong); }
+.secondary:hover { background: var(--raised); }
+.quiet { background: none; border: 1px solid transparent; color: var(--muted); }
+.quiet:hover { color: var(--ink); background: var(--raised); }
+.danger { background: var(--danger); color: var(--accent-ink); border: 1px solid var(--danger); }
+button:disabled { opacity: 0.4; cursor: default; }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.button-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.button-row.compact .secondary, .button-row.compact .quiet { min-height: 40px; padding: 0 12px; }
+.confirm {
+  margin-top: 8px;
+  padding: 12px;
+  border-radius: var(--radius);
+  background: var(--raised);
+}
+
+/* ---------- Forms ---------- */
+.field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; font-weight: 600; }
+.field span { font-size: 0.9rem; }
+input[type="text"], input[type="search"], input[type="number"], input[type="email"], input[type="password"], select, textarea {
+  min-height: var(--tap);
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--page);
+  color: var(--ink);
+  font: inherit;
+  font-weight: normal;
+  width: 100%;
+}
+input[aria-invalid="true"] { border-color: var(--danger); border-width: 2px; }
+.form-message { color: var(--muted); }
+.form-message:empty { display: none; }
+
+/* ---------- Routine editor ---------- */
+.editor-exercises { list-style: none; margin: 0 0 12px; padding: 0; }
+.editor-row {
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.editor-row-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.editor-row-name { font-weight: 600; }
+.number-fields { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.small-field { margin-bottom: 0; }
+.small-field input { text-align: center; font-variant-numeric: tabular-nums; }
+
+.exercise-results { list-style: none; margin: 0; padding: 0; }
+.result {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  min-height: var(--tap);
+  padding: 8px 12px;
+  margin-bottom: 4px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--page);
+  color: var(--ink);
+  text-align: left;
+}
+.result:hover { background: var(--raised); }
+.result .muted { font-size: 0.85rem; }
+
+/* Task 1.5: on a phone, Save / Cancel stay stuck above the tab bar, so you
+   never have to scroll back down to save. */
+.sticky-actions {
+  position: sticky;
+  bottom: 72px;
+  background: var(--card);
+  padding: 8px 0;
+}
+
+/* ---------- Task 1.5: tab bar at the bottom, where a thumb reaches ---------- */
+.tabs {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 10;
+  max-width: none;
+  margin: 0;
+  padding: 0 8px env(safe-area-inset-bottom); /* space for the iPhone home bar */
+  background: var(--page);
+  border-bottom: 0;
+  border-top: 1px solid var(--line);
+}
+.tabs button {
+  border-bottom: 0;
+  border-top: 3px solid transparent;
+  margin: 0;
+  min-height: 60px;
+}
+.tabs button[aria-selected="true"] { border-top-color: var(--accent); }
+
+/* Bigger screens: a bit more breathing room, same single column. */
+
+/* ---------- Muscle map (task 6.1) ---------- */
+.muscle-map { display: flex; justify-content: center; gap: 8px; }
+.muscle-map figure { margin: 0; flex: 1; max-width: 160px; text-align: center; }
+.muscle-map svg { display: block; width: 100%; height: auto; }
+.muscle-map figcaption { color: var(--muted); font-size: 0.85rem; }
+.body-base { fill: var(--raised); }
+.body-muscle { fill: var(--accent); stroke: var(--line-strong); stroke-width: 0.6; }
+.muscle-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 6px; }
+.muscle-list li { display: grid; grid-template-columns: 6.5rem 1fr 2.2rem; align-items: center; gap: 8px; font-size: 0.9rem; }
+.muscle-bar { position: relative; height: 8px; border-radius: 4px; background: var(--raised); }
+.muscle-fill { position: absolute; inset: 0 auto 0 0; border-radius: 4px; background: var(--accent); }
+.muscle-guide { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--muted); }
+.muscle-count { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+/* Task 6.2: the Sets / Recent switch (same look as the community's Top / New). */
+.view-toggle { display: flex; gap: 8px; margin: 0 0 12px; }
+.view-toggle button { min-height: 40px; padding: 0 16px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--page); color: var(--ink); font-weight: 600; }
+.view-toggle button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.muscle-list li.recent-row { grid-template-columns: 1fr auto; }
+
+@media (min-width: 640px) {
+  .app-header { padding-top: 32px; }
+  .tabs { padding: 0 calc(50% - 18rem); }
+}
+
+/* ---------- Log tab (tasks 2.1 to 2.5) ---------- */
+.wide { width: 100%; }
+.small, .small-text { font-size: 0.85rem; }
+select { appearance: auto; }
+
+.log-exercise-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.hint { color: var(--ink); background: var(--accent-soft); border-radius: 10px; padding: 8px 12px; margin: 8px 0; font-size: 0.9rem; }
+.hint:empty { display: none; }
+
+/* One set = one row of 4 columns: number + last time, weight, reps, tick. */
+.set-head, .set-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 0.8fr) 56px;
+  gap: 8px;
+  align-items: center;
+}
+.set-head { color: var(--muted); font-size: 0.8rem; font-weight: 600; margin-top: 8px; }
+.set-head span:nth-child(n+2) { text-align: center; }
+.set-list { list-style: none; margin: 0; padding: 0; }
+.set-row { padding: 6px 0; border-top: 1px solid var(--line); }
+.set-number { font-weight: 700; display: flex; flex-direction: column; font-variant-numeric: tabular-nums; }
+.last-time { font-weight: normal; font-size: 0.75rem; color: var(--muted); }
+.set-row input { text-align: center; padding: 0 4px; font-variant-numeric: tabular-nums; }
+.tick {
+  width: 56px;
+  height: var(--tap);
+  border-radius: 10px;
+  border: 2px solid var(--line-strong);
+  background: var(--page);
+  color: var(--faint);
+  font-size: 1.3rem;
+  font-weight: 700;
+}
+.tick[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.set-row.is-done input { color: var(--muted); }
+
+/* The rest timer floats just above the bottom tab bar. */
+.rest-timer {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(72px + env(safe-area-inset-bottom));
+  z-index: 11;
+  width: min(36rem, calc(100% - 32px));
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 8px 8px 16px;
+  border-radius: var(--radius);
+  background: var(--accent);
+  color: var(--accent-ink);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+}
+.rest-text { flex: 1; display: flex; flex-direction: column; line-height: 1.2; }
+.rest-text strong { font-size: 1.5rem; font-variant-numeric: tabular-nums; }
+.rest-timer.is-over .rest-text strong { font-size: 1rem; }
+.rest-timer .secondary { min-height: 44px; padding: 0 12px; }
+
+/* History: <details> rows. */
+.history-list > li { border-top: 1px solid var(--line); }
+.history-item summary {
+  display: grid;
+  grid-template-columns: 5.5rem 1fr;
+  gap: 0 8px;
+  padding: 10px 0;
+  min-height: var(--tap);
+  cursor: pointer;
+  list-style: none;
+}
+.history-item summary::-webkit-details-marker { display: none; }
+.history-date { font-weight: 700; grid-row: span 2; }
+.history-name { font-weight: 600; }
+.history-sets { margin: 0 0 12px; padding-left: 6.5rem; font-size: 0.9rem; color: var(--muted); }
+.history-sets strong { color: var(--ink); font-weight: 600; }
+
+.chart-box { position: relative; height: 220px; margin-bottom: 12px; }
+.progress-list { list-style: none; margin: 0; padding: 0; }
+.progress-list li { display: flex; justify-content: space-between; padding: 6px 0; border-top: 1px solid var(--line); }
+
+.unit-switch { border: 0; padding: 0; margin: 0 0 12px; display: flex; gap: 16px; align-items: center; }
+.unit-switch legend { font-weight: 600; float: left; margin-right: 8px; }
+.unit-switch label { display: flex; gap: 6px; align-items: center; min-height: var(--tap); }
+.unit-switch input { width: 20px; height: 20px; accent-color: var(--accent); }
+/* The real file input is hidden; the label around it looks like a button. */
+.file-button { display: inline-flex; align-items: center; }
+.file-button input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.file-button:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+/* ---------- Beginner layer (tasks 3.1 to 3.4) ---------- */
+.starter-head { margin-top: 28px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 12px; }
+.why { margin: 0 0 12px; }
+.why dt { font-weight: 700; font-size: 0.85rem; color: var(--muted); margin-top: 8px; }
+.why dd { margin: 2px 0 0; }
+.split-days { margin-bottom: 12px; }
+.split-days summary { min-height: 40px; display: flex; align-items: center; cursor: pointer; font-weight: 600; }
+.split-day { margin: 4px 0 10px; }
+.split-day ul { margin: 4px 0 0; padding-left: 20px; color: var(--muted); }
+.link-button {
+  background: none;
+  border: 0;
+  padding: 4px 0;
+  color: var(--ink);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.learn-card p { margin: 0; }
+.learn-card h3 { margin-bottom: 6px; }
+
+/* ---------- Account (phase 4) ---------- */
+.offer {
+  margin: 12px 0;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+}
+.offer p { margin-top: 0; }
+
+/* ---------- Community (task 5.1) ---------- */
+textarea { padding: 10px 12px; resize: vertical; line-height: 1.4; }
+.post-meta { color: var(--muted); font-size: 0.85rem; margin: 2px 0 8px; }
+.post-description { white-space: pre-line; margin: 0 0 8px; } /* keeps the line breaks people typed */
+.mine-badge { display: inline-block; margin-left: 6px; padding: 0 8px; border: 1px solid var(--line-strong); border-radius: 999px; font-size: 0.75rem; font-weight: 600; vertical-align: middle; }
+
+/* ---------- Upvotes and sorting (task 5.2) ---------- */
+.sort-toggle { display: flex; gap: 8px; margin: 0 0 12px; }
+.sort-toggle button, .vote-button {
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--page);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.sort-toggle button[aria-pressed="true"], .vote-button[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink, #fff);
+}
+.vote-button { min-height: var(--tap); font-variant-numeric: tabular-nums; }
+
+/* ---------- Comments (task 5.3) ---------- */
+.comments { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.comment-list { list-style: none; margin: 0 0 12px; padding: 0; }
+.comment-list li { padding: 8px 0; border-bottom: 1px solid var(--line); }
+.comment-list li:last-child { border-bottom: 0; }
+.comment-list .post-description { margin: 0; }
+
+/* ---------- Public forks (task 5.4) ---------- */
+.post-lineage { margin: 0 0 8px; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 0.9rem; }
+.post-lineage .link-button { font-weight: 600; min-height: 32px; }
+.filter-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 12px; }
+.filter-bar p { margin: 0; font-weight: 600; }
+
+/* ---------- Moderation (task 5.5) ---------- */
+.check-line { display: flex; align-items: center; gap: 10px; min-height: var(--tap); font-weight: 600; }
+.check-line input { width: 22px; height: 22px; }
+.hidden-badge { display: inline-block; margin: 0 0 8px; padding: 2px 10px; border: 1px dashed var(--line-strong); border-radius: 999px; font-size: 0.8rem; color: var(--muted); }
+.report-form { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.report-quote { white-space: pre-line; border-left: 3px solid var(--line-strong); padding-left: 10px; margin: 8px 0; }
