@@ -1482,3 +1482,41 @@ Answers
 1. Dec 31: counted from Oct 31 (+2 months), not from Nov 30.
 2. "YYYY-MM-DD" puts the year first, then the month, then the day, all with the same number of digits, so alphabetical order is the same as date order.
 
+## Task 5.3: Calm month recap (2026-12-10)
+
+### What we built
+During the first week of a month, a small card appears under "Safe to spend": **November in short**. It says where most of the money went ("Most went to 🍔 Food ($120)") and then only good things that are true: what you kept, if you spent less than the month before, how many budgets you stayed within, what you put toward goals. A hard month still gets one honest, kind line: "You logged 12 entries. Keeping track is the hard part." "Got it" closes it until next month.
+
+### New concepts
+
+**Only true good news.** The recap never says what went badly. That isn't hiding anything: every number is still on the page. It's a choice about what the app points at. Each sentence is only added when its fact is true (`if (beforeOut > 0 && totals.outCents < beforeOut)`), so it's never fake praise.
+
+**Remembering a dismissal.** "Got it" saves last month's key ("2026-11") in localStorage. Next month, last month becomes "2026-12", which isn't the saved key, so the new recap shows. One small value does the job of a whole "seen" list.
+
+**Testing with a pretend clock.** The card only shows in the first week, so the browser test sets the page's clock to Dec 3 (`page.clock.setFixedTime`) instead of waiting for the 1st.
+
+### The important lines
+```js
+return day <= RECAP_DAYS && lastMonthEntries.length > 0 && dismissedKey !== lastKey;
+```
+Three conditions for showing the card: first week, something to talk about, and not closed yet for that month.
+
+### Files changed
+- `logic.js`: `RECAP_DAYS`, `showRecap`, `monthRecap`.
+- `storage.js`: `loadRecapClosed`, `saveRecapClosed` (key `budget-app.v1.recap-closed`, not in backups: it only hides a card).
+- `app.js`: `renderRecap` and the "Got it" button. `index.html`, `style.css`: the card.
+- `tests.js`: 3 new tests (141 in total).
+
+### Decisions
+- **First 7 days, not only the 1st.** Plenty of people won't open the app on the 1st.
+- **Budgets are judged against what you set, not the rollover amounts.** Simpler to explain, and it can only make the recap more modest.
+
+### Quiz
+1. It's January 4 and you closed the recap on December 2. Does the January recap show?
+2. Why does `monthRecap` add a "You logged N entries" line only when `wins` is empty?
+
+Answers
+
+1. Yes. You closed "2026-11" (November's recap). In January, last month is "2026-12", a different key.
+2. So there's always one true, kind sentence, but it doesn't crowd out real wins when there are some.
+

@@ -1307,6 +1307,40 @@ test('bills go into the backup and come back out', () => {
   assert.deepStrictEqual(old.bills, []);
 });
 
+// ---------- Task 5.3: calm month recap ----------
+test('showRecap: first week only, last month had entries, not closed', () => {
+  const some = [makeEntry({ date: '2026-11-05' })];
+  assert.strictEqual(logic.showRecap('2026-12-03', some, null), true);
+  assert.strictEqual(logic.showRecap('2026-12-08', some, null), false);
+  assert.strictEqual(logic.showRecap('2026-12-03', [], null), false);
+  assert.strictEqual(logic.showRecap('2026-12-03', some, '2026-11'), false);
+  assert.strictEqual(logic.showRecap('2027-01-02', some, '2026-11'), true); // January recaps December
+});
+
+test('monthRecap: where it went, and only true good things', () => {
+  const nov = [
+    makeEntry({ type: 'income', category: 'Job', amountCents: 50000, date: '2026-11-01' }),
+    makeEntry({ category: 'Food', amountCents: 12000, date: '2026-11-03' }),
+    makeEntry({ category: 'Fun', amountCents: 9000, date: '2026-11-09' }),
+  ];
+  const oct = [makeEntry({ category: 'Food', amountCents: 30000, date: '2026-10-03' })];
+  const goals = [{ id: 'g', name: 'Bike', targetCents: 30000, targetDate: null, createdAt: 1,
+    deposits: [{ amountCents: 2500, date: '2026-11-20' }, { amountCents: 1000, date: '2026-10-02' }] }];
+  const recap = logic.monthRecap(nov, oct, goals, { Food: 15000, Fun: 5000 }, '2026-11');
+  assert.deepStrictEqual(recap.topCategory, { category: 'Food', cents: 12000 });
+  assert.deepStrictEqual(recap.wins, [
+    'You kept $290 of what came in.',
+    'You spent $90 less than the month before.',
+    'You stayed within 1 of 2 budgets.',
+    'You put $25 toward your goals.',
+  ]);
+});
+
+test('monthRecap: a hard month still gets one kind, true sentence', () => {
+  const recap = logic.monthRecap([makeEntry({ amountCents: 5000, date: '2026-11-02' })], [], [], {}, '2026-11');
+  assert.deepStrictEqual(recap.wins, ['You logged 1 entry. Keeping track is the hard part.']);
+});
+
 // ---------- Summary ----------
 
 (async () => {

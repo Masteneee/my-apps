@@ -178,6 +178,7 @@ function render() {
 
   renderMonthSwitcher(range, isThisMonth);
   renderSafeToSpend(monthEntries, today, isThisMonth);
+  renderRecap(today, isThisMonth);
   renderSummary(monthEntries, isThisMonth);
   renderBudgetStyle(monthEntries);
   renderBudgets(monthEntries, previousEntries);
@@ -1081,6 +1082,34 @@ async function handleImportFile() {
     ? importSummary(merged.addedCount, merged.alreadyHereCount, result.skippedCount, wageRestored, extras)
     : 'Loaded for now, but this browser would not save it. It may be in private mode.';
 }
+
+// ---------- Task 5.3: calm month recap ----------
+const recapCard = document.getElementById('recap-card');
+
+function renderRecap(today, isThisMonth) {
+  const lastKey = shiftMonth(monthKey(today), -1);
+  const lastEntries = entriesInMonth(entries, lastKey);
+  recapCard.hidden = !isThisMonth || !showRecap(today, lastEntries, loadRecapClosed());
+  if (recapCard.hidden) return;
+  const recap = monthRecap(lastEntries, entriesInMonth(entries, shiftMonth(lastKey, -1)), goals, budgets, lastKey);
+  document.getElementById('recap-title').textContent = monthLabel(lastKey).split(' ')[0] + ' in short';
+  document.getElementById('recap-top').textContent = recap.topCategory
+    ? 'Most went to ' + (CATEGORY_ICONS[recap.topCategory.category] || '') + ' ' + recap.topCategory.category +
+      ' (' + formatCentsShort(recap.topCategory.cents) + ').'
+    : '';
+  const list = document.getElementById('recap-wins');
+  list.innerHTML = '';
+  for (const win of recap.wins) {
+    const item = document.createElement('li');
+    item.textContent = win;
+    list.appendChild(item);
+  }
+}
+
+document.getElementById('recap-close').addEventListener('click', () => {
+  saveRecapClosed(shiftMonth(monthKey(todayISO()), -1));
+  recapCard.hidden = true;
+});
 
 // ---------- Task 5.2: bills and subscriptions ----------
 const billList = document.getElementById('bill-list');

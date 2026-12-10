@@ -1089,3 +1089,7 @@ h1 { font-size: 1.6rem; white-space: nowrap; }
 /* Task 5.2: a bill's due date and its Remove button on one line. */
 .bill-meta { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .bill-meta .quiet-button { width: auto; margin: 0; padding: 4px 0; }
+/* Task 5.3: the recap's good things, as a quiet list. */
+.recap-wins { margin: 8px 0 4px; padding: 0; list-style: none; line-height: 1.5; }
+.recap-wins li + li { margin-top: 4px; }
+#recap-card .quiet-button { width: auto; }

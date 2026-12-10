@@ -251,3 +251,23 @@ function saveBills(bills) {
     return false;
   }
 }
+
+// ---------- Task 5.3: which month's recap you closed ----------
+// Just a month key like "2026-11". Not in the backup: it only hides a card.
+const RECAP_KEY = 'budget-app.v1.recap-closed';
+
+function loadRecapClosed() {
+  try {
+    return localStorage.getItem(RECAP_KEY);
+  } catch (error) {
+    return null; // storage blocked: the card shows, which is fine
+  }
+}
+
+function saveRecapClosed(key) {
+  try {
+    localStorage.setItem(RECAP_KEY, key);
+  } catch (error) {
+    // not saved: the card will show again next visit, no harm done
+  }
+}

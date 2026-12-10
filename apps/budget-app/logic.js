@@ -542,6 +542,52 @@ function cleanBills(raw) {
   return { bills, skipped };
 }
 
+// ---------- 5.3 Calm month recap ----------
+// The recap shows during the first week of a month, about the month before.
+const RECAP_DAYS = 7;
+
+// True when the recap card should show: this month, first week, last month
+// had entries, and you haven't closed this month's recap yet.
+function showRecap(todayIsoDate, lastMonthEntries, dismissedKey) {
+  const day = Number(todayIsoDate.slice(8, 10));
+  const lastKey = shiftMonth(monthKey(todayIsoDate), -1);
+  return day <= RECAP_DAYS && lastMonthEntries.length > 0 && dismissedKey !== lastKey;
+}
+
+// What to say about last month. Facts first (where the money went), then
+// only GOOD things that are true. Nothing about what went badly: the
+// numbers are on the page if you want them, the recap doesn't point at them.
+// Returns { topCategory: { category, cents } or null, wins: [sentences] }.
+function monthRecap(lastEntries, beforeEntries, goals, limits, lastKey) {
+  const totals = monthTotals(lastEntries);
+  const byCategory = totalsByCategory(lastEntries);
+  const topCategory = byCategory.length ? { category: byCategory[0].category, cents: byCategory[0].cents } : null;
+  const wins = [];
+
+  if (totals.inCents > 0 && totals.leftCents > 0) {
+    wins.push('You kept ' + formatCentsShort(totals.leftCents) + ' of what came in.');
+  }
+  const beforeOut = monthTotals(beforeEntries).outCents;
+  if (beforeOut > 0 && totals.outCents < beforeOut) {
+    wins.push('You spent ' + formatCentsShort(beforeOut - totals.outCents) + ' less than the month before.');
+  }
+  const rows = budgetRows(lastEntries, limits);
+  const within = rows.filter((row) => !row.isOver).length;
+  if (within > 0) {
+    wins.push(within === rows.length
+      ? 'You stayed within ' + (rows.length === 1 ? 'your budget.' : 'all ' + rows.length + ' budgets.')
+      : 'You stayed within ' + within + ' of ' + rows.length + ' budgets.');
+  }
+  const saved = goals.reduce((sum, goal) =>
+    sum + goal.deposits.filter((d) => monthKey(d.date) === lastKey).reduce((s, d) => s + d.amountCents, 0), 0);
+  if (saved > 0) wins.push('You put ' + formatCentsShort(saved) + ' toward your goals.');
+  // Always at least one true, kind sentence.
+  if (wins.length === 0) {
+    wins.push('You logged ' + countEntries(lastEntries.length) + '. Keeping track is the hard part.');
+  }
+  return { topCategory, wins };
+}
+
 // ---------- 2.3 Hours of work ----------
 
 // The biggest hourly wage we accept: $1,000 an hour (in cents per hour).
@@ -1523,6 +1569,9 @@ if (typeof module !== 'undefined' && module.exports) {
     monthRange,
     clampMonth,
     previousMonthName,
+    RECAP_DAYS,
+    showRecap,
+    monthRecap,
     BILL_PERIODS,
     addMonths,
     nextDueDate,
