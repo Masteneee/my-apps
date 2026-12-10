@@ -346,3 +346,36 @@ Answers
 
 ### Exercise
 Show the NEXT slot on the Concentration page ("Prochaine plage : mardi, 16 h"). Write `nextSlot(slots, today, nowTime)` in `slots.ts`: today's slots that haven't started yet, otherwise the first slot of the following days. Test it with a Tuesday at 17:00 and slots on Tuesday 16:00 and Thursday 9:00 (answer: Thursday).
+
+## Stage 5.6: Study slots in your calendar (.ics) (2026-12-10)
+
+### What we built
+Under "Mes plages d'étude", a button "Ajouter à mon calendrier (.ics)" downloads one file, `plages-etude.ics`. Open it and Google Agenda, Apple's Calendar or Outlook adds every slot as a weekly event ("Étude · Chimie", at the library), with a reminder 10 minutes before. The slots repeat until your last exam date, or for 15 weeks (one cégep semester) if you haven't entered any. The file is made in your browser: no calendar account, nothing sent anywhere.
+
+Calls I made on my own: the end date (last exam or 15 weeks), the 10-minute reminder, and "floating" times (no time zone in the file, so 16:00 means 16:00 wherever your calendar is set).
+
+### New concepts
+
+**The .ics format (RFC 5545).** A calendar file is plain text: `BEGIN:VEVENT`, then one property per line (`DTSTART:20261215T160000` for Dec 15 at 16:00), then `END:VEVENT`. `RRULE:FREQ=WEEKLY;BYDAY=TU;UNTIL=...` says "every Tuesday until...", so one event covers the whole semester. `UID` gives each event a permanent name, so importing the file twice updates the events instead of doubling them (in most apps).
+
+**Strict little rules.** Lines end with `\r\n` (Windows style), not just `\n`. A line can't be longer than 75 bytes: longer lines are cut and the next piece starts with a space (`foldLine`). And `,` `;` `\` mean something in the format, so inside text they get a backslash (`escapeText`): "Bibliothèque, 2e" becomes `Bibliothèque\, 2e`.
+
+**Bytes vs letters.** "é" is one letter but 2 bytes in UTF-8. The 75 limit is in bytes, so `foldLine` measures each letter with `TextEncoder` and never cuts an "é" in half (a test checks it with 60 é's).
+
+**Downloading a file you made in the page.** `new Blob([text])` wraps the text as a file, `URL.createObjectURL` gives it a temporary address, and clicking a hidden `<a download="plages-etude.ics">` saves it.
+
+### Files
+- `lib/study/ics.ts` (new): `escapeText`, `foldLine`, `slotsToIcs`. Tested in `ics.test.ts`.
+- `components/SlotPlanner.tsx`: the download button.
+
+### Quiz
+1. Why does each event have a `UID`?
+2. Your slot is Tuesday 16:00 and today is Thursday Dec 10. What is the event's first `DTSTART`?
+
+Answers
+
+1. So the calendar app knows it's the same event if you import the file again: it updates it instead of making a copy.
+2. `20261215T160000`: the next Tuesday, Dec 15.
+
+### Exercise
+Add a `DESCRIPTION` to each event with the link to start the timer on that course (`http://localhost:3002/concentration?cours=<id>`). Remember to escape it, and add a test that the line is folded if it's long.

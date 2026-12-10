@@ -5,8 +5,10 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type { Course, StudySlot, StudyStore } from "@/lib/study";
+import { slotsToIcs } from "@/lib/study/ics";
+import { localDate } from "@/lib/study/sm2";
 import { describeSlot, WEEKDAYS } from "@/lib/study/slots";
-import { buttonPrimary, card, input, label, link } from "./ui";
+import { buttonPrimary, buttonSecondary, card, input, label, link } from "./ui";
 
 export function SlotPlanner({ store, courses, footer }: { store: StudyStore; courses: Course[]; footer?: React.ReactNode }) {
   const [slots, setSlots] = useState<StudySlot[] | null>(null);
@@ -51,6 +53,21 @@ export function SlotPlanner({ store, courses, footer }: { store: StudyStore; cou
   }
 
   const courseName = (id: string | null) => (id ? courses.find((c) => c.id === id)?.name ?? "" : "");
+
+  // 5.6: one .ics file with every slot, repeating weekly until your last
+  // exam (or 15 weeks). Made in the browser: nothing is sent anywhere.
+  function download() {
+    if (!slots) return;
+    const today = localDate(new Date().toISOString());
+    const exams = courses.flatMap((c) => c.examDates).filter((d) => d >= today).sort();
+    const text = slotsToIcs(slots, (id) => courseName(id) || null, today, exams.at(-1) ?? null, Date.now());
+    const url = URL.createObjectURL(new Blob([text], { type: "text/calendar;charset=utf-8" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "plages-etude.ics";
+    a.click();
+    URL.revokeObjectURL(url);
+  }
 
   return (
     <section className={`${card} space-y-4`} aria-labelledby="slots-title">
@@ -114,6 +131,12 @@ export function SlotPlanner({ store, courses, footer }: { store: StudyStore; cou
         {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
         <button type="submit" className={buttonPrimary}>Ajouter la plage</button>
       </form>
+      {slots && slots.length > 0 && (
+        <div className="space-y-1">
+          <button type="button" className={buttonSecondary} onClick={download}>Ajouter à mon calendrier (.ics)</button>
+          <p className="text-xs text-muted">Ouvre le fichier : Google Agenda, Calendrier d&apos;Apple ou Outlook l&apos;ajoute, avec un rappel 10 minutes avant.</p>
+        </div>
+      )}
       {slots && slots.length > 0 && footer}
     </section>
   );
