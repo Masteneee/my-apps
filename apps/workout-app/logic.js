@@ -751,6 +751,52 @@ function myPostFor(posts, userId, routineId) {
   return posts.find((post) => post.userId === userId && post.sourceId === routineId) || null;
 }
 
+// ---------- Muscle map (task 6.1) ----------
+
+// About 10 hard sets per muscle per week is a common starting guide in
+// training research. It's a line to look at, not a target to hit.
+const MUSCLE_GUIDE_SETS = 10;
+
+// Whole days from dateString to todayString ('2026-12-01' to '2026-12-03' = 2).
+function daysBefore(dateString, todayString) {
+  const [y, m, d] = dateString.split('-').map(Number);
+  const [ty, tm, td] = todayString.split('-').map(Number);
+  return Math.round((Date.UTC(ty, tm - 1, td) - Date.UTC(y, m - 1, d)) / 86400000);
+}
+
+// Sets per muscle over the last 7 days (today and the 6 days before).
+// A rolling week instead of Monday to Sunday, so the map never drops to
+// zero on a Monday. Each ticked set counts 1 for the exercise's primary
+// muscles and ½ for its secondary ones. Exercises we don't know are skipped.
+// Returns { chest: 6, triceps: 3, ... } (muscles with no sets are left out).
+function weeklyMuscleSets(workouts, exercises, todayString) {
+  const sets = {};
+  const add = (muscle, amount) => { sets[muscle] = (sets[muscle] || 0) + amount; };
+  workouts.forEach((workout) => {
+    const age = daysBefore(workout.date, todayString);
+    if (age < 0 || age > 6) return; // older than a week, or a future date
+    workout.exercises.forEach((ex) => {
+      const info = exercises.find((e) => e.id === ex.exerciseId);
+      if (!info || !info.primary) return;
+      const done = ex.sets.filter((set) => set.done).length;
+      if (done === 0) return;
+      info.primary.forEach((muscle) => add(muscle, done));
+      (info.secondary || []).forEach((muscle) => add(muscle, done / 2));
+    });
+  });
+  return sets;
+}
+
+// How dark a muscle is drawn: 0 (no sets) to 1 (the guide or more).
+function muscleShade(sets) {
+  return Math.min(Math.max(sets, 0) / MUSCLE_GUIDE_SETS, 1);
+}
+
+// 7.5 -> "7.5", 6 -> "6" (half sets come from secondary muscles).
+function setsText(sets) {
+  return Number.isInteger(sets) ? String(sets) : sets.toFixed(1);
+}
+
 if (typeof module !== 'undefined') {
   module.exports = {
     appName,
@@ -821,5 +867,10 @@ if (typeof module !== 'undefined') {
     reportReasonLabel,
     reportProblem,
     cleanReport,
+    MUSCLE_GUIDE_SETS,
+    daysBefore,
+    weeklyMuscleSets,
+    muscleShade,
+    setsText,
   };
 }

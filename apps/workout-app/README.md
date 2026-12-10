@@ -25,6 +25,7 @@ tools/supabase-test/run.sh apps/workout-app
 | `cloud.js` | the requests to Supabase, only called by `storage.js` |
 | `data/exercises.js` | the exercise list (32 exercises) |
 | `data/splits.js` | starter routines |
+| `data/muscles.js` | the muscles on the body map and how to draw them |
 | `LEARNING.md` | study notes, one section per task |
 
 See `PLAN.md` for what's built and what's next.

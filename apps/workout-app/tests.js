@@ -1180,6 +1180,57 @@ testAsync('storage: admins get each report with what it is about; gone things ar
   assert.strictEqual(refused.ok, false);
 });
 
+// ---------- Task 6.1: muscle map ----------
+const { MUSCLES, BODY_SHAPES } = require('./data/muscles.js');
+
+test('every exercise names real muscles, with at least one primary', () => {
+  const ids = new Set(MUSCLES.map((m) => m.id));
+  EXERCISES.forEach((ex) => {
+    assert.ok(ex.primary.length > 0, ex.id + ' has no primary muscle');
+    ex.primary.concat(ex.secondary).forEach((m) => assert.ok(ids.has(m), ex.id + ': unknown muscle ' + m));
+  });
+});
+
+test('every muscle is drawn on the body at least once', () => {
+  const drawn = new Set(BODY_SHAPES.front.concat(BODY_SHAPES.back).map(([muscle]) => muscle));
+  MUSCLES.forEach((m) => assert.ok(drawn.has(m.id), m.id + ' is not drawn'));
+});
+
+test('daysBefore counts whole days, across a month end', () => {
+  assert.strictEqual(logic.daysBefore('2026-12-10', '2026-12-10'), 0);
+  assert.strictEqual(logic.daysBefore('2026-11-28', '2026-12-02'), 4);
+});
+
+function muscleWorkout(date, exerciseId, doneSets, notDone) {
+  const sets = [];
+  for (let i = 0; i < doneSets; i += 1) sets.push({ targetReps: 8, weightKg: 40, reps: 8, done: true });
+  for (let i = 0; i < (notDone || 0); i += 1) sets.push({ targetReps: 8, weightKg: 40, reps: 8, done: false });
+  return { id: 'w-' + date + exerciseId, date, exercises: [{ exerciseId, name: exerciseId, restSec: 90, sets }] };
+}
+
+test('weeklyMuscleSets: primary counts 1, secondary ½, unticked sets 0', () => {
+  const sets = logic.weeklyMuscleSets([muscleWorkout('2026-12-10', 'bench-press', 3, 2)], EXERCISES, '2026-12-10');
+  assert.deepStrictEqual(sets, { chest: 3, shoulders: 1.5, triceps: 1.5 });
+});
+
+test('weeklyMuscleSets: only the last 7 days, never the future', () => {
+  const workouts = [
+    muscleWorkout('2026-12-04', 'calf-raise', 2), // 6 days ago: counts
+    muscleWorkout('2026-12-03', 'calf-raise', 5), // 7 days ago: too old
+    muscleWorkout('2026-12-11', 'calf-raise', 4), // tomorrow (clock mix-up): skipped
+    muscleWorkout('2026-12-10', 'made-up-exercise', 4), // unknown: skipped
+  ];
+  assert.deepStrictEqual(logic.weeklyMuscleSets(workouts, EXERCISES, '2026-12-10'), { calves: 2 });
+});
+
+test('muscleShade and setsText', () => {
+  assert.strictEqual(logic.muscleShade(0), 0);
+  assert.strictEqual(logic.muscleShade(5), 0.5);
+  assert.strictEqual(logic.muscleShade(14), 1);
+  assert.strictEqual(logic.setsText(6), '6');
+  assert.strictEqual(logic.setsText(7.5), '7.5');
+});
+
 // Runs the async tests in order, then prints the total.
 (async () => {
   for (const { name, fn } of asyncTests) {

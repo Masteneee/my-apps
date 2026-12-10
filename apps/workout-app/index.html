@@ -111,6 +111,15 @@
         </div>
       </div>
 
+      <!-- Task 6.1: sets per muscle over the last 7 days, on a body drawing.
+           app.js draws the SVG; the list has the exact numbers. -->
+      <div id="muscle-card" class="card">
+        <h2>This week</h2>
+        <div id="muscle-map" class="muscle-map"></div>
+        <ul id="muscle-list" class="muscle-list"></ul>
+        <p id="muscle-note" class="muted small">Sets in the last 7 days. The line marks about 10, a common starting guide.</p>
+      </div>
+
       <!-- Task 2.4: progress chart for one exercise. -->
       <div id="progress-card" class="card">
         <h2>Progress</h2>
@@ -314,6 +323,7 @@
   <!-- Plain scripts in order (no modules, so it works when opened as a file). -->
   <script src="data/exercises.js"></script>
   <script src="data/splits.js"></script>
+  <script src="data/muscles.js"></script>
   <script src="logic.js"></script>
   <script src="config.js"></script>
   <script src="cloud.js"></script>

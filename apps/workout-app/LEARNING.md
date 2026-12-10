@@ -718,3 +718,57 @@ Answers
 
 1. An empty list. The "Members read posts" policy calls `community_is_member()`, which is false for him.
 2. It has no policies and no grants, so no request from the app (anon or logged in) can read or change it. Only the database owner can, in the SQL Editor.
+
+## Task 6.1: Muscle map (2026-12-10)
+
+### What we built
+The Log tab has a new card, **This week**, above Progress. It shows a simple body from the front and the back. Each muscle gets darker the more sets it did in the last 7 days, and is fully dark at about 10 sets. Under the drawing, a list gives the exact number per muscle, with a small bar and a line at 10.
+
+Every exercise now lists its **primary** muscles (doing most of the work) and **secondary** ones (helping). A ticked bench press set counts 1 set for the chest and ½ for the shoulders and triceps. That's why you can see "7.5".
+
+### New concepts
+
+**SVG, drawing with numbers.** SVG is a picture written as text: `<ellipse cx="30" cy="49" rx="9" ry="8">` is an oval centred at (30, 49). The `viewBox="0 0 120 240"` says "my drawing is 120 wide and 240 tall", and the browser stretches it to fit the screen without going blurry. Our body is about 25 rounded shapes listed in `data/muscles.js`.
+
+**`createElementNS`.** HTML and SVG are two different "languages" (namespaces) inside one page. `document.createElement('ellipse')` makes an HTML element the browser doesn't know how to draw. `document.createElementNS('http://www.w3.org/2000/svg', 'ellipse')` makes a real SVG one.
+
+**Opacity as a scale.** Instead of choosing colours for "a little" and "a lot", every muscle uses the same navy ink, and `fill-opacity` goes from 0 (invisible) to 1 (solid). `muscleShade(sets)` is just `sets / 10`, capped at 1. One colour keeps the signature theme and works the same in dark mode.
+
+**A rolling week.** "This week" means today and the 6 days before, not Monday to Sunday. Otherwise every Monday the map would go blank, which feels like losing progress. `daysBefore(date, today)` counts the days with `Date.UTC`, so daylight-saving changes can't make a day 23 hours long.
+
+**The security rule bit us (debugging story).** The bars first showed up empty. Theory: the page's Content-Security-Policy says `style-src 'self'`, which also blocks `style="width: 50%"` attributes. Evidence: the opacity on the SVG (an attribute, not a style) worked, the widths didn't. Fix: set `fill.style.width = '50%'` from JavaScript, which the rule allows (it only blocks style written into the HTML).
+
+### The important lines
+```js
+info.primary.forEach((muscle) => add(muscle, done));
+(info.secondary || []).forEach((muscle) => add(muscle, done / 2));
+```
+For each exercise in a recent workout: the number of ticked sets goes to each primary muscle, and half of it to each secondary muscle.
+
+```js
+if (age < 0 || age > 6) return; // older than a week, or a future date
+```
+Only workouts from the last 7 days count. A date in the future (a phone with the wrong clock) is skipped instead of counted forever.
+
+### Files changed
+- `data/muscles.js` (new): the 12 muscles and the drawing (outline + muscle shapes, front and back).
+- `data/exercises.js`: `primary` and `secondary` muscles on all 32 exercises.
+- `logic.js`: `MUSCLE_GUIDE_SETS`, `daysBefore`, `weeklyMuscleSets`, `muscleShade`, `setsText`.
+- `app.js`: `svgShape`, `bodyView`, `renderMuscleMap`.
+- `index.html`, `style.css`: the card and its styles.
+- `tests.js`: 6 new tests (107 in total), including "every exercise names real muscles" and "every muscle is drawn".
+
+### Decisions
+- **Our own drawing, not body-highlighter.** PLAN.md named that library, but it's built for React, and this app has no React and no build step. Shipping React just for a picture would more than double the page. The drawing is ~25 simple shapes: a guide, not an anatomy chart.
+- **Secondary muscles count ½ set.** A common way to count "fractional sets" in training research. Counting them as 0 would hide real work, counting them as 1 would overstate it.
+- **10 sets is a line, not a goal.** It's shown as a thin line, with no red, no warning and no "you missed it". Fewer sets can be the right call (a light week, a beginner, a busy exam week).
+- **Muscles that are on no exercise aren't drawn** (forearms, neck). They'd always be empty.
+
+### Quiz
+1. This morning you ticked 3 sets of push-ups. What does the list show for Core?
+2. Why does the drawing use `fill-opacity` instead of a different colour per level?
+
+Answers
+
+1. 1.5: Core is a secondary muscle of the push-up, so each set counts ½.
+2. One navy colour at different strengths keeps the app's single-colour theme, and it works the same way in light and dark mode (the dark theme only changes what "navy" looks like).

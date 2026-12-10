@@ -79,7 +79,7 @@ How to start a session: "Read CLAUDE.md and PLAN.md. Do the next unchecked task 
 See the research report for reasons and sources: https://claude.ai/artifact/TAAdBXL2sUujkyVNCUc5EH (approved by Mastene on 2026-12-04). One stage at a time, in this order.
 Nutrition defaults (proposed by Claude, not yet confirmed by Mastene): nutrients first, calories visible but never a red "over the limit" alarm, no streaks on food logging. Navy-ink theme.
 
-- [ ] **6.1 Muscle map (M).** A body drawing (body-highlighter, MIT licence, plain JS) coloured by sets done this week per muscle, with a 10-sets guide line. Each exercise gets primary and secondary muscles.
+- [x] **6.1 Muscle map (M).** *(Done 2026-12-10, with our own SVG drawing instead of body-highlighter: see LEARNING.md.)* A body drawing (body-highlighter, MIT licence, plain JS) coloured by sets done this week per muscle, with a 10-sets guide line. Each exercise gets primary and secondary muscles.
 - [ ] **6.2 Recently worked shading (S).** Muscles you trained recently are shaded, fading over about 6 days. Labelled as an estimate, not a recovery measurement.
 - [ ] **6.3 Food diary (L).** Search foods from the Canadian Nutrient File (bundled with the app, French names included) and log them by meal, with recent and favourite foods.
 - [ ] **6.4 Nutrient targets (M).** Calm bars for protein, fibre, calcium, iron and the others, compared with public guidelines.

@@ -568,6 +568,74 @@ function renderHistory() {
   });
 }
 
+// ---------- Muscle map (task 6.1) ----------
+
+// SVG elements need createElementNS: plain createElement('ellipse') would
+// make an HTML element the browser doesn't know how to draw.
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+function svgShape(shape) {
+  const [kind, ...v] = shape;
+  let node;
+  if (kind === 'ellipse') {
+    node = document.createElementNS(SVG_NS, 'ellipse');
+    [['cx', v[0]], ['cy', v[1]], ['rx', v[2]], ['ry', v[3]]].forEach(([k, n]) => node.setAttribute(k, n));
+  } else if (kind === 'rect') {
+    node = document.createElementNS(SVG_NS, 'rect');
+    [['x', v[0]], ['y', v[1]], ['width', v[2]], ['height', v[3]], ['rx', v[4]]].forEach(([k, n]) => node.setAttribute(k, n));
+  } else {
+    node = document.createElementNS(SVG_NS, 'polygon');
+    node.setAttribute('points', v[0]);
+  }
+  return node;
+}
+
+// One view (front or back): the grey body, then each muscle on top, filled
+// with the accent colour at an opacity from 0 to 1 (shades[muscle]).
+function bodyView(title, shapes, shades) {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 120 240');
+  svg.setAttribute('aria-hidden', 'true'); // the list below says the same in words
+  BODY_OUTLINE.forEach((shape) => {
+    const node = svgShape(shape);
+    node.setAttribute('class', 'body-base');
+    svg.append(node);
+  });
+  shapes.forEach(([muscle, shape]) => {
+    const node = svgShape(shape);
+    node.setAttribute('class', 'body-muscle');
+    // A floor of 0.12 for any work at all, so one set is still visible.
+    const shade = shades[muscle] || 0;
+    node.setAttribute('fill-opacity', shade > 0 ? Math.max(shade, 0.12).toFixed(2) : '0');
+    svg.append(node);
+  });
+  return el('figure', {}, [svg, el('figcaption', {}, title)]);
+}
+
+function renderMuscleMap() {
+  const sets = weeklyMuscleSets(state.workouts, EXERCISES, todayString());
+  const shades = {};
+  MUSCLES.forEach((m) => { shades[m.id] = muscleShade(sets[m.id] || 0); });
+  $('muscle-map').replaceChildren(
+    bodyView('Front', BODY_SHAPES.front, shades),
+    bodyView('Back', BODY_SHAPES.back, shades),
+  );
+  // The list: every muscle, its sets, and a bar with the guide line at 10.
+  // The bar goes up to 15 sets so the line sits two thirds of the way.
+  const scale = MUSCLE_GUIDE_SETS * 1.5;
+  $('muscle-list').replaceChildren(...MUSCLES.map((m) => {
+    const count = sets[m.id] || 0;
+    // Widths are set with .style in JavaScript, not a style="" attribute:
+    // the page's security rule (style-src 'self') blocks style attributes.
+    const fill = el('span', { class: 'muscle-fill' });
+    fill.style.width = Math.min(count / scale, 1) * 100 + '%';
+    const guide = el('span', { class: 'muscle-guide' });
+    guide.style.left = (MUSCLE_GUIDE_SETS / scale) * 100 + '%';
+    const bar = el('span', { class: 'muscle-bar' }, [fill, guide]);
+    return el('li', {}, [el('span', {}, m.name), bar, el('span', { class: 'muscle-count' }, setsText(count))]);
+  }));
+}
+
 let chart = null; // the Chart.js chart, so we can destroy it before redrawing
 
 function renderProgress() {
@@ -781,6 +849,7 @@ function renderLog() {
   renderStartCard();
   renderActive();
   renderHistory();
+  renderMuscleMap();
   renderProgress();
   renderSettings();
 }

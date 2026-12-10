@@ -230,6 +230,21 @@ input[aria-invalid="true"] { border-color: var(--danger); border-width: 2px; }
 .tabs button[aria-selected="true"] { border-top-color: var(--accent); }
 
 /* Bigger screens: a bit more breathing room, same single column. */
+
+/* ---------- Muscle map (task 6.1) ---------- */
+.muscle-map { display: flex; justify-content: center; gap: 8px; }
+.muscle-map figure { margin: 0; flex: 1; max-width: 160px; text-align: center; }
+.muscle-map svg { display: block; width: 100%; height: auto; }
+.muscle-map figcaption { color: var(--muted); font-size: 0.85rem; }
+.body-base { fill: var(--raised); }
+.body-muscle { fill: var(--accent); stroke: var(--line-strong); stroke-width: 0.6; }
+.muscle-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 6px; }
+.muscle-list li { display: grid; grid-template-columns: 6.5rem 1fr 2.2rem; align-items: center; gap: 8px; font-size: 0.9rem; }
+.muscle-bar { position: relative; height: 8px; border-radius: 4px; background: var(--raised); }
+.muscle-fill { position: absolute; inset: 0 auto 0 0; border-radius: 4px; background: var(--accent); }
+.muscle-guide { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--muted); }
+.muscle-count { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+
 @media (min-width: 640px) {
   .app-header { padding-top: 32px; }
   .tabs { padding: 0 calc(50% - 18rem); }
