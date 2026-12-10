@@ -77,7 +77,7 @@ Educational only. Fake money. No "buy this" advice anywhere.
 
 See the research report for reasons and sources: https://claude.ai/artifact/TAAdBXL2sUujkyVNCUc5EH (approved by Mastene on 2026-12-04). One stage at a time, in this order.
 
-- [ ] **5.1 Fair vs last month (S).** Compare this month so far with the SAME days of last month (Dec 1 to 4 vs Nov 1 to 4), not with the whole of last month.
+- [x] **5.1 Fair vs last month (S).** *(Done 2026-12-10.)* Compare this month so far with the SAME days of last month (Dec 1 to 4 vs Nov 1 to 4), not with the whole of last month.
 - [ ] **5.2 Bills and subscriptions (M).** A list of what comes back every month or year: amount, next due date, a monthly/yearly flag and the total per year ("your subscriptions cost $312 a year").
 - [ ] **5.3 Calm month recap (S).** On the 1st, a small card about last month: where the money went, what went well. No red, no guilt.
 - [ ] **5.4 Bank CSV import (L).** Import a CSV downloaded from your bank: choose which column is the date, the amount and the description, preview, and skip lines already imported. No paid bank sync.

@@ -1237,6 +1237,23 @@ const priceTests = [
   }],
 ];
 
+// ---------- Task 5.1: fair vs last month ----------
+test('entriesUpToDay keeps day 1 to N, and a whole shorter month', () => {
+  const nov = [
+    makeEntry({ date: '2026-11-01' }), makeEntry({ date: '2026-11-04' }),
+    makeEntry({ date: '2026-11-05' }), makeEntry({ date: '2026-11-30' }),
+  ];
+  assert.deepStrictEqual(logic.entriesUpToDay(nov, 4).map((e) => e.date), ['2026-11-01', '2026-11-04']);
+  const feb = [makeEntry({ date: '2027-02-28' })];
+  assert.strictEqual(logic.entriesUpToDay(feb, 31).length, 1); // Mar 31: all of February counts
+});
+
+test('fairCompareTitle', () => {
+  assert.strictEqual(logic.fairCompareTitle('November', 4), 'vs November 1–4');
+  assert.strictEqual(logic.fairCompareTitle('November', 1), 'vs November 1');
+  assert.strictEqual(logic.fairCompareTitle('in September', null), 'vs September');
+});
+
 // ---------- Summary ----------
 
 (async () => {

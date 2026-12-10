@@ -182,7 +182,7 @@ function render() {
   renderBudgets(monthEntries, previousEntries);
   renderCategoryTotals(monthEntries, isThisMonth);
   renderCharts(monthEntries, previousEntries, today, isThisMonth);
-  renderComparison(monthEntries, previousEntries, todayKey);
+  renderComparison(monthEntries, previousEntries, todayKey, isThisMonth ? Number(today.slice(8, 10)) : null);
   renderEntryList(monthEntries, today, isThisMonth);
   renderGoals();
 }
@@ -288,13 +288,17 @@ function renderCharts(monthEntries, previousEntries, today, isThisMonth) {
 }
 
 // Task 2.2: "Food: $40 less than last month", one line per category.
-function renderComparison(monthEntries, previousEntries, todayKey) {
+// Task 5.1: this month is compared with the SAME days of last month
+// (dayNumber = today's day), a past month with the whole month before.
+function renderComparison(monthEntries, allPreviousEntries, todayKey, dayNumber) {
   const otherMonthName = previousMonthName(viewedMonth, todayKey);
+  const previousEntries = dayNumber === null ? allPreviousEntries : entriesUpToDay(allPreviousEntries, dayNumber);
   const rows = compareCategories(monthEntries, previousEntries);
   const previousOut = monthTotals(previousEntries).outCents;
 
-  // "in September" -> "Compared with September"
-  compareTitle.textContent = 'vs ' + otherMonthName.replace(/^in /, '');
+  // This month: "vs last month" becomes "vs November 1–4".
+  const previousName = MONTH_NAMES[Number(shiftMonth(viewedMonth, -1).slice(5, 7)) - 1];
+  compareTitle.textContent = fairCompareTitle(dayNumber === null ? otherMonthName : previousName, dayNumber);
   compareList.innerHTML = '';
 
   // Nothing spent the month before: there's nothing fair to compare with.

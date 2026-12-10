@@ -403,6 +403,22 @@ function compareCategories(monthEntries, previousEntries) {
   return rows;
 }
 
+// Task 5.1: a fair comparison. On Dec 4 you've only had 4 days to spend, so
+// comparing with ALL of November makes December always look small. This
+// keeps only the entries from day 1 to `dayNumber` of the other month
+// (Nov 1 to 4). If that month is shorter (Mar 31 vs Feb), all of it counts.
+function entriesUpToDay(entries, dayNumber) {
+  return entries.filter((entry) => Number(entry.date.slice(8, 10)) <= dayNumber);
+}
+
+// The comparison title: "vs November 1–4" (this month), "vs November 1"
+// on the 1st, or "vs September" when you look back at a whole month.
+function fairCompareTitle(otherMonthName, dayNumber) {
+  const month = otherMonthName.replace(/^in /, '');
+  if (dayNumber === null) return 'vs ' + month;
+  return 'vs ' + month + ' 1' + (dayNumber > 1 ? '–' + dayNumber : '');
+}
+
 // A calm sentence for a difference: "$40 less than last month",
 // "$12.50 more than in September", "the same as last month".
 // Just facts, no judging words like "over" or "too much".
@@ -1388,6 +1404,8 @@ if (typeof module !== 'undefined' && module.exports) {
     monthRange,
     clampMonth,
     previousMonthName,
+    entriesUpToDay,
+    fairCompareTitle,
     formatCentsShort,
     compareCategories,
     comparisonText,

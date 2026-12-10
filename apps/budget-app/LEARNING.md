@@ -1398,3 +1398,42 @@ Answers
 
 1. Rounded percents can add up to 99 or 101, which would leave a gap or an overlap in the ring. Cents always add up exactly.
 2. The browser closes the `<dialog>`, its `close` event fires, and `resetForm()` forgets the edit.
+
+## Task 5.1: Fair vs last month (2026-12-10)
+
+### What we built
+The "vs last month" card used to compare the first few days of this month with ALL of last month, so early in the month you always looked like you'd spent much less. Now, for the current month, it compares the same days: on December 10 it says **vs November 1–10** and only counts November's entries from day 1 to 10. Looking back at an older month still compares whole months ("vs September"). The pace chart already did this; now the category list agrees with it.
+
+### New concepts
+
+**Filtering by a piece of the date.** Dates are text like `2026-11-25`. `entry.date.slice(8, 10)` takes characters 8 and 9, the day ("25"), and `Number(...)` turns it into 25 so we can compare it with `<=`.
+
+**Short months take care of themselves.** On March 31 we keep February entries with day ≤ 31, which is all of February. No special case needed: the simple rule already gives the fair answer.
+
+**`null` as "not this case".** `renderComparison` gets the day number for the current month, or `null` for a past month. One `if (dayNumber === null)` picks the whole-month comparison.
+
+### The important lines
+```js
+function entriesUpToDay(entries, dayNumber) {
+  return entries.filter((entry) => Number(entry.date.slice(8, 10)) <= dayNumber);
+}
+```
+Keeps only last month's entries from day 1 up to today's day number.
+
+### Files changed
+- `logic.js`: `entriesUpToDay`, `fairCompareTitle`.
+- `app.js`: `renderComparison` filters last month when you're on the current month.
+- `tests.js`: 2 new tests (133 in total).
+
+### Decisions
+- Only the comparison card changed. The budget rollover still uses the whole previous month, because what's left over from a budget is about the full month.
+
+### Quiz
+1. Today is Dec 10. Last month you spent $20 on Nov 1 and $500 on Nov 25. This month, $30 so far. What does "All spending" show?
+2. Why don't we need special code for March 31 vs February?
+
+Answers
+
+1. ▲ $10. Only the $20 from Nov 1 counts (Nov 25 is after day 10), and $30 − $20 = $10.
+2. Every February day is ≤ 31, so the filter keeps the whole month, which is the fair comparison anyway.
+
