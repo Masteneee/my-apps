@@ -233,3 +233,26 @@ Answers
 
 1. The extension isn't always running at midnight (Chrome might be closed, the background worker sleeps). Saving the date means any code that reads the counts can tell they're from another day and treat "today" as 0, whenever it runs.
 2. Two tabs saving at the same time can both read the same old number and one block gets lost (a race condition). The background worker handles messages one after another. It also keeps working when a tab is about to redirect and might close before finishing a save.
+
+
+## Navy-ink theme (2026-12-01)
+
+All the apps now share one palette: white + navy ink in light mode, black + navy ink in dark mode. The source of truth is `design/theme.css` at the root of the repo (see `design/README.md` for why each app keeps its own copy).
+
+### New concepts
+
+**CSS variables (custom properties).** A name like `--accent` that holds a colour. Every rule that says `var(--accent)` uses it, so changing one line changes the colour everywhere.
+
+**prefers-color-scheme.** A media query that asks "is this phone or computer set to dark mode?". Inside `@media (prefers-color-scheme: dark)` we give the same variables darker values, so the whole app flips without touching any other rule.
+
+**Contrast ratio.** How much a text colour stands out from its background, from 1 (invisible) to 21 (black on white). 4.5 or more is the WCAG rule for readable text. Navy ink on black is about 1.6, which is why dark mode uses light navy buttons instead.
+
+### Files changed
+
+- `popup/popup.css`: the green variables became navy (`--accent`), with a dark-mode block. The switch's "off" colour is now a variable too.
+- `blocked/blocked.css`: the "nice try" page uses the same palette, light and dark.
+- `scripts/make-icons.js` + `icons/*`: the extension icon is navy instead of green (regenerated with `node scripts/make-icons.js`).
+
+### Try it yourself
+
+Open the popup with your computer in dark mode, then light mode. Find the one line in `popup.css` that decides the switch colour when it is on.

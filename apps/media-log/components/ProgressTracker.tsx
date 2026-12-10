@@ -92,7 +92,7 @@ export function ProgressTracker({ log, onUpdated }: Props) {
                 type="button"
                 onClick={handleStep}
                 disabled={busy}
-                className="rounded-md bg-violet-500 px-3 py-1.5 text-sm font-medium text-white hover:bg-violet-400 disabled:opacity-60"
+                className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-accent-ink hover:bg-accent-hover disabled:opacity-60"
               >
                 {stepLabel(savedUnit)}
               </button>
@@ -109,7 +109,7 @@ export function ProgressTracker({ log, onUpdated }: Props) {
           type="button"
           onClick={handleStep}
           disabled={busy}
-          className="rounded-md bg-violet-500 px-3 py-1.5 text-sm font-medium text-white hover:bg-violet-400 disabled:opacity-60"
+          className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-accent-ink hover:bg-accent-hover disabled:opacity-60"
         >
           Start: {stepLabel(savedUnit)}
         </button>
@@ -117,14 +117,14 @@ export function ProgressTracker({ log, onUpdated }: Props) {
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
-          <label htmlFor="tracker-status" className="block text-sm font-medium text-zinc-300">
+          <label htmlFor="tracker-status" className="block text-sm font-medium text-ink">
             Status
           </label>
           <select
             id="tracker-status"
             value={status}
             onChange={(e) => setStatus(e.target.value as LogStatus)}
-            className="mt-1 w-full rounded-md border border-zinc-700 bg-zinc-950 px-3 py-2 outline-none focus:border-violet-400"
+            className="mt-1 w-full rounded-md border border-line-strong bg-page px-3 py-2 outline-none focus:border-accent"
           >
             {LOG_STATUSES.map((value) => (
               <option key={value} value={value}>
@@ -148,16 +148,16 @@ export function ProgressTracker({ log, onUpdated }: Props) {
       </div>
 
       {error && (
-        <p role="alert" className="text-sm text-red-400">
+        <p role="alert" className="text-sm text-danger">
           {error}
         </p>
       )}
-      <div aria-live="polite">{note && <p className="text-sm text-emerald-300">{note}</p>}</div>
+      <div aria-live="polite">{note && <p className="text-sm text-ok">{note}</p>}</div>
 
       <button
         type="submit"
         disabled={busy}
-        className="rounded-md border border-zinc-700 px-4 py-2 text-sm font-medium hover:bg-zinc-800 disabled:opacity-60"
+        className="rounded-md border border-line-strong px-4 py-2 text-sm font-medium hover:bg-raised disabled:opacity-60"
       >
         {busy ? "Saving..." : "Save"}
       </button>

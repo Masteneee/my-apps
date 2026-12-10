@@ -4,22 +4,45 @@
 
 /* ---------- Colours and sizes in one place ----------
    These are "custom properties" (CSS variables). Change a colour here and it
-   changes everywhere. No red anywhere on purpose: calm, not alarming. */
+   changes everywhere. The colours come from design/theme.css at the root of the
+   repo: the same navy-ink palette every app uses. Light mode is white + navy,
+   dark mode is black + navy. No red anywhere on purpose: calm, not alarming. */
 :root {
-  --background: #f4f6f3;
-  --card: #ffffff;
-  --text: #1f2a2e;
-  --muted: #5f6c70;
-  --border: #d9dfdc;
-  --accent: #2f6f6a;        /* teal: buttons and selected things */
-  --accent-soft: #e2efed;   /* light teal: selected category background */
-  --money-in: #2d6a3e;      /* green for money coming in */
-  --bar: #9cc5bf;
+  color-scheme: light dark; /* the browser draws form fields and scrollbars to match */
+  --background: #ffffff;
+  --card: #f5f7fa;
+  --field: #ffffff;         /* inside of text boxes and dropdowns */
+  --text: #1f2f4a;          /* navy ink */
+  --muted: #55627a;
+  --border: #dde2ea;
+  --accent: #1f2f4a;        /* navy ink: buttons and selected things */
+  --accent-ink: #ffffff;    /* text ON an accent button */
+  --accent-soft: #e8edf5;   /* light navy: selected category background */
+  --money-in: #1e7a46;      /* green for money coming in (it means something, so it stays) */
+  --bar: #8fa7d2;
   --radius: 14px;
   --tap: 48px;              /* minimum height of anything you tap (see LEARNING 1.6) */
 }
 
-/* Make width include padding and border, so "width: 100%" never overflows. */
+/* The phone or computer is set to dark mode: same names, darker values. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0b0c0f;  /* near-black */
+    --card: #121722;
+    --field: #1a2232;
+    --text: #f2f4f8;
+    --muted: #a3adbf;
+    --border: #222b3b;
+    /* Navy ink is too dark to read on black, so buttons flip to light navy
+       with navy text on them. */
+    --accent: #a9bee0;
+    --accent-ink: #1f2f4a;
+    --accent-soft: #1a2540;
+    --money-in: #6fd39a;
+    --bar: #5a77a8;
+  }
+}
+
 *, *::before, *::after {
   box-sizing: border-box;
 }
@@ -144,7 +167,7 @@ input {
   font-size: 1rem;
   font-family: inherit;
   color: var(--text);
-  background: #fff;
+  background: var(--field);
 }
 
 input:focus,
@@ -239,7 +262,7 @@ button {
 .primary-button {
   border: 0;
   background: var(--accent);
-  color: #fff;
+  color: var(--accent-ink);
   font-weight: 700;
   font-size: 1.1rem;
 }
@@ -566,7 +589,7 @@ select {
   border-radius: 10px;
   font: inherit;
   color: var(--text);
-  background: #fff;
+  background: var(--field);
 }
 
 select:focus {

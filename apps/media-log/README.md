@@ -276,7 +276,7 @@ profile (that's how the screenshots were taken).
     no ↑ ↓ buttons (not yours). Then open your own profile > **Lists** (or `/u/<you>/lists`), create
     "Best sci-fi": you land on the empty list. Search `interstellar` in its box > **Add**, then `arrival` and
     `project hail mary`. They appear in that order, numbered 1 to 3.
-27. **Reorder:** press ↑ on Project Hail Mary (it becomes 2nd). Drag Arrival's row onto the first row (a violet
+27. **Reorder:** press ↑ on Project Hail Mary (it becomes 2nd). Drag Arrival's row onto the first row (a navy
     line shows where it lands): Arrival is 1st. Reload: the order stayed. Tab to a ↓ button and press Enter: it
     works with the keyboard too. Press ✕ to remove one. At phone width the ↑ ↓ ✕ buttons still fit.
 28. **Reviews + Add to list on item pages:** open `/media/anime/anilist-154587` (Frieren): a **Reviews** section

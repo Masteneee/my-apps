@@ -13,7 +13,7 @@ export function Avatar({ name, size = "sm" }: { name: string; size?: keyof typeo
   return (
     <div
       aria-hidden="true"
-      className={`flex shrink-0 items-center justify-center rounded-full bg-linear-to-br from-violet-500 to-fuchsia-600 font-bold uppercase ${SIZES[size]}`}
+      className={`flex shrink-0 items-center justify-center rounded-full bg-accent text-accent-ink font-bold uppercase ${SIZES[size]}`}
     >
       {letter}
     </div>

@@ -29,15 +29,18 @@ const CATEGORY_ICONS = {
 // One calm colour per expense category (task 2.1), used by the chart AND by
 // the bars in the "Where it went" list, so the list works as the chart's legend.
 // No red on purpose: spending isn't an emergency.
+// All blues and blue-greys to match the navy theme (design/theme.css). They
+// step from dark to light so neighbours on the chart still look different,
+// and none is so dark that it disappears on the black dark-mode background.
 const CATEGORY_COLORS = {
-  Food: '#2f6f6a',      // teal
-  Transport: '#4a7fb0', // blue
-  Fun: '#8a6bb8',       // purple
-  School: '#c49a3a',    // sand
-  Bills: '#6b7b85',     // slate grey
-  Other: '#8fb8a8',     // sage
+  Food: '#2f5597',      // deep blue
+  Transport: '#8fb0e0', // sky
+  Fun: '#5b84c4',       // mid blue
+  School: '#c0cde3',    // pale blue
+  Bills: '#4d6380',     // slate navy
+  Other: '#8a99b3',     // blue-grey
 };
-const FALLBACK_COLOR = '#9cc5bf'; // for a category we don't know (shouldn't happen)
+const FALLBACK_COLOR = '#a3adbf'; // for a category we don't know (shouldn't happen)
 
 // Returns the list of category names for 'expense' or 'income'.
 function categoriesFor(type) {
