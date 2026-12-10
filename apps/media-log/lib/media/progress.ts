@@ -21,6 +21,7 @@ const UNITS_BY_TYPE: Record<MediaType, readonly ProgressUnit[]> = {
   manga: ["chapter"],
   book: ["page", "percent"], // paper book = pages, e-reader = percent
   game: ["hour"],
+  album: [], // like a movie: you log an album as a whole
 };
 
 /** The units a media type can track (empty for movies). */
@@ -65,6 +66,7 @@ const FIELD_LABELS: Record<MediaType, string> = {
   manga: "Chapters read",
   book: "How far are you?",
   game: "Hours played",
+  album: "Progress", // never shown: albums have no progress
 };
 
 export function progressFieldLabel(type: MediaType): string {

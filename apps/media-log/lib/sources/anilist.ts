@@ -162,7 +162,7 @@ export const ANILIST_API_URL = "https://graphql.anilist.co";
 
 // A GraphQL "fragment" is a named list of fields we can reuse in several
 // places of the query (here: in the anime part and in the manga part).
-const MEDIA_FIELDS = `fragment mediaFields on Media {
+export const MEDIA_FIELDS = `fragment mediaFields on Media {
   id type format
   title { romaji english native }
   synonyms

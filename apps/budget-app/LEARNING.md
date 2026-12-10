@@ -1328,3 +1328,26 @@ Answers
 
 1. About $1,791. (1.06 to the power 10 is about 1.79.)
 2. Because `addPracticeMoney` raises `startCents` by the same $300. "Since you started" is total minus what you put in, so new money you put in isn't a gain.
+
+
+## Navy-ink theme (2026-12-01)
+
+All the apps now share one palette: white + navy ink in light mode, black + navy ink in dark mode. The source of truth is `design/theme.css` at the root of the repo (see `design/README.md` for why each app keeps its own copy).
+
+### New concepts
+
+**CSS variables (custom properties).** A name like `--accent` that holds a colour. Every rule that says `var(--accent)` uses it, so changing one line changes the colour everywhere.
+
+**prefers-color-scheme.** A media query that asks "is this phone or computer set to dark mode?". Inside `@media (prefers-color-scheme: dark)` we give the same variables darker values, so the whole app flips without touching any other rule.
+
+**Contrast ratio.** How much a text colour stands out from its background, from 1 (invisible) to 21 (black on white). 4.5 or more is the WCAG rule for readable text. Navy ink on black is about 1.6, which is why dark mode uses light navy buttons instead.
+
+### Files changed
+
+- `style.css`: the colour variables at the top now use the navy-ink palette, plus a new dark-mode block. Text boxes use `var(--field)` and the main button text uses `var(--accent-ink)` instead of hard-coded white.
+- `logic.js`: the six category colours are now blues and blue-greys, stepping from dark to light so neighbours on the chart still look different.
+- `app.js`: new `cssColor()` helper reads a CSS variable from JavaScript, so the white gaps between chart slices become dark gaps in dark mode.
+
+### Try it yourself
+
+Change `--accent` in the light block to another dark blue (for example `#2f5597`) and reload: every button changes. Then set your computer to dark mode and check the "Money in" green still reads well.

@@ -20,19 +20,19 @@ import { useProfileLogs } from "./useProfileLogs";
 function Bar({ label, count, max }: { label: string; count: number; max: number }) {
   return (
     <li className="grid grid-cols-[5.5rem_1fr_2rem] items-center gap-3 text-sm">
-      <span className="truncate text-zinc-300">{label}</span>
+      <span className="truncate text-ink">{label}</span>
       {/* The grey track is the full width; the violet part is count / max of it. */}
-      <span className="h-3 overflow-hidden rounded-full bg-zinc-800" aria-hidden="true">
-        <span className="block h-full rounded-full bg-violet-500" style={{ width: `${barPercent(count, max)}%` }} />
+      <span className="h-3 overflow-hidden rounded-full bg-raised" aria-hidden="true">
+        <span className="block h-full rounded-full bg-accent" style={{ width: `${barPercent(count, max)}%` }} />
       </span>
-      <span className="text-right tabular-nums text-zinc-400">{count}</span>
+      <span className="text-right tabular-nums text-muted">{count}</span>
     </li>
   );
 }
 
 function Card({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-lg border border-zinc-800 bg-zinc-900 p-4 sm:p-5">
+    <section className="rounded-lg border border-line bg-card p-4 sm:p-5">
       <h2 className="mb-4 text-lg font-semibold">{title}</h2>
       {children}
     </section>
@@ -44,15 +44,15 @@ export function StatsView({ username }: { username: string }) {
   // Which year the recap shows. null = "the newest year with entries".
   const [pickedYear, setPickedYear] = useState<number | null>(null);
 
-  if (!lookup) return <p className="text-zinc-400">Loading stats...</p>;
-  if (lookup.error) return <p className="text-red-400">{lookup.error}</p>;
+  if (!lookup) return <p className="text-muted">Loading stats...</p>;
+  if (lookup.error) return <p className="text-danger">{lookup.error}</p>;
 
   const profile = lookup.profile;
   if (!profile) {
     return (
       <div className="py-16 text-center">
         <h1 className="text-2xl font-bold">No one here yet</h1>
-        <p className="mt-2 text-zinc-400">There is no user called @{wanted}.</p>
+        <p className="mt-2 text-muted">There is no user called @{wanted}.</p>
       </div>
     );
   }
@@ -71,20 +71,20 @@ export function StatsView({ username }: { username: string }) {
   return (
     <div>
       <p className="text-sm">
-        <Link href={`/u/${profile.username}`} className="text-violet-400 hover:underline">
+        <Link href={`/u/${profile.username}`} className="text-accent hover:underline">
           ← @{profile.username}
         </Link>
       </p>
       <h1 className="mt-2 text-3xl font-bold">{name}&apos;s stats</h1>
 
       {lookup.logsError && (
-        <p role="alert" className="mt-6 text-sm text-red-400">
+        <p role="alert" className="mt-6 text-sm text-danger">
           {lookup.logsError}
         </p>
       )}
 
       {logs.length === 0 && !lookup.logsError ? (
-        <p className="mt-10 rounded-lg border border-dashed border-zinc-700 p-10 text-center text-zinc-400">
+        <p className="mt-10 rounded-lg border border-dashed border-line-strong p-10 text-center text-muted">
           Nothing logged yet, so no stats.
         </p>
       ) : (
@@ -96,12 +96,12 @@ export function StatsView({ username }: { username: string }) {
                 <Bar key={row.type} label={TYPE_LABELS[row.type].many} count={row.count} max={maxCount(typeRows)} />
               ))}
             </ul>
-            <p className="mt-3 text-xs text-zinc-500">Each item counts once, even if logged again.</p>
+            <p className="mt-3 text-xs text-muted">Each item counts once, even if logged again.</p>
           </Card>
 
           <Card title="Ratings">
             {ratings.rated === 0 ? (
-              <p className="text-sm text-zinc-400">No ratings yet.</p>
+              <p className="text-sm text-muted">No ratings yet.</p>
             ) : (
               <>
                 {/* Vertical bars, 0.5★ to 5★, like Letterboxd's rating histogram. */}
@@ -117,19 +117,19 @@ export function StatsView({ username }: { username: string }) {
                       title={`${bucket.rating}★: ${bucket.count}`}
                     >
                       <div
-                        className="rounded-t bg-amber-400"
+                        className="rounded-t bg-accent"
                         style={{ height: `${barPercent(bucket.count, maxCount(ratings.buckets))}%` }}
                       />
                     </div>
                   ))}
                 </div>
-                <div className="mt-1 flex justify-between text-xs text-zinc-500">
+                <div className="mt-1 flex justify-between text-xs text-muted">
                   <span>½★</span>
                   <span>5★</span>
                 </div>
-                <p className="mt-3 text-sm text-zinc-400">
+                <p className="mt-3 text-sm text-muted">
                   {ratings.rated} rated · average{" "}
-                  <strong className="text-zinc-100">{ratings.average!.toFixed(1)}★</strong>
+                  <strong className="text-ink">{ratings.average!.toFixed(1)}★</strong>
                 </p>
               </>
             )}
@@ -137,7 +137,7 @@ export function StatsView({ username }: { username: string }) {
 
           <Card title="Top genres">
             {tags.length === 0 ? (
-              <p className="text-sm text-zinc-400">No genres known yet for these items.</p>
+              <p className="text-sm text-muted">No genres known yet for these items.</p>
             ) : (
               <ul className="space-y-2">
                 {tags.map((row) => (
@@ -145,7 +145,7 @@ export function StatsView({ username }: { username: string }) {
                 ))}
               </ul>
             )}
-            <p className="mt-3 text-xs text-zinc-500">
+            <p className="mt-3 text-xs text-muted">
               Shared tags across movies, anime, books and games. &quot;Want to&quot; items don&apos;t count.
             </p>
           </Card>
@@ -162,8 +162,8 @@ export function StatsView({ username }: { username: string }) {
                       aria-pressed={y === recap.year}
                       className={`rounded-full border px-3 py-1 text-xs ${
                         y === recap.year
-                          ? "border-violet-400 bg-violet-500/20 text-violet-200"
-                          : "border-zinc-700 text-zinc-300 hover:bg-zinc-800"
+                          ? "border-accent bg-accent-soft text-accent"
+                          : "border-line-strong text-ink hover:bg-raised"
                       }`}
                     >
                       {y}
@@ -173,21 +173,21 @@ export function StatsView({ username }: { username: string }) {
               )}
               <dl className="grid grid-cols-3 gap-3 text-center">
                 <div>
-                  <dt className="text-xs text-zinc-400">Diary entries</dt>
+                  <dt className="text-xs text-muted">Diary entries</dt>
                   <dd className="text-2xl font-bold">{recap.entries}</dd>
                 </div>
                 <div>
-                  <dt className="text-xs text-zinc-400">Finished</dt>
+                  <dt className="text-xs text-muted">Finished</dt>
                   <dd className="text-2xl font-bold">{recap.finished}</dd>
                 </div>
                 <div>
-                  <dt className="text-xs text-zinc-400">Average</dt>
+                  <dt className="text-xs text-muted">Average</dt>
                   <dd className="text-2xl font-bold">
                     {recap.averageRating !== null ? `${recap.averageRating.toFixed(1)}★` : "–"}
                   </dd>
                 </div>
               </dl>
-              <p className="mt-4 text-sm text-zinc-300">
+              <p className="mt-4 text-sm text-ink">
                 {MEDIA_TYPES.filter((type) => recap.finishedByType[type] > 0)
                   .map(
                     (type) =>
@@ -196,15 +196,15 @@ export function StatsView({ username }: { username: string }) {
                   .join(" · ") || "Nothing finished yet this year."}
               </p>
               {(recap.topTag || recap.busiestMonth) && (
-                <p className="mt-2 text-sm text-zinc-400">
+                <p className="mt-2 text-sm text-muted">
                   {recap.topTag && (
                     <>
-                      Top genre: <strong className="text-zinc-100">{TAG_LABELS[recap.topTag.tag]}</strong>.{" "}
+                      Top genre: <strong className="text-ink">{TAG_LABELS[recap.topTag.tag]}</strong>.{" "}
                     </>
                   )}
                   {recap.busiestMonth && (
                     <>
-                      Busiest month: <strong className="text-zinc-100">{recap.busiestMonth.label}</strong> (
+                      Busiest month: <strong className="text-ink">{recap.busiestMonth.label}</strong> (
                       {recap.busiestMonth.count}).
                     </>
                   )}
@@ -212,14 +212,14 @@ export function StatsView({ username }: { username: string }) {
               )}
               {recap.topRated.length > 0 && (
                 <>
-                  <h3 className="mt-4 text-sm font-semibold text-zinc-300">Best rated</h3>
+                  <h3 className="mt-4 text-sm font-semibold text-ink">Best rated</h3>
                   <ol className="mt-2 grid grid-cols-3 gap-3">
                     {recap.topRated.map((log) => (
                       <li key={log.id}>
                         <Link href={mediaItemPath(log.media)} className="block">
                           <Poster src={log.media.cover_url} title={log.media.title} sizes="(min-width: 640px) 200px, 33vw" />
-                          <span className="mt-1 block truncate text-xs text-zinc-300">{log.media.title}</span>
-                          <span className="text-xs text-amber-300">{ratingToStars(log.rating)}</span>
+                          <span className="mt-1 block truncate text-xs text-ink">{log.media.title}</span>
+                          <span className="text-xs text-warn">{ratingToStars(log.rating)}</span>
                         </Link>
                       </li>
                     ))}

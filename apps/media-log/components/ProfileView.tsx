@@ -46,11 +46,11 @@ export function ProfileView({ username }: { username: string }) {
 
   // Still loading (or loading a different username after navigation).
   if (!lookup) {
-    return <p className="text-zinc-400">Loading profile...</p>;
+    return <p className="text-muted">Loading profile...</p>;
   }
 
   if (lookup.error) {
-    return <p className="text-red-400">{lookup.error}</p>;
+    return <p className="text-danger">{lookup.error}</p>;
   }
 
   const profile = lookup.profile;
@@ -58,8 +58,8 @@ export function ProfileView({ username }: { username: string }) {
     return (
       <div className="py-16 text-center">
         <h1 className="text-2xl font-bold">No one here yet</h1>
-        <p className="mt-2 text-zinc-400">There is no user called @{wanted}.</p>
-        <Link href="/" className="mt-6 inline-block text-violet-400 hover:underline">
+        <p className="mt-2 text-muted">There is no user called @{wanted}.</p>
+        <Link href="/" className="mt-6 inline-block text-accent hover:underline">
           Back home
         </Link>
       </div>
@@ -80,25 +80,25 @@ export function ProfileView({ username }: { username: string }) {
         <Avatar name={name} size="lg" />
         <div>
           <h1 className="text-3xl font-bold">{name}</h1>
-          <p className="text-zinc-400">@{profile.username}</p>
-          <p className="mt-2 max-w-prose text-zinc-300">
+          <p className="text-muted">@{profile.username}</p>
+          <p className="mt-2 max-w-prose text-ink">
             {profile.bio || (isMe ? "No bio yet. You'll be able to add one later." : "No bio yet.")}
           </p>
           {/* Stage 5: followers, following, and the follow button. */}
-          <div className="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-sm text-zinc-400 sm:justify-start">
+          <div className="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-sm text-muted sm:justify-start">
             {follows && (
               <>
                 <span>
-                  <strong className="text-zinc-100">{follows.followers.length}</strong>{" "}
+                  <strong className="text-ink">{follows.followers.length}</strong>{" "}
                   {follows.followers.length === 1 ? "follower" : "followers"}
                 </span>
                 <span>
-                  <strong className="text-zinc-100">{follows.following.length}</strong> following
+                  <strong className="text-ink">{follows.following.length}</strong> following
                 </span>
               </>
             )}
             {isMe && (
-              <span className="inline-block rounded-full bg-violet-500/15 px-3 py-1 text-xs text-violet-300">
+              <span className="inline-block rounded-full bg-accent-soft px-3 py-1 text-xs text-accent">
                 This is you
               </span>
             )}
@@ -117,15 +117,15 @@ export function ProfileView({ username }: { username: string }) {
       {/* One counter per media type. grid-cols-3 on phones, 6 in a row on wider screens. */}
       <section className="mt-10 grid grid-cols-3 gap-3 sm:grid-cols-6">
         {MEDIA_TYPES.map((type) => (
-          <div key={type} className="rounded-lg border border-zinc-800 bg-zinc-900 p-3 text-center">
+          <div key={type} className="rounded-lg border border-line bg-card p-3 text-center">
             <div className="text-2xl font-bold">{counts[type]}</div>
-            <div className="text-xs text-zinc-400">{TYPE_LABELS[type].many}</div>
+            <div className="text-xs text-muted">{TYPE_LABELS[type].many}</div>
           </div>
         ))}
       </section>
 
       {lookup.logsError && (
-        <p role="alert" className="mt-6 text-sm text-red-400">
+        <p role="alert" className="mt-6 text-sm text-danger">
           {lookup.logsError}
         </p>
       )}
@@ -133,17 +133,17 @@ export function ProfileView({ username }: { username: string }) {
       {groups.length > 0 ? (
         <>
           <p className="mt-8 flex justify-end gap-4 text-sm">
-            <Link href={`/u/${profile.username}/diary`} className="text-violet-400 hover:underline">
+            <Link href={`/u/${profile.username}/diary`} className="text-accent hover:underline">
               Diary
             </Link>
-            <Link href={`/u/${profile.username}/lists`} className="text-violet-400 hover:underline">
+            <Link href={`/u/${profile.username}/lists`} className="text-accent hover:underline">
               Lists
             </Link>
-            <Link href={`/u/${profile.username}/stats`} className="text-violet-400 hover:underline">
+            <Link href={`/u/${profile.username}/stats`} className="text-accent hover:underline">
               Stats
             </Link>
             {isMe && (
-              <Link href="/search" className="text-violet-400 hover:underline">
+              <Link href="/search" className="text-accent hover:underline">
                 Log something else
               </Link>
             )}
@@ -152,27 +152,27 @@ export function ProfileView({ username }: { username: string }) {
           {groups.map((group) => (
             <section key={group.type} className="mt-6">
               <h2 className="mb-4 text-xl font-semibold">
-                {TYPE_LABELS[group.type].many} <span className="text-base font-normal text-zinc-500">{group.logs.length}</span>
+                {TYPE_LABELS[group.type].many} <span className="text-base font-normal text-muted">{group.logs.length}</span>
               </h2>
               <PosterGrid logs={group.logs} />
             </section>
           ))}
         </>
       ) : (
-        <section className="mt-10 rounded-lg border border-dashed border-zinc-700 p-10 text-center">
+        <section className="mt-10 rounded-lg border border-dashed border-line-strong p-10 text-center">
           <h2 className="text-lg font-semibold">Nothing logged yet</h2>
           {isMe ? (
-            <p className="mt-2 text-zinc-400">
-              <Link href="/search" className="text-violet-400 hover:underline">
+            <p className="mt-2 text-muted">
+              <Link href="/search" className="text-accent hover:underline">
                 Search a movie, anime, book or game
               </Link>
               , rate it, and it shows up here.
             </p>
           ) : (
-            <p className="mt-2 text-zinc-400">@{profile.username} hasn&apos;t logged anything yet.</p>
+            <p className="mt-2 text-muted">@{profile.username} hasn&apos;t logged anything yet.</p>
           )}
           <p className="mt-4 text-sm">
-            <Link href={`/u/${profile.username}/lists`} className="text-violet-400 hover:underline">
+            <Link href={`/u/${profile.username}/lists`} className="text-accent hover:underline">
               {isMe ? "My lists" : "Lists"}
             </Link>
           </p>

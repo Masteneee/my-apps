@@ -11,6 +11,7 @@ import { validateListInput } from "./lists";
 import { nextPosition, positionChanges, sortByPosition } from "./reorder";
 import {
   MEDIA_POOL_LIMIT,
+  RATINGS_LIMIT,
   type ListItem,
   type ListWithItems,
   type Log,
@@ -417,6 +418,17 @@ export function createMockMediaStore({
         .reverse()
         .sort((a, b) => b.cached_at.localeCompare(a.cached_at))
         .slice(0, MEDIA_POOL_LIMIT);
+    },
+
+    async listRatings() {
+      // Newest first, like the database: logs are pushed at the end, so reverse, then sort by date (stable).
+      return [...load().logs]
+        .reverse()
+        .sort((a, b) => b.created_at.localeCompare(a.created_at))
+        .flatMap((log) =>
+          log.rating === null ? [] : [{ user_id: log.user_id, media_item_id: log.media_item_id, rating: log.rating }],
+        )
+        .slice(0, RATINGS_LIMIT);
     },
   };
 }

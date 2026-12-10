@@ -275,3 +275,26 @@ Answers
 
 ### Exercise
 Make focus mode optional: add a switch "Block everything during focus sessions" to the popup (saved in `chrome.storage.sync` like the others), and make `blocker-core.js` ignore `focusUntil` when it's off. Start with a test for a pure helper in `src/focus.js`.
+
+
+## Navy-ink theme (2026-12-01)
+
+All the apps now share one palette: white + navy ink in light mode, black + navy ink in dark mode. The source of truth is `design/theme.css` at the root of the repo (see `design/README.md` for why each app keeps its own copy).
+
+### New concepts
+
+**CSS variables (custom properties).** A name like `--accent` that holds a colour. Every rule that says `var(--accent)` uses it, so changing one line changes the colour everywhere.
+
+**prefers-color-scheme.** A media query that asks "is this phone or computer set to dark mode?". Inside `@media (prefers-color-scheme: dark)` we give the same variables darker values, so the whole app flips without touching any other rule.
+
+**Contrast ratio.** How much a text colour stands out from its background, from 1 (invisible) to 21 (black on white). 4.5 or more is the WCAG rule for readable text. Navy ink on black is about 1.6, which is why dark mode uses light navy buttons instead.
+
+### Files changed
+
+- `popup/popup.css`: the green variables became navy (`--accent`), with a dark-mode block. The switch's "off" colour is now a variable too.
+- `blocked/blocked.css`: the "nice try" page uses the same palette, light and dark.
+- `scripts/make-icons.js` + `icons/*`: the extension icon is navy instead of green (regenerated with `node scripts/make-icons.js`).
+
+### Try it yourself
+
+Open the popup with your computer in dark mode, then light mode. Find the one line in `popup.css` that decides the switch colour when it is on.

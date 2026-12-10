@@ -29,29 +29,29 @@ export function SocialLogCard({ log, showMedia = true, onLikeChange }: Props) {
         <Avatar name={name} />
       </Link>
       <div className="min-w-0 flex-1">
-        <p className="text-sm text-zinc-300">
-          <Link href={`/u/${log.author.username}`} className="font-semibold text-zinc-100 hover:underline">
+        <p className="text-sm text-ink">
+          <Link href={`/u/${log.author.username}`} className="font-semibold text-ink hover:underline">
             {name}
           </Link>{" "}
           {feedAction(log)}{" "}
           {showMedia && (
-            <Link href={mediaItemPath(log.media)} className="font-semibold text-zinc-100 hover:underline">
+            <Link href={mediaItemPath(log.media)} className="font-semibold text-ink hover:underline">
               {log.media.title}
             </Link>
           )}
           {log.rating !== null && (
-            <span className="text-amber-300" aria-label={`${log.rating} out of 5 stars`}>
+            <span className="text-warn" aria-label={`${log.rating} out of 5 stars`}>
               {" "}
               {ratingToStars(log.rating)}
             </span>
           )}
         </p>
-        <p className="text-xs text-zinc-500">
-          {showMedia && <span className="text-violet-300">{TYPE_LABELS[log.media.type].one} · </span>}
+        <p className="text-xs text-muted">
+          {showMedia && <span className="text-accent">{TYPE_LABELS[log.media.type].one} · </span>}
           {progress && `${progress} · `}
           {formatShortDate(diaryDate(log))}
         </p>
-        {log.review_text && <p className="mt-2 whitespace-pre-line text-zinc-200">{log.review_text}</p>}
+        {log.review_text && <p className="mt-2 whitespace-pre-line text-ink">{log.review_text}</p>}
         {log.review_text && (
           <div className="mt-1">
             <LikeButton log={log} onChange={onLikeChange} />

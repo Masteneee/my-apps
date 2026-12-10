@@ -651,3 +651,26 @@ over the last 8 weeks ("Your best day lately: Saturday, 4.1 over 6 days"). First
 days older than 8 weeks are ignored. Then only show the line if the best weekday has at least 3 days.
 Bonus question: if you check in on Saturdays more often than Tuesdays, is "Saturday is your best day"
 still a fair sentence? What would make it fairer?
+
+
+## Navy-ink theme (2026-12-01)
+
+All the apps now share one palette: white + navy ink in light mode, black + navy ink in dark mode. The source of truth is `design/theme.css` at the root of the repo (see `design/README.md` for why each app keeps its own copy).
+
+### New concepts
+
+**CSS variables (custom properties).** A name like `--accent` that holds a colour. Every rule that says `var(--accent)` uses it, so changing one line changes the colour everywhere.
+
+**prefers-color-scheme.** A media query that asks "is this phone or computer set to dark mode?". Inside `@media (prefers-color-scheme: dark)` we give the same variables darker values, so the whole app flips without touching any other rule.
+
+**Contrast ratio.** How much a text colour stands out from its background, from 1 (invisible) to 21 (black on white). 4.5 or more is the WCAG rule for readable text. Navy ink on black is about 1.6, which is why dark mode uses light navy buttons instead.
+
+### Files changed
+
+- `app/globals.css`: same variable names as before, new navy-ink values for light and dark.
+- `app/layout.tsx` and `app/manifest.ts`: the phone status-bar colour is white / near-black to match.
+- `scripts/make-icons.mjs` + `public/icons/*`, `app/apple-icon.png`: the home-screen icon is navy with a white circle (regenerated with `npm run icons`).
+
+### Try it yourself
+
+Run `npm run icons` after changing `BACKGROUND` in `scripts/make-icons.mjs` to `[43, 68, 112]` (a lighter navy). Look at the new PNG, then change it back.

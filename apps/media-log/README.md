@@ -25,6 +25,22 @@ mostly log movies, series and books, so niche media reaches people who only use 
 - **Social:** follow people, a feed of what they logged, likes on reviews, public or private **lists** with
   drag-to-reorder (and keyboard buttons).
 - **Stats:** count per type, rating distribution, top genres, a yearly recap.
+- **Home screen:** once you're logged in, "/" becomes your own page: **New from friends** (posters of what the people
+  you follow watched, read and played lately, with their stars) and **Picked for you**, one row per type (movies,
+  series, anime, manga, books, games), each pick saying why ("Aiko rated it 5★", "Like Interstellar: Sci-Fi",
+  "By Andy Weir, like The Martian", "2 fans of Arrival loved it too", "Rated 4.6★ by 9 people"). Things that look
+  like what you rated 2★ or less sink to the end.
+- **A page for every title:** synopsis, studio/director/author, episodes, dates, related works, friends' ratings,
+  the same story in other formats, and more like this.
+- **Tags and filters in search:** 50+ tags (mecha, isekai, time travel, cyberpunk, coming of age, survival...),
+  a year range and 4 sort orders. Every tag chip shows how many results have it. Pick tags with no search text to
+  **browse**: every type at once, everything that has *all* the tags (AniList live for anime and manga).
+- **Albums:** a 7th section, from MusicBrainz (no key) with covers from the Cover Art Archive. Log and rate albums
+  like anything else ("Listened", "Want to listen"); each album page shows its tracklist, and soundtracks link to
+  their movie, anime or game under "In other formats".
+- **Recent news on every title page:** the latest headlines naming that title (Google News RSS, no key), newest
+  first, from the last year.
+- **Import:** your AniList lists (anime, manga, and Mihon through AniList tracking) and your Steam games with hours.
 - **Bridge picks:** rule-based, explainable cross-media recommendations ("Because you rated Arrival 4.5★: shares
   Sci-Fi, Mystery"). No AI model.
 - **Fast and cheap to run:** covers resized by `next/image`, source answers cached for an hour, search answers cached
@@ -114,7 +130,8 @@ touches this folder.
    file points to the `profiles` table), then `supabase/migrations/20261105020000_progress_units.sql`
    (Stage 4: adds `logs.progress_unit` and lets `progress` hold 12.5 hours), then
    `supabase/migrations/20261105030000_review_likes.sql` (Stage 5: likes on reviews), then
-   `supabase/migrations/20261105040000_media_genres.sql` (Stage 6: genres on media items). Table Editor should now
+   `supabase/migrations/20261105040000_media_genres.sql` (Stage 6: genres on media items), then
+   `supabase/migrations/20261201000000_albums.sql` (albums as a 7th type). Table Editor should now
    show 7 tables, each marked "RLS enabled", `logs` should have a `progress_unit` column, `media_items` a `genres`
    column, and there should be a `review_likes` table.
 3. Project Settings > API: copy the Project URL and the anon (or "publishable") key.
@@ -159,6 +176,40 @@ IGDB belongs to Twitch, so its key is a Twitch developer app.
 
 The server trades these for a temporary token at Twitch and remembers it (about 60 days), see
 `lib/sources/igdb.ts`. Add both variables in Vercel too when deploying.
+
+## Albums (MusicBrainz, no key)
+
+Albums come from MusicBrainz, a free open music database, and their covers from the Cover Art Archive. Nothing to
+sign up for. MusicBrainz asks apps to say how to reach them: you can put an email or a web page in
+`MUSICBRAINZ_CONTACT` in `.env.local` (optional; it's sent in the User-Agent header). They also ask for at most about
+one request per second, which one search or one album page stays under. With Supabase, run the
+`20261201000000_albums.sql` migration first, or saving an album log fails.
+
+## Import from AniList (and Tachiyomi / Mihon)
+
+No key needed. On `/import`, type your AniList username and press **Preview**: your anime and manga lists
+come in with their status, score (as stars) and episode/chapter progress. Titles already in your diary are
+skipped. Your AniList lists must be public (the default).
+
+Tachiyomi and Mihon have no online account to connect to. Instead, in Mihon open a manga > **Tracking** >
+AniList (log in once). Mihon then keeps your chapters in sync on AniList, and the AniList import brings them here.
+
+## Import from Steam
+
+1. Get a free Steam Web API key at https://steamcommunity.com/dev/apikey (log in with Steam; for "Domain
+   Name" type `localhost`). Put it in `.env.local` as `STEAM_API_KEY=...`.
+2. The IGDB keys (above) are needed too: Steam's game ids are matched to IGDB games through IGDB.
+3. On Steam: Profile > Edit Profile > **Privacy Settings**: set "My profile" and "Game details" to **Public**.
+4. Restart `npm run dev`, open `/import`, paste your profile link, **Preview**, then **Import**.
+
+Steam has no ratings and doesn't know if you finished a game: games played in the last 30 days come in as
+Playing, older ones as Paused, with your hours as progress. Games IGDB doesn't know are listed, not guessed.
+
+## Recent news (Google News, no key)
+
+Each title page asks `/api/news`, which reads Google News' public RSS search for `"<title>" <type>` (for example
+`"Frieren" anime`) and keeps only headlines that name the title, from the last year, newest first. Nothing to set up.
+With `MEDIA_LOG_USE_SAMPLES=1` the section is hidden; offline it says it couldn't reach the news.
 
 ## AniList and Open Library
 
@@ -276,7 +327,7 @@ profile (that's how the screenshots were taken).
     no ↑ ↓ buttons (not yours). Then open your own profile > **Lists** (or `/u/<you>/lists`), create
     "Best sci-fi": you land on the empty list. Search `interstellar` in its box > **Add**, then `arrival` and
     `project hail mary`. They appear in that order, numbered 1 to 3.
-27. **Reorder:** press ↑ on Project Hail Mary (it becomes 2nd). Drag Arrival's row onto the first row (a violet
+27. **Reorder:** press ↑ on Project Hail Mary (it becomes 2nd). Drag Arrival's row onto the first row (a navy
     line shows where it lands): Arrival is 1st. Reload: the order stayed. Tab to a ↓ button and press Enter: it
     works with the keyboard too. Press ✕ to remove one. At phone width the ↑ ↓ ✕ buttons still fit.
 28. **Reviews + Add to list on item pages:** open `/media/anime/anilist-154587` (Frieren): a **Reviews** section
@@ -291,7 +342,7 @@ profile (that's how the screenshots were taken).
     least 3 things (you have 0)". Log `interstellar` (5 stars), `arrival` (4.5) and the book `the hobbit` (4).
 31. Open the home page again. **Bridge picks** shows 3 cards, one anime, one game and one manga: Cowboy Bebop
     ("Because you rated Interstellar 5★: shares Sci-Fi, Adventure, Drama"), Outer Wilds and the Planetes manga.
-    **More for you** shows 6 picks of mixed types (a series, a book, the Planetes anime...).
+    (Stage 6 also had a **More for you** section here; the home screen's per-type rows replaced it.)
 32. Press **Log it** on Cowboy Bebop, rate it 4, save: "Logged Cowboy Bebop." and it leaves the picks.
 33. On your profile, click **Stats** (or open `/u/<you>/stats`): Movies 2, Anime 1, Books 1; the rating bars with
     "4 rated · average 4.4★"; **Top genres** led by Sci-Fi; a **2026 recap** with entries, finished, average, the
@@ -299,7 +350,7 @@ profile (that's how the screenshots were taken).
     year button appears above the recap.
 34. Open `/media/movie/tmdb-157336` (Interstellar): tag chips "Sci-Fi · Adventure · Drama" under the title.
 35. Log `frieren` (anime) as well: now 2 of 5 items are anime, so the home page says "You already log plenty of anime,
-    manga or games" instead of bridge picks (More for you stays). Log out: the home page shows no picks at all.
+    manga or games" instead of bridge picks (the "Picked for you" rows stay). Log out: the home page shows no picks at all.
 36. At phone width, the stats cards stack in one column and the picks in one column, nothing overflows.
 
 37. **Stage 7 showcase.** Reset the demo data, sign up, press **Add demo people** on `/feed`, log out and log in as
@@ -311,6 +362,59 @@ profile (that's how the screenshots were taken).
 39. **Search cache.** `npm run build && npm start`, then in another terminal
     `curl -I "http://localhost:3000/api/search?q=dune&type=all"`: `cache-control: public, max-age=60, s-maxage=3600, ...`.
     Offline without `MEDIA_LOG_USE_SAMPLES=1`, AniList fails and the same command says `cache-control: no-store`.
+
+40. **Home screen.** Reset the demo data, sign up, pick a username. "/" now says "Welcome back, <you>." instead of the
+    landing page. **New from friends** is empty and offers **Demo: add 3 made-up friends**; **Picked for you** still
+    has 6 rows, every card saying "A good place to start" (nothing to go on yet).
+41. Press **Demo: add 3 made-up friends**. The strip fills with posters (Frieren by Aiko ★★★★★, Interstellar by Leo...,
+    "in progress · Episode 6/?" for Severance). The rows change: Movies starts with Parasite ("Leo rated it 5★"),
+    Anime with Frieren, Games with Outer Wilds ("Sam rated it 5★"), Books with Project Hail Mary.
+42. Log `arrival` with 5 stars, go home: Arrival left the Movies row, and some cards now say "Like Arrival: ..." in
+    grey instead of a friend's name in bold. Open **How are these picked?** for the rule in plain words.
+43. **+ Log it** on any card opens the log form; save it: "Logged ...", and it leaves its row.
+44. Phone width (DevTools, 390px): each row swipes sideways on its own; the page itself never scrolls sideways.
+    Switch your computer to dark mode: black page, navy cards, light navy "Log something" button.
+
+45. **Title pages.** Click any card on the home screen (even one nobody logged): its page shows the synopsis, an
+    **Information** box (studio, episodes, released...), **Friends** (after adding the demo friends, Frieren shows
+    Aiko ★★★★★), reviews, **In other formats** (Frieren the manga) and **More anime like this**. With internet,
+    anime and manga pages show AniList's full details: aired dates, season, episode length, score, and a
+    **Related** row (sequels, the source manga). Movies, series and games need their keys for the full version.
+46. **Synopsis on cards.** Home cards show the reason, then the start of the synopsis. Filler cards still say
+    "A good place to start".
+47. **Endless home.** Scroll down past Bridge picks: **Keep exploring** adds genre rows ("Sci-Fi, in every format")
+    three at a time as you reach the bottom, until "That's every genre for now".
+48. **Import (demo).** Open **Import** in the top bar. Under AniList, press **Try a demo list instead**: a
+    preview of made-up entries (status, stars, progress), then **Import N titles**: "Added N titles". Press it
+    again: everything is now "already in your diary". Same under Steam: 5 games with hours, Hollow Knight as
+    Playing, Outer Wilds as Paused, and one game IGDB "couldn't match".
+49. **Import (real).** With internet, type your AniList username and Preview. Steam needs the keys from
+    "Import from Steam" above; without them the Steam panel says which ones are missing.
+
+50. **Tags and filters.** Open **Search**, press **Tags and filters**. Pick **Sci-Fi** with no text, press **Browse**:
+    "24 titles have all these tags", movies, series, anime, manga, books and games mixed. Add **Space**: fewer
+    results (an item needs every tag). The numbers on the chips say how many results have each tag.
+51. Type `dune` and Search with Sci-Fi still picked: "N of M results match your filters". Click a tag chip on a
+    result to add it to the filters. Set **from** `2000`: Dune (1965) and Dune II (1992) disappear.
+52. **Sort.** Pick "Oldest first": Nineteen Eighty-Four (1949) comes before Dune (1965). Titles with no year go last.
+
+53. **Smarter picks.** After adding the demo friends, log *The Martian* (the book) with 5★, go home: *Project Hail
+    Mary* in Books now says "By Andy Weir, like The Martian". "Fans of Arrival loved it too" needs other people
+    who rated Arrival 4★+: in demo mode those are your friends, so their name usually wins the line instead.
+    Open **How are these picked?** for every rule.
+54. **Dislikes.** Log a horror movie with 1★: other horror titles move to the end of their rows.
+
+55. **Recent news.** With internet, open a title page (Frieren, Dune...): **Recent news** lists up to 6 headlines with
+    their site and age ("Anime News Network · 3 days ago"); each opens the article in a new tab. Offline it says
+    "Couldn't reach the news right now." and the rest of the page still works.
+
+56. **Albums.** Search, pick **Albums**, type `bebop`: *Cowboy Bebop: Original Soundtrack* by Seatbelts. Log it:
+    the form says "Listened", "Want to listen", and has no progress box. The home screen has an **Albums** row,
+    and after adding the demo friends it starts with Aiko's 5★ for that album.
+57. **Album page.** Open it: a **Tracklist** (with internet), and **In other formats** shows the Cowboy Bebop anime.
+    Open the *Interstellar* movie page: its soundtrack album is under **In other formats** too.
+58. **Music tags.** Search > Tags and filters > Music > **Jazz**, Browse: Kind of Blue and the Cowboy Bebop
+    soundtrack.
 
 To reset demo data: DevTools > Application > Local Storage > delete `media-log:mock-db` (accounts, including
 the demo people) and `media-log:mock-media` (logs, follows, likes, lists).

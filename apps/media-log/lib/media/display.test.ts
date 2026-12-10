@@ -70,7 +70,7 @@ describe("latestLogPerItem", () => {
 describe("countByType", () => {
   it("counts different items per type, rewatches once, and every type starts at 0", () => {
     const logs = [log("a", "interstellar"), log("b", "interstellar"), log("c", "parasite"), log("d", "berserk", "manga")];
-    expect(countByType(logs)).toEqual({ movie: 2, series: 0, anime: 0, manga: 1, book: 0, game: 0 });
+    expect(countByType(logs)).toEqual({ movie: 2, series: 0, anime: 0, manga: 1, book: 0, game: 0, album: 0 });
   });
 });
 
