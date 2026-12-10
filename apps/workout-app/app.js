@@ -612,14 +612,36 @@ function bodyView(title, shapes, shades) {
   return el('figure', {}, [svg, el('figcaption', {}, title)]);
 }
 
+// Task 6.2: 'sets' (how much this week) or 'recent' (how lately).
+let muscleView = 'sets';
+
+const MUSCLE_NOTES = {
+  sets: 'Sets in the last 7 days. The line marks about 10, a common starting guide.',
+  recent: 'Darker = worked more recently, fading over about a week. An estimate from your log, not a measure of recovery.',
+};
+
 function renderMuscleMap() {
+  $('muscle-view-sets').setAttribute('aria-pressed', String(muscleView === 'sets'));
+  $('muscle-view-recent').setAttribute('aria-pressed', String(muscleView === 'recent'));
+  $('muscle-note').textContent = MUSCLE_NOTES[muscleView];
   const sets = weeklyMuscleSets(state.workouts, EXERCISES, todayString());
+  const recent = recentMuscles(state.workouts, EXERCISES, todayString());
   const shades = {};
-  MUSCLES.forEach((m) => { shades[m.id] = muscleShade(sets[m.id] || 0); });
+  MUSCLES.forEach((m) => {
+    shades[m.id] = muscleView === 'sets' ? muscleShade(sets[m.id] || 0) : (recent[m.id] ? recent[m.id].shade : 0);
+  });
   $('muscle-map').replaceChildren(
     bodyView('Front', BODY_SHAPES.front, shades),
     bodyView('Back', BODY_SHAPES.back, shades),
   );
+  if (muscleView === 'recent') {
+    // The list: when each muscle was last worked, or a dash if not this week.
+    $('muscle-list').replaceChildren(...MUSCLES.map((m) => el('li', { class: 'recent-row' }, [
+      el('span', {}, m.name),
+      el('span', { class: 'muscle-count' }, recent[m.id] ? daysAgoText(recent[m.id].daysAgo) : '\u2013'),
+    ])));
+    return;
+  }
   // The list: every muscle, its sets, and a bar with the guide line at 10.
   // The bar goes up to 15 sets so the line sits two thirds of the way.
   const scale = MUSCLE_GUIDE_SETS * 1.5;
@@ -635,6 +657,9 @@ function renderMuscleMap() {
     return el('li', {}, [el('span', {}, m.name), bar, el('span', { class: 'muscle-count' }, setsText(count))]);
   }));
 }
+
+$('muscle-view-sets').addEventListener('click', () => { muscleView = 'sets'; renderMuscleMap(); });
+$('muscle-view-recent').addEventListener('click', () => { muscleView = 'recent'; renderMuscleMap(); });
 
 let chart = null; // the Chart.js chart, so we can destroy it before redrawing
 

@@ -772,3 +772,42 @@ Answers
 
 1. 1.5: Core is a secondary muscle of the push-up, so each set counts ½.
 2. One navy colour at different strengths keeps the app's single-colour theme, and it works the same way in light and dark mode (the dark theme only changes what "navy" looks like).
+
+## Task 6.2: Recently worked shading (2026-12-10)
+
+### What we built
+The "This week" card has a switch: **Sets** (task 6.1) and **Recent**. In Recent, the same body is shaded by how lately each muscle was worked: solid today, a bit lighter each day, gone after a week. Muscles that only helped (secondary) are half as dark. The list says "Today", "Yesterday", "3 days ago", or a dash. The note under it says plainly that it's an estimate from your log, not a measure of recovery.
+
+### New concepts
+
+**The strongest mark wins (`Math.max`), it doesn't add up.** In the Sets view, two workouts add their sets together. In Recent, a muscle worked today and also 3 days ago is just "today": `shade: Math.max(before.shade, fade * weight)` keeps the darkest one. Adding would make a muscle trained 4 times this week look "more recent" than one trained once today, which isn't what the view means.
+
+**Why we call it an estimate.** Real recovery depends on sleep, food, how hard the sets were, stress, age. A date can't measure any of that. Calling the shading "recovered" or "ready" would be a made-up claim, so the app only says what it knows: when you last logged that muscle.
+
+**One state variable, one render function.** `muscleView` is either `'sets'` or `'recent'`. The buttons only change that variable and call `renderMuscleMap()` again, which redraws everything from scratch. No "if the other view is showing, hide this, show that" code to get out of sync.
+
+### The important lines
+```js
+const fade = 1 - age / RECENT_FADE_DAYS;
+```
+Today (age 0) gives 1, three days ago gives 4/7, six days ago gives 1/7. Seven days or more is skipped before this line.
+
+### Files changed
+- `logic.js`: `RECENT_FADE_DAYS`, `recentMuscles`, `daysAgoText`.
+- `app.js`: `muscleView`, the notes for each view, the Recent list, the two button handlers.
+- `index.html`, `style.css`: the Sets / Recent switch.
+- `tests.js`: 3 new tests (110 in total).
+
+### Decisions
+- **Fade over 7 days, in straight steps.** PLAN said "about 6 days". With 7, six days ago is still faintly visible, then it's gone the day it leaves the "last 7 days" window of the Sets view, so both views agree on what "this week" means.
+- **The view isn't remembered.** It opens on Sets each time. Remembering it would be one line in `storage.js` if it ever feels annoying.
+- **No colours for "ready" or "tired".** Same navy ink as everything else, and no green/red that would read as advice.
+
+### Quiz
+1. You did 3 sets of hip thrusts yesterday and 3 sets of glute bridges today. In Recent, what does Glutes say, and how dark is it?
+2. Why `Math.max` and not `+` when the same muscle shows up twice?
+
+Answers
+
+1. "Today", fully dark (glutes are primary on the bridge, worked today: shade 1).
+2. The view answers "how lately", not "how much". Adding would mix the two (that's the Sets view's job).

@@ -1231,6 +1231,34 @@ test('muscleShade and setsText', () => {
   assert.strictEqual(logic.setsText(7.5), '7.5');
 });
 
+// ---------- Task 6.2: recently worked ----------
+test('recentMuscles: newest day wins, shade fades and halves for helpers', () => {
+  const recent = logic.recentMuscles([
+    muscleWorkout('2026-12-10', 'triceps-pushdown', 2), // today, triceps primary
+    muscleWorkout('2026-12-07', 'bench-press', 3), // 3 days ago
+  ], EXERCISES, '2026-12-10');
+  assert.deepStrictEqual(recent.triceps, { daysAgo: 0, shade: 1 });
+  assert.strictEqual(recent.chest.daysAgo, 3);
+  assert.ok(Math.abs(recent.chest.shade - 4 / 7) < 1e-9);
+  assert.ok(Math.abs(recent.shoulders.shade - 2 / 7) < 1e-9); // secondary: half
+});
+
+test('recentMuscles: a week old, unticked or in the future is not shown', () => {
+  const unticked = muscleWorkout('2026-12-10', 'calf-raise', 0, 3);
+  const recent = logic.recentMuscles([
+    unticked,
+    muscleWorkout('2026-12-03', 'lateral-raise', 3),
+    muscleWorkout('2026-12-12', 'plank', 3),
+  ], EXERCISES, '2026-12-10');
+  assert.deepStrictEqual(recent, {});
+});
+
+test('daysAgoText', () => {
+  assert.strictEqual(logic.daysAgoText(0), 'Today');
+  assert.strictEqual(logic.daysAgoText(1), 'Yesterday');
+  assert.strictEqual(logic.daysAgoText(4), '4 days ago');
+});
+
 // Runs the async tests in order, then prints the total.
 (async () => {
   for (const { name, fn } of asyncTests) {

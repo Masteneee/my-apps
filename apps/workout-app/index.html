@@ -115,9 +115,14 @@
            app.js draws the SVG; the list has the exact numbers. -->
       <div id="muscle-card" class="card">
         <h2>This week</h2>
+        <!-- Task 6.2: two ways to colour the same body. -->
+        <div class="view-toggle" role="group" aria-label="Muscle map view">
+          <button type="button" id="muscle-view-sets" aria-pressed="true">Sets</button>
+          <button type="button" id="muscle-view-recent" aria-pressed="false">Recent</button>
+        </div>
         <div id="muscle-map" class="muscle-map"></div>
         <ul id="muscle-list" class="muscle-list"></ul>
-        <p id="muscle-note" class="muted small">Sets in the last 7 days. The line marks about 10, a common starting guide.</p>
+        <p id="muscle-note" class="muted small"></p>
       </div>
 
       <!-- Task 2.4: progress chart for one exercise. -->

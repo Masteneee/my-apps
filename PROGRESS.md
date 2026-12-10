@@ -51,7 +51,7 @@ Group small tasks: one subagent per phase is fine for phases 0 to 3.
 - [x] Phase 3: Beginner layer (3.1 to 3.4)
 - [x] Phase 4: Accounts (4.1 to 4.3; stays off until config.js has the shared Supabase project's URL and anon key)
 - [x] Phase 5: Community (sharing, upvotes, comments, forks, moderation, 18+)
-- [ ] Phase 6: Must-haves (muscle map, food diary, reading cards...). 6.1 done.
+- [ ] Phase 6: Must-haves (muscle map, food diary, reading cards...). 6.1 and 6.2 done.
 
 ## 7. study-tools
 - [x] Stage 1: Courses + flashcards

@@ -244,6 +244,11 @@ input[aria-invalid="true"] { border-color: var(--danger); border-width: 2px; }
 .muscle-fill { position: absolute; inset: 0 auto 0 0; border-radius: 4px; background: var(--accent); }
 .muscle-guide { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--muted); }
 .muscle-count { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+/* Task 6.2: the Sets / Recent switch (same look as the community's Top / New). */
+.view-toggle { display: flex; gap: 8px; margin: 0 0 12px; }
+.view-toggle button { min-height: 40px; padding: 0 16px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--page); color: var(--ink); font-weight: 600; }
+.view-toggle button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.muscle-list li.recent-row { grid-template-columns: 1fr auto; }
 
 @media (min-width: 640px) {
   .app-header { padding-top: 32px; }

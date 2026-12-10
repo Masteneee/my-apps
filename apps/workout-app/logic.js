@@ -792,6 +792,44 @@ function muscleShade(sets) {
   return Math.min(Math.max(sets, 0) / MUSCLE_GUIDE_SETS, 1);
 }
 
+// Task 6.2: muscles worked recently, for the "Recent" view of the map.
+// Returns { chest: { daysAgo: 0, shade: 1 }, ... } for every muscle worked
+// in the last 7 days. The shade fades by a seventh each day (today 1, six
+// days ago about 0.14), and is halved when the muscle only helped
+// (secondary). It's an estimate from your log, NOT a measure of recovery:
+// sleep, food, effort and age change recovery far more than a date does.
+const RECENT_FADE_DAYS = 7;
+
+function recentMuscles(workouts, exercises, todayString) {
+  const result = {};
+  workouts.forEach((workout) => {
+    const age = daysBefore(workout.date, todayString);
+    if (age < 0 || age >= RECENT_FADE_DAYS) return;
+    const fade = 1 - age / RECENT_FADE_DAYS;
+    workout.exercises.forEach((ex) => {
+      const info = exercises.find((e) => e.id === ex.exerciseId);
+      if (!info || !info.primary || !ex.sets.some((set) => set.done)) return;
+      const mark = (muscle, weight) => {
+        const before = result[muscle] || { daysAgo: age, shade: 0 };
+        result[muscle] = {
+          daysAgo: Math.min(before.daysAgo, age),
+          shade: Math.max(before.shade, fade * weight), // the strongest mark wins, they don't add up
+        };
+      };
+      info.primary.forEach((muscle) => mark(muscle, 1));
+      (info.secondary || []).forEach((muscle) => mark(muscle, 0.5));
+    });
+  });
+  return result;
+}
+
+// 0 -> "Today", 1 -> "Yesterday", 3 -> "3 days ago".
+function daysAgoText(days) {
+  if (days === 0) return 'Today';
+  if (days === 1) return 'Yesterday';
+  return days + ' days ago';
+}
+
 // 7.5 -> "7.5", 6 -> "6" (half sets come from secondary muscles).
 function setsText(sets) {
   return Number.isInteger(sets) ? String(sets) : sets.toFixed(1);
@@ -872,5 +910,8 @@ if (typeof module !== 'undefined') {
     weeklyMuscleSets,
     muscleShade,
     setsText,
+    RECENT_FADE_DAYS,
+    recentMuscles,
+    daysAgoText,
   };
 }
