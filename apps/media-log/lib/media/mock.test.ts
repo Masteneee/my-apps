@@ -245,6 +245,37 @@ describe("demo media store: updating progress", () => {
   });
 });
 
+describe("demo media store: deleting a log", () => {
+  it("deletes your own log, keeps the others, and stays deleted after a reload", async () => {
+    const first = await store.addLog(logOf(interstellar));
+    await store.addLog(logOf(parasite));
+    await store.deleteLog(first.id);
+    const left = await makeStore().getLogsForUser("user-1");
+    expect(left.map((log) => log.media.title)).toEqual(["Parasite"]);
+  });
+
+  it("removes the review's likes with it", async () => {
+    const review = await store.addLog(logOf(interstellar, { reviewText: "Wow" }));
+    currentUser = "user-2";
+    await store.likeReview(review.id);
+    currentUser = "user-1";
+    await store.deleteLog(review.id);
+    const saved = JSON.parse(storage.getItem(MOCK_MEDIA_STORAGE_KEY) ?? "{}");
+    expect(saved.likes).toEqual([]);
+  });
+
+  it("refuses someone else's log, or when logged out, and is fine with a log that's gone", async () => {
+    const log = await store.addLog(logOf(interstellar));
+    currentUser = "user-2";
+    await expect(store.deleteLog(log.id)).rejects.toThrow("your own logs");
+    currentUser = null;
+    await expect(store.deleteLog(log.id)).rejects.toThrow("logged in");
+    currentUser = "user-1";
+    await expect(store.deleteLog("nope")).resolves.toBeUndefined();
+    expect(await store.getLogsForUser("user-1")).toHaveLength(1);
+  });
+});
+
 // ---------------------------------------------------------------------------
 // Stage 6: genres and the recommendation pool
 // ---------------------------------------------------------------------------

@@ -263,6 +263,19 @@ export function createMockMediaStore({
       return { ...updated, media: current.media };
     },
 
+    async deleteLog(logId) {
+      const me = await requireUser("delete a log");
+      const db = load();
+      const log = db.logs.find((l) => l.id === logId);
+      if (!log) return; // already gone: nothing to do
+      // Mirrors the RLS rule "Users can delete their own logs".
+      if (log.user_id !== me) throw new Error("You can only delete your own logs.");
+      db.logs = db.logs.filter((l) => l.id !== logId);
+      // Like "on delete cascade" on review_likes: the review's likes go too.
+      db.likes = db.likes.filter((like) => like.log_id !== logId);
+      save(db);
+    },
+
     // ----- Stage 5: follows -----
 
     async follow(userId) {

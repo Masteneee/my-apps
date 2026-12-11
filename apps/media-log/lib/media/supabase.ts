@@ -262,6 +262,15 @@ export function createSupabaseMediaStore(supabase: SupabaseClient): MediaStore {
       return toLogWithMedia(data as unknown as Log & { media: MediaItem });
     },
 
+    async deleteLog(logId) {
+      const me = await requireUser("delete a log");
+      // The RLS policy "Users can delete their own logs" is the real lock; the
+      // extra .eq("user_id", me) just means someone else's log matches no row.
+      // "on delete cascade" on review_likes removes the review's likes too.
+      const { error } = await supabase.from("logs").delete().eq("id", logId).eq("user_id", me);
+      if (error) throw new Error(friendlyMediaError(error));
+    },
+
     // ----- Stage 5: follows -----
 
     async follow(userId) {

@@ -195,6 +195,12 @@ export interface MediaStore {
    */
   updateLog(logId: string, change: LogUpdateInput): Promise<LogWithMedia>;
 
+  /**
+   * Deletes one of YOUR logs for good (its likes go with it). Throws a
+   * friendly Error if it's not yours. Deleting a log that's already gone is fine.
+   */
+  deleteLog(logId: string): Promise<void>;
+
   // ----- Stage 5: follows -----
 
   /** The signed-in user starts following `userId`. Following twice is fine (nothing changes). */
