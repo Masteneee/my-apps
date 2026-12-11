@@ -437,3 +437,72 @@ The owner felt the apps had too much writing. Research (Apple's writing guidelin
 ### Try it yourself
 
 Find one more sentence in the app longer than 12 words and rewrite it in 6 or fewer. Read it out loud: if it still makes sense, keep it.
+
+## Its own look: "cahier" (2026-12-11)
+
+Révise used to wear the same navy theme as every other app. Now it looks like a school notebook: off-white paper with a faint blue grid, graphite text, ballpoint-blue buttons, the red margin line down the left, and a yellow highlighter on the one number that matters. Headings use **Bitter**, a slab serif like a textbook's titles. At night it's a dark notebook page with the same blue ink, lighter.
+
+### New concepts
+
+**A grid with no image.** The squares on the page are two CSS gradients on `body`: one draws a 1px line every 22px going across, the other going down (`linear-gradient(90deg, ...)`). A gradient that's sized 1.5px wide and the full height is just a line: that's the red margin on `main`.
+
+**The highlighter class.** `.mark` in `app/globals.css` puts a yellow band behind text, slanted at the ends (`104deg`) like a real stroke. `box-decoration-break: clone` gives each line its own band if the text wraps. Rule of thumb: one `.mark` per screen. If everything is highlighted, nothing is.
+
+**Loading a font with next/font.** `app/layout.tsx` loads Bitter with `next/font/google`. The font is downloaded once when the app is built and served from our own site, so browsers never contact Google (better for privacy, and it works offline). It sets the CSS variable `--font-bitter`; the `@theme` block turns it into the `font-display` class.
+
+**Checking contrast.** Every text colour was checked against the page, the cards and `accent-soft` with the WCAG formula (it compares how bright two colours are; 4.5:1 is the minimum for normal text). The lowest is muted grey on light blue, 5.3:1. The red margin colour is never used for text, so it doesn't need to pass.
+
+### Files changed
+
+- `app/globals.css`: the palette (with `danger`, `mark`, `margin`, `grid`), the grid paper, the margin line, `.mark`, headings in Bitter.
+- `app/layout.tsx`: loads Bitter; the browser bar colour matches the paper.
+- `app/icon.svg`: an R in blue ink on grid paper, with a margin and a highlighter stroke.
+- `components/NavBar.tsx`: the name in Bitter, with the highlighter on "é".
+- All error messages: `text-red-600 dark:text-red-400` became `text-danger` (one colour, defined once, with its own dark-mode version).
+
+### Exercise
+Change `--mark` to a highlighter green (try `#c9f7a6` in light mode). Then run the contrast check in your head: is dark text still readable on it? (Light colours behind dark text almost always pass.)
+
+## Loading shapes, error pages, empty pages (2026-12-11)
+
+### New concepts
+
+**Skeletons.** `components/Skeleton.tsx` draws soft card shapes while a page loads, instead of "Chargement...". They pulse gently and stop pulsing if the phone asks for less motion. `role="status"` plus a hidden label tells screen readers what's loading.
+
+**`loading.tsx`, `error.tsx`, `global-error.tsx`, `not-found.tsx`.** Next.js shows `loading.tsx` the moment you tap a link. `error.tsx` replaces a page that crashed, with **Réessayer** (the function is `retry()` in this version of Next.js). `global-error.tsx` is the last net if even the top bar crashes, so it brings its own `<html>` and writes its colours inline. None of them show the error's own text: it can hold details that aren't meant for the screen.
+
+**Empty pages.** `components/EmptyPage.tsx`: a small drawing (a notebook, two flashcards, a timer), a title, and one sentence on what to do next. Used on the home page, a course with no deck, a deck with no card, and the focus page.
+
+**A pop at the end.** "Terminé !" bounces in once when a review session ends (`.pop` in globals.css, off with reduce motion), and the number of answers gets the highlighter.
+
+### Exercise
+The exercises page (`/exercices`) has no empty or loading state of its own. Is that a problem? (Hint: the exercises are generated in the browser, with no database. How long can that take?)
+
+## Progress ring per course (2026-12-11)
+
+Each course card on the home page shows a ring: how many of its cards you've learned.
+
+### New concepts
+
+**What "learned" means.** `lib/study/progress.ts`: a card counts once you answered it well **twice in a row**. In SM-2 that's `repetitions >= 2`, the moment the next wait jumps from 1 day to 6. One "À revoir" sets it back to 0, so a card you forgot leaves the ring. The ring shows what you know now, not what you once knew.
+
+**One pass instead of two.** The home page needed the decks, cards and reviews twice: once for "Aujourd'hui" and once for the rings. `lib/study/overview.ts` loads them once and returns both. `TodayPlan` now only puts the decks in order. Fewer requests = a faster home page, and fewer chances to hit the database's limits.
+
+**Drawing a ring with SVG.** `components/ProgressRing.tsx`: a circle whose outline is drawn with a dash as long as the share learned, then a gap (`strokeDasharray`). `-rotate-90` makes it start at the top. The words next to it ("12 / 40 acquises") say the same thing, so the drawing itself is hidden from screen readers.
+
+### Files changed
+
+- New: `lib/study/progress.ts` (+ tests), `lib/study/overview.ts`, `components/ProgressRing.tsx`.
+- `components/CoursesView.tsx` loads the overview; `components/TodayPlan.tsx` takes the decks as a prop.
+
+### Quiz
+1. A card was answered Bien, Bien, then À revoir. Is it learned?
+2. Why is `learnedShare` 0 for a course with no cards, instead of dividing by zero?
+
+Answers
+
+1. No: À revoir starts it over (repetitions back to 0). It's still "seen".
+2. 0 / 0 is `NaN` in JavaScript, and an SVG dash of `NaN` draws nothing or breaks. An empty course is simply 0%.
+
+### Exercise
+Show the same ring on each deck in the course page (`components/CourseView.tsx`). You'll need the cards and reviews of each deck: `deckProgress(ids, reviews)` does the rest.
