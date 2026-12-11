@@ -1786,3 +1786,26 @@ Your own stats page now has "Your 2026 challenges": a goal, a bar, and one line 
 ### Try it yourself
 
 Change `challengeSentence` so a challenge that's more than 5 ahead says "well ahead of pace". Add a test for it first, watch it fail, then make it pass.
+
+
+## Tier lists (2026-12-11)
+
+A new page, /u/<name>/tiers, puts rated titles in S, A, B, C and D rows.
+
+### New concepts
+
+**Store the differences, not the board.** The rows are worked out from your ratings every time. All we save is the titles you moved (`{ "item-42": "S" }`). So when you rate something new, it appears in the right row without any extra code, and moving a title back to its rating's row deletes the move (`moveToTier`).
+
+**Tap, then tap (instead of drag).** Drag-and-drop works with a mouse but is fiddly with a thumb, and it's hard for keyboard and screen-reader users. Picking up a poster (a button with `aria-pressed`) and then tapping a row works everywhere, and the line above the board says what will happen.
+
+**One row, one colour.** The marquee colours are fixed hex values, not theme variables, because each row needs its own, and all five were chosen so dark text stays readable in light and dark mode.
+
+### Files changed
+
+- `lib/media/tiers.ts` + `tiers.test.ts`: rating to row, building the rows, moves, cleaning saved moves.
+- `components/TierListView.tsx`, `app/u/[username]/tiers/page.tsx`: the page.
+- `components/ProfileView.tsx`: "Tier list" link. `app/globals.css`: the row colours.
+
+### Try it yourself
+
+Change `tierFromRating` so 4.5★ counts as S. Which test breaks? Update it, then decide which rule you prefer.

@@ -299,3 +299,13 @@ body {
 .frame-2 { background: color-mix(in srgb, var(--accent) 70%, #2a1418); }
 .frame-3 { background: var(--accent); box-shadow: 0 0 6px color-mix(in srgb, var(--accent) 60%, transparent); }
 .frame-future { background: transparent; outline: 1px dashed #3a2226; }
+
+/* Tier list: the row labels look like lit marquee letters, hottest at the top.
+   Fixed colours (not theme variables) because each row needs its own, and
+   all five keep dark text readable in light and dark mode. */
+.tier-label { color: #1a0508; box-shadow: inset 0 0 0 2px rgb(0 0 0 / 0.15); }
+.tier-S { background: #ffcf5c; }
+.tier-A { background: #ffa26b; }
+.tier-B { background: #f48fa0; }
+.tier-C { background: #c9a8e8; }
+.tier-D { background: #a9bfd6; }

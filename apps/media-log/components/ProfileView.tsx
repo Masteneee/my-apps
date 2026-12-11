@@ -168,6 +168,9 @@ export function ProfileView({ username }: { username: string }) {
                 <Link href={`/u/${profile.username}/stats`} className="text-accent hover:underline">
                   Stats
                 </Link>
+                <Link href={`/u/${profile.username}/tiers`} className="text-accent hover:underline">
+                  Tier list
+                </Link>
                 {isMe && (
                   <Link href="/search" className="text-accent hover:underline">
                     Log something else

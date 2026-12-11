@@ -52,6 +52,11 @@ Best next thing for me to do: create one Supabase project and run the media-log 
   Counts different titles you finished this year, so a rewatch counts once. Kept on this device, so no new database table.
   Logic in lib/media/challenges.ts with 5 tests; the card is components/ChallengesCard.tsx.
   Concept worth understanding: never trust what comes back from localStorage. cleanChallenges checks every value before the app uses it.
+- [x] Extra (marathon, Dec 11): tier lists (/u/<name>/tiers, linked from the profile next to Stats).
+  Every rated title sits in an S, A, B, C or D row from its newest star rating (5★ = S, under 2★ = D), with tabs per media type.
+  On your own list, tap a poster then a row to move it; moves stay on this device, and "Put everything back by rating" undoes them. Others see rating rows only.
+  Logic in lib/media/tiers.ts with 5 tests; the page is components/TierListView.tsx. Tap-to-move instead of drag, because dragging is fiddly on phones.
+  Concept worth understanding: storing only the differences (the moves), not the whole board, so new ratings still land in the right row.
 
 ## 4. wellbeing-app
 - [x] Stage 1: Skeleton + accounts + PWA
