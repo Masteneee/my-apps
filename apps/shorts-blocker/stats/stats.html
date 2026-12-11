@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Last 30 days · Short-Form Blocker</title>
+    <!-- popup.css first: it holds the colours of "the remote" look.
+         stats.css comes after and only changes what this page needs. -->
+    <link rel="stylesheet" href="../popup/popup.css" />
+    <link rel="stylesheet" href="stats.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <img src="../icons/icon-32.png" alt="" width="32" height="32" />
+        <div>
+          <h1>Short-Form Blocker</h1>
+          <p class="tagline">The last 30 days.</p>
+        </div>
+      </header>
+
+      <!-- stats.js writes one plain sentence here, so the point is readable
+           without looking at the chart. -->
+      <p class="lead" id="lead">Loading…</p>
+
+      <!-- The dark display with one column of lights per day. -->
+      <section class="display" aria-labelledby="chart-title">
+        <h2 id="chart-title" class="screen-title">Blocked per day</h2>
+        <ol class="meter" id="meter"></ol>
+        <div class="meter-ends" aria-hidden="true">
+          <span id="first-day"></span>
+          <span>today</span>
+        </div>
+      </section>
+
+      <div class="panels">
+        <section class="panel" aria-labelledby="sites-title">
+          <h2 id="sites-title">By site</h2>
+          <ul class="channels" id="channels"></ul>
+        </section>
+        <section class="panel" aria-labelledby="peak-title">
+          <h2 id="peak-title">Busiest hour</h2>
+          <p class="peak" id="peak">None yet</p>
+          <p class="hint" id="peak-hint"></p>
+        </section>
+      </div>
+
+      <p class="privacy">
+        Only numbers are kept: how many, which site and which hour. Nothing about
+        what the videos were. It stays on this computer and days older than 60
+        are deleted.
+      </p>
+    </main>
+
+    <script src="../src/settings.js"></script>
+    <script src="../src/counter.js"></script>
+    <script src="../src/history.js"></script>
+    <script src="stats.js"></script>
+  </body>
+</html>

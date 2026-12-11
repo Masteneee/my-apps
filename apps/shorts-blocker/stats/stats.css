@@ -1,0 +1,144 @@
+/* Stats page: the same "remote" colours as the popup (popup.css is loaded
+   first), on a full page. Only what's different lives here. */
+
+body {
+  width: auto;           /* the popup sets 280px; a page should fill the tab */
+  padding: 32px 20px 48px;
+}
+
+main {
+  max-width: 640px;
+  margin: 0 auto;
+}
+
+.lead {
+  font-size: 15px;
+  line-height: 1.5;
+  margin: 0 0 16px;
+}
+
+/* The big dark display, same idea as the popup's number screen. */
+.display {
+  background: var(--screen);
+  border-radius: 14px;
+  padding: 14px 16px 10px;
+  box-shadow: inset 0 3px 10px rgba(0, 0, 0, 0.5);
+}
+
+.screen-title {
+  margin: 0 0 10px;
+  color: var(--screen-label);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: normal;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+/* 30 columns side by side. Each column is a list item holding 10 lights. */
+.meter {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(30, 1fr);
+  gap: 3px;
+  height: 120px;
+}
+
+.column {
+  display: flex;
+  flex-direction: column-reverse; /* first light at the BOTTOM */
+  gap: 2px;
+}
+
+.light {
+  flex: 1;
+  border-radius: 2px;
+  background: rgba(255, 179, 92, 0.08); /* an "off" light you can still see */
+}
+
+.light.on {
+  background: var(--screen-digits);
+  box-shadow: 0 0 5px rgba(255, 179, 92, 0.45);
+}
+
+/* Today's column has a small mark under it. */
+.column.is-today {
+  border-bottom: 2px solid var(--screen-label);
+  padding-bottom: 2px;
+}
+
+.meter-ends {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+  color: var(--screen-label);
+  font-family: var(--mono);
+  font-size: 10px;
+  text-transform: uppercase;
+}
+
+/* Two cards under the display; they stack on a narrow window. */
+.panels {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.panel {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+
+.panel h2 {
+  margin-top: 0;
+}
+
+.channels {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* Name on the left, number on the right, thin bar underneath. */
+.channels li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 8px;
+  padding: 6px 0;
+  font-size: 13px;
+}
+
+.channel-count {
+  font-family: var(--mono);
+}
+
+.channel-bar {
+  grid-column: 1 / -1;
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--accent) var(--share), var(--line) var(--share));
+}
+
+.channels .empty {
+  display: block;
+  color: var(--muted);
+}
+
+.peak {
+  margin: 4px 0 0;
+  font-family: var(--mono);
+  font-size: 20px;
+  color: var(--accent);
+}
+
+.privacy {
+  margin-top: 20px;
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.5;
+}

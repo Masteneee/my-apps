@@ -8,20 +8,32 @@
 // It also helps with redirects: a tab that is about to leave the page can
 // still send a message, but it might not live long enough to finish a save.
 
-importScripts('src/counter.js', 'src/focus.js');
+importScripts('src/counter.js', 'src/focus.js', 'src/history.js');
 
 const { COUNTS_KEY, localDayKey, addBlocked } = globalThis.BlockerCounter;
 const { FOCUS_KEY, cleanFocusUntil, isReviseUrl } = globalThis.BlockerFocus;
+const { HISTORY_KEY, siteFromUrl, addToHistory } = globalThis.BlockerHistory;
 
 // A chain of promises: each save waits for the previous one to finish.
 let saveQueue = Promise.resolve();
 
-function recordBlocked(amount) {
+// `siteId` comes from the sender's address (see the listener below). The
+// counter and the 30-day history are saved together, in one queue step, so
+// they always agree with each other.
+function recordBlocked(amount, siteId) {
   saveQueue = saveQueue
     .then(async () => {
-      const result = await chrome.storage.local.get(COUNTS_KEY);
-      const next = addBlocked(result[COUNTS_KEY], amount, localDayKey(new Date()));
-      await chrome.storage.local.set({ [COUNTS_KEY]: next });
+      const now = new Date();
+      const dayKey = localDayKey(now);
+      const result = await chrome.storage.local.get([COUNTS_KEY, HISTORY_KEY]);
+      const next = addBlocked(result[COUNTS_KEY], amount, dayKey);
+      const changes = { [COUNTS_KEY]: next };
+      // No known site (should not happen): the counter still goes up, the
+      // history just skips it.
+      if (siteId) {
+        changes[HISTORY_KEY] = addToHistory(result[HISTORY_KEY], siteId, amount, dayKey, now.getHours());
+      }
+      await chrome.storage.local.set(changes);
     })
     // Keep the queue working even if one save fails.
     .catch((error) => console.error('Short-Form Blocker: could not save count', error));
@@ -47,7 +59,7 @@ function recordFocus(until) {
 // Chrome itself (a page can't fake it).
 chrome.runtime.onMessage.addListener((message, sender) => {
   if (message && message.type === 'blocked') {
-    recordBlocked(message.amount);
+    recordBlocked(message.amount, siteFromUrl(sender.url));
   }
   if (message && message.type === 'focus' && isReviseUrl(sender.url)) {
     recordFocus(message.until);

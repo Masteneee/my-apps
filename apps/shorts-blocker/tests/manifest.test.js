@@ -71,3 +71,17 @@ describe('manifest.json', () => {
     expect(manifest.permissions).toEqual(['storage']);
   });
 });
+
+// Extension pages (popup, stats, blocked) load files by relative path. A typo
+// there gives a blank page with no error you'd notice, so check every one.
+describe('extension pages', () => {
+  const pages = ['popup/popup.html', 'stats/stats.html', 'blocked/blocked.html'];
+  it.each(pages)('%s only loads files that exist', (page) => {
+    const html = fs.readFileSync(path.join(root, page), 'utf8');
+    const refs = [...html.matchAll(/(?:src|href)="([^"#:]+)"/g)].map((m) => m[1]);
+    for (const ref of refs) {
+      const file = path.join(path.dirname(page), ref);
+      expect(exists(file), `${page} points to missing ${file}`).toBe(true);
+    }
+  });
+});

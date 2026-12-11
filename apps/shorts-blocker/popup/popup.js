@@ -62,6 +62,12 @@
     focusNote.hidden = false;
   }
 
+  // A popup closes as soon as you click away, so the stats get their own tab.
+  // chrome.tabs.create needs no extra permission for our own pages.
+  document.getElementById('open-stats').addEventListener('click', () => {
+    chrome.tabs.create({ url: chrome.runtime.getURL('stats/stats.html') });
+  });
+
   chrome.storage.sync.get(STORAGE_KEY, (result) => {
     render(withDefaults(result[STORAGE_KEY]));
   });

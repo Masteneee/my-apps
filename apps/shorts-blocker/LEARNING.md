@@ -316,3 +316,50 @@ Open the popup with your computer in dark mode, then light mode. Find the one li
 - **Contrast:** every text colour was checked against its background (WCAG AA, at least 4.5 to 1). The switch's "off" grey is at least 3 to 1, the rule for parts of the page that aren't text.
 
 **Exercise:** the pause sign on the blocked page "breathes" (fades in and out). Find the rule that stops it when the computer asks for less motion, and try turning on "Reduce motion" in your computer's settings to see it stop.
+
+## The last 30 days page (2026-12-11)
+
+**What you can do now:** click "See the last 30 days" in the popup. A new tab
+shows one column of amber lights per day, which sites you got blocked on most,
+and the hour when it happens most.
+
+**Concepts**
+
+- **Saving two things in one step.** `background.js` now saves the counter and
+  the history in the same queue step, with one `chrome.storage.local.set`. If
+  they were saved separately, a crash between the two saves could leave them
+  disagreeing.
+- **Trust what Chrome tells you, not the message.** The site comes from
+  `sender.url`, which Chrome fills in. A page could lie in its message, but it
+  can't change `sender.url`. `siteFromUrl` also refuses look-alikes like
+  `youtube.com.evil.example` by checking the END of the host name.
+- **Keep only what you need.** The history holds numbers per day, per site and
+  per hour. No addresses, no titles. Days older than 60 are deleted each save,
+  so the data never grows forever. This is called data minimisation.
+- **Clean what you read.** `cleanHistory` throws away anything odd (a day that
+  isn't a date, a count that isn't a whole number) before using it. Old or
+  broken data then can't crash the page.
+- **An extension page is just HTML.** `stats/stats.html` is a normal page that
+  lives inside the extension. `chrome.tabs.create` with
+  `chrome.runtime.getURL(...)` opens it in a tab, with no new permission.
+
+**Files changed**
+
+- `src/history.js` (new): the pure logic. Tests in `tests/history.test.js`.
+- `background.js`: loads `history.js` and saves the history with the counter.
+- `stats/stats.html`, `stats/stats.js`, `stats/stats.css` (new): the page.
+- `popup/popup.html`, `popup/popup.js`, `popup/popup.css`: the link button.
+- `tests/manifest.test.js`: checks every file an extension page loads exists.
+- `manifest.json`: version 0.5.0.
+
+**Try it by hand**
+
+1. `chrome://extensions`, press the reload arrow on Short-Form Blocker.
+2. Open YouTube and scroll the home page until a Shorts shelf gets hidden.
+3. Open the popup and click "See the last 30 days". Today's column has lights
+   and YouTube Shorts is listed.
+4. Leave the tab open, block something on another site: the page updates by itself.
+
+**Exercise:** `summary` finds the busiest HOUR. Write `busiestWeekday(stored,
+todayKey, count)` that returns which day of the week (0 = Sunday) had the most
+blocks. Hint: `new Date(day + 'T12:00:00Z').getUTCDay()`. Add two tests first.
