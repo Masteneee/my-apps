@@ -1648,3 +1648,21 @@ block it.
 ### Practice exercise
 Add a fourth drawing to `EmptyState` (a book, or a game controller) and use it on the search page when a search finds
 nothing (`MediaSearch.tsx`, look for "Nothing" near line 464).
+
+
+## Look pass 5: motion with a purpose (2026-12-11)
+
+Motion should say something, not decorate. Two small ones:
+
+- **Pages settle in.** Each new page fades up 6 pixels over a quarter second (`main > *` with the `page-in` keyframes in
+  `globals.css`). After a navigation the page is a new element, so the animation plays once per page.
+- **A pop for good news.** When the progress tracker reaches the last episode or page, the line says "Watched! It's in
+  your diary now." with a small bounce (the `.pop` class). `key={note}` makes React draw a new `<p>` for each new
+  note, which restarts the animation.
+
+Both sit inside `@media (prefers-reduced-motion: no-preference)`, so they never play for people who asked their device
+for less motion.
+
+### Practice exercise
+Give the star rating a `.pop` when you pick a rating in `LogMediaForm`. Hint: put `key={rating}` on the element that
+shows the stars.

@@ -55,7 +55,10 @@ export function ProgressTracker({ log, onUpdated }: Props) {
       // Show what was really saved (the rules may have changed the status).
       setStatus(updated.status);
       setProgressText(updated.progress === null ? "" : String(updated.progress));
-      if (updated.status !== change.status) {
+      if (updated.status === "completed" && log.status !== "completed") {
+        // Reaching the end deserves more than a grey line.
+        setNote(`${statusLabel("completed", media.type)}! It's in your diary now.`);
+      } else if (updated.status !== change.status) {
         setNote(`Marked as “${statusLabel(updated.status, media.type)}”.`);
       }
       onUpdated(updated);
@@ -152,7 +155,14 @@ export function ProgressTracker({ log, onUpdated }: Props) {
           {error}
         </p>
       )}
-      <div aria-live="polite">{note && <p className="text-sm text-ok">{note}</p>}</div>
+      <div aria-live="polite">
+        {/* key={note}: a new note is a new element, so the pop plays again. */}
+        {note && (
+          <p key={note} className="pop text-sm font-medium text-ok">
+            {note}
+          </p>
+        )}
+      </div>
 
       <button
         type="submit"
