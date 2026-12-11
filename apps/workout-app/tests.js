@@ -597,6 +597,17 @@ function fakeSupabase() {
       return reply(200, { access_token: 'tok-' + user.id, refresh_token: 'ref', expires_in: 3600, user: { id: user.id, email: body.email } });
     }
     if (u.pathname === '/auth/v1/logout') return reply(204);
+    if (u.pathname === '/rest/v1/rpc/delete_my_account') {
+      // Like the real function: deletes the caller's login, and the cascade
+      // takes their rows with it. No valid token: refused.
+      const token = options.headers.Authorization.slice('Bearer '.length);
+      const email = Object.keys(users).find((key) => 'tok-' + users[key].id === token);
+      if (!email) return reply(401, { code: 'PGRST301' });
+      const id = users[email].id;
+      delete users[email];
+      Object.keys(rows).forEach((name) => { rows[name] = rows[name].filter((row) => row.user_id !== id); });
+      return reply(204);
+    }
     const table = u.pathname.replace('/rest/v1/', '');
     const token = options.headers.Authorization.slice('Bearer '.length);
     const me = token.startsWith('tok-') ? token.slice(4) : null;
@@ -787,6 +798,46 @@ testAsync('log out: tidies up when synced, refuses offline unless forced', async
   assert.notStrictEqual(tab.loadSession(), null);
   assert.strictEqual((await tab.logOut(true)).ok, true);
   assert.strictEqual(storage.keys.some((key) => key.includes(USER_ID + '.routines')), true, 'kept for next time');
+});
+
+testAsync('deleteAccount calls the database function with your own token', async () => {
+  const fetchFn = fakeFetch({ status: 204 });
+  const result = await cloud.makeCloud(GOOD_CONFIG, fetchFn).deleteAccount('access-1');
+  assert.strictEqual(result.ok, true);
+  assert.ok(fetchFn.calls[0].url.endsWith('/rest/v1/rpc/delete_my_account'));
+  assert.strictEqual(fetchFn.calls[0].options.method, 'POST');
+  assert.strictEqual(fetchFn.calls[0].options.headers.Authorization, 'Bearer access-1');
+});
+
+testAsync('delete account: removes it online and on this device, keeps logged-out data', async () => {
+  const server = fakeSupabase();
+  const storage = fakeLocalStorage();
+  const tab = openTab(server, storage);
+  tab.saveRoutines([{ ...sampleRoutine(), id: 'r8' }]); // logged out: this device's own data
+  await tab.logIn('a@b.co', 'longpassword');
+  tab.saveRoutines([sampleRoutine()]);
+  await tab.pushChanges();
+  assert.strictEqual(server.rows.workout_routines.length, 1);
+
+  assert.strictEqual((await tab.deleteAccount()).ok, true);
+  assert.strictEqual(server.rows.workout_routines.length, 0, 'gone online');
+  assert.strictEqual(tab.loadSession(), null, 'logged out');
+  assert.strictEqual(storage.keys.some((key) => key.includes(USER_ID)), false, 'nothing of the account left here');
+  assert.deepStrictEqual(plain(tab.loadRoutines().map((r) => r.id)), ['r8'], 'logged-out data stays');
+  assert.strictEqual((await tab.logIn('a@b.co', 'longpassword')).ok, false, 'the login is gone too');
+});
+
+testAsync('delete account offline: nothing is deleted and you stay logged in', async () => {
+  const server = fakeSupabase();
+  const storage = fakeLocalStorage();
+  const tab = openTab(server, storage);
+  await tab.logIn('a@b.co', 'longpassword');
+  tab.saveRoutines([sampleRoutine()]);
+  await tab.pushChanges();
+  server.state.offline = true;
+  assert.strictEqual((await tab.deleteAccount()).ok, false);
+  assert.notStrictEqual(tab.loadSession(), null);
+  assert.strictEqual(server.rows.workout_routines.length, 1);
 });
 
 // ---------- Community (task 5.1) ----------

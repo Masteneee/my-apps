@@ -860,3 +860,22 @@ Answers
 
 ### Exercise
 Swap the plate colour for another bumper plate: blue (20 kg, try `#1f5fbf`) or green (10 kg, `#2e8b3d`). Which one makes the done sets easiest to spot?
+
+## Delete my account (2026-12-11)
+
+**Why:** if an app lets you make an account, it should let you delete it. App stores require it, and it's the honest thing to do.
+
+**New ideas**
+- **RPC (remote procedure call):** instead of asking for rows from a table, you ask the database to run a function. The address is `/rest/v1/rpc/` plus the function's name.
+- **security definer:** a normal user can't touch the login table (`auth.users`), and that's what keeps accounts safe. `delete_my_account()` runs with the owner's rights, but it only ever deletes `auth.uid()`: the person whose token called it. So nobody can delete someone else.
+- **on delete cascade:** every table points at your login with this rule, so deleting the login deletes your routines, workouts, posts, votes and comments in one go. Other people's forks of your posts stay, because `forked_from` uses `on delete set null`.
+- **Type-to-confirm:** the red button stays off until you type DELETE. A two-step "are you sure?" is easy to click through by habit; typing a word isn't.
+
+**Files changed**
+- `cloud.js`: `deleteAccount(token)` calls the function.
+- `storage.js`: `deleteAccount()` gets a fresh login, calls it, and only if that worked logs out and forgets the account's copy on this device. If you're offline, nothing is deleted anywhere.
+- `index.html`, `app.js`, `style.css`: the folded "Delete my account" part of the Account card.
+- `supabase/migrations/20261211100000_delete_my_account.sql`: the database function. You run it once (see SETUP-NEEDED.md).
+- `tests.js`: 3 tests, using the pretend Supabase.
+
+**Exercise:** in `storage.js`, `deleteAccount()` calls `clearTimeout(pushTimer)` before logging out. What could go wrong without it? (Hint: what does `pushChanges` try to do 800 ms after you edit a routine?)

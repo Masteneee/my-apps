@@ -1006,6 +1006,26 @@ async function doLogOut(force) {
   reloadData(true);
 }
 $('logout-button').addEventListener('click', () => doLogOut(false));
+
+// Delete account: the button wakes up only when the box says DELETE.
+const DELETE_WORD = 'DELETE';
+$('delete-confirm').addEventListener('input', () => {
+  $('delete-account').disabled = $('delete-confirm').value.trim().toUpperCase() !== DELETE_WORD;
+});
+$('delete-account').addEventListener('click', async () => {
+  $('delete-account').disabled = true;
+  const result = await deleteAccount();
+  if (!result.ok) {
+    $('account-message').textContent = 'Nothing was deleted: ' + result.message;
+    $('delete-account').disabled = false;
+    return;
+  }
+  $('delete-confirm').value = '';
+  document.querySelector('.delete-account').open = false;
+  $('account-message').textContent = 'Your account and its data are deleted. You are back to the data saved in this browser.';
+  pulledOnce = false;
+  reloadData(true);
+});
 $('logout-anyway').addEventListener('click', () => doLogOut(true));
 
 // On page load: if logged in, fetch the latest from the account (another

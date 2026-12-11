@@ -170,6 +170,14 @@ function makeCloud(config, fetchFn, nowFn) {
     return call('/auth/v1/logout', { method: 'POST', token: accessToken });
   }
 
+  // Deletes your login and, through "on delete cascade", every row that
+  // belongs to it. It calls a database function (an "RPC") because a normal
+  // user can't touch the login table: see the delete_my_account migration.
+  // The function only ever deletes the person whose token sent the request.
+  async function deleteAccount(accessToken) {
+    return call('/rest/v1/rpc/delete_my_account', { method: 'POST', token: accessToken, body: {} });
+  }
+
   // ---------- Tables (task 4.2) ----------
   // Each row is { user_id, id, data }: data is the whole routine or workout
   // as JSON. The /rest/v1/ address is PostgREST, which turns web requests
@@ -394,7 +402,7 @@ function makeCloud(config, fetchFn, nowFn) {
     return call('/rest/v1/community_routines?id=eq.' + postId, { method: 'DELETE', token, prefer: 'return=minimal' });
   }
 
-  return { ready, signIn, signUp, refresh, signOut, listRows, upsertRows, deleteRows, listPosts, listTitles, listMyVotes, vote, unvote, publishPost, deletePost, listComments, addComment, deleteComment, membership, join, isAdmin, report, listReports, listCommentsById, dismissReport, setHidden };
+  return { ready, signIn, signUp, refresh, signOut, deleteAccount, listRows, upsertRows, deleteRows, listPosts, listTitles, listMyVotes, vote, unvote, publishPost, deletePost, listComments, addComment, deleteComment, membership, join, isAdmin, report, listReports, listCommentsById, dismissReport, setHidden };
 }
 
 if (typeof module !== 'undefined') {

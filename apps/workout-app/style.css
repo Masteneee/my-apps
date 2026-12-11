@@ -538,3 +538,10 @@ h2 { font-size: 1.35rem; }
 @keyframes rack {
   0% { transform: scale(0.8); }
 }
+
+/* Delete account (2026-12-11): folded away under a quiet line, so it never
+   sits next to "Sync now" looking like an everyday button. */
+.delete-account { margin-top: 1rem; border-top: 1px dashed var(--border); padding-top: .75rem; }
+.delete-account summary { cursor: pointer; color: var(--danger); font-weight: 600; min-height: 40px; display: flex; align-items: center; }
+.delete-account label { display: block; margin-top: .5rem; }
+.delete-account input { max-width: 12rem; text-transform: uppercase; }
