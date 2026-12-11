@@ -8,12 +8,12 @@ import Link from "next/link";
 import { formatMood, weeklyMoods } from "@/lib/insights";
 import { streakHint } from "@/lib/streaks";
 import { card, link } from "../ui";
-import { useStreakData } from "./useStreakData";
+import type { Loaded } from "./useStreakData";
 import { SkeletonLines } from "@/components/Skeleton";
 
-export function StreaksCard() {
-  // The home page only shows this card once you're signed in, so load right away.
-  const { loaded } = useStreakData(true);
+// The home page loads the data once (useStreakData) and passes it here and
+// to the "Three things to start" card. null = still loading.
+export function StreaksCard({ loaded }: { loaded: Loaded | null }) {
 
   return (
     <section className={card}>

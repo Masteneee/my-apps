@@ -16,7 +16,7 @@ export type StreakData = {
   summary: StreakSummary;
 };
 
-type Loaded = { data: StreakData; error: null } | { data: null; error: string };
+export type Loaded = { data: StreakData; error: null } | { data: null; error: string };
 
 async function loadStreakData(): Promise<StreakData> {
   // "Today" in this phone's time zone, worked out here in the browser.

@@ -13,7 +13,9 @@ import { greetingFor, nameToShow } from "@/lib/home/greeting";
 import { useAuth } from "./AuthProvider";
 import { FriendsCard } from "./friends/FriendsCard";
 import { SkyWindow } from "./SkyWindow";
+import { FirstSteps } from "./FirstSteps";
 import { StreaksCard } from "./streaks/StreaksCard";
+import { useStreakData } from "./streaks/useStreakData";
 import { TodayCheckinCard } from "./TodayCheckinCard";
 import { buttonPrimary, buttonSecondary, card } from "./ui";
 import { SkeletonPage } from "@/components/Skeleton";
@@ -63,12 +65,25 @@ export function HomeView() {
         </h1>
       </header>
 
-      <TodayCheckinCard />
-
-      <StreaksCard />
+      <TodayCards userId={profile.id} />
 
       <FriendsCard />
     </div>
+  );
+}
+
+// Its own component because a hook (useStreakData) can't be called after the
+// early "return"s above. It loads your streak data ONCE and shares it with
+// the first-steps card and the streaks card.
+function TodayCards({ userId }: { userId: string }) {
+  const { loaded } = useStreakData(true);
+  const data = loaded?.data;
+  return (
+    <>
+      {data && <FirstSteps userId={userId} checkinCount={data.checkinDays.length} habitCount={data.habits.length} />}
+      <TodayCheckinCard />
+      <StreaksCard loaded={loaded} />
+    </>
   );
 }
 

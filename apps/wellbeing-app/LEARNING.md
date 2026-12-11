@@ -789,3 +789,15 @@ little while pressed. `motion-safe:` means "only if the phone hasn't asked for l
 ### Practice exercise
 The habits page shows nothing special when you have no habits at all. Add an `EmptyNote` with the sprout there, saying
 what a habit is for.
+
+## Three things to start (2026-12-11)
+
+**Why:** a new account lands on "Today" with a check-in card and empty streaks. Three steps show the way in: a first check-in, one habit, three days of check-ins.
+
+**How it works**
+- `lib/home/first-steps.ts`: plain functions decide which steps are done and when the card hides. 3 tests in `first-steps.test.ts`.
+- `components/FirstSteps.tsx` draws it. Hide is saved in localStorage with your user id in the key.
+- **Lifting state up:** before, `StreaksCard` loaded its own data. Now the home page loads it once (in a small `TodayCards` component) and passes it to both `FirstSteps` and `StreaksCard`. Two cards that need the same data should share one load, not ask twice.
+- Why a separate `TodayCards` component? React's rule: hooks must run in the same order on every render, so you can't call one after an early `return`. A child component gets its own hooks.
+
+**Exercise:** `StreaksCard` now takes a `loaded` prop. Open `components/streaks/StreaksView.tsx`: it still calls `useStreakData` itself. Why is that fine there? (Hint: how many cards on that page need the data?)
