@@ -433,3 +433,29 @@ All the apps now share one palette: white + navy ink in light mode, black + navy
 ### Try it yourself
 
 Redefine `--color-indigo-600` in `global.css` to `#2f5597`, run `npm run dev`, and see every button and link change at once. Then put it back.
+
+
+## Quiz at the end and "Jump to the answer" (2026-12-11)
+
+Each question page can end with one multiple-choice question ("Did it stick?"), and a video can get a button that starts it right where the answer is.
+
+### New concepts
+
+**Checking content at build time.** `quiz` in the frontmatter goes through zod, and `superRefine` runs our own check (`quizProblem` in `src/lib/quiz.ts`): 2 to 4 choices, no duplicates, and an `answer` number that points at a real choice. If one is wrong, `npm run build` stops and names the problem. A mistake never reaches a reader.
+
+**Doing the work before the browser.** `QuizCheck.astro` works out the feedback line for every choice while the site builds, and puts it on each button as `data-text`. The browser script only has to show the right line. Less code runs on the phone, and the logic stays in a file with tests.
+
+**URL parameters.** YouTube reads `?start=95` and starts the video at 1:35. `youTubeEmbedUrl(id, start)` adds it only for a whole number above 0, and `clockTime(95)` turns seconds into `1:35` for the button label.
+
+### Files changed
+
+- `src/lib/quiz.ts` + `quiz.test.ts`: the quiz type, the build-time check and the feedback sentence.
+- `src/lib/youtube.ts` + test: optional start time and `clockTime`.
+- `src/content.config.ts`: optional `answer_at` and `quiz` fields.
+- `src/components/QuizCheck.astro`: the card and its small script.
+- `src/components/YouTubeEmbed.astro`: "Jump to the answer" button; one `play()` method loads or re-points the video.
+- `src/pages/questions/[slug].astro`, the 3 questions and `QUESTION_TEMPLATE.mdx`: wired in, with a quiz each.
+
+### Try it yourself
+
+In `why-is-the-sky-blue.mdx`, change `answer: 1` to `answer: 5` and run `npm run build`. Read the error, then put it back. Why is it better for this to fail at build time than in the reader's browser?

@@ -2,13 +2,14 @@
 // A YouTube video that only loads when the visitor clicks "Play".
 // A real YouTube iframe downloads around 1 MB of scripts, so we show a plain button
 // first and swap in the iframe on click. If there's no valid ID, this renders nothing.
-import { isValidYouTubeId, youTubeEmbedUrl, youTubeWatchUrl } from '../lib/youtube';
+import { clockTime, isValidYouTubeId, youTubeEmbedUrl, youTubeWatchUrl } from '../lib/youtube';
 
 interface Props {
   id?: string;
   title: string; // used for the iframe's accessible name (screen readers read it)
+  answerAt?: number; // the second where the video gets to the answer (optional)
 }
-const { id, title } = Astro.props;
+const { id, title, answerAt } = Astro.props;
 ---
 {isValidYouTubeId(id) && (
   <youtube-embed data-src={youTubeEmbedUrl(id)} data-title={`Video: ${title}`} class="mt-8 block">
@@ -26,9 +27,16 @@ const { id, title } = Astro.props;
         <span class="text-xs text-slate-300">Loads from YouTube (privacy-enhanced mode) when you click.</span>
       </button>
     </div>
-    <a href={youTubeWatchUrl(id)} class="mt-2 inline-block text-sm text-indigo-700 hover:underline dark:text-indigo-300" rel="noopener">
-      Watch on YouTube instead
-    </a>
+    <div class="mt-2 flex flex-wrap gap-x-4 text-sm">
+      {answerAt !== undefined && answerAt > 0 && (
+        <button type="button" data-jump={youTubeEmbedUrl(id, answerAt)} class="font-semibold text-indigo-700 hover:underline dark:text-indigo-300">
+          Jump to the answer ({clockTime(answerAt)})
+        </button>
+      )}
+      <a href={youTubeWatchUrl(id)} class="inline-block text-indigo-700 hover:underline dark:text-indigo-300" rel="noopener">
+        Watch on YouTube instead
+      </a>
+    </div>
   </youtube-embed>
 )}
 
@@ -36,21 +44,30 @@ const { id, title } = Astro.props;
   // Same custom element pattern as the Random button: this runs for each <youtube-embed>.
   class YouTubeEmbed extends HTMLElement {
     connectedCallback() {
-      const button = this.querySelector('button');
-      button?.addEventListener(
-        'click',
-        () => {
-          const iframe = document.createElement('iframe');
-          iframe.src = this.dataset.src ?? '';
-          iframe.title = this.dataset.title ?? 'YouTube video';
-          iframe.className = 'h-full w-full';
-          iframe.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
-          iframe.allowFullscreen = true;
-          // Swap the button for the iframe inside the same 16:9 box.
-          button.replaceWith(iframe);
-        },
-        { once: true }, // one click is all we need
-      );
+      const button = this.querySelector('button:not([data-jump])');
+      // "Jump to the answer" loads the same video, starting at the answer.
+      const jump = this.querySelector<HTMLButtonElement>('button[data-jump]');
+      jump?.addEventListener('click', () => this.play(jump.dataset.jump ?? ''));
+      button?.addEventListener('click', () => this.play(this.dataset.src ?? ''), { once: true });
+    }
+
+    // Puts the iframe in the 16:9 box (or swaps its address if it's already there).
+    play(src: string) {
+      const old = this.querySelector('iframe');
+      if (old) {
+        old.src = src;
+        return;
+      }
+      const button = this.querySelector('button:not([data-jump])');
+      if (!button) return;
+      const iframe = document.createElement('iframe');
+      iframe.src = src;
+      iframe.title = this.dataset.title ?? 'YouTube video';
+      iframe.className = 'h-full w-full';
+      iframe.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+      iframe.allowFullscreen = true;
+      // Swap the button for the iframe inside the same 16:9 box.
+      button.replaceWith(iframe);
     }
   }
   customElements.define('youtube-embed', YouTubeEmbed);

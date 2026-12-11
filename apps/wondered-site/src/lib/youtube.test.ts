@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isValidYouTubeId, youTubeEmbedUrl, youTubeWatchUrl } from './youtube';
+import { clockTime, isValidYouTubeId, youTubeEmbedUrl, youTubeWatchUrl } from './youtube';
 
 describe('isValidYouTubeId', () => {
   it('accepts a real-looking 11 character ID', () => {
@@ -23,5 +23,18 @@ describe('YouTube URLs', () => {
 
   it('builds a normal watch link', () => {
     expect(youTubeWatchUrl('dQw4w9WgXcQ')).toBe('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+  });
+});
+
+describe('jump to the answer', () => {
+  it('adds a start time only when it makes sense', () => {
+    expect(youTubeEmbedUrl('dQw4w9WgXcQ', 95)).toBe('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1&start=95');
+    expect(youTubeEmbedUrl('dQw4w9WgXcQ', 0)).toBe('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1');
+    expect(youTubeEmbedUrl('dQw4w9WgXcQ', 2.5)).toBe('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1');
+  });
+
+  it('writes seconds as a clock', () => {
+    expect(clockTime(95)).toBe('1:35');
+    expect(clockTime(7)).toBe('0:07');
   });
 });

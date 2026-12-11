@@ -1,0 +1,24 @@
+import { describe, expect, it } from 'vitest';
+import { quizFeedback, quizProblem, type Quiz } from './quiz';
+
+const quiz: Quiz = { question: 'Q?', choices: ['1%', '9%', '50%'], answer: 1, why: 'Because.' };
+
+describe('quizProblem', () => {
+  it('accepts a good quiz', () => {
+    expect(quizProblem(quiz)).toBeNull();
+  });
+
+  it('catches the usual typos', () => {
+    expect(quizProblem({ ...quiz, answer: 3 })).toMatch(/from 0 to 2/);
+    expect(quizProblem({ ...quiz, answer: 1.5 })).toMatch(/position/);
+    expect(quizProblem({ ...quiz, choices: ['only one'] })).toMatch(/2 to 4/);
+    expect(quizProblem({ ...quiz, choices: ['A', 'a ', 'B'] })).toBe('Two choices are the same.');
+  });
+});
+
+describe('quizFeedback', () => {
+  it('says right or gives the right answer', () => {
+    expect(quizFeedback(quiz, 1)).toEqual({ right: true, text: 'Right. Because.' });
+    expect(quizFeedback(quiz, 0)).toEqual({ right: false, text: 'Not quite: it\'s "9%". Because.' });
+  });
+});

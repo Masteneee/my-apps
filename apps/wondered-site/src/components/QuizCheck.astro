@@ -1,0 +1,54 @@
+---
+// "Did it stick?": one question at the end of an answer. Tap a choice and the
+// page says right or not, with one line on why. Nothing is saved or sent: it's
+// just for you. The checking text comes from src/lib/quiz.ts (tested).
+import { quizFeedback, type Quiz } from '../lib/quiz';
+
+interface Props {
+  quiz: Quiz;
+}
+const { quiz } = Astro.props;
+// Work out the feedback for every choice now, at build time, so the browser
+// only has to show the right line. No quiz logic runs in the browser.
+const feedback = quiz.choices.map((_, i) => quizFeedback(quiz, i));
+---
+<quiz-check class="mt-12 block rounded-xl border-2 border-dashed border-indigo-300 p-5 dark:border-indigo-700">
+  <h2 class="text-lg font-bold">Did it stick?</h2>
+  <p class="mt-2">{quiz.question}</p>
+  <div class="mt-4 grid gap-2 sm:grid-cols-2" role="group" aria-label="Choices">
+    {quiz.choices.map((choice, i) => (
+      <button
+        type="button"
+        data-right={String(feedback[i].right)}
+        data-text={feedback[i].text}
+        class="min-h-11 rounded-lg border border-slate-300 px-4 py-2 text-left hover:border-indigo-500 dark:border-slate-700"
+      >
+        {choice}
+      </button>
+    ))}
+  </div>
+  <p class="mt-4 font-medium" aria-live="polite"></p>
+</quiz-check>
+
+<script>
+  // Same custom element pattern as the Random button and the YouTube embed.
+  class QuizCheck extends HTMLElement {
+    connectedCallback() {
+      const buttons = [...this.querySelectorAll('button')];
+      const output = this.querySelector('p[aria-live]');
+      buttons.forEach((button) => {
+        button.addEventListener('click', () => {
+          const right = button.dataset.right === 'true';
+          // Lock the choices, then colour the picked one (and the right one, if you missed).
+          buttons.forEach((b) => {
+            b.disabled = true;
+            if (b.dataset.right === 'true') b.classList.add('border-emerald-500', 'bg-emerald-50', 'dark:bg-emerald-950');
+          });
+          if (!right) button.classList.add('border-rose-500', 'bg-rose-50', 'dark:bg-rose-950');
+          if (output) output.textContent = button.dataset.text ?? '';
+        });
+      });
+    }
+  }
+  customElements.define('quiz-check', QuizCheck);
+</script>

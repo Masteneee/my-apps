@@ -17,6 +17,11 @@ Best next thing for me to do: create one Supabase project and run the media-log 
 - [x] Stage 2: Discovery
 - [x] Stage 3: Video + interactivity
 - [x] Stage 4: Ship it
+- [x] Extra (marathon, Dec 11): "Did it stick?" quiz and "Jump to the answer".
+  Each question can end with one multiple-choice question. Tap a choice and the page says right or not, with one line on why.
+  Nothing is saved or sent. A video can also get an `answer_at` time, which adds a button that starts it at the answer.
+  All three questions have a quiz now; none has a video yet, so the jump button waits for your first upload.
+  Concept: the quiz text is checked when the site builds (zod `superRefine`), so a typo like a wrong answer number stops the build instead of reaching readers.
 
 ## 3. media-log (flagship)
 - [x] Stage 1: Skeleton + accounts
