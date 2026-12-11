@@ -18,6 +18,7 @@ import type { ListItemWithMedia } from "@/lib/media/types";
 import { useAuth } from "./AuthProvider";
 import { ListAddSearch } from "./ListAddSearch";
 import { Poster } from "./Poster";
+import { SkeletonRows } from "./Skeleton";
 
 type Loaded = { listId: string; list: ListWithItems | null; error: string | null };
 
@@ -49,7 +50,7 @@ export function ListView({ listId }: { listId: string }) {
     };
   }, [listId, viewer, status]);
 
-  if (!loaded || loaded.listId !== listId) return <p className="text-muted">Loading list...</p>;
+  if (!loaded || loaded.listId !== listId) return <SkeletonRows label="Loading list" />;
   if (loaded.error) {
     return (
       <p role="alert" className="text-danger">

@@ -1503,3 +1503,31 @@ deletes all of them. Révise and Rep Book use the same Supabase project, so thei
 ### Practice exercise
 The news route allows 20 calls a minute. Change it to 3 in `ROUTE_LIMITS`, run `npm run dev`, and refresh a title page
 four times quickly. What does the news section show? Put it back to 20 afterwards.
+
+
+## Look pass 1: skeletons, error pages, a better 404 (2026-12-11)
+
+Research on why apps "look unfinished" kept pointing at the in-between moments: a blank page or a "Loading..." line
+while data arrives, and a crash screen when something fails. Finished apps fill those moments with shapes that look like
+the page that's coming.
+
+### New concepts
+
+**Skeleton screens.** Grey boxes in the shape of the real content (avatar, counters, posters) pulse while loading. When
+the data arrives, nothing jumps, and waiting feels shorter. `motion-reduce:animate-none` stops the pulsing for people
+who asked their phone to reduce motion.
+
+**`loading.tsx`, `error.tsx`, `global-error.tsx`.** Next.js shows `loading.tsx` the moment you click, while a server
+page is still working. `error.tsx` replaces a page that crashed, with a **Try again** button that calls `retry()` (in
+this version of Next.js the function is called `retry`, not `reset` like in older tutorials). `global-error.tsx` is the
+last net if even the nav bar crashes, so it brings its own `<html>`.
+
+### Files changed
+
+- `components/Skeleton.tsx`: the grey shapes (poster grid, profile, title page, rows).
+- `ProfileView`, `MediaItemView`, `ListView`, `ListsView`, `DiaryView`, `StatsView`, `FeedView`: skeletons instead of "Loading...".
+- `app/loading.tsx`, `app/error.tsx`, `app/global-error.tsx`, `app/not-found.tsx`.
+
+### Practice exercise
+`ImportView` and the onboarding page still show a plain "Loading..." line. Replace one of them with a skeleton from
+`components/Skeleton.tsx` that looks like the real page, then open it with DevTools > Network > Slow 4G to see it.

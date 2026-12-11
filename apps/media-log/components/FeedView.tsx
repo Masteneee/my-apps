@@ -13,6 +13,7 @@ import { useAuth } from "./AuthProvider";
 import { Avatar } from "./Avatar";
 import { FollowButton } from "./FollowButton";
 import { SocialLogCard } from "./SocialLogCard";
+import { SkeletonRows } from "./Skeleton";
 
 type Loaded = {
   userId: string; // whose feed this is (stale if someone else logs in)
@@ -66,7 +67,7 @@ export function FeedView() {
 
   useEffect(() => reload(), [reload]);
 
-  if (status === "loading" || profileLoading) return <p className="text-muted">Loading...</p>;
+  if (status === "loading" || profileLoading) return <SkeletonRows label="Loading feed" />;
   if (status === "signed-out") {
     return (
       <div className="py-16 text-center">

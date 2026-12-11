@@ -10,6 +10,7 @@ import { Avatar } from "./Avatar";
 import { FollowButton } from "./FollowButton";
 import { PosterGrid } from "./PosterGrid";
 import { useProfileLogs } from "./useProfileLogs";
+import { SkeletonProfile } from "./Skeleton";
 
 // Who follows this profile and whom it follows (Stage 5), for the counters and the button.
 type Follows = { profileId: string; followers: string[]; following: string[] };
@@ -46,7 +47,7 @@ export function ProfileView({ username }: { username: string }) {
 
   // Still loading (or loading a different username after navigation).
   if (!lookup) {
-    return <p className="text-muted">Loading profile...</p>;
+    return <SkeletonProfile />;
   }
 
   if (lookup.error) {

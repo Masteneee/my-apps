@@ -12,6 +12,7 @@ import { itemCountLabel } from "@/lib/media/lists";
 import { useAuth } from "./AuthProvider";
 import { NewListForm } from "./NewListForm";
 import { Poster } from "./Poster";
+import { SkeletonRows } from "./Skeleton";
 
 type Loaded = { username: string; profile: Profile | null; lists: ListWithItems[]; error: string | null };
 
@@ -45,7 +46,7 @@ export function ListsView({ username }: { username: string }) {
     };
   }, [wanted, viewer, status]);
 
-  if (!loaded || loaded.username !== wanted) return <p className="text-muted">Loading lists...</p>;
+  if (!loaded || loaded.username !== wanted) return <SkeletonRows label="Loading lists" />;
   if (loaded.error) return <p className="text-danger">{loaded.error}</p>;
   const profile = loaded.profile;
   if (!profile) {

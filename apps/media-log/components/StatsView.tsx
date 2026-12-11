@@ -15,6 +15,7 @@ import { MEDIA_TYPES } from "@/lib/media/types";
 import { sampleCatalog } from "@/lib/sources/catalog";
 import { Poster } from "./Poster";
 import { useProfileLogs } from "./useProfileLogs";
+import { SkeletonRows } from "./Skeleton";
 
 /** One horizontal bar: a label, a bar, a number. */
 function Bar({ label, count, max }: { label: string; count: number; max: number }) {
@@ -44,7 +45,7 @@ export function StatsView({ username }: { username: string }) {
   // Which year the recap shows. null = "the newest year with entries".
   const [pickedYear, setPickedYear] = useState<number | null>(null);
 
-  if (!lookup) return <p className="text-muted">Loading stats...</p>;
+  if (!lookup) return <SkeletonRows label="Loading stats" />;
   if (lookup.error) return <p className="text-danger">{lookup.error}</p>;
 
   const profile = lookup.profile;

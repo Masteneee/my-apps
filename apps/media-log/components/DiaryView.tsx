@@ -10,12 +10,13 @@ import { mediaItemPath } from "@/lib/media/links";
 import { useAuth } from "./AuthProvider";
 import { Poster } from "./Poster";
 import { useProfileLogs } from "./useProfileLogs";
+import { SkeletonRows } from "./Skeleton";
 
 export function DiaryView({ username }: { username: string }) {
   const { user } = useAuth();
   const { wanted, lookup } = useProfileLogs(username);
 
-  if (!lookup) return <p className="text-muted">Loading diary...</p>;
+  if (!lookup) return <SkeletonRows label="Loading diary" rows={8} />;
   if (lookup.error) return <p className="text-danger">{lookup.error}</p>;
 
   const profile = lookup.profile;

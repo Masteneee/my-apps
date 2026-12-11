@@ -42,6 +42,7 @@ import { Poster } from "./Poster";
 import { ProgressTracker } from "./ProgressTracker";
 import { SocialLogCard } from "./SocialLogCard";
 import { TitleNews } from "./TitleNews";
+import { SkeletonItem } from "./Skeleton";
 
 // What we loaded, and for which item (same "stale answer" trick as the profile page).
 type Loaded = {
@@ -161,7 +162,7 @@ export function MediaItemView({ itemRef }: { itemRef: MediaItemRef }) {
 
   useEffect(() => reload(), [reload]);
 
-  if (!loaded || loaded.key !== key) return <p className="text-muted">Loading...</p>;
+  if (!loaded || loaded.key !== key) return <SkeletonItem />;
   if (loaded.error) {
     return (
       <p role="alert" className="text-danger">
