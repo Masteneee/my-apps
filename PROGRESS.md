@@ -101,3 +101,8 @@ Group small tasks: one subagent per phase is fine for phases 0 to 3.
   Logic in lib/study/readiness.ts with 7 tests; drawn by components/ExamReadiness.tsx.
   Concept worth understanding: rounding on purpose (floor for the percentage, ceil for the daily pace).
   Also a gentle streak under the calendar: one free day per week, so one missed day never wipes it.
+- [x] Extra (marathon, Dec 11): Labo tab (/labo), an uncertainty calculator for lab reports.
+  Type each measurement with its ±, pick "produit/quotient/puissance" or "somme/différence", and read the result as (2,50 ± 0,08) g/mL with the relative uncertainty.
+  Rounds ± to 1 significant figure (or 2) and the value to the same decimal place. No account needed; nothing is saved.
+  Logic in lib/lab/uncertainty.ts with 8 tests; the page is components/LabView.tsx; a "Labo" link is in the top bar.
+  Concept worth understanding: sums add absolute uncertainties, products add relative ones (times the power). Check it matches your teacher's rule.

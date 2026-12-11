@@ -1,0 +1,69 @@
+// Labo : propager les incertitudes (lab uncertainty), the two rules used in
+// most cégep labs. Pure functions, tested in uncertainty.test.ts.
+// The page is app/labo/page.tsx and components/LabView.tsx.
+//
+// Rule 1, sums and differences: R = A + B - C
+//   the ABSOLUTE uncertainties add up: ΔR = ΔA + ΔB + ΔC
+// Rule 2, products, quotients and powers: R = A² × B / C
+//   the RELATIVE uncertainties add up, each times its power:
+//   ΔR / R = 2·ΔA/A + ΔB/B + ΔC/C
+// (Some teachers use the "méthode des extrêmes" instead: the page says to check.)
+
+export type SumTerm = { value: number; delta: number; sign: 1 | -1 };
+export type ProductTerm = { value: number; delta: number; power: number };
+
+export type LabResult = {
+  value: number;
+  delta: number;
+  relative: number | null; // ΔR / |R|, null when R is 0
+};
+
+/** Rule 1. Every Δ must be 0 or more (checked by labProblem first). */
+export function sumUncertainty(terms: SumTerm[]): LabResult {
+  const value = terms.reduce((total, t) => total + t.sign * t.value, 0);
+  const delta = terms.reduce((total, t) => total + t.delta, 0);
+  return { value, delta, relative: value === 0 ? null : delta / Math.abs(value) };
+}
+
+/** Rule 2. No value may be 0 (you can't divide by it, and ΔA/A has no meaning). */
+export function productUncertainty(terms: ProductTerm[]): LabResult {
+  const value = terms.reduce((total, t) => total * t.value ** t.power, 1);
+  const relative = terms.reduce((total, t) => total + Math.abs(t.power) * (t.delta / Math.abs(t.value)), 0);
+  return { value, delta: Math.abs(value) * relative, relative };
+}
+
+/** What's wrong with the rows, in French, or null if they're fine. */
+export function labProblem(terms: { value: number; delta: number }[], rule: "sum" | "product"): string | null {
+  if (terms.length === 0) return "Ajoute au moins une mesure.";
+  if (terms.some((t) => !Number.isFinite(t.value) || !Number.isFinite(t.delta))) return "Un nombre est mal écrit (exemple : 2,45).";
+  if (terms.some((t) => t.delta < 0)) return "Une incertitude ne peut pas être négative.";
+  if (rule === "product" && terms.some((t) => t.value === 0)) return "Une mesure vaut 0 : la règle des produits ne s'applique pas.";
+  return null;
+}
+
+/** 2.5 -> "2,5" (French decimal comma). */
+function fr(text: string): string {
+  return text.replace(".", ",").replace("-", "−");
+}
+
+/**
+ * The usual presentation: the uncertainty rounded to `digits` significant
+ * figures (1 by default), and the value rounded to the SAME decimal place.
+ * roundResult(12.3456, 0.0371) -> { value: "12,35", delta: "0,04" }
+ */
+export function roundResult(value: number, delta: number, digits: 1 | 2 = 1): { value: string; delta: string } {
+  if (delta === 0) return { value: fr(String(value)), delta: "0" };
+  // place = the power of ten of the last digit we keep (−2 means hundredths).
+  let place = Math.floor(Math.log10(delta)) - (digits - 1);
+  // 0.096 rounds to 0.10: one more digit appeared, so keep one place fewer.
+  if (Math.round(delta / 10 ** place) >= 10 ** digits) place += 1;
+  const decimals = Math.max(0, -place);
+  const roundTo = (x: number) => Math.round(x / 10 ** place) * 10 ** place;
+  return { value: fr(roundTo(value).toFixed(decimals)), delta: fr(roundTo(delta).toFixed(decimals)) };
+}
+
+/** "1,8 %" for the relative uncertainty. */
+export function percentText(relative: number | null): string {
+  if (relative === null) return "—";
+  return `${fr((relative * 100).toFixed(relative < 0.1 ? 1 : 0))} %`;
+}

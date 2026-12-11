@@ -596,3 +596,26 @@ Add a line under the calendar: your longest run of days in a row with at least o
 
 ### Exercise
 Make the free days per week a parameter (`freeDays = 1`) and write a test where 2 free days keep a streak alive.
+
+
+## Labo : incertitudes (2026-12-11)
+
+A new tab, /labo, does the uncertainty maths for lab reports.
+
+### New concepts
+
+**Two propagation rules.** For R = A + B − C, the absolute uncertainties add: ΔR = ΔA + ΔB + ΔC (yes, even for the minus). For R = A² × B ÷ C, the relative ones add, each times its power: ΔR/R = 2·ΔA/A + ΔB/B + ΔC/C. A division is just a power of −1, and the absolute value of the power is what counts.
+
+**Rounding to the place of the uncertainty.** First round ± to one significant figure (0,0371 → 0,04). Then round the value to the same decimal place (12,3456 → 12,35). `Math.log10` finds which place that is. The tricky case: 0,096 rounds to 0,10, which has one digit too many, so the code moves one place left and writes 0,1.
+
+**Keeping inputs as text.** The rows keep what you typed ("2,") and only turn it into a number for the maths, with `parseFrNumber` (already used by Exercices). Storing numbers directly would make "2," jump back to "2" while you type.
+
+### Files changed
+
+- `lib/lab/uncertainty.ts` + `uncertainty.test.ts`: both rules, the checks, the rounding and the percent.
+- `components/LabView.tsx`, `app/labo/page.tsx`: the page.
+- `components/NavBar.tsx`: a "Labo" link.
+
+### Try it yourself
+
+In your last chem lab, take one result you computed by hand and enter it in /labo. Same answer? If not, find which step differs (rule, rounding, or your teacher's convention).

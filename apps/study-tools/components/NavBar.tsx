@@ -15,6 +15,7 @@ export function NavBar() {
         {/* text-sm on phones so four links fit next to the logo. */}
         <div className="flex items-center text-sm sm:gap-1 sm:text-base">
           <Link href="/exercices" className={`${link} px-1.5 py-3 sm:px-2`}>Exercices</Link>
+          <Link href="/labo" className={`${link} px-1.5 py-3 sm:px-2`}>Labo</Link>
           {status === "signed-out" && <Link href="/connexion" className={`${link} px-1.5 py-3 sm:px-2`}>Connexion</Link>}
           {status === "signed-in" && (
             <>
