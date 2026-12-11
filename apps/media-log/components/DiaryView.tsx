@@ -10,6 +10,7 @@ import { mediaItemPath } from "@/lib/media/links";
 import { useAuth } from "./AuthProvider";
 import { Poster } from "./Poster";
 import { useProfileLogs } from "./useProfileLogs";
+import { EmptyState } from "./EmptyState";
 import { SkeletonRows } from "./Skeleton";
 
 export function DiaryView({ username }: { username: string }) {
@@ -51,14 +52,13 @@ export function DiaryView({ username }: { username: string }) {
       )}
 
       {months.length === 0 && !lookup.logsError && (
-        <p className="mt-10 rounded-lg border border-dashed border-line-strong p-10 text-center text-muted">
-          Nothing in the diary yet.{" "}
-          {isMe && (
-            <Link href="/search" className="text-accent hover:underline">
-              Log something
-            </Link>
-          )}
-        </p>
+        <EmptyState
+          picture="ticket"
+          title="No tickets yet"
+          action={isMe ? { href: "/search", label: "Log something" } : undefined}
+        >
+          Every title you log gets a dated entry here, like a ticket stub you keep.
+        </EmptyState>
       )}
 
       {months.map((month) => (

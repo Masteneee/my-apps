@@ -18,6 +18,7 @@ import type { ListItemWithMedia } from "@/lib/media/types";
 import { useAuth } from "./AuthProvider";
 import { ListAddSearch } from "./ListAddSearch";
 import { Poster } from "./Poster";
+import { EmptyState } from "./EmptyState";
 import { SkeletonRows } from "./Skeleton";
 
 type Loaded = { listId: string; list: ListWithItems | null; error: string | null };
@@ -154,9 +155,9 @@ export function ListView({ listId }: { listId: string }) {
       )}
 
       {items.length === 0 ? (
-        <p className="mt-8 rounded-lg border border-dashed border-line-strong p-8 text-center text-muted">
-          {isOwner ? "This list is empty. Search above to add something." : "This list is empty."}
-        </p>
+        <EmptyState picture="shelf" title="This list is waiting" className="mt-8">
+          {isOwner ? "Search above to add the first title." : "Nothing on it yet."}
+        </EmptyState>
       ) : (
         <ol className="mt-6 divide-y divide-line">
           {items.map((item, index) => (

@@ -1616,3 +1616,35 @@ out loud without moving the user's place on the page.
 ### Practice exercise
 Removing a title from a list (`ListView`) happens at once with no way back. Use `useToast()` to add the "wait before
 doing it" kind of Undo there: hide the item, and call `removeFromList` only in `onExpire`.
+
+
+## Look pass 4: empty pages that help, and three first steps (2026-12-11)
+
+A new account sees empty pages first. "Nothing logged yet." in grey tells you the app works but not what to do. Now
+each empty page has a small drawing, a title, one line on what will appear there, and the button that fills it.
+
+### New concepts
+
+**Empty states.** `components/EmptyState.tsx` is one component used on six pages (profile, diary, lists, a list, stats,
+feed), so they all feel like the same app. Each has its own drawing: a shelf of empty poster frames, a ticket stub, a
+row of cinema seats, a film reel. The drawings are inline SVG with `stroke="currentColor"`, so they take the text colour
+around them and work in dark mode for free, plus one line in `var(--accent)`.
+
+**A checklist that ticks itself.** New people get "Three things to start" on the home screen: log something, follow
+someone, log three titles. Each step ticks from what you have already done (your log count and who you follow), so
+there's nothing to "complete" by hand. The card disappears once all three are done, or when you press Hide.
+`lib/ui/first-steps.ts` holds the rules and `first-steps.test.ts` checks them.
+
+**Remembering "Hide" per person.** The key in `localStorage` includes your user id, so a second account on the same
+computer still sees its own card. Reading `localStorage` is wrapped in `try/catch` because some private-browsing modes
+block it.
+
+### Files changed
+
+- `components/EmptyState.tsx` (new); `ProfileView`, `DiaryView`, `ListsView`, `ListView`, `StatsView`, `FeedView` use it.
+- `lib/ui/first-steps.ts` and its test, `components/FirstSteps.tsx` (new), `HomeDashboard` shows it. The home screen
+  now says "Welcome," instead of "Welcome back," on your first visit, and shows a loading skeleton.
+
+### Practice exercise
+Add a fourth drawing to `EmptyState` (a book, or a game controller) and use it on the search page when a search finds
+nothing (`MediaSearch.tsx`, look for "Nothing" near line 464).

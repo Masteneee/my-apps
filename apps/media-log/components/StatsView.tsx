@@ -15,6 +15,8 @@ import { MEDIA_TYPES } from "@/lib/media/types";
 import { sampleCatalog } from "@/lib/sources/catalog";
 import { Poster } from "./Poster";
 import { useProfileLogs } from "./useProfileLogs";
+import { useAuth } from "./AuthProvider";
+import { EmptyState } from "./EmptyState";
 import { SkeletonRows } from "./Skeleton";
 
 /** One horizontal bar: a label, a bar, a number. */
@@ -42,6 +44,7 @@ function Card({ title, children }: { title: string; children: React.ReactNode })
 
 export function StatsView({ username }: { username: string }) {
   const { wanted, lookup } = useProfileLogs(username);
+  const { user } = useAuth();
   // Which year the recap shows. null = "the newest year with entries".
   const [pickedYear, setPickedYear] = useState<number | null>(null);
 
@@ -68,6 +71,7 @@ export function StatsView({ username }: { username: string }) {
   const year = pickedYear !== null && years.includes(pickedYear) ? pickedYear : (years[0] ?? null);
   const recap = year !== null ? yearlyRecap(logs, year) : null;
   const name = profile.display_name || profile.username;
+  const isMe = user?.id === profile.id;
 
   return (
     <div>
@@ -85,9 +89,13 @@ export function StatsView({ username }: { username: string }) {
       )}
 
       {logs.length === 0 && !lookup.logsError ? (
-        <p className="mt-10 rounded-lg border border-dashed border-line-strong p-10 text-center text-muted">
-          Nothing logged yet, so no stats.
-        </p>
+        <EmptyState
+          picture="reel"
+          title="No numbers yet"
+          action={isMe ? { href: "/search", label: "Log your first title" } : undefined}
+        >
+          Your stats start rolling after the first thing you log.
+        </EmptyState>
       ) : (
         // One column on phones, two from the "md" breakpoint (768px) up.
         <div className="mt-8 grid gap-4 md:grid-cols-2">

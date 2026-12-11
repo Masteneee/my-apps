@@ -10,6 +10,7 @@ import { Avatar } from "./Avatar";
 import { FollowButton } from "./FollowButton";
 import { PosterGrid } from "./PosterGrid";
 import { useProfileLogs } from "./useProfileLogs";
+import { EmptyState } from "./EmptyState";
 import { SkeletonProfile } from "./Skeleton";
 
 // Who follows this profile and whom it follows (Stage 5), for the counters and the button.
@@ -179,24 +180,22 @@ export function ProfileView({ username }: { username: string }) {
               ))}
             </>
           ) : (
-            <section className="mt-10 rounded-lg border border-dashed border-line-strong p-10 text-center">
-              <h2 className="text-lg font-semibold">Nothing logged yet</h2>
+            <EmptyState
+              picture="shelf"
+              title={isMe ? "Your shelf is empty" : "An empty shelf"}
+              action={isMe ? { href: "/search", label: "Find a title" } : undefined}
+            >
               {isMe ? (
-                <p className="mt-2 text-muted">
-                  <Link href="/search" className="text-accent hover:underline">
-                    Search a movie, anime, book or game
-                  </Link>
-                  , rate it, and it shows up here.
-                </p>
+                <p>Log the last movie, show, book or game you finished. Its poster lands here.</p>
               ) : (
-                <p className="mt-2 text-muted">@{profile.username} hasn&apos;t logged anything yet.</p>
+                <p>@{profile.username} hasn&apos;t logged anything yet.</p>
               )}
-              <p className="mt-4 text-sm">
+              <p className="mt-3 text-sm">
                 <Link href={`/u/${profile.username}/lists`} className="text-accent hover:underline">
                   {isMe ? "My lists" : "Lists"}
                 </Link>
               </p>
-            </section>
+            </EmptyState>
           )}
         </>
       )}

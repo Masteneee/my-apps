@@ -30,9 +30,11 @@ import { synopsisStart } from "@/lib/media/title";
 import { sampleCatalog } from "@/lib/sources/catalog";
 import { useAuth } from "./AuthProvider";
 import { Avatar } from "./Avatar";
+import { FirstSteps } from "./FirstSteps";
 import { HomePicks } from "./HomePicks";
 import { LogMediaForm } from "./LogMediaForm";
 import { Poster } from "./Poster";
+import { SkeletonRows } from "./Skeleton";
 
 type Loaded = {
   userId: string; // whose home this is (stale if someone else logs in)
@@ -40,6 +42,7 @@ type Loaded = {
   rows: HomeRow[];
   explore: ExploreRow[]; // genre rows, shown a few at a time as you scroll
   followingCount: number;
+  myLogCount: number; // for the "three things to start" card
 };
 
 /** How many genre rows appear each time you reach the bottom. */
@@ -68,6 +71,7 @@ async function loadHome(userId: string): Promise<Loaded> {
     rows,
     explore: exploreRows(input, shown),
     followingCount: following.length,
+    myLogCount: myLogs.length,
   };
 }
 
@@ -271,7 +275,7 @@ export function HomeDashboard() {
       </p>
     );
   }
-  if (!loaded || loaded.userId !== userId) return <p className="text-muted">Loading your home...</p>;
+  if (!loaded || loaded.userId !== userId) return <SkeletonRows />;
 
   if (selected) {
     return (
@@ -296,7 +300,8 @@ export function HomeDashboard() {
     <div className="space-y-12">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-sm text-muted">Welcome back,</p>
+          {/* "back" only makes sense once you've been here before. */}
+          <p className="text-sm text-muted">{loaded.myLogCount === 0 ? "Welcome," : "Welcome back,"}</p>
           <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">{name}.</h1>
         </div>
         <div className="flex gap-2 text-sm">
@@ -314,6 +319,8 @@ export function HomeDashboard() {
           </Link>
         </div>
       </header>
+
+      <FirstSteps userId={userId} logCount={loaded.myLogCount} followingCount={loaded.followingCount} />
 
       <section aria-labelledby="from-friends">
         <SectionTitle

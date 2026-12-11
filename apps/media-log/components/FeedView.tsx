@@ -13,6 +13,7 @@ import { useAuth } from "./AuthProvider";
 import { Avatar } from "./Avatar";
 import { FollowButton } from "./FollowButton";
 import { SocialLogCard } from "./SocialLogCard";
+import { EmptyState } from "./EmptyState";
 import { SkeletonRows } from "./Skeleton";
 
 type Loaded = {
@@ -123,11 +124,15 @@ export function FeedView() {
         )}
 
         {loaded.feed.length === 0 && !loaded.error ? (
-          <p className="mt-8 rounded-lg border border-dashed border-line-strong p-8 text-center text-muted">
+          <EmptyState
+            picture="seats"
+            title={following.size === 0 ? "The seats are empty" : "Quiet in here"}
+            className="mt-8"
+          >
             {following.size === 0
-              ? "You don't follow anyone yet. Pick someone under “People to follow”."
+              ? "Follow a few people under “People to follow” and what they log shows up here."
               : "The people you follow haven't logged anything yet."}
-          </p>
+          </EmptyState>
         ) : (
           <div className="mt-4 divide-y divide-line">
             {loaded.feed.map((log) => (

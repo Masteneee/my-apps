@@ -12,6 +12,7 @@ import { itemCountLabel } from "@/lib/media/lists";
 import { useAuth } from "./AuthProvider";
 import { NewListForm } from "./NewListForm";
 import { Poster } from "./Poster";
+import { EmptyState } from "./EmptyState";
 import { SkeletonRows } from "./Skeleton";
 
 type Loaded = { username: string; profile: Profile | null; lists: ListWithItems[]; error: string | null };
@@ -76,9 +77,11 @@ export function ListsView({ username }: { username: string }) {
       )}
 
       {loaded.lists.length === 0 ? (
-        <p className="mt-8 rounded-lg border border-dashed border-line-strong p-8 text-center text-muted">
-          {isMe ? "You have no lists yet." : `@${profile.username} has no public lists yet.`}
-        </p>
+        <EmptyState picture="shelf" title="No lists yet" className="mt-8">
+          {isMe
+            ? "A top 10, a watch-next pile, the best of the year: make one above."
+            : `@${profile.username} has no public lists yet.`}
+        </EmptyState>
       ) : (
         <ul className="mt-8 grid gap-4 sm:grid-cols-2">
           {loaded.lists.map((list) => (
