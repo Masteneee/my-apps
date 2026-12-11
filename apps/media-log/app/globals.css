@@ -241,3 +241,38 @@ body {
     transform-origin: left center;
   }
 }
+
+/* ---------------------------------------------------------------------------
+   Year in review (/u/[username]/year/[year]): the end credits of your year.
+   Always dark, like a cinema after the film, whatever the phone's setting.
+   The colours are the dark theme's own values, written out so they do not
+   flip to light. Each "scene" rolls up a little after the one before it:
+   style="--i: 3" on a scene means "wait 3 steps".
+   --------------------------------------------------------------------------- */
+.credits {
+  --credits-bg: #140a0c;
+  --credits-raised: #2a171b;
+  --credits-ink: #f6ede8;
+  --credits-muted: #c3aca7;
+  --credits-faint: #7d6266;
+  --credits-accent: #f2536a;
+  background: var(--credits-bg);
+  color: var(--credits-ink);
+}
+.credits-rule {
+  /* The thin line between scenes, fading out at both ends. */
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--credits-faint), transparent);
+}
+@keyframes credits-in {
+  from {
+    opacity: 0;
+    translate: 0 28px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .credits-scene {
+    animation: credits-in 700ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    animation-delay: calc(var(--i, 0) * 140ms);
+  }
+}

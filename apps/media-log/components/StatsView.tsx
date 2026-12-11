@@ -235,6 +235,11 @@ export function StatsView({ username }: { username: string }) {
                   </ol>
                 </>
               )}
+              <p className="mt-4 text-sm">
+                <Link href={`/u/${profile.username}/year/${recap.year}`} className="font-semibold text-accent hover:underline">
+                  See {recap.year} in review →
+                </Link>
+              </p>
             </Card>
           )}
         </div>

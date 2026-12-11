@@ -1699,3 +1699,29 @@ Answers
 
 ### Exercise
 In `cache-item.test.ts`, add a test where the source answers with a different TYPE (a series instead of a movie, same id). What status should come back?
+
+## Your year in review, rolled like end credits (2026-12-11)
+
+`/u/<username>/year/<year>` tells one year of the diary like the credits at the end of a film: who starred (how many titles, days, your longest run), the best performances (your top 3 ratings), the mood (top genre, busiest month), opening night and final scene (first and last thing you finished), the encore (rewatches), then "The end". A button turns it into a picture you can post. The stats page's recap card links to it.
+
+### New concepts
+
+**Counting days in a row.** `longestRun()` turns each "YYYY-MM-DD" into a day number with `Date.UTC(...) / one day`. Two days next to each other then differ by exactly 1, even across a month end. Using UTC matters: in local time, the night clocks change is 23 or 25 hours long, and the division would come out as 0.96 instead of 1.
+
+**A dynamic route with two parts.** The folder `app/u/[username]/year/[year]` gives the page both pieces of the address. The page checks the year is 4 digits and calls `notFound()` otherwise, so `/year/banana` shows the 404 page instead of a broken one.
+
+**Staggered animation with a CSS variable.** Each scene has `style="--i: 2"`, and the CSS says `animation-delay: calc(var(--i) * 140ms)`. One rule, any number of scenes, each a little later than the last. `animation-fill-mode: both` (the `both` in the shorthand) keeps a scene hidden until its turn.
+
+**Drawing a picture with canvas.** `components/yearShareImage.ts` paints the card with `fillRect` and `fillText`, then `canvas.toBlob()` turns it into a PNG. Two traps: wait for `document.fonts.ready` or the first draw uses a stand-in font, and never draw a poster from another site, because the browser then refuses to give the pixels back ("tainted canvas").
+
+**Share or download.** `navigator.canShare({ files })` asks "can this phone's share sheet take a file?". If yes, `navigator.share` opens it. If not (most computers), we make a temporary link to the file and click it ourselves, which downloads it.
+
+**Honest numbers.** There's no "hours watched": a log doesn't store how long a movie is, so any hours figure would be invented.
+
+### Files changed
+
+- New: `lib/media/year-review.ts` (+ 10 tests), `app/u/[username]/year/[year]/page.tsx`, `components/YearReviewView.tsx`, `components/yearShareImage.ts`.
+- `app/globals.css`: the always-dark `.credits` colours and the `credits-in` animation. `components/StatsView.tsx`: the "See {year} in review" link.
+
+### Exercise
+Add a scene "Most logged type" that shows `review.topType` (for example "12 movies"). Then add a test in `year-review.test.ts` where two types tie, and check which one wins and why.
