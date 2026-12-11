@@ -20,6 +20,7 @@ import { useProfileLogs } from "./useProfileLogs";
 import { useAuth } from "./AuthProvider";
 import { EmptyState } from "./EmptyState";
 import { SkeletonRows } from "./Skeleton";
+import { ChallengesCard } from "./ChallengesCard";
 
 /** One horizontal bar: a label, a bar, a number. */
 function Bar({ label, count, max }: { label: string; count: number; max: number }) {
@@ -133,6 +134,13 @@ export function StatsView({ username }: { username: string }) {
       ) : (
         // One column on phones, two from the "md" breakpoint (768px) up.
         <div className="mt-8 grid gap-4 md:grid-cols-2">
+          {/* Only you see your own challenges (they live on your device). */}
+          {isMe && user && (
+            <div className="md:col-span-2">
+              <ChallengesCard userId={user.id} logs={logs} />
+            </div>
+          )}
+
           <div className="md:col-span-2">
             <Card title="Diary, last 6 months">
               <DiaryHeatmap grid={diaryHeatmap(logs, localToday())} />

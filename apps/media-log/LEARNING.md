@@ -1763,3 +1763,26 @@ Add a second list, "Where you agree most": titles you both gave 4.5 or 5 stars. 
 
 ### Exercise
 Add your longest run of days in a row with at least one log under the strip. Write it as a pure function in `stats.ts` that takes the grid, with a test first.
+
+
+## Challenges (2026-12-11)
+
+Your own stats page now has "Your 2026 challenges": a goal, a bar, and one line on how it's going.
+
+### New concepts
+
+**A Set counts things once.** `new Set()` keeps each value only one time. Adding the same title id twice (a rewatch) leaves the count the same, so "52 movies" means 52 different movies.
+
+**Even pace.** On July 2 (day 183 of 365), an even pace toward 4 movies is 4 × 183 ÷ 365 ≈ 2. If you've done at least that, you're "on pace"; otherwise the line says how many behind. It never scolds.
+
+**Never trust stored data.** localStorage can hold anything: an old format, a hand edit, garbage. `cleanChallenges` checks the kind, that the goal is a whole number from 1 to 1000, the year, and drops duplicates. The card only ever sees clean values.
+
+### Files changed
+
+- `lib/media/challenges.ts` + `challenges.test.ts`: counting, pace, the sentence and the cleaner.
+- `components/ChallengesCard.tsx`: the bars, the add form, saving to this device.
+- `components/StatsView.tsx`: shows the card on your own stats page only.
+
+### Try it yourself
+
+Change `challengeSentence` so a challenge that's more than 5 ahead says "well ahead of pace". Add a test for it first, watch it fail, then make it pass.

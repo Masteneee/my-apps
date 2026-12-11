@@ -47,6 +47,11 @@ Best next thing for me to do: create one Supabase project and run the media-log 
   Days follow the diary's own rule (finished day, or logged day in your time zone).
   Logic in lib/media/stats.ts (diaryHeatmap) with 2 tests; drawn in StatsView.tsx with CSS only.
   Concept worth understanding: count into a Map first, then build the grid.
+- [x] Extra (marathon, Dec 11): challenges on your own stats page.
+  Set goals like "52 movies this year" or "100 of anything", up to 5, each with a bar and one calm line ("3 to go, and you're on pace").
+  Counts different titles you finished this year, so a rewatch counts once. Kept on this device, so no new database table.
+  Logic in lib/media/challenges.ts with 5 tests; the card is components/ChallengesCard.tsx.
+  Concept worth understanding: never trust what comes back from localStorage. cleanChallenges checks every value before the app uses it.
 
 ## 4. wellbeing-app
 - [x] Stage 1: Skeleton + accounts + PWA
