@@ -193,6 +193,9 @@
     <section class="card" aria-labelledby="bills-title">
       <h2 id="bills-title">Bills</h2>
       <p id="bills-total" class="goal-detail"></p>
+      <!-- Price watcher: app.js adds a slip here when a payment that matches a
+           bill was higher than the bill. Empty most of the time. -->
+      <ul id="price-alerts" class="price-alerts" aria-label="Possible price increases"></ul>
       <ul id="bill-list" class="goal-list"></ul>
       <p id="bills-empty" class="empty-message">Phone, Spotify, bus pass...</p>
 

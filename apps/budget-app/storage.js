@@ -315,3 +315,26 @@ function savePunchesSeen(ids) {
     // not saved: the same punch may be announced again next visit, no harm done
   }
 }
+
+// ---------- Price watcher (2026-12-11) ----------
+// The ids of payments you said "not a price change" to, so that warning
+// doesn't come back. Not in the backup: it only hides a note.
+const PRICE_DISMISSED_KEY = 'budget-app.v1.price-dismissed';
+
+function loadPriceDismissed() {
+  try {
+    const list = JSON.parse(localStorage.getItem(PRICE_DISMISSED_KEY) || '[]');
+    return Array.isArray(list) ? list.filter((id) => typeof id === 'string').slice(-200) : [];
+  } catch (error) {
+    return []; // broken or blocked: the warning just shows again
+  }
+}
+
+function savePriceDismissed(ids) {
+  try {
+    // Keep the last 200 so the list never grows forever.
+    localStorage.setItem(PRICE_DISMISSED_KEY, JSON.stringify(ids.slice(-200)));
+  } catch (error) {
+    // not saved: the note may come back next visit, no harm done
+  }
+}

@@ -1669,3 +1669,47 @@ Change `--tooth` from 9px to 5px in `.card.hero`. Which looks more like a real r
 
 ### Exercise
 Add a ninth punch, "No-spend weekend": a finished Saturday and Sunday in a row with no expense on either day. Write the test first. Careful: a weekend with no entries at all might just mean you didn't open the app. Is that fair to count?
+
+## Price watcher for bills (2026-12-11)
+
+**What you can do now:** if you add a bill (say Spotify, $10.99) and later
+log or import a payment whose note has "Spotify" in it for more ($12.99), a
+small slip appears above your bills: the old price crossed out, the new one,
+and what that costs you in a year. Press **Update to $12.99** to fix the bill,
+or **Not a price change** to hide that slip.
+
+**Concepts**
+
+- **Compare what you planned with what happened.** The bill is the plan; the
+  entries are what really left your account. The watcher only reads both, so
+  it can't break anything.
+- **Matching words, not letters.** `wordsOf` lowercases, drops accents and
+  punctuation, and puts a space at each end. Then " phone " is looked for
+  inside " phone bill fido ", which finds it, but not inside " headphones ".
+  Without the spaces, "Phone" would match "Headphones".
+- **Sanity limits.** A payment older than about one period, or over 3 times
+  the bill, is ignored: it's probably not the same subscription.
+- **Remember a "no".** The ids you dismiss are saved in localStorage (last 200
+  only), so the same slip doesn't keep coming back. A NEW higher payment next
+  month still shows, because it has a new id.
+- **Text from the bank is never HTML.** The note comes from you or from a
+  bank file, so it goes in with `textContent`, never `innerHTML`.
+
+**Files changed**
+
+- `logic.js`: `wordsOf`, `paymentMatchesBill`, `priceIncreases`, `billWithAmount` (+ 4 tests).
+- `storage.js`: `loadPriceDismissed`, `savePriceDismissed`.
+- `index.html`: the `#price-alerts` list in the Bills card.
+- `app.js`: `renderPriceAlerts` and its click handler.
+- `style.css`: the correction slip.
+
+**Try it by hand**
+
+1. Add a bill: Spotify, 10.99, every month.
+2. Add an expense of 12.99 with the note "Spotify".
+3. The slip shows above the bills. Press **Update to $12.99**: the bill now says $12.99 and the slip is gone.
+4. Add another expense of 14.99 "Spotify", then press **Not a price change**: it stays hidden after a reload.
+
+**Exercise:** right now only price INCREASES show. Add a test for a price that
+went DOWN (a cheaper plan), then change `priceIncreases` (or write
+`priceDecreases`) so it returns those too, with a `direction` field.

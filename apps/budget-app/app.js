@@ -191,6 +191,7 @@ function render() {
   renderGoals();
   renderPunchCard(today);
   renderBills(today);
+  renderPriceAlerts(today);
 }
 
 // ---------- Punch card (2026-12-11) ----------
@@ -1381,6 +1382,73 @@ function renderBills(today) {
     billList.appendChild(item);
   }
 }
+
+// ---------- Price watcher (2026-12-11) ----------
+// A slip for each bill whose newest matching payment was higher than the bill.
+// Built with textContent only, so a bank note can never inject HTML.
+const priceAlerts = document.getElementById('price-alerts');
+let priceDismissed = loadPriceDismissed();
+
+function renderPriceAlerts(today) {
+  priceAlerts.replaceChildren();
+  for (const found of priceIncreases(bills, entries, today, priceDismissed)) {
+    const item = document.createElement('li');
+    item.className = 'price-slip';
+
+    const head = document.createElement('p');
+    head.className = 'price-head';
+    head.textContent = found.bill.name + ' went up';
+
+    // The old price crossed out, the new one beside it, like a store sticker.
+    const prices = document.createElement('p');
+    prices.className = 'price-line';
+    const was = document.createElement('s');
+    was.textContent = formatCents(found.oldCents);
+    const now = document.createElement('strong');
+    now.textContent = formatCents(found.newCents);
+    prices.append(was, ' ', now);
+
+    const why = document.createElement('p');
+    why.className = 'goal-detail';
+    why.textContent = 'You paid ' + formatCents(found.newCents) + ' on ' + friendlyDate(found.entry.date, today) +
+      ' (' + found.entry.note + '). Your bill says ' + formatCents(found.oldCents) +
+      '. That is ' + formatCents(found.yearlyExtraCents) + ' more a year.';
+
+    const buttons = document.createElement('div');
+    buttons.className = 'price-buttons';
+    const update = document.createElement('button');
+    update.type = 'button';
+    update.className = 'secondary-button';
+    update.dataset.priceAction = 'update';
+    update.dataset.billId = found.bill.id;
+    update.dataset.cents = String(found.newCents);
+    update.textContent = 'Update to ' + formatCents(found.newCents);
+    const dismiss = document.createElement('button');
+    dismiss.type = 'button';
+    dismiss.className = 'quiet-button';
+    dismiss.dataset.priceAction = 'dismiss';
+    dismiss.dataset.entryId = found.entry.id;
+    dismiss.textContent = 'Not a price change';
+    buttons.append(update, dismiss);
+
+    item.append(head, prices, why, buttons);
+    priceAlerts.appendChild(item);
+  }
+}
+
+priceAlerts.addEventListener('click', (event) => {
+  const button = event.target.closest('button[data-price-action]');
+  if (!button) return;
+  if (button.dataset.priceAction === 'update') {
+    const cents = Number(button.dataset.cents);
+    commitBills(bills.map((bill) => (bill.id === button.dataset.billId ? billWithAmount(bill, cents) : bill)));
+    billMessage.textContent = 'Bill updated to ' + formatCents(cents) + '.';
+  } else {
+    priceDismissed = [...priceDismissed, button.dataset.entryId];
+    savePriceDismissed(priceDismissed);
+    render();
+  }
+});
 
 function commitBills(newBills) {
   bills = newBills;

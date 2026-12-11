@@ -1482,6 +1482,45 @@ test('newPunches lists only punches earned since last time', () => {
 
 // ---------- Summary ----------
 
+
+test('paymentMatchesBill: whole words, any case, no accents', () => {
+  assert.strictEqual(logic.paymentMatchesBill('SPOTIFY P2B3 Stockholm', 'Spotify'), true);
+  assert.strictEqual(logic.paymentMatchesBill('Vidéotron internet', 'videotron'), true);
+  assert.strictEqual(logic.paymentMatchesBill('Headphones', 'Phone'), false);
+  assert.strictEqual(logic.paymentMatchesBill('Disney+ monthly', 'Disney+'), true);
+  assert.strictEqual(logic.paymentMatchesBill('anything', '!!!'), false);
+});
+
+test('priceIncreases: flags a newer, higher payment and the cost per year', () => {
+  const bill = { id: 'b1', name: 'Spotify', amountCents: 1099, period: 'month', firstDue: '2026-01-02', createdAt: 1 };
+  const entries = [
+    { id: 'e1', type: 'expense', amountCents: 1099, note: 'Spotify', date: '2026-11-02', createdAt: 1 },
+    { id: 'e2', type: 'expense', amountCents: 1299, note: 'SPOTIFY AB', date: '2026-12-02', createdAt: 2 },
+  ];
+  const found = logic.priceIncreases([bill], entries, '2026-12-11', []);
+  assert.strictEqual(found.length, 1);
+  assert.strictEqual(found[0].entry.id, 'e2');
+  assert.strictEqual(found[0].newCents, 1299);
+  assert.strictEqual(found[0].yearlyExtraCents, 2400);
+});
+
+test('priceIncreases: quiet when the price is the same, dismissed, old or far too big', () => {
+  const bill = { id: 'b1', name: 'Phone', amountCents: 3500, period: 'month', firstDue: '2026-01-15', createdAt: 1 };
+  const pay = (id, amountCents, date) => ({ id, type: 'expense', amountCents, note: 'Phone', date, createdAt: 1 });
+  assert.deepStrictEqual(logic.priceIncreases([bill], [pay('a', 3500, '2026-12-01')], '2026-12-11', []), []);
+  assert.deepStrictEqual(logic.priceIncreases([bill], [pay('a', 4000, '2026-12-01')], '2026-12-11', ['a']), []);
+  assert.deepStrictEqual(logic.priceIncreases([bill], [pay('a', 4000, '2026-08-01')], '2026-12-11', []), []);
+  assert.deepStrictEqual(logic.priceIncreases([bill], [pay('a', 90000, '2026-12-01')], '2026-12-11', []), []);
+  // Only the LATEST payment counts: a high one followed by a normal one is fine.
+  assert.deepStrictEqual(logic.priceIncreases([bill], [pay('a', 4000, '2026-11-01'), pay('b', 3500, '2026-12-01')], '2026-12-11', []), []);
+});
+
+test('billWithAmount keeps the id and due dates', () => {
+  const bill = { id: 'b1', name: 'Gym', amountCents: 2000, period: 'month', firstDue: '2026-01-31', createdAt: 5 };
+  assert.deepStrictEqual(logic.billWithAmount(bill, 2500), { ...bill, amountCents: 2500 });
+  assert.strictEqual(bill.amountCents, 2000);
+});
+
 (async () => {
   for (const [name, fn] of priceTests) {
     try {

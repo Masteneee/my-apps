@@ -542,6 +542,68 @@ function cleanBills(raw) {
   return { bills, skipped };
 }
 
+// ---------- Subscription price watcher (2026-12-11) ----------
+// Netflix, Spotify, phone plans: prices go up quietly. A bill keeps the amount
+// you typed, and your entries (typed or imported from the bank) show what was
+// really paid. When the newest payment that matches a bill is HIGHER than the
+// bill, we say so, and you can update the bill in one tap.
+// Nothing new is stored except which payments you said "not a price change" to.
+
+// "Spotify P2B3 Stockholm" -> " spotify p2b3 stockholm " (no accents, no
+// punctuation, spaces around) so we can look for whole words.
+function wordsOf(text) {
+  return ' ' + String(text).normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim() + ' ';
+}
+
+// True if the entry's note has the bill's name in it as whole words.
+// "Phone" matches "Phone bill Fido", not "Headphones".
+function paymentMatchesBill(note, billName) {
+  const name = wordsOf(billName);
+  return name.trim() !== '' && wordsOf(note).includes(name);
+}
+
+// How far back a payment can be and still count: a bit more than one period.
+const PRICE_LOOKBACK_DAYS = { month: 62, year: 400 };
+// A payment over 3 times the bill is probably something else with the same
+// word in it (a phone BOUGHT at a store named Phone...), so we ignore it.
+const PRICE_MAX_RATIO = 3;
+
+function daysFromTo(fromIso, toIso) {
+  return Math.round((Date.parse(toIso + 'T12:00:00Z') - Date.parse(fromIso + 'T12:00:00Z')) / 86400000);
+}
+
+// [{ bill, entry, oldCents, newCents, yearlyExtraCents }] for each bill whose
+// latest matching payment went up. `dismissedIds` = entry ids you waved off.
+function priceIncreases(bills, entries, todayIsoDate, dismissedIds) {
+  const dismissed = new Set(dismissedIds || []);
+  const found = [];
+  for (const bill of bills) {
+    const matches = entries
+      .filter((e) => e.type === 'expense' && e.date <= todayIsoDate && paymentMatchesBill(e.note, bill.name))
+      .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.createdAt - a.createdAt));
+    const latest = matches[0];
+    if (!latest || dismissed.has(latest.id)) continue;
+    if (daysFromTo(latest.date, todayIsoDate) > PRICE_LOOKBACK_DAYS[bill.period]) continue;
+    if (latest.amountCents <= bill.amountCents) continue;
+    if (latest.amountCents > bill.amountCents * PRICE_MAX_RATIO) continue;
+    const extra = latest.amountCents - bill.amountCents;
+    found.push({
+      bill,
+      entry: latest,
+      oldCents: bill.amountCents,
+      newCents: latest.amountCents,
+      yearlyExtraCents: bill.period === 'year' ? extra : extra * 12,
+    });
+  }
+  return found;
+}
+
+// A copy of the bill with the new amount (same id, same due dates).
+function billWithAmount(bill, amountCents) {
+  return { ...bill, amountCents };
+}
+
 // ---------- 5.3 Calm month recap ----------
 // The recap shows during the first week of a month, about the month before.
 const RECAP_DAYS = 7;
@@ -1788,6 +1850,10 @@ function showFirstSteps(steps, hidden) {
 // variable, so this check makes the same file work in both places.
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
+    wordsOf,
+    paymentMatchesBill,
+    priceIncreases,
+    billWithAmount,
     firstSteps,
     showFirstSteps,
     longestEntryStreak,

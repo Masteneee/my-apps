@@ -1286,3 +1286,70 @@ h2 { font-size: 0.85rem; font-weight: 700; }
   .punch { grid-template-columns: 1fr; justify-items: center; text-align: center; row-gap: 4px; }
   .punch-hole { grid-row: auto; }
 }
+
+/* ---------- Price watcher (2026-12-11) ----------
+   A "correction slip" stapled to the bills: torn receipt paper with the old
+   price crossed out and the new one in copper, like a sticker in a store. */
+.price-alerts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.price-slip {
+  position: relative;
+  margin: 10px 0 14px;
+  padding: 14px 14px 12px;
+  background: var(--background);
+  border: 1px dashed var(--bar);
+  border-radius: 4px;
+}
+
+/* The staple: a short line across the top edge. */
+.price-slip::before {
+  content: '';
+  position: absolute;
+  top: -3px;
+  left: 22px;
+  width: 26px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--muted);
+}
+
+.price-head {
+  margin: 0;
+  font-weight: 700;
+}
+
+.price-line {
+  margin: 2px 0 6px;
+  font-family: var(--mono);
+  font-size: 1.3rem;
+}
+
+.price-line s {
+  color: var(--muted);
+}
+
+.price-line strong {
+  color: var(--accent);
+}
+
+.price-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  margin-top: 8px;
+}
+
+.price-buttons .secondary-button,
+.price-buttons .quiet-button {
+  width: auto;
+  margin: 0;
+}
+
+.price-buttons .secondary-button {
+  padding: 0 14px;
+}
