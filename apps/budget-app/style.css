@@ -4,42 +4,51 @@
 
 /* ---------- Colours and sizes in one place ----------
    These are "custom properties" (CSS variables). Change a colour here and it
-   changes everywhere. The colours come from design/theme.css at the root of the
-   repo: the same navy-ink palette every app uses. Light mode is white + navy,
-   dark mode is black + navy. No red anywhere on purpose: calm, not alarming. */
+   changes everywhere.
+   Its own look (2026-12-11): "receipt". Pocket Budget used to share the navy
+   theme with every app. Now it looks like a till receipt on a counter: warm
+   paper, black print, figures in a typewriter-style font, dashed lines, and
+   copper (the colour of an old Canadian penny) for buttons. Money in stays
+   green because it means something. Still no red anywhere: calm, not alarming.
+   Every text colour passes the WCAG AA contrast check (4.5:1) on the page,
+   the cards and the text boxes (see LEARNING.md, "Its own look"). */
 :root {
   color-scheme: light dark; /* the browser draws form fields and scrollbars to match */
-  --background: #ffffff;
-  --card: #f5f7fa;
+  --background: #ece8df;    /* the counter */
+  --card: #fffdf7;          /* receipt paper */
   --field: #ffffff;         /* inside of text boxes and dropdowns */
-  --text: #1f2f4a;          /* navy ink */
-  --muted: #55627a;
-  --border: #dde2ea;
-  --accent: #1f2f4a;        /* navy ink: buttons and selected things */
+  --text: #25221d;          /* receipt print */
+  --muted: #655f55;
+  --border: #ddd6c8;
+  --accent: #8a4a24;        /* penny copper: buttons and selected things */
   --accent-ink: #ffffff;    /* text ON an accent button */
-  --accent-soft: #e8edf5;   /* light navy: selected category background */
-  --money-in: #1e7a46;      /* green for money coming in (it means something, so it stays) */
-  --bar: #8fa7d2;
+  --accent-soft: #f3e6db;   /* pale copper: selected category background */
+  --money-in: #1b6e3f;      /* green for money coming in (it means something, so it stays) */
+  --bar: #c99a78;
   --radius: 14px;
   --tap: 48px;              /* minimum height of anything you tap (see LEARNING 1.6) */
+  /* The receipt font: monospace, every digit the same width, so columns of
+     prices line up. These fonts are already on the phone or computer (no
+     download, works offline): the browser takes the first one it has. */
+  --mono: ui-monospace, "SF Mono", "Cascadia Mono", "Roboto Mono", Menlo, Consolas, monospace;
 }
 
-/* The phone or computer is set to dark mode: same names, darker values. */
+/* The phone or computer is set to dark mode: a receipt read under a dim light. */
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0b0c0f;  /* near-black */
-    --card: #121722;
-    --field: #1a2232;
-    --text: #f2f4f8;
-    --muted: #a3adbf;
-    --border: #222b3b;
-    /* Navy ink is too dark to read on black, so buttons flip to light navy
-       with navy text on them. */
-    --accent: #a9bee0;
-    --accent-ink: #1f2f4a;
-    --accent-soft: #1a2540;
+    --background: #14120f;
+    --card: #1d1a16;
+    --field: #262219;
+    --text: #f1ece2;
+    --muted: #b2aa9b;
+    --border: #322d25;
+    /* Copper is too dark on black, so buttons use a light copper with dark
+       text on them. */
+    --accent: #e3a678;
+    --accent-ink: #2a160a;
+    --accent-soft: #33241a;
     --money-in: #6fd39a;
-    --bar: #5a77a8;
+    --bar: #8a5a3a;
   }
 }
 
@@ -830,13 +839,13 @@ button:disabled {
    ===================================================================== */
 :root {
   --radius: 22px;
-  --shadow: 0 1px 2px rgba(31, 47, 74, 0.06), 0 6px 20px rgba(31, 47, 74, 0.06);
-  --bar-in: #c0cde3;  /* pale navy: money in */
+  --shadow: 0 1px 2px rgba(60, 45, 30, 0.07), 0 6px 20px rgba(60, 45, 30, 0.07);
+  --bar-in: #b9d8c4;  /* pale green: money in */
 }
 @media (prefers-color-scheme: dark) {
   :root {
     --shadow: none;    /* shadows don't show on black; the card colour does the job */
-    --bar-in: #3a4a66;
+    --bar-in: #2f5a40;
   }
 }
 
@@ -977,7 +986,7 @@ h2 { font-size: 1.05rem; font-weight: 650; margin-bottom: 14px; }
   color: var(--muted);
   background: var(--background);
 }
-/* Darker navy = more spent. Mixing the accent with the card colour gives
+/* Darker copper = more spent. Mixing the accent with the card colour gives
    four steps of the same ink, so the theme stays navy-only. */
 .heat-1 { background: color-mix(in srgb, var(--accent) 18%, var(--card)); }
 .heat-2 { background: color-mix(in srgb, var(--accent) 38%, var(--card)); }
@@ -1101,3 +1110,111 @@ h1 { font-size: 1.6rem; white-space: nowrap; }
 /* Task 5.5: recent expenses as small chips that scroll sideways on a phone. */
 .recent-row { display: flex; gap: 8px; overflow-x: auto; margin: 12px 0 4px; padding-bottom: 2px; }
 .recent-chip { flex: none; width: auto; min-height: 36px; padding: 0 12px; border: 1px solid var(--border); border-radius: 999px; background: var(--card); color: var(--text); font: inherit; font-size: 0.85rem; white-space: nowrap; cursor: pointer; }
+
+
+/* =====================================================================
+   Its own look: "receipt" (2026-12-11). Last in the file, so it wins.
+   ===================================================================== */
+
+/* The name at the top, printed like the shop name on a receipt. */
+h1 {
+  font-family: var(--mono);
+  font-size: 1.3rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+/* Card titles: small capitals in the receipt font, like "SUBTOTAL". */
+h2,
+.summary-label {
+  font-family: var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+h2 { font-size: 0.85rem; font-weight: 700; }
+.month-switcher h2 { font-size: 0.95rem; color: var(--text); }
+
+/* Every amount in the receipt font, digits lined up. */
+.safe-value,
+.summary-value,
+.entry-amount,
+.category-amount,
+.goal-amounts,
+.compare-total,
+.compare-diff,
+.legend-amount,
+.amount-input,
+.donut-big {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+.safe-value { letter-spacing: -0.04em; }
+
+/* Lines inside cards are dashed, like the rules printed on a receipt. */
+.budget-row, .goal, .compare-row, .entry, .category-row {
+  border-bottom-style: dashed;
+}
+.summary {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1.5px dashed var(--border);
+}
+
+/* The month card at the top IS the receipt: square bottom corners cut into
+   a torn, zigzag edge. How: a "mask" decides which parts of the card show.
+   conic-gradient draws one triangle tooth; repeating it every 2 x --tooth
+   across the bottom gives the zigzag. Everything above the teeth is fully
+   shown. The shadow would be cut by the mask too, so this card has none. */
+.card.hero {
+  --tooth: 9px;
+  border-radius: var(--radius) var(--radius) 0 0;
+  padding-bottom: calc(20px + var(--tooth));
+  box-shadow: none;
+  -webkit-mask:
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / calc(2 * var(--tooth)) 100%;
+  mask:
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / calc(2 * var(--tooth)) 100%;
+}
+
+/* A row of stars above the big number, like the line a till prints before
+   the total. ::before adds it with CSS alone, without touching the HTML.
+   Decoration only. */
+.safe-box::before {
+  content: "* * * * * * * *";
+  content: "* * * * * * * *" / ""; /* the "/ ''" part: screen readers skip it (browsers that don't know this keep the line above) */
+  display: block;
+  margin-bottom: 6px;
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.2em;
+  color: var(--muted);
+  text-align: center;
+}
+
+/* Buttons sink a little while pressed: feedback that the tap landed.
+   Only when the phone hasn't asked for less motion. */
+@media (prefers-reduced-motion: no-preference) {
+  button:not(:disabled):active { transform: scale(0.97); }
+  /* The receipt prints in: it slides down a few pixels as the page opens. */
+  .card.hero { animation: print-in 380ms ease-out both; }
+}
+@keyframes print-in {
+  from { opacity: 0; transform: translateY(-8px); clip-path: inset(0 0 100% 0); }
+  to { opacity: 1; transform: none; clip-path: inset(0 0 0 0); }
+}
+
+/* Empty lists ("No goals yet."): a dashed box in the receipt font, like the
+   "NO ITEMS" a till prints. It looks like a place waiting for something,
+   not like a missing piece of the page. */
+.empty-message {
+  margin: 4px 0;
+  padding: 14px 12px;
+  border: 1.5px dashed var(--border);
+  border-radius: 12px;
+  font-family: var(--mono);
+  font-size: 0.85rem;
+  text-align: center;
+  color: var(--muted);
+}
+.empty-message:empty { display: none; } /* an empty note (no text yet) takes no room */

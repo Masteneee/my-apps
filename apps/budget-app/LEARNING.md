@@ -1606,3 +1606,35 @@ Answers
 1. One: the key ignores capitals and extra spaces.
 2. So switching to In hides the chips (and back to Out shows them) without any extra code.
 
+
+## Its own look: "receipt" (2026-12-11)
+
+Pocket Budget used to wear the same navy theme as every other app. Now it looks like a till receipt on a counter: warm paper, black print, every amount in a typewriter-style font, dashed lines, and copper buttons (the colour of an old Canadian penny). The month card at the top is the receipt itself, with a torn zigzag bottom edge. Money in stays green, and there's still no red anywhere.
+
+### New concepts
+
+**A monospace font for money.** In a monospace font every character is the same width, so `$12.50` and `$98.00` line up in a column, like on a real receipt. `--mono` lists fonts already on the phone or computer (`ui-monospace`, Menlo, Consolas...): the browser uses the first one it finds. Nothing to download, so it still works offline and when you open `index.html` straight from the folder.
+
+**A CSS mask.** `mask` decides which parts of an element show. On `.card.hero`, a `conic-gradient` draws one triangle "tooth" at the bottom, and repeating it every `2 x --tooth` makes the zigzag. The card's shadow would be cut by the mask, so that card has none.
+
+**Content from CSS.** `.safe-box::before { content: "* * *" }` adds the row of stars without touching the HTML. The second line, `content: "..." / ""`, gives it an empty text for screen readers, so they don't read "star star star". Browsers that don't understand the `/` keep the first line.
+
+**Checking contrast.** Every text colour was checked against the page, the cards and the text boxes with the WCAG formula (4.5:1 is the minimum for normal text). The lowest is grey on the page, 5.2:1. Money-in green was darkened a little (`#1b6e3f`) so it passes on the page too, not only on cards.
+
+### Files changed
+
+- `style.css`: the palette at the top, then a "receipt" section at the very end (later rules win): headings and amounts in `--mono`, dashed lines, the torn edge, the stars, a press effect, the receipt "printing in", and dashed boxes for empty lists.
+- `index.html`: a tab icon and the browser bar colour.
+- New: `icon.svg`.
+
+### Quiz
+1. Why put the receipt rules at the END of style.css?
+2. Why is no font downloaded for the receipt look?
+
+Answers
+
+1. When two rules are equally specific, the later one wins. Putting them last means they override the older styles without editing them.
+2. The app must work by opening index.html directly, even offline. The monospace fonts are already on every phone and computer.
+
+### Exercise
+Change `--tooth` from 9px to 5px in `.card.hero`. Which looks more like a real receipt to you? Keep the one you prefer.
