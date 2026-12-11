@@ -506,3 +506,21 @@ Answers
 
 ### Exercise
 Show the same ring on each deck in the course page (`components/CourseView.tsx`). You'll need the cards and reviews of each deck: `deckProgress(ids, reviews)` does the rest.
+
+## Mon compte: Déconnexion and "Supprimer mon compte" (2026-12-11)
+
+### New concepts
+
+**A database function that can do more than you.** Users can never touch `auth.users`, the login table. `delete_my_account()` is marked `security definer`: it runs with its owner's rights, so it can delete a login. It stays safe because it only ever deletes `auth.uid()`, the person calling it. The app calls it with `supabase.rpc("delete_my_account")`.
+
+**Cascades.** Every study table points at the login with `on delete cascade`. Delete the login, and the database deletes its courses, decks, cards, reviews, focus sessions and slots by itself.
+
+**Making a dangerous button hard to press by accident.** The delete button stays grey until you type SUPPRIMER. A second "Are you sure?" popup is easy to click through without reading; typing a word isn't.
+
+### Files changed
+
+- New: `components/AccountView.tsx`, `app/compte/page.tsx`, the migration.
+- `lib/auth/*`: `deleteAccount()` in the contract and both backends (+1 test). `components/NavBar.tsx`: "Compte" instead of "Déconnexion".
+
+### Exercise
+Add a "Télécharger mes données" button on /compte that saves every course, deck and card as a JSON file before you delete anything. (Hint: `new Blob([JSON.stringify(data)])` and a temporary `<a download>`.)

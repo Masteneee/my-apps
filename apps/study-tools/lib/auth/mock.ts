@@ -104,6 +104,18 @@ export function createMockAuthService(
       notify(null);
     },
 
+    async deleteAccount() {
+      const db = load();
+      const user = db.users.find((u) => u.id === db.currentUserId);
+      if (!user) throw new Error("Connecte-toi pour supprimer ton compte.");
+      // Demo mode: the login disappears from this browser. The demo courses
+      // are removed by the page (AccountView), which knows where they're kept.
+      db.users = db.users.filter((u) => u.id !== user.id);
+      db.currentUserId = null;
+      save(db);
+      notify(null);
+    },
+
     onAuthChange(listener) {
       listeners.add(listener);
       return () => void listeners.delete(listener);

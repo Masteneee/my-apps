@@ -22,6 +22,8 @@ export interface AuthService {
   signIn(email: string, password: string): Promise<AuthUser>;
   signInWithGoogle(): Promise<void>;
   signOut(): Promise<void>;
+  /** Deletes the login AND every course, deck, card, review and focus session. Can't be undone. */
+  deleteAccount(): Promise<void>;
   /** Calls `listener` on every sign in / sign out. Returns a "stop listening" function. */
   onAuthChange(listener: (user: AuthUser | null) => void): () => void;
 }

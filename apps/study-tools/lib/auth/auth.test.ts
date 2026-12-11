@@ -32,6 +32,16 @@ describe("mock auth", () => {
     expect((await auth.getCurrentUser())?.email).toBe("me@test.ca");
   });
 
+  it("deletes the account: signed out, and the login can't be used again", async () => {
+    const auth = createMockAuthService(createMemoryStorage());
+    await auth.signUp("me@test.ca", "secret1");
+    await auth.deleteAccount();
+    expect(await auth.getCurrentUser()).toBeNull();
+    await expect(auth.signIn("me@test.ca", "secret1")).rejects.toThrow("Courriel ou mot de passe incorrect.");
+    // Signed out, there's nothing to delete.
+    await expect(auth.deleteAccount()).rejects.toThrow("Connecte-toi");
+  });
+
   it("gives the same message for a wrong password and an unknown email", async () => {
     const auth = createMockAuthService(createMemoryStorage());
     await auth.signUp("me@test.ca", "secret1");

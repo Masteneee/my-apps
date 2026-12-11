@@ -1,6 +1,5 @@
 "use client";
 import Link from "next/link";
-import { getAuthService } from "@/lib/auth";
 import { useAuth } from "./AuthProvider";
 import { link } from "./ui";
 
@@ -20,9 +19,8 @@ export function NavBar() {
           {status === "signed-in" && (
             <>
               <Link href="/concentration" className={`${link} px-1.5 py-3 sm:px-2`}>Concentration</Link>
-              <button type="button" className={`${link} px-1.5 py-3 text-muted sm:px-2`} onClick={() => getAuthService().signOut()}>
-                Déconnexion
-              </button>
+              {/* Déconnexion moved to the account page, next to "Supprimer mon compte". */}
+              <Link href="/compte" className={`${link} px-1.5 py-3 sm:px-2`}>Compte</Link>
             </>
           )}
         </div>

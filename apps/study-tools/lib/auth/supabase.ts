@@ -76,6 +76,17 @@ export function createSupabaseAuthService(supabase: SupabaseClient): AuthService
       if (error) throw new Error(friendlySupabaseError(error));
     },
 
+    async deleteAccount() {
+      // rpc() calls a database function: delete_my_account() in the
+      // 20261211100000 migration. It can only ever delete the account of
+      // whoever calls it. Every study table points at the login with
+      // "on delete cascade", so courses, cards, reviews... go with it.
+      const { error } = await supabase.rpc("delete_my_account");
+      if (error) throw new Error(friendlySupabaseError(error));
+      // The account is gone, so the session saved in this browser is useless.
+      await supabase.auth.signOut({ scope: "local" });
+    },
+
     onAuthChange(listener) {
       const { data } = supabase.auth.onAuthStateChange((_event, session) => listener(toAuthUser(session?.user)));
       return () => data.subscription.unsubscribe();
