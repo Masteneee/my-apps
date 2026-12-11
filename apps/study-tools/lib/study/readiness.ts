@@ -119,3 +119,47 @@ export function calendarSummary(grid: CalendarDay[][]): string {
   if (answers === 0) return "Pas encore de révision ces dernières semaines.";
   return `${answers} réponse${answers === 1 ? "" : "s"} sur ${days.length} jour${days.length === 1 ? "" : "s"}.`;
 }
+
+// ---------------------------------------------------------------------------
+// The gentle streak ("série")
+// ---------------------------------------------------------------------------
+//
+// Days in a row with at least one answer, with ONE free day per week (lundi to
+// dimanche): missing a single day doesn't wipe your streak, missing two in
+// the same week does. Today doesn't break it either while it's still going:
+// if you haven't studied yet today, the streak counts up to yesterday.
+
+export type Streak = { days: number; freeDayUsedThisWeek: boolean; studiedToday: boolean };
+
+export function reviewStreak(reviews: Review[], today: string, dayOf: (iso: string) => string = localDate): Streak {
+  const active = new Set(reviews.map((r) => dayOf(r.reviewedAt)));
+  const studiedToday = active.has(today);
+  const mondayOf = (date: string) => addDays(date, -mondayIndex(date));
+  const freeUsed = new Set<string>(); // the Mondays of weeks whose free day is spent
+  const freeCounted = new Set<string>(); // ...of those, the ones that really sit inside the streak
+
+  let days = 0;
+  let pending: string[] = []; // free days we passed; they count only if an active day comes before them
+  let date = studiedToday ? today : addDays(today, -1);
+  // 400 days is plenty, and makes sure the loop always ends.
+  for (let i = 0; i < 400; i++, date = addDays(date, -1)) {
+    if (active.has(date)) {
+      days += 1 + pending.length;
+      for (const week of pending) freeCounted.add(week);
+      pending = [];
+      continue;
+    }
+    const week = mondayOf(date);
+    if (freeUsed.has(week)) break;
+    freeUsed.add(week);
+    pending.push(week);
+  }
+  return { days, freeDayUsedThisWeek: freeCounted.has(mondayOf(today)), studiedToday };
+}
+
+export function streakSentence(s: Streak): string {
+  if (s.days === 0) return s.studiedToday ? "" : "Une seule carte aujourd'hui lance ta série.";
+  const jours = `${s.days} jour${s.days === 1 ? "" : "s"}`;
+  const free = s.freeDayUsedThisWeek ? " Ton jour de congé de la semaine est utilisé." : " Tu as un jour de congé cette semaine.";
+  return `Série de ${jours}.${free}`;
+}

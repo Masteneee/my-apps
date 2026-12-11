@@ -580,3 +580,19 @@ New: `lib/study/readiness.ts` (+ 7 tests), `components/ExamReadiness.tsx`. Chang
 
 ### Exercise
 Add a line under the calendar: your longest run of days in a row with at least one answer. Write it as a pure function in `readiness.ts` that takes the grid, with a test first.
+
+## The gentle streak (2026-12-11)
+
+**What you see:** under the review calendar on a course's page: "Série de 9 jours. Tu as un jour de congé cette semaine." Missing one day per week (lundi to dimanche) doesn't wipe your streak; missing two in the same week does.
+
+### New concepts
+
+**Walking backwards through time.** `reviewStreak` starts at today (or yesterday, if you haven't studied yet today, because the day isn't over) and steps back one day at a time until the streak breaks. A loop with a hard limit (400 days) can never run forever, even with strange data.
+
+**Holding a decision until you know more.** When the loop meets a missed day, it can't know yet whether that day is inside the streak: only if an active day comes before it. So it keeps the free day in a `pending` list and adds it only when the next active day shows up. If the streak ends first, the pending free day is dropped. The first version of this code forgot that and said "your free day is used" when it wasn't; a test caught it.
+
+### Files changed
+`lib/study/readiness.ts` (`reviewStreak`, `streakSentence`, + 5 tests), `components/ExamReadiness.tsx`.
+
+### Exercise
+Make the free days per week a parameter (`freeDays = 1`) and write a test where 2 free days keep a streak alive.

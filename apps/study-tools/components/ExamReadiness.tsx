@@ -2,7 +2,7 @@
 // All the maths is in lib/study/readiness.ts (tested); this file only draws.
 
 import type { Mastery } from "@/lib/study/mastery";
-import { calendarSummary, examReadiness, readinessSentence, reviewCalendar } from "@/lib/study/readiness";
+import { calendarSummary, examReadiness, readinessSentence, reviewCalendar, reviewStreak, streakSentence } from "@/lib/study/readiness";
 import type { Review } from "@/lib/study";
 import { card } from "./ui";
 
@@ -21,6 +21,7 @@ export function ExamReadiness({
 }) {
   const r = examReadiness(counts, today, exam);
   const grid = reviewCalendar(reviews, today);
+  const streak = streakSentence(reviewStreak(reviews, today));
   if (r.total === 0) return null; // nothing to measure yet: the empty page already says what to do
 
   return (
@@ -49,6 +50,8 @@ export function ExamReadiness({
       <div>
         <h3 className="text-sm font-semibold">Calendrier de révision</h3>
         <p className="text-xs text-muted">{calendarSummary(grid)}</p>
+        {/* The gentle streak for this course: one free day per week, so one missed day never wipes it. */}
+        {streak && <p className="mt-1 text-sm">{streak}</p>}
         {/* Columns are weeks (oldest on the left), rows are days, lundi on top. The
             numbers are in each square's title and in the summary line, so the
             colour is never the only way to read it. */}

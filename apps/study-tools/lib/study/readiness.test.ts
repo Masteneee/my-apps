@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Review } from "./types";
-import { calendarSummary, examReadiness, readinessSentence, reviewCalendar, reviewLevel, sumCounts } from "./readiness";
+import { reviewStreak, streakSentence, calendarSummary, examReadiness, readinessSentence, reviewCalendar, reviewLevel, sumCounts } from "./readiness";
 
 const counts = (acquise: number, fragile: number, enCours: number, nouvelle: number) => ({
   acquise,
@@ -55,5 +55,41 @@ describe("reviewCalendar", () => {
 
   it("has a level for each range", () => {
     expect([0, 1, 9, 10, 24, 25, 49, 50].map(reviewLevel)).toEqual([0, 1, 1, 2, 2, 3, 3, 4]);
+  });
+});
+
+describe("reviewStreak", () => {
+  const dayOf = (iso: string) => iso.slice(0, 10);
+  const on = (...days: string[]): Review[] => days.map((d, i) => ({ id: `${i}`, cardId: "c", grade: 3, reviewedAt: `${d}T15:00:00Z` }));
+  // 2026-12-10 is a Thursday; that week starts Monday Dec 7.
+
+  it("counts days in a row up to today", () => {
+    expect(reviewStreak(on("2026-12-08", "2026-12-09", "2026-12-10"), "2026-12-10", dayOf)).toEqual({
+      days: 3,
+      freeDayUsedThisWeek: false,
+      studiedToday: true,
+    });
+  });
+
+  it("doesn't break while today is still going", () => {
+    expect(reviewStreak(on("2026-12-08", "2026-12-09"), "2026-12-10", dayOf).days).toBe(2);
+  });
+
+  it("forgives one missed day per week", () => {
+    // Dec 8 missed (free day of this week), Dec 3 missed (free day of last week).
+    const s = reviewStreak(on("2026-12-02", "2026-12-04", "2026-12-05", "2026-12-06", "2026-12-07", "2026-12-09", "2026-12-10"), "2026-12-10", dayOf);
+    expect(s.days).toBe(9);
+    expect(s.freeDayUsedThisWeek).toBe(true);
+    expect(streakSentence(s)).toBe("Série de 9 jours. Ton jour de congé de la semaine est utilisé.");
+  });
+
+  it("stops at a second missed day in the same week", () => {
+    expect(reviewStreak(on("2026-12-07", "2026-12-10"), "2026-12-10", dayOf).days).toBe(1);
+  });
+
+  it("is zero with nothing recent", () => {
+    const s = reviewStreak(on("2026-11-01"), "2026-12-10", dayOf);
+    expect(s.days).toBe(0);
+    expect(streakSentence(s)).toBe("Une seule carte aujourd'hui lance ta série.");
   });
 });
