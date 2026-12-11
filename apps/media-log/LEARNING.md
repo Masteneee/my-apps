@@ -1745,3 +1745,21 @@ New: `lib/media/taste.ts` (+ 4 tests), `components/TasteMatchCard.tsx`. Changed:
 
 ### Exercise
 Add a second list, "Where you agree most": titles you both gave 4.5 or 5 stars. Write the function in `taste.ts` with a test first.
+
+## Diary heatmap (2026-12-11)
+
+**What you see:** the stats page opens with "Diary, last 6 months": a dark film strip with sprocket holes, one frame per day. The more you logged that day, the brighter the frame glows. Under it: "Busiest day: Mar 14, 2026, with 4 titles."
+
+### New concepts
+
+**A grid from a list.** The logs are a flat list. `diaryHeatmap` first counts them per day in a `Map`, then builds 26 weeks × 7 days by stepping from the first Monday. Counting first, then drawing, keeps the loop simple: each square is one `counts.get(date)`.
+
+**Where a day starts.** Each log counts on its diary day (the day you finished it, or the day you logged it in YOUR time zone), the same rule as the diary page, so the two pages never disagree.
+
+**Drawing with only CSS.** The sprocket holes are two `radial-gradient` rows repeated along the top and bottom (`repeat-x`). No images to load.
+
+### Files changed
+`lib/media/stats.ts` (`diaryHeatmap`, `busiestDay`, `heatLevel`, + 2 tests), `components/StatsView.tsx`, `app/globals.css` (`.film-strip`, `.frame`).
+
+### Exercise
+Add your longest run of days in a row with at least one log under the strip. Write it as a pure function in `stats.ts` that takes the grid, with a test first.

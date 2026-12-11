@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { barPercent, maxCount, ratingDistribution, recapYears, topTags, yearlyRecap } from "./stats";
+import { barPercent, busiestDay, diaryHeatmap, maxCount, ratingDistribution, recapYears, topTags, yearlyRecap } from "./stats";
 import type { LogStatus, LogWithMedia, MediaType } from "./types";
 
 // Times are at noon UTC on purpose (same calendar day in every time zone from
@@ -165,5 +165,22 @@ describe("yearlyRecap", () => {
   it("picks the earlier month when two months tie", () => {
     const recap = yearlyRecap([log({ item: "a", day: "2026-05-01" }), log({ item: "b", day: "2026-02-01" })], 2026);
     expect(recap.busiestMonth).toEqual({ label: "February 2026", count: 1 });
+  });
+});
+
+describe("diaryHeatmap", () => {
+  it("counts logs per diary day in Monday-first weeks", () => {
+    // 2026-12-10 is a Thursday.
+    const logs = [log({ item: "a", day: "2026-12-08" }), log({ item: "b", day: "2026-12-08" }), log({ item: "c", day: "2026-12-08" }), log({ item: "d", day: "2026-12-01" })];
+    const grid = diaryHeatmap(logs, "2026-12-10", 2);
+    expect(grid[0][0].date).toBe("2026-11-30");
+    expect(grid[1][1]).toMatchObject({ date: "2026-12-08", count: 3, level: 3 });
+    expect(grid[0][1]).toMatchObject({ date: "2026-12-01", count: 1, level: 1 });
+    expect(grid[1][4].future).toBe(true);
+    expect(busiestDay(grid)?.date).toBe("2026-12-08");
+  });
+
+  it("has no busiest day when nothing was logged", () => {
+    expect(busiestDay(diaryHeatmap([], "2026-12-10", 1))).toBeNull();
   });
 });

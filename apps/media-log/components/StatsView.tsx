@@ -9,7 +9,9 @@ import { useState } from "react";
 import { countByType, ratingToStars, TYPE_LABELS } from "@/lib/media/display";
 import { mediaItemPath } from "@/lib/media/links";
 import { fillLogGenres } from "@/lib/media/recommend";
-import { barPercent, maxCount, ratingDistribution, recapYears, topTags, yearlyRecap } from "@/lib/media/stats";
+import { barPercent, busiestDay, diaryHeatmap, HEATMAP_WEEKS, maxCount, ratingDistribution, recapYears, topTags, yearlyRecap, type HeatDay } from "@/lib/media/stats";
+import { formatShortDate } from "@/lib/media/diary";
+import { localToday } from "@/lib/media/validation";
 import { TAG_LABELS } from "@/lib/media/tags";
 import { MEDIA_TYPES } from "@/lib/media/types";
 import { sampleCatalog } from "@/lib/sources/catalog";
@@ -30,6 +32,38 @@ function Bar({ label, count, max }: { label: string; count: number; max: number 
       </span>
       <span className="text-right tabular-nums text-muted">{count}</span>
     </li>
+  );
+}
+
+/**
+ * The diary heatmap: one frame per day, like a strip of film, darker the more
+ * you logged. Columns are weeks (oldest on the left), rows are days (Monday on
+ * top). Each frame's title says the date and count, and the line under the
+ * strip says the busiest day, so colour is never the only way to read it.
+ */
+function DiaryHeatmap({ grid }: { grid: HeatDay[][] }) {
+  const busiest = busiestDay(grid);
+  return (
+    <>
+      <div className="film-strip flex gap-[3px] overflow-x-auto" aria-hidden="true">
+        {grid.map((week) => (
+          <div key={week[0].date} className="flex flex-col gap-[3px]">
+            {week.map((day) => (
+              <span
+                key={day.date}
+                title={day.future ? undefined : `${formatShortDate(day.date)}: ${day.count}`}
+                className={`frame frame-${day.future ? "future" : day.level}`}
+              />
+            ))}
+          </div>
+        ))}
+      </div>
+      <p className="mt-3 text-sm text-muted">
+        {busiest
+          ? `Busiest day: ${formatShortDate(busiest.date)}, with ${busiest.count} ${busiest.count === 1 ? "title" : "titles"}.`
+          : `Nothing logged in the last ${HEATMAP_WEEKS} weeks.`}
+      </p>
+    </>
   );
 }
 
@@ -99,6 +133,12 @@ export function StatsView({ username }: { username: string }) {
       ) : (
         // One column on phones, two from the "md" breakpoint (768px) up.
         <div className="mt-8 grid gap-4 md:grid-cols-2">
+          <div className="md:col-span-2">
+            <Card title="Diary, last 6 months">
+              <DiaryHeatmap grid={diaryHeatmap(logs, localToday())} />
+            </Card>
+          </div>
+
           <Card title="By media type">
             <ul className="space-y-2">
               {typeRows.map((row) => (

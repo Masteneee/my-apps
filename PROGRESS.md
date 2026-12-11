@@ -37,6 +37,11 @@ Best next thing for me to do: create one Supabase project and run the media-log 
   Hidden until you share 5 rated titles; private profiles never show it (their logs never load).
   Logic in lib/media/taste.ts with 4 tests; the card is components/TasteMatchCard.tsx.
   Concept worth understanding: turning an average gap into a percentage you can check by hand.
+- [x] Extra (marathon, Dec 11): diary heatmap on the stats page.
+  Built: the last 6 months as a film strip, one frame per day, brighter the more you logged, plus your busiest day.
+  Days follow the diary's own rule (finished day, or logged day in your time zone).
+  Logic in lib/media/stats.ts (diaryHeatmap) with 2 tests; drawn in StatsView.tsx with CSS only.
+  Concept worth understanding: count into a Map first, then build the grid.
 
 ## 4. wellbeing-app
 - [x] Stage 1: Skeleton + accounts + PWA

@@ -137,3 +137,55 @@ export function yearlyRecap(logs: LogWithMedia[], year: number): YearRecap {
     busiestMonth,
   };
 }
+
+// ---------------------------------------------------------------------------
+// Diary heatmap: one square per day, darker the more you logged that day.
+// ---------------------------------------------------------------------------
+
+export const HEATMAP_WEEKS = 26; // about six months
+
+export type HeatDay = { date: string; count: number; level: 0 | 1 | 2 | 3; future: boolean };
+
+/** 0 = nothing, 1 = one title, 2 = two, 3 = three or more (a movie marathon). */
+export function heatLevel(count: number): 0 | 1 | 2 | 3 {
+  return count >= 3 ? 3 : (count as 0 | 1 | 2);
+}
+
+/** "2026-12-10" + n days, in UTC so time zones can't shift the day. */
+function plusDays(date: string, days: number): string {
+  const [y, m, d] = date.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
+
+/**
+ * Weeks of 7 days (Monday first), oldest first, the last week holding today.
+ * Each log counts on its diary day (the day you finished it, or logged it).
+ */
+export function diaryHeatmap(logs: LogWithMedia[], today: string, weeks = HEATMAP_WEEKS): HeatDay[][] {
+  const counts = new Map<string, number>();
+  for (const log of logs) {
+    const day = diaryDate(log);
+    counts.set(day, (counts.get(day) ?? 0) + 1);
+  }
+  const [y, m, d] = today.split("-").map(Number);
+  const mondayIndex = (new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7; // Monday = 0
+  const first = plusDays(today, -mondayIndex - 7 * (weeks - 1));
+  const grid: HeatDay[][] = [];
+  for (let w = 0; w < weeks; w++) {
+    const week: HeatDay[] = [];
+    for (let i = 0; i < 7; i++) {
+      const date = plusDays(first, w * 7 + i);
+      const count = counts.get(date) ?? 0;
+      week.push({ date, count, level: heatLevel(count), future: date > today });
+    }
+    grid.push(week);
+  }
+  return grid;
+}
+
+/** The busiest day in the grid (the earliest one on a tie), or null if nothing was logged. */
+export function busiestDay(grid: HeatDay[][]): HeatDay | null {
+  let best: HeatDay | null = null;
+  for (const day of grid.flat()) if (day.count > 0 && (!best || day.count > best.count)) best = day;
+  return best;
+}

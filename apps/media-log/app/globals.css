@@ -276,3 +276,26 @@ body {
     animation-delay: calc(var(--i, 0) * 140ms);
   }
 }
+
+/* The diary heatmap on the stats page (components/StatsView.tsx): days as
+   film frames on a dark strip with sprocket holes along the top and bottom.
+   The more you logged that day, the brighter the frame, like a lit screen. */
+.film-strip {
+  padding: 10px 8px;
+  border-radius: 6px;
+  background:
+    radial-gradient(circle, var(--page) 2px, transparent 2.5px) top left / 10px 6px repeat-x,
+    radial-gradient(circle, var(--page) 2px, transparent 2.5px) bottom left / 10px 6px repeat-x,
+    #16090c;
+}
+.frame {
+  display: block;
+  width: 11px;
+  height: 11px;
+  border-radius: 2px;
+  background: #2a1418;
+}
+.frame-1 { background: color-mix(in srgb, var(--accent) 40%, #2a1418); }
+.frame-2 { background: color-mix(in srgb, var(--accent) 70%, #2a1418); }
+.frame-3 { background: var(--accent); box-shadow: 0 0 6px color-mix(in srgb, var(--accent) 60%, transparent); }
+.frame-future { background: transparent; outline: 1px dashed #3a2226; }
