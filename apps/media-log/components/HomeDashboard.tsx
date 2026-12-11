@@ -228,7 +228,6 @@ export function HomeDashboard() {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<MediaResult | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
   const userId = user?.id ?? null;
 
   const reload = useCallback(() => {
@@ -281,9 +280,9 @@ export function HomeDashboard() {
           media={selected}
           cancelLabel="Back to home"
           onCancel={() => setSelected(null)}
-          onSaved={(log) => {
+          onUndone={reload}
+          onSaved={() => {
             setSelected(null);
-            setMessage(`Logged ${log.media.title}.`);
             reload(); // it's logged now, so it leaves the rows
           }}
         />
@@ -315,12 +314,6 @@ export function HomeDashboard() {
           </Link>
         </div>
       </header>
-
-      {message && (
-        <p role="status" className="rounded-md bg-ok/15 px-4 py-2 text-sm text-ok">
-          {message}
-        </p>
-      )}
 
       <section aria-labelledby="from-friends">
         <SectionTitle

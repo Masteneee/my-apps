@@ -299,7 +299,12 @@ export function MediaSearch() {
 
       {selected ? (
         <div className="mt-6">
-          <LogMediaForm media={selected} onSaved={handleSaved} onCancel={() => setSelected(null)} />
+          <LogMediaForm
+            media={selected}
+            onSaved={handleSaved}
+            onCancel={() => setSelected(null)}
+            onUndone={() => setSaved(null)}
+          />
         </div>
       ) : (
         <SearchResults

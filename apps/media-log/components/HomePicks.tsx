@@ -82,7 +82,6 @@ export function HomePicks() {
   const [picks, setPicks] = useState<Picks | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<MediaResult | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
   const userId = profile ? (user?.id ?? null) : null; // picks need a profile (logs point to it)
 
   const load = useCallback(() => {
@@ -125,9 +124,9 @@ export function HomePicks() {
           media={selected}
           cancelLabel="Back to picks"
           onCancel={() => setSelected(null)}
-          onSaved={(log) => {
+          onUndone={load}
+          onSaved={() => {
             setSelected(null);
-            setMessage(`Logged ${log.media.title}.`);
             load(); // it's logged now, so it leaves the picks
           }}
         />
@@ -138,11 +137,6 @@ export function HomePicks() {
   const { audience, bridge } = picks;
   return (
     <div className="mb-10 space-y-10">
-      {message && (
-        <p role="status" className="rounded-md bg-ok/15 px-4 py-2 text-sm text-ok">
-          {message}
-        </p>
-      )}
 
       <section aria-labelledby="bridge-picks">
         <h2 id="bridge-picks" className="text-xs font-bold uppercase tracking-[0.18em] text-ink">

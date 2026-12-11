@@ -1575,3 +1575,44 @@ reduce motion.
 In `lib/media/tint.ts`, the glow skips pixels darker than 28. Change it to 80, run `npx vitest run lib/media/tint`, and
 read which test fails and why. Then put it back. Bonus: in `globals.css`, change `34%` to `60%` and look at a title page.
 Is it nicer or too loud?
+
+
+## Look pass 3: every action answers you, and Undo (2026-12-11)
+
+Finished apps answer every tap. Before this, logging a title just closed the form, and there was no way at all to
+delete a log you made by mistake.
+
+### New concepts
+
+**A toast.** A short message that pops up at the bottom ("Logged Dune") and leaves by itself. Ours looks like a cinema
+ticket: a dotted tear line with two notches, and the button on the stub. `components/Toaster.tsx` draws it;
+`lib/ui/toast-queue.ts` holds the rules (one at a time, a timer, the clock stops while your mouse or keyboard is on it).
+The rules have no React in them, so `toast-queue.test.ts` tests them with a fake clock instead of waiting real seconds.
+
+**React context.** `ToastProvider` wraps every page in `app/layout.tsx`, and any component can call `useToast()` to
+show a message, without passing it down through every component in between.
+
+**Delete with Undo.** Two ways to do Undo:
+1. *Do it, then undo it.* After you log a title, Undo deletes the log that was just made.
+2. *Wait before doing it.* "Delete this log" on a title page hides the log at once, but the real delete only runs when
+   the message's 8 seconds are up. Undo just shows it again, since nothing was deleted yet. Closing the page counts as
+   "time's up" (the `pagehide` event), so the delete still happens.
+
+**A live region.** The toast sits inside `role="status" aria-live="polite"`, so screen readers read each new message
+out loud without moving the user's place on the page.
+
+**The press effect.** Every button shrinks to 96% while pressed (`scale: 0.96` on `:active` in `globals.css`), in
+`@layer base` so a button's own classes still win, and only if the phone hasn't asked to reduce motion.
+
+### Files changed
+
+- `lib/media/types.ts`, `mock.ts`, `supabase.ts`, `mock.test.ts`: a new `deleteLog()`. The database already allowed it
+  (the RLS policy "Users can delete their own logs"); the app just never used it.
+- `lib/ui/toast-queue.ts` and its test, `components/Toaster.tsx`, `app/layout.tsx`.
+- `LogMediaForm`: the "Logged" message with Undo. `MediaItemView`: "Delete this log". `HomeDashboard`, `HomePicks`:
+  the green "Logged X." line is replaced by the toast. `MediaSearch`: Undo clears its "Logged" note.
+- `app/globals.css`: the press effect and the ticket shape.
+
+### Practice exercise
+Removing a title from a list (`ListView`) happens at once with no way back. Use `useToast()` to add the "wait before
+doing it" kind of Undo there: hide the item, and call `removeFromList` only in `onExpire`.

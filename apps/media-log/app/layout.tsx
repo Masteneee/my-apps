@@ -5,6 +5,7 @@ import { Big_Shoulders } from "next/font/google";
 import { AuthProvider } from "@/components/AuthProvider";
 import { DemoBanner } from "@/components/DemoBanner";
 import { NavBar } from "@/components/NavBar";
+import { ToastProvider } from "@/components/Toaster";
 import "./globals.css";
 
 // The title font. next/font downloads it once when the app is built and serves
@@ -32,10 +33,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" className={marquee.variable}>
       <body className="min-h-screen bg-page text-ink antialiased">
         <AuthProvider>
-          <DemoBanner />
-          <NavBar />
-          {/* max-w + mx-auto centres the content; px-4 keeps a gap on phones. */}
-          <main className="mx-auto w-full max-w-5xl px-4 py-8 sm:py-12">{children}</main>
+          {/* ToastProvider: the "Saved / Undo" messages at the bottom (components/Toaster.tsx). */}
+          <ToastProvider>
+            <DemoBanner />
+            <NavBar />
+            {/* max-w + mx-auto centres the content; px-4 keeps a gap on phones. */}
+            <main className="mx-auto w-full max-w-5xl px-4 py-8 sm:py-12">{children}</main>
+          </ToastProvider>
         </AuthProvider>
       </body>
     </html>

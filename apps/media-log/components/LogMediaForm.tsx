@@ -12,6 +12,7 @@ import { defaultProgressUnit, parseProgressText, progressFieldLabel } from "@/li
 import { LOG_STATUSES, type ProgressUnit } from "@/lib/media/types";
 import { localToday, RATING_OPTIONS, REVIEW_MAX } from "@/lib/media/validation";
 import { Poster } from "./Poster";
+import { useToast } from "./Toaster";
 import { ProgressField } from "./ProgressField";
 
 type Props = {
@@ -20,9 +21,12 @@ type Props = {
   onCancel: () => void;
   /** The text of the cancel button: "Back to results" on the search page, "Cancel" on an item page. */
   cancelLabel?: string;
+  /** Runs after the Undo button on the "Logged" message deleted the new log, so the page can refresh. */
+  onUndone?: () => void;
 };
 
-export function LogMediaForm({ media, onSaved, onCancel, cancelLabel = "Back to results" }: Props) {
+export function LogMediaForm({ media, onSaved, onCancel, cancelLabel = "Back to results", onUndone }: Props) {
+  const toast = useToast();
   const [status, setStatus] = useState<LogStatus>("completed");
   const [rating, setRating] = useState<number | null>(null);
   const [review, setReview] = useState("");
@@ -66,6 +70,23 @@ export function LogMediaForm({ media, onSaved, onCancel, cancelLabel = "Back to 
         progressUnit,
       });
       onSaved(log);
+      // A short message with Undo. Undo deletes the log we just made; if that
+      // fails (offline...), a second message says so.
+      toast.show({
+        message: `Logged ${log.media.title}`,
+        actionLabel: "Undo",
+        onAction: () => {
+          getMediaStore()
+            .deleteLog(log.id)
+            .then(() => {
+              toast.show({ message: `${log.media.title} is off your log` });
+              onUndone?.();
+            })
+            .catch((err: unknown) =>
+              toast.show({ message: err instanceof Error ? err.message : "Could not undo. Delete it from its page." }),
+            );
+        },
+      });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save your log.");
       setBusy(false);

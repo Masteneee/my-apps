@@ -154,3 +154,58 @@ body {
     transition: none;
   }
 }
+
+/* ---------------------------------------------------------------------------
+   Feedback on actions
+   --------------------------------------------------------------------------- */
+
+/* Buttons sink a little while pressed, like a real button, so every tap feels
+   answered. `scale` (not `transform`) so it never fights a Tailwind class.
+   In @layer base: any class on a button still wins over this. */
+@layer base {
+  @media (prefers-reduced-motion: no-preference) {
+    button:not(:disabled) {
+      transition-property: scale, color, background-color, border-color, opacity;
+      transition-duration: 120ms;
+    }
+    button:not(:disabled):active {
+      scale: 0.96;
+    }
+  }
+}
+
+/* The toast (components/Toaster.tsx) looks like a cinema ticket: a dotted
+   tear line before the button, with a half-circle notch bitten out of the top
+   and bottom of that line. The notches are small circles in the page colour. */
+.ticket-stub {
+  position: relative;
+  border-left: 2px dashed color-mix(in srgb, var(--page) 40%, transparent);
+}
+.ticket-stub::before,
+.ticket-stub::after {
+  content: "";
+  position: absolute;
+  left: -7px; /* centred on the 2px dashed line */
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  background: var(--page);
+}
+.ticket-stub::before {
+  top: -6px;
+}
+.ticket-stub::after {
+  bottom: -6px;
+}
+/* It rises from the bottom, like a ticket coming out of the machine. */
+@keyframes ticket-in {
+  from {
+    opacity: 0;
+    translate: 0 12px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ticket {
+    animation: ticket-in 220ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
+  }
+}

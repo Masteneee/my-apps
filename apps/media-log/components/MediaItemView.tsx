@@ -42,6 +42,7 @@ import { Poster } from "./Poster";
 import { ProgressTracker } from "./ProgressTracker";
 import { SocialLogCard } from "./SocialLogCard";
 import { TitleNews } from "./TitleNews";
+import { useToast } from "./Toaster";
 import { SkeletonItem } from "./Skeleton";
 
 // What we loaded, and for which item (same "stale answer" trick as the profile page).
@@ -138,6 +139,10 @@ export function MediaItemView({ itemRef }: { itemRef: MediaItemRef }) {
   // The poster's main colour, for the glow behind the header. Remembered with
   // the item it belongs to, so a new title never shows the last one's colour.
   const [tint, setTint] = useState<{ key: string; color: string } | null>(null);
+  // Logs you just deleted. They disappear at once, but the real delete waits
+  // until the "Undo" message goes away (see deleteMyLog below).
+  const [deleting, setDeleting] = useState<string[]>([]);
+  const toast = useToast();
   const key = keyOf(itemRef);
   const userId = user?.id ?? null;
   // `itemRef` could be a new object on every render, so the hooks below depend
@@ -174,7 +179,8 @@ export function MediaItemView({ itemRef }: { itemRef: MediaItemRef }) {
     );
   }
 
-  const { item, details, logs, reviews, following, friendProfiles, pool } = loaded;
+  const { item, details, reviews, following, friendProfiles, pool } = loaded;
+  const logs = loaded.logs.filter((log) => !deleting.includes(log.id));
   // What we show: the source's version when we have it (it has the most), else our database's copy.
   const media: MediaResult | null = details?.media ?? (item ? mediaItemToResult(item) : null);
   if (!media) {
@@ -203,6 +209,28 @@ export function MediaItemView({ itemRef }: { itemRef: MediaItemRef }) {
   const formats = otherFormats(media, pool);
   const similar = similarTitles(media, pool);
 
+  // "Delete with Undo": hide the log now, delete it for real only when the
+  // message's time runs out. Undo just shows it again; nothing was deleted.
+  function deleteMyLog(logId: string) {
+    const show = () => setDeleting((ids) => ids.filter((id) => id !== logId));
+    setDeleting((ids) => [...ids, logId]);
+    toast.show({
+      message: "Log deleted",
+      actionLabel: "Undo",
+      durationMs: 8000,
+      onAction: show,
+      onExpire: () => {
+        getMediaStore()
+          .deleteLog(logId)
+          .then(reload)
+          .catch((err: unknown) => {
+            show();
+            toast.show({ message: err instanceof Error ? err.message : "Could not delete that log." });
+          });
+      },
+    });
+  }
+
   // After the tracker saves, swap the new version into the list (no reload needed).
   function handleUpdated(updated: LogWithMedia) {
     setLoaded((previous) =>
@@ -219,6 +247,7 @@ export function MediaItemView({ itemRef }: { itemRef: MediaItemRef }) {
           reload();
         }}
         onCancel={() => setLogging(false)}
+        onUndone={reload}
         cancelLabel="Cancel"
       />
     );
@@ -365,6 +394,15 @@ export function MediaItemView({ itemRef }: { itemRef: MediaItemRef }) {
                 <div className="mt-4">
                   {/* key: a different log (e.g. you just logged it again) gets a fresh tracker. */}
                   <ProgressTracker key={current.id} log={current} onUpdated={handleUpdated} />
+                </div>
+                <div className="mt-4 flex justify-end border-t border-line pt-3">
+                  <button
+                    type="button"
+                    onClick={() => deleteMyLog(current.id)}
+                    className="rounded-md px-2 py-1 text-sm text-muted hover:text-danger"
+                  >
+                    Delete this log
+                  </button>
                 </div>
               </div>
             )}
