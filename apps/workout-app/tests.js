@@ -840,6 +840,29 @@ testAsync('delete account offline: nothing is deleted and you stay logged in', a
   assert.strictEqual(server.rows.workout_routines.length, 1);
 });
 
+test('first steps tick themselves from what you did', () => {
+  const ids = (steps) => steps.filter((step) => step.done).map((step) => step.id);
+  assert.deepStrictEqual(ids(logic.firstSteps({ routineCount: 0, workoutCount: 0 })), []);
+  assert.deepStrictEqual(ids(logic.firstSteps({ routineCount: 1, workoutCount: 1 })), ['routine', 'log']);
+  assert.deepStrictEqual(ids(logic.firstSteps({ routineCount: 2, workoutCount: 3 })), ['routine', 'log', 'three']);
+});
+
+test('the first steps card shows until done or hidden', () => {
+  const fresh = logic.firstSteps({ routineCount: 0, workoutCount: 0 });
+  const finished = logic.firstSteps({ routineCount: 1, workoutCount: 3 });
+  assert.strictEqual(logic.showFirstSteps(fresh, false), true);
+  assert.strictEqual(logic.showFirstSteps(fresh, true), false, 'Hide wins');
+  assert.strictEqual(logic.showFirstSteps(finished, false), false, 'all done: goes away by itself');
+});
+
+testAsync('Hide on the first steps card is remembered', async () => {
+  const storage = fakeLocalStorage();
+  const tab = openTab(fakeSupabase(), storage);
+  assert.strictEqual(tab.loadFirstStepsHidden(), false);
+  tab.saveFirstStepsHidden();
+  assert.strictEqual(openTab(fakeSupabase(), storage).loadFirstStepsHidden(), true, 'still hidden after a reload');
+});
+
 // ---------- Community (task 5.1) ----------
 const POST_ID = 'aaaaaaaa-1111-2222-3333-444444444444';
 function samplePostRow(overrides) {

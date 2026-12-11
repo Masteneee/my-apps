@@ -105,6 +105,21 @@ function saveSettings(settings) {
   return saveValue(KEYS.settings, settings);
 }
 
+// "Three things to start" was hidden on this device (2026-12-11).
+const FIRST_STEPS_KEY = 'workout-app.v1.first-steps-hidden';
+
+function loadFirstStepsHidden() {
+  try {
+    return JSON.parse(localStorage.getItem(FIRST_STEPS_KEY)) === true;
+  } catch (error) {
+    return false; // private mode can block localStorage: just show the card
+  }
+}
+
+function saveFirstStepsHidden() {
+  return saveValue(FIRST_STEPS_KEY, true); // saveValue turns it into the text "true"
+}
+
 // ---------- Account (task 4.1) ----------
 // The login is saved in localStorage too, so a reload keeps you logged in.
 // cloud.js does the talking; this file decides what gets remembered.

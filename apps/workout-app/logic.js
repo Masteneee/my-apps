@@ -835,8 +835,29 @@ function setsText(sets) {
   return Number.isInteger(sets) ? String(sets) : sets.toFixed(1);
 }
 
+// ---------- First steps (2026-12-11) ----------
+// "Three things to start" at the top of Routines, for new people. Each step
+// ticks itself from what you've already done; the card goes away by itself
+// once all three are done (or when you press Hide).
+function firstSteps(counts) {
+  const routines = counts.routineCount;
+  const workouts = counts.workoutCount;
+  return [
+    { id: 'routine', label: 'Make a routine', hint: 'Copy a starter split below, or start from scratch.', done: routines >= 1 },
+    { id: 'log', label: 'Log your first workout', hint: 'Press Start on a routine, tick your sets, then Finish.', done: workouts >= 1 },
+    { id: 'three', label: 'Log three workouts', hint: 'A few sessions give the progress chart a real line to draw.', done: workouts >= 3 },
+  ];
+}
+
+// Show the card while a step is left, unless the person hid it.
+function showFirstSteps(steps, hidden) {
+  return !hidden && steps.some((step) => !step.done);
+}
+
 if (typeof module !== 'undefined') {
   module.exports = {
+    firstSteps,
+    showFirstSteps,
     appName,
     simplify,
     searchExercises,

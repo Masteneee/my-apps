@@ -545,3 +545,36 @@ h2 { font-size: 1.35rem; }
 .delete-account summary { cursor: pointer; color: var(--danger); font-weight: 600; min-height: 40px; display: flex; align-items: center; }
 .delete-account label { display: block; margin-top: .5rem; }
 .delete-account input { max-width: 12rem; text-transform: uppercase; }
+
+/* "Three things to start" (2026-12-11): three numbered plates. */
+.first-steps { margin-bottom: 1rem; }
+.first-steps-list { list-style: none; margin: .5rem 0 0; padding: 0; display: grid; gap: .6rem; }
+.first-steps-list li { display: flex; gap: .7rem; align-items: flex-start; }
+.first-steps-list p { margin: .15rem 0 0; }
+/* The number sits on a small round plate, like the one next to the title. */
+.step-badge {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  border-radius: 50%;
+  font-family: var(--condensed);
+  font-weight: 800;
+  background: var(--accent-soft);
+  color: var(--ink);
+  border: 2px solid var(--plate);
+}
+.first-steps-list .step-label { font-weight: 600; text-align: left; }
+.first-steps-list .done .step-badge { background: none; border-color: var(--ok); color: var(--ok); }
+.first-steps-list .done .step-label { color: var(--muted); text-decoration: line-through; }
+
+/* Hidden on screen, still read by screen readers ("(done)"). */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

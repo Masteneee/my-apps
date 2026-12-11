@@ -35,6 +35,16 @@
     <section id="panel-routines" role="tabpanel" aria-labelledby="tab-routines">
       <!-- The list of my routines (tasks 1.2 to 1.4). app.js fills #routine-list. -->
       <div id="routine-list-view">
+        <!-- First steps (2026-12-11): app.js fills it, and hides it when all
+             three are done or after Hide. -->
+        <section id="first-steps" class="card first-steps" aria-labelledby="first-steps-title" hidden>
+          <div class="section-head">
+            <h2 id="first-steps-title">Three things to start</h2>
+            <button type="button" id="first-steps-hide" class="quiet">Hide</button>
+          </div>
+          <p id="first-steps-left" class="muted small"></p>
+          <ol id="first-steps-list" class="first-steps-list"></ol>
+        </section>
         <div class="section-head">
           <h2>My routines</h2>
           <button type="button" id="new-routine" class="primary">New routine</button>

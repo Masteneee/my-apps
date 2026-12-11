@@ -71,7 +71,45 @@ function alertCalm(text) {
 
 // ---------- Routine list (tasks 1.2 to 1.4) ----------
 
+// "Three things to start" (2026-12-11). The rules are in logic.js
+// (firstSteps); this only draws the card and handles its buttons.
+function renderFirstSteps() {
+  const steps = firstSteps({ routineCount: state.routines.length, workoutCount: state.workouts.length });
+  const show = showFirstSteps(steps, loadFirstStepsHidden());
+  $('first-steps').hidden = !show;
+  if (!show) return;
+  const left = steps.filter((step) => !step.done).length;
+  $('first-steps-left').textContent = left === 1 ? 'One left.' : left + ' left.';
+  $('first-steps-list').replaceChildren(...steps.map((step, index) => el('li', { class: step.done ? 'done' : '' }, [
+    // The number on a little plate, or a tick once done. Decoration only:
+    // the "(done)" text is what a screen reader hears.
+    el('span', { class: 'step-badge', 'aria-hidden': 'true' }, step.done ? '✓' : String(index + 1)),
+    el('div', {}, [
+      step.done
+        ? el('span', { class: 'step-label' }, [step.label, el('span', { class: 'visually-hidden' }, ' (done)')])
+        : el('button', { type: 'button', class: 'step-label link-button', 'data-step': step.id }, step.label),
+      step.done ? null : el('p', { class: 'muted small' }, step.hint),
+    ]),
+  ])));
+}
+
+$('first-steps-list').addEventListener('click', (event) => {
+  const button = event.target.closest('[data-step]');
+  if (!button) return;
+  // No routine yet: the starter splits are the quickest start.
+  if (button.dataset.step === 'routine' || state.routines.length === 0) {
+    $('split-list').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } else {
+    showTab($('tab-log'));
+  }
+});
+$('first-steps-hide').addEventListener('click', () => {
+  saveFirstStepsHidden();
+  $('first-steps').hidden = true;
+});
+
 function renderRoutines() {
+  renderFirstSteps();
   const list = $('routine-list');
   list.replaceChildren();
   $('routines-empty').hidden = state.routines.length > 0;
@@ -875,6 +913,7 @@ $('active-exercises').addEventListener('click', (event) => {
 // ---------- Start ----------
 
 function renderLog() {
+  renderFirstSteps(); // a finished workout can tick a step
   renderStartCard();
   renderActive();
   renderHistory();

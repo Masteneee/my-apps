@@ -879,3 +879,15 @@ Swap the plate colour for another bumper plate: blue (20 kg, try `#1f5fbf`) or g
 - `tests.js`: 3 tests, using the pretend Supabase.
 
 **Exercise:** in `storage.js`, `deleteAccount()` calls `clearTimeout(pushTimer)` before logging out. What could go wrong without it? (Hint: what does `pushChanges` try to do 800 ms after you edit a routine?)
+
+## Three things to start (2026-12-11)
+
+**Why:** a new person opens Routines, sees two lists and a lot of buttons, and has to guess where to begin. The card gives three steps in order, and each one ticks itself.
+
+**How it works**
+- `logic.js`: `firstSteps({ routineCount, workoutCount })` and `showFirstSteps(steps, hidden)`. Pure functions, so `tests.js` checks them without a browser.
+- `storage.js`: `loadFirstStepsHidden()` / `saveFirstStepsHidden()` remember Hide (storage.js is still the only file that touches localStorage).
+- `app.js`: `renderFirstSteps()` draws the card. It runs from `renderRoutines()` and `renderLog()`, so making a routine or finishing a workout ticks a step right away.
+- Ticked steps get a hidden " (done)" for screen readers (`.visually-hidden`), because a ✓ alone means nothing when read aloud.
+
+**Exercise:** the third step needs 3 workouts. Find that number in logic.js, change it to 5, and run `node tests.js`. Which test fails, and why is that a good thing?
