@@ -93,6 +93,7 @@ describe("mock auth: profiles", () => {
       display_name: "Amasten",
       avatar_url: null,
       bio: null,
+      is_private: false,
     });
     expect(await auth.getProfileByUsername("FILMFAN")).toEqual(profile);
     expect(await auth.getProfileForUser("user-1")).toEqual(profile);
@@ -152,5 +153,38 @@ describe("mock auth: storage", () => {
     expect(await auth.getCurrentUser()).toBeNull();
     await auth.signUp("me@example.com", "secret1");
     expect(await auth.getCurrentUser()).not.toBeNull();
+  });
+});
+
+describe("mock auth: privacy and deleting the account", () => {
+  it("switches the profile to private and back", async () => {
+    await auth.signUp("me@example.com", "secret1");
+    await auth.createProfile({ username: "amasten" });
+    expect((await auth.setProfilePrivate(true)).is_private).toBe(true);
+    expect((await auth.getProfileByUsername("amasten"))?.is_private).toBe(true);
+    expect((await auth.setProfilePrivate(false)).is_private).toBe(false);
+  });
+
+  it("refuses privacy changes when signed out", async () => {
+    await expect(auth.setProfilePrivate(true)).rejects.toThrow("logged in");
+  });
+
+  it("deletes the account and profile, signs out, and tells listeners", async () => {
+    await auth.signUp("me@example.com", "secret1");
+    await auth.createProfile({ username: "amasten" });
+    const seen: unknown[] = [];
+    auth.onAuthChange((user) => seen.push(user));
+
+    await auth.deleteAccount();
+
+    expect(await auth.getCurrentUser()).toBeNull();
+    expect(await auth.getProfileByUsername("amasten")).toBeNull();
+    expect(seen).toEqual([null]);
+    // The email is free again, because the account is really gone.
+    await expect(auth.signIn("me@example.com", "secret1")).rejects.toThrow();
+  });
+
+  it("refuses to delete when nobody is signed in", async () => {
+    await expect(auth.deleteAccount()).rejects.toThrow("logged in");
   });
 });

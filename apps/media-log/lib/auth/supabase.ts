@@ -8,7 +8,7 @@ import { normalizeUsername, validateCredentials, validateDisplayName, validateUs
 
 // The columns we read from `profiles`. Listing them (instead of "*") means a new
 // column added later won't silently show up in the app.
-const PROFILE_COLUMNS = "id, username, display_name, avatar_url, bio";
+const PROFILE_COLUMNS = "id, username, display_name, avatar_url, bio, is_private";
 
 /**
  * Turns Supabase's technical errors into sentences a user understands.
@@ -152,6 +152,31 @@ export function createSupabaseAuthService(supabase: SupabaseClient): AuthService
         .single();
       if (error) throw new Error(friendlySupabaseError(error));
       return data as Profile;
+    },
+
+    async setProfilePrivate(isPrivate) {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const user = sessionData.session?.user;
+      if (!user) throw new Error("You need to be logged in to change this.");
+      // RLS only lets you update your own row, so .eq("id", user.id) is a
+      // second lock, not the only one.
+      const { data, error } = await supabase
+        .from("profiles")
+        .update({ is_private: isPrivate })
+        .eq("id", user.id)
+        .select(PROFILE_COLUMNS)
+        .single();
+      if (error) throw new Error(friendlySupabaseError(error));
+      return data as Profile;
+    },
+
+    async deleteAccount() {
+      // rpc() calls a database function: delete_my_account() in the 20261211
+      // migration. It can only delete the account of whoever calls it.
+      const { error } = await supabase.rpc("delete_my_account");
+      if (error) throw new Error(friendlySupabaseError(error));
+      // The account is gone, so the session in this browser is useless: clear it.
+      await supabase.auth.signOut({ scope: "local" });
     },
   };
 }

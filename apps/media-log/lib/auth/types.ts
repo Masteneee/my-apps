@@ -17,6 +17,9 @@ export type Profile = {
   display_name: string | null;
   avatar_url: string | null;
   bio: string | null;
+  // Private profile: logs and lists hidden from everyone else (see the
+  // 20261211 migration). Optional because older demo data doesn't have it.
+  is_private?: boolean;
 };
 
 export type SignUpResult = {
@@ -55,4 +58,11 @@ export interface AuthService {
   listProfiles(limit?: number): Promise<Profile[]>;
   /** Creates the profile of the signed-in user. Throws a friendly Error on failure. */
   createProfile(input: NewProfile): Promise<Profile>;
+  /** Makes the signed-in user's profile private (true) or public (false). */
+  setProfilePrivate(isPrivate: boolean): Promise<Profile>;
+  /**
+   * Deletes the signed-in account and everything it logged, for good, then
+   * signs out. Throws a friendly Error on failure.
+   */
+  deleteAccount(): Promise<void>;
 }

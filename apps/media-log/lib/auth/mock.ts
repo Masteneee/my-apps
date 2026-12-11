@@ -174,10 +174,33 @@ export function createMockAuthService(
         display_name: displayName.value || null, // "" becomes null
         avatar_url: null,
         bio: null,
+        is_private: false,
       };
       db.profiles.push(profile);
       save(db);
       return profile;
+    },
+
+    async setProfilePrivate(isPrivate) {
+      const db = load();
+      const user = currentUser(db);
+      if (!user) throw new Error("You need to be logged in to change this.");
+      const profile = db.profiles.find((p) => p.id === user.id);
+      if (!profile) throw new Error("Pick a username first.");
+      profile.is_private = isPrivate;
+      save(db);
+      return profile;
+    },
+
+    async deleteAccount() {
+      const db = load();
+      const user = currentUser(db);
+      if (!user) throw new Error("You need to be logged in to delete your account.");
+      db.users = db.users.filter((u) => u.id !== user.id);
+      db.profiles = db.profiles.filter((p) => p.id !== user.id);
+      db.currentUserId = null;
+      save(db);
+      notify(null);
     },
   };
 }
