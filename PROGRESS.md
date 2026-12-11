@@ -73,6 +73,11 @@ Group small tasks: one subagent per phase is fine for phases 0 to 2.
 - [x] Phase 3: Goals without guilt (3.1 to 3.5)
 - [x] Phase 4: Learn investing (Finnhub with your own key, Claude's call on 2026-12-04)
 - [x] Phase 5: Must-haves (5.1 to 5.5: fair vs last month, bills, month recap, bank CSV import, quick add; done 2026-12-10)
+- [x] Extra (marathon, Dec 11): goal pictures.
+  Each savings goal shows a small hand-drawn picture (suitcase, laptop, car, bike, phone, console, home, gift, or a savings jar) that fills with copper from the bottom as you save.
+  It's guessed from the goal's name ("Trip to Japan" gets the suitcase, "Nouvel ordi" the laptop), or you pick one when you create the goal. Older goals just get a guess.
+  Logic in logic.js (guessGoalPicture, goalPictureFor, goalFillHeight) with 2 tests; the drawing is makeGoalPicture in app.js.
+  Concept worth understanding: an SVG clipPath. The same shape is drawn twice, and the filled copy is cut to a box whose height is your progress.
 
 ## 6. workout-app (plain HTML/JS, see its CLAUDE.md)
 Group small tasks: one subagent per phase is fine for phases 0 to 3.

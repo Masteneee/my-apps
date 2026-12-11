@@ -1157,7 +1157,63 @@ function cleanGoal(raw) {
     targetDate: raw.targetDate,
     deposits,
     createdAt: raw.createdAt,
+    // Older goals have no picture: null means "guess from the name".
+    picture: typeof raw.picture === 'string' && GOAL_PICTURES[raw.picture] ? raw.picture : null,
   };
+}
+
+// ---------- Goal pictures (2026-12-11) ----------
+// Each goal can show a small drawing (a suitcase, a laptop...) that fills up
+// from the bottom as you save. The drawings are SVG paths on a 24 x 24 grid,
+// drawn by hand: no image files, no uploads, nothing to load.
+
+const GOAL_PICTURES = {
+  jar: { label: 'Savings jar', path: 'M7 3h10v3l2 3v10a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V9l2-3z' },
+  trip: { label: 'Trip', path: 'M4 8h16v12H4z M9 8V4h6v4' },
+  laptop: { label: 'Laptop', path: 'M5 5h14v10H5z M2 17h20l-2 3H4z' },
+  car: { label: 'Car', path: 'M2 17l2-6 3-4h10l3 4 2 6v3H2z' },
+  bike: { label: 'Bike', path: 'M2 17a4 4 0 1 0 8 0a4 4 0 1 0-8 0z M14 17a4 4 0 1 0 8 0a4 4 0 1 0-8 0z M6 17l5-8h6l1 8z' },
+  phone: { label: 'Phone', path: 'M8 2h8a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z' },
+  game: { label: 'Console', path: 'M6 7h12a4 4 0 0 1 4 4v3a4 4 0 0 1-7 3H9a4 4 0 0 1-7-3v-3a4 4 0 0 1 4-4z' },
+  home: { label: 'Home', path: 'M2 11l10-8 10 8v10H2z' },
+  gift: { label: 'Gift', path: 'M3 8h18v4H3z M4 12h16v9H4z M12 8c-2-5-7-4-5 0 M12 8c2-5 7-4 5 0' },
+};
+
+// Words in a goal's name that point to a picture. Checked in this order,
+// on the simplified name (lowercase, no accents), whole words only.
+const GOAL_PICTURE_WORDS = [
+  ['trip', ['trip', 'travel', 'voyage', 'vacation', 'vacances', 'flight', 'vol', 'holiday']],
+  ['laptop', ['laptop', 'computer', 'ordi', 'ordinateur', 'pc', 'macbook']],
+  ['car', ['car', 'auto', 'voiture', 'truck']],
+  ['bike', ['bike', 'velo', 'bicycle']],
+  ['phone', ['phone', 'iphone', 'cell', 'cellulaire', 'telephone']],
+  ['game', ['console', 'ps5', 'switch', 'xbox', 'game', 'games', 'jeu']],
+  ['home', ['apartment', 'appart', 'appartement', 'house', 'rent', 'loyer', 'moving', 'demenagement']],
+  ['gift', ['gift', 'cadeau', 'present', 'birthday', 'christmas', 'noel']],
+];
+
+// Picks a picture from the goal's name, or the savings jar if nothing fits.
+// guessGoalPicture('Trip to Japan') -> 'trip'
+function guessGoalPicture(name) {
+  // normalize('NFD') splits "é" into "e" + an accent mark; the regex removes the marks.
+  const words = String(name || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .split(/[^a-z0-9]+/);
+  for (const [picture, keys] of GOAL_PICTURE_WORDS) {
+    if (keys.some((key) => words.includes(key))) return picture;
+  }
+  return 'jar';
+}
+
+// The picture to draw: the one you picked, or a guess from the name.
+function goalPictureFor(goal) {
+  return goal.picture && GOAL_PICTURES[goal.picture] ? goal.picture : guessGoalPicture(goal.name);
+}
+
+// How much of the drawing is filled, on the 24-unit grid, from the bottom.
+// Never fully empty once you've saved something, so a first $5 shows.
+function goalFillHeight(percent) {
+  if (percent <= 0) return 0;
+  return Math.max(2, Math.round((24 * Math.min(percent, 100)) / 100));
 }
 
 // ---------- 3.2 Monthly budget per category ----------
@@ -1850,6 +1906,10 @@ function showFirstSteps(steps, hidden) {
 // variable, so this check makes the same file work in both places.
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
+    GOAL_PICTURES,
+    guessGoalPicture,
+    goalPictureFor,
+    goalFillHeight,
     wordsOf,
     paymentMatchesBill,
     priceIncreases,

@@ -536,6 +536,37 @@ button:disabled {
   font-variant-numeric: tabular-nums;
 }
 
+/* A goal's picture on the left, the rest on the right. */
+.goal-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.goal-body {
+  flex: 1;
+  min-width: 0;                   /* lets long names wrap instead of overflowing */
+}
+
+.goal-picture {
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+}
+
+.goal-picture-line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.goal-picture-fill {
+  fill: var(--accent);
+  opacity: 0.85;
+}
+
 /* The progress bar: a light track with a teal fill inside. */
 .progress {
   height: 10px;

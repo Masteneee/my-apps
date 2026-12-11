@@ -1713,3 +1713,29 @@ or **Not a price change** to hide that slip.
 **Exercise:** right now only price INCREASES show. Add a test for a price that
 went DOWN (a cheaper plan), then change `priceIncreases` (or write
 `priceDecreases`) so it returns those too, with a `direction` field.
+
+
+## Goal pictures (2026-12-11)
+
+Savings goals now have a little drawing that fills up as you save.
+
+### New concepts
+
+**SVG paths.** An SVG `path` is a list of pen moves on a grid: `M7 3` moves the pen to (7, 3), `h10` draws 10 to the right, `v3` draws 3 down, `z` closes the shape. Every picture in `GOAL_PICTURES` is one such line on a 24 × 24 grid, so there are no image files to load.
+
+**clipPath.** A clip path is a stencil: only the part of a drawing inside it shows. We draw the shape twice. The outline shows in full; the filled copy is clipped to a rectangle that starts at the bottom and is `goalFillHeight(percent)` units tall. At 50% the rectangle is 12 units high, so the bottom half is filled.
+
+**createElementNS.** HTML elements come from `document.createElement`, but SVG elements live in their own "namespace". `document.createElementNS('http://www.w3.org/2000/svg', 'path')` makes a real SVG path; the plain version makes an element the browser won't draw.
+
+**Whole words.** `guessGoalPicture` splits the name into words first, so "Scarface poster" doesn't get a car just because "car" is inside "Scarface".
+
+### Files changed
+
+- `logic.js`: `GOAL_PICTURES`, `guessGoalPicture`, `goalPictureFor`, `goalFillHeight`; `cleanGoal` keeps a valid `picture` (or null).
+- `tests.js`: 2 new tests, and `makeGoal` now includes `picture: null`.
+- `app.js`: `makeGoalPicture`, the picture choice in the goal form.
+- `index.html`, `style.css`: the select and the picture's look.
+
+### Try it yourself
+
+Add a "concert" picture (a music note, for example) to `GOAL_PICTURES` and the words "concert" and "show" to `GOAL_PICTURE_WORDS`. Add a test line for it first.

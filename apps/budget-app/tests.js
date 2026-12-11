@@ -611,6 +611,7 @@ function makeGoal(overrides) {
     targetDate: null,
     deposits: [],
     createdAt: nextId,
+    picture: null,
     ...overrides,
   };
   nextId += 1;
@@ -676,6 +677,24 @@ test('cleanGoal: keeps good goals, refuses broken ones, drops extra fields', () 
     makeGoal({ deposits: [{ amountCents: 5, date: 'soon' }] }),
   ];
   for (const raw of broken) assert.strictEqual(logic.cleanGoal(raw), null, 'should refuse ' + JSON.stringify(raw));
+});
+
+test('goal pictures: guessed from the name, kept when picked, unknown ones dropped', () => {
+  assert.strictEqual(logic.guessGoalPicture('Trip to Japan'), 'trip');
+  assert.strictEqual(logic.guessGoalPicture('Nouvel ordi'), 'laptop');
+  assert.strictEqual(logic.guessGoalPicture('Vélo de route'), 'bike'); // the accent doesn't matter
+  assert.strictEqual(logic.guessGoalPicture('Scarface poster'), 'jar'); // "car" inside a word doesn't count
+  assert.strictEqual(logic.goalPictureFor(makeGoal({ name: 'PS5', picture: 'gift' })), 'gift');
+  assert.strictEqual(logic.goalPictureFor(makeGoal({ name: 'PS5' })), 'game');
+  assert.strictEqual(logic.cleanGoal(makeGoal({ picture: 'rocket' })).picture, null);
+  assert.strictEqual(logic.cleanGoal(makeGoal({ picture: 'car' })).picture, 'car');
+});
+
+test('goalFillHeight: empty at 0, a sliver for a first deposit, full at 100', () => {
+  assert.strictEqual(logic.goalFillHeight(0), 0);
+  assert.strictEqual(logic.goalFillHeight(1), 2);
+  assert.strictEqual(logic.goalFillHeight(50), 12);
+  assert.strictEqual(logic.goalFillHeight(100), 24);
 });
 
 test('backup: goals go out and come back the same', () => {

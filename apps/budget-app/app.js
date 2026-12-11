@@ -65,6 +65,7 @@ const goalForm = document.getElementById('goal-form');
 const goalNameInput = document.getElementById('goal-name');
 const goalTargetInput = document.getElementById('goal-target');
 const goalDateInput = document.getElementById('goal-date');
+const goalPictureInput = document.getElementById('goal-picture');
 const goalMessage = document.getElementById('goal-message');
 const planMonth = document.getElementById('plan-month');
 const budgetList = document.getElementById('budget-list');
@@ -875,7 +876,14 @@ function renderGoals() {
     plan.textContent = goalPlanText(goal, monthKey(todayISO()));
     plan.hidden = plan.textContent === '';
 
-    item.append(top, bar, detail, plan);
+    // The picture sits on the left; the name, bar and details on the right.
+    const body = document.createElement('div');
+    body.className = 'goal-body';
+    body.append(top, bar, detail, plan);
+    const row = document.createElement('div');
+    row.className = 'goal-row';
+    row.append(makeGoalPicture(goal, percent), body);
+    item.appendChild(row);
     item.appendChild(makeDepositForm(goal));
 
     // Task 4.4: openPracticeFor lives in practice.js (loaded after this file).
@@ -895,6 +903,42 @@ function renderGoals() {
     item.appendChild(makeGoalDeleteArea(goal));
     goalList.appendChild(item);
   }
+}
+
+// The goal's drawing, filling up from the bottom as you save.
+// Two copies of the same path: a faint outline, and a filled copy that is
+// "clipped" (cut) to a box rising from the bottom. The box's height is the
+// progress, so the drawing looks like it's filling with copper.
+const SVG_NS = 'http://www.w3.org/2000/svg';
+function makeGoalPicture(goal, percent) {
+  const picture = GOAL_PICTURES[goalPictureFor(goal)];
+  const height = goalFillHeight(percent);
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('class', 'goal-picture');
+  svg.setAttribute('aria-hidden', 'true'); // the bar already tells screen readers the percent
+
+  const clipId = 'fill-' + goal.id;
+  const clip = document.createElementNS(SVG_NS, 'clipPath');
+  clip.id = clipId;
+  const box = document.createElementNS(SVG_NS, 'rect');
+  box.setAttribute('x', '0');
+  box.setAttribute('y', String(24 - height));
+  box.setAttribute('width', '24');
+  box.setAttribute('height', String(height));
+  clip.appendChild(box);
+
+  const filled = document.createElementNS(SVG_NS, 'path');
+  filled.setAttribute('d', picture.path);
+  filled.setAttribute('class', 'goal-picture-fill');
+  filled.setAttribute('clip-path', 'url(#' + clipId + ')');
+
+  const outline = document.createElementNS(SVG_NS, 'path');
+  outline.setAttribute('d', picture.path);
+  outline.setAttribute('class', 'goal-picture-line');
+
+  svg.append(clip, filled, outline);
+  return svg;
 }
 
 // The small "Add money" form inside a goal. data-id tells the listener which goal.
@@ -969,6 +1013,14 @@ function commitGoals(newGoals) {
   return ok;
 }
 
+// The picture choices, from GOAL_PICTURES in logic.js (one list to keep up to date).
+for (const [key, picture] of Object.entries(GOAL_PICTURES)) {
+  const option = document.createElement('option');
+  option.value = key;
+  option.textContent = picture.label;
+  goalPictureInput.appendChild(option);
+}
+
 goalForm.addEventListener('submit', (event) => {
   event.preventDefault();
   const result = validateGoalInput(goalNameInput.value, goalTargetInput.value, goalDateInput.value, todayISO());
@@ -976,7 +1028,9 @@ goalForm.addEventListener('submit', (event) => {
     goalMessage.textContent = result.message;
     return;
   }
-  const goal = { id: makeId(), ...result.fields, deposits: [], createdAt: Date.now() };
+  // An empty choice means "guess from the name" (stored as null).
+  const picture = GOAL_PICTURES[goalPictureInput.value] ? goalPictureInput.value : null;
+  const goal = { id: makeId(), ...result.fields, deposits: [], createdAt: Date.now(), picture };
   const ok = commitGoals([...goals, goal]);
   goalForm.reset(); // empties the three boxes
   goalMessage.textContent = ok
