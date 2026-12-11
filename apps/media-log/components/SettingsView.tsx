@@ -1,0 +1,156 @@
+"use client";
+// Two settings that matter for safety:
+// 1) Private profile: strangers stop seeing your logs and lists.
+// 2) Delete my account: removes your login and everything you saved.
+// The real protection is in the database (see the migration
+// 20261211000000_private_profiles_and_delete.sql). This page only asks for it.
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { getAuthService } from "@/lib/auth";
+import { useAuth } from "./AuthProvider";
+
+export function SettingsView() {
+  const router = useRouter();
+  const { status, profile, profileLoading, refreshProfile } = useAuth();
+
+  // Signed out? There are no settings to show, so go log in.
+  useEffect(() => {
+    if (status === "signed-out") router.replace("/login");
+  }, [status, router]);
+
+  if (status !== "signed-in" || profileLoading) {
+    return <p className="text-muted">Loading...</p>;
+  }
+
+  return (
+    <div className="mx-auto max-w-lg space-y-8">
+      <h1 className="text-2xl font-bold">Settings</h1>
+      {profile ? (
+        <PrivacySection isPrivate={profile.is_private ?? false} onSaved={refreshProfile} />
+      ) : (
+        <p className="text-muted">
+          <Link href="/onboarding" className="text-accent hover:underline">
+            Pick a username
+          </Link>{" "}
+          first to get a profile.
+        </p>
+      )}
+      <DeleteSection username={profile?.username ?? null} />
+    </div>
+  );
+}
+
+function PrivacySection({ isPrivate, onSaved }: { isPrivate: boolean; onSaved: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function toggle() {
+    setBusy(true);
+    setError(null);
+    try {
+      await getAuthService().setProfilePrivate(!isPrivate);
+      await onSaved(); // re-read the profile so the switch shows the new value
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save. Try again.");
+    }
+    setBusy(false);
+  }
+
+  return (
+    <section className="rounded-lg border border-line bg-card p-6">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h2 className="text-lg font-semibold">Private profile</h2>
+          <p className="mt-1 text-sm text-muted">
+            When this is on, only you can see your logs, diary and lists. People can still find your username and follow
+            you.
+          </p>
+        </div>
+        {/* role="switch" + aria-checked tells screen readers this is an on/off switch. */}
+        <button
+          type="button"
+          role="switch"
+          aria-checked={isPrivate}
+          aria-label="Private profile"
+          disabled={busy}
+          onClick={toggle}
+          className={`relative h-7 w-12 shrink-0 rounded-full transition-colors disabled:opacity-60 ${
+            isPrivate ? "bg-accent" : "bg-line-strong"
+          }`}
+        >
+          <span
+            className={`absolute top-1 left-1 h-5 w-5 rounded-full bg-page transition-transform ${
+              isPrivate ? "translate-x-5" : ""
+            }`}
+          />
+        </button>
+      </div>
+      {error && (
+        <p role="alert" className="mt-3 text-sm text-danger">
+          {error}
+        </p>
+      )}
+    </section>
+  );
+}
+
+function DeleteSection({ username }: { username: string | null }) {
+  const router = useRouter();
+  // To delete, you type your username (or DELETE if you never picked one).
+  // Typing it by hand makes a mis-click impossible.
+  const confirmWord = username ?? "DELETE";
+  const [typed, setTyped] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const ready = typed.trim().toLowerCase() === confirmWord.toLowerCase();
+
+  async function handleDelete(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!ready) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await getAuthService().deleteAccount();
+      router.replace("/");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not delete the account. Try again.");
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={handleDelete} className="rounded-lg border border-danger/40 bg-card p-6">
+      <h2 className="text-lg font-semibold text-danger">Delete my account</h2>
+      <p className="mt-1 text-sm text-muted">
+        This removes your login, profile, logs, lists, likes and follows for good. It can&apos;t be undone. Révise and
+        Rep Book use the same login, so your data there goes too.
+      </p>
+      <label htmlFor="confirm-delete" className="mt-4 block text-sm font-medium text-ink">
+        Type <strong>{confirmWord}</strong> to confirm
+      </label>
+      <input
+        id="confirm-delete"
+        autoComplete="off"
+        autoCapitalize="none"
+        spellCheck={false}
+        value={typed}
+        onChange={(e) => setTyped(e.target.value)}
+        className="mt-1 w-full rounded-md border border-line-strong bg-page px-3 py-2 outline-none focus:border-danger"
+      />
+      {error && (
+        <p role="alert" className="mt-3 text-sm text-danger">
+          {error}
+        </p>
+      )}
+      <button
+        type="submit"
+        disabled={!ready || busy}
+        className="mt-4 w-full rounded-md bg-danger px-4 py-2.5 font-medium text-page hover:opacity-90 disabled:opacity-40"
+      >
+        {busy ? "Deleting..." : "Delete my account"}
+      </button>
+    </form>
+  );
+}

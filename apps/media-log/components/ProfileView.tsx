@@ -67,6 +67,8 @@ export function ProfileView({ username }: { username: string }) {
   }
 
   const isMe = user?.id === profile.id;
+  // True when someone else's profile is set to private.
+  const hidden = !isMe && profile.is_private === true;
   const name = profile.display_name || profile.username;
   // Each item once (its most recent log), split by type, and how many of each type.
   const groups = groupByType(latestLogPerItem(lookup.logs));
@@ -98,9 +100,14 @@ export function ProfileView({ username }: { username: string }) {
               </>
             )}
             {isMe && (
-              <span className="inline-block rounded-full bg-accent-soft px-3 py-1 text-xs text-accent">
-                This is you
-              </span>
+              <>
+                <span className="inline-block rounded-full bg-accent-soft px-3 py-1 text-xs text-accent">
+                  {profile.is_private ? "This is you (private)" : "This is you"}
+                </span>
+                <Link href="/settings" className="text-accent hover:underline">
+                  Settings
+                </Link>
+              </>
             )}
             {/* You can follow others once you have a profile yourself (the database needs it). */}
             {!isMe && user && myProfile && follows && (
@@ -114,69 +121,83 @@ export function ProfileView({ username }: { username: string }) {
         </div>
       </section>
 
-      {/* One counter per media type. grid-cols-3 on phones, 6 in a row on wider screens. */}
-      <section className="mt-10 grid grid-cols-3 gap-3 sm:grid-cols-6">
-        {MEDIA_TYPES.map((type) => (
-          <div key={type} className="rounded-lg border border-line bg-card p-3 text-center">
-            <div className="text-2xl font-bold">{counts[type]}</div>
-            <div className="text-xs text-muted">{TYPE_LABELS[type].many}</div>
-          </div>
-        ))}
-      </section>
-
-      {lookup.logsError && (
-        <p role="alert" className="mt-6 text-sm text-danger">
-          {lookup.logsError}
-        </p>
+      {/* Private profile seen by someone else: the database already sends no logs,
+          so we explain why instead of showing empty counters. */}
+      {hidden && (
+        <section className="mt-10 rounded-lg border border-dashed border-line-strong p-10 text-center">
+          <h2 className="text-lg font-semibold">This profile is private</h2>
+          <p className="mt-2 text-muted">Only @{profile.username} can see what they log.</p>
+        </section>
       )}
 
-      {groups.length > 0 ? (
+      {!hidden && (
         <>
-          <p className="mt-8 flex justify-end gap-4 text-sm">
-            <Link href={`/u/${profile.username}/diary`} className="text-accent hover:underline">
-              Diary
-            </Link>
-            <Link href={`/u/${profile.username}/lists`} className="text-accent hover:underline">
-              Lists
-            </Link>
-            <Link href={`/u/${profile.username}/stats`} className="text-accent hover:underline">
-              Stats
-            </Link>
-            {isMe && (
-              <Link href="/search" className="text-accent hover:underline">
-                Log something else
-              </Link>
-            )}
-          </p>
-          {/* One section per media type that has something in it. */}
-          {groups.map((group) => (
-            <section key={group.type} className="mt-6">
-              <h2 className="mb-4 text-xl font-semibold">
-                {TYPE_LABELS[group.type].many} <span className="text-base font-normal text-muted">{group.logs.length}</span>
-              </h2>
-              <PosterGrid logs={group.logs} />
-            </section>
-          ))}
-        </>
-      ) : (
-        <section className="mt-10 rounded-lg border border-dashed border-line-strong p-10 text-center">
-          <h2 className="text-lg font-semibold">Nothing logged yet</h2>
-          {isMe ? (
-            <p className="mt-2 text-muted">
-              <Link href="/search" className="text-accent hover:underline">
-                Search a movie, anime, book or game
-              </Link>
-              , rate it, and it shows up here.
+          {/* One counter per media type. grid-cols-3 on phones, 6 in a row on wider screens. */}
+          <section className="mt-10 grid grid-cols-3 gap-3 sm:grid-cols-6">
+            {MEDIA_TYPES.map((type) => (
+              <div key={type} className="rounded-lg border border-line bg-card p-3 text-center">
+                <div className="text-2xl font-bold">{counts[type]}</div>
+                <div className="text-xs text-muted">{TYPE_LABELS[type].many}</div>
+              </div>
+            ))}
+          </section>
+
+          {lookup.logsError && (
+            <p role="alert" className="mt-6 text-sm text-danger">
+              {lookup.logsError}
             </p>
-          ) : (
-            <p className="mt-2 text-muted">@{profile.username} hasn&apos;t logged anything yet.</p>
           )}
-          <p className="mt-4 text-sm">
-            <Link href={`/u/${profile.username}/lists`} className="text-accent hover:underline">
-              {isMe ? "My lists" : "Lists"}
-            </Link>
-          </p>
-        </section>
+
+          {groups.length > 0 ? (
+            <>
+              <p className="mt-8 flex justify-end gap-4 text-sm">
+                <Link href={`/u/${profile.username}/diary`} className="text-accent hover:underline">
+                  Diary
+                </Link>
+                <Link href={`/u/${profile.username}/lists`} className="text-accent hover:underline">
+                  Lists
+                </Link>
+                <Link href={`/u/${profile.username}/stats`} className="text-accent hover:underline">
+                  Stats
+                </Link>
+                {isMe && (
+                  <Link href="/search" className="text-accent hover:underline">
+                    Log something else
+                  </Link>
+                )}
+              </p>
+              {/* One section per media type that has something in it. */}
+              {groups.map((group) => (
+                <section key={group.type} className="mt-6">
+                  <h2 className="mb-4 text-xl font-semibold">
+                    {TYPE_LABELS[group.type].many}{" "}
+                    <span className="text-base font-normal text-muted">{group.logs.length}</span>
+                  </h2>
+                  <PosterGrid logs={group.logs} />
+                </section>
+              ))}
+            </>
+          ) : (
+            <section className="mt-10 rounded-lg border border-dashed border-line-strong p-10 text-center">
+              <h2 className="text-lg font-semibold">Nothing logged yet</h2>
+              {isMe ? (
+                <p className="mt-2 text-muted">
+                  <Link href="/search" className="text-accent hover:underline">
+                    Search a movie, anime, book or game
+                  </Link>
+                  , rate it, and it shows up here.
+                </p>
+              ) : (
+                <p className="mt-2 text-muted">@{profile.username} hasn&apos;t logged anything yet.</p>
+              )}
+              <p className="mt-4 text-sm">
+                <Link href={`/u/${profile.username}/lists`} className="text-accent hover:underline">
+                  {isMe ? "My lists" : "Lists"}
+                </Link>
+              </p>
+            </section>
+          )}
+        </>
       )}
     </div>
   );
