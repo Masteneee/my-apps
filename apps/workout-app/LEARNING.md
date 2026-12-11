@@ -828,3 +828,35 @@ The owner felt the apps had too much writing. Research (Apple's writing guidelin
 ### Try it yourself
 
 Find one more sentence in the app longer than 12 words and rewrite it in 6 or fewer. Read it out loud: if it still makes sense, keep it.
+
+## Its own look: "plate room" (2026-12-11)
+
+Rep Book used to wear the same navy theme as every other app. Now it looks like a weight room: chalk-white walls, black iron buttons, and the yellow of a 15 kg bumper plate. Titles, tabs and every number you lift are in a condensed font, like the numbers cast into a plate. In dark mode the page is the rubber floor and the buttons turn plate yellow.
+
+### New concepts
+
+**A font stack with no download.** `--condensed` lists condensed fonts that are already on most devices: DIN Condensed (iPhone, Mac), Bahnschrift (Windows), Roboto Condensed (Android). The browser uses the first one it has, and falls back to the normal font if none is there. Nothing to download, so the app stays fast and works offline.
+
+**A colour that's decoration only.** Plate yellow on white has a contrast of 1.6:1, far under the 4.5:1 that text needs. So in light mode `--plate` is only used for stripes and dots (the open tab, a done set, the plate before the title), never for words. In dark mode it's bright enough on the black floor to be the button colour, with dark text on it.
+
+**Drawing a plate with one gradient.** `h1::before` is an empty box made round (`border-radius: 50%`). `radial-gradient(circle, ink 0 18%, plate 20% 100%)` paints a dark hole in the middle and yellow around it.
+
+**Same border on every tab.** The open tab's stripe is 4px. If only the open tab had a 4px border, its text would sit 4px lower and jump when you switch tabs. So every tab has a 4px border, transparent when closed.
+
+### Files changed
+
+- `style.css`: the palette at the top, then a "plate room" section at the very end (later rules win): condensed titles and numbers, the plate before the name, the yellow tab stripe, the yellow tick on a done set (with a small "click" animation), dashed boxes for empty lists, a press effect.
+- `index.html`: a tab icon and the browser bar colour.
+- New: `icon.svg`.
+
+### Quiz
+1. Why is the plate yellow never used for text in light mode?
+2. What happens on a laptop that has none of the condensed fonts?
+
+Answers
+
+1. Its contrast on white is 1.6:1; text needs at least 4.5:1 to be readable for everyone.
+2. The browser reaches the end of the list and uses the normal system font. The app still works; it just looks less condensed.
+
+### Exercise
+Swap the plate colour for another bumper plate: blue (20 kg, try `#1f5fbf`) or green (10 kg, `#2e8b3d`). Which one makes the done sets easiest to spot?

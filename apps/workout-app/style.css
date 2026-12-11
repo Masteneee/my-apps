@@ -1,48 +1,58 @@
 /* style.css: all the styling. Phone first: base rules are for a narrow
    screen; the @media rule at the bottom adds space on bigger screens. */
 
-/* ---------- Colours: the shared navy-ink palette ----------
-   Copied from design/theme.css at the root of the repo (every app keeps its
-   own copy because each one is deployed on its own). Light mode = white +
-   navy ink, dark mode = black + navy ink. Same names as theme.css, so a
-   change there is easy to find here. */
+/* ---------- Colours: "plate room" (2026-12-11) ----------
+   Rep Book used to share the navy theme with every app. Now it has its own
+   look, taken from a weight room: chalk-white walls, black iron, and the
+   yellow of a 15 kg bumper plate. Light mode = chalk + iron black buttons.
+   Dark mode = the rubber floor, with yellow buttons.
+   Yellow (--plate) is too light to read as text on white, so in light mode
+   it's only used for stripes and dots, never for words.
+   Every text colour passes the WCAG AA contrast check (4.5:1) on the page
+   and on cards (see LEARNING.md, "Its own look"). */
 :root {
   color-scheme: light dark;
-  --page: #ffffff;
-  --card: #f5f7fa;
-  --raised: #ebeff5;
-  --line: #dde2ea;
-  --line-strong: #c3cbd8;
-  --ink: #1f2f4a;          /* navy ink: the signature colour */
-  --muted: #55627a;
-  --faint: #7a859a;
-  --accent: #1f2f4a;
-  --accent-hover: #2b4470;
-  --accent-ink: #ffffff;   /* text ON an accent button */
-  --accent-soft: #e8edf5;
+  --page: #f3f2ee;          /* chalk */
+  --card: #ffffff;
+  --raised: #e9e8e3;
+  --line: #deddd6;
+  --line-strong: #c4c2b8;
+  --ink: #18191b;           /* iron */
+  --muted: #57585c;
+  --faint: #6b6c70;
+  --accent: #18191b;        /* iron black buttons */
+  --accent-hover: #33353a;
+  --accent-ink: #ffffff;    /* text ON an accent button */
+  --accent-soft: #fdf1c7;   /* a wash of plate yellow */
+  --plate: #f2b705;         /* the 15 kg plate: stripes and dots only */
   --danger: #b42318;
   --warn: #8a5a00;
-  --ok: #1e7a46;
+  --ok: #1a6e3e;
 
   --radius: 12px;
   --tap: 48px;             /* minimum height of anything you tap */
+  /* Numbers and titles in a condensed font, like the numbers cast into a
+     plate. These fonts are already on the phone or computer (DIN Condensed
+     on iPhone and Mac, Bahnschrift on Windows, Roboto Condensed on Android):
+     the browser uses the first one it has. Nothing to download. */
+  --condensed: "DIN Condensed", "Bahnschrift SemiCondensed", Bahnschrift, "Roboto Condensed", "Arial Narrow", sans-serif-condensed, system-ui, sans-serif;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --page: #0b0c0f;
-    --card: #121722;
-    --raised: #1a2232;
-    --line: #222b3b;
-    --line-strong: #34405a;
-    --ink: #f2f4f8;
-    --muted: #a3adbf;
-    --faint: #6e788c;
-    /* Navy is unreadable on black, so buttons flip to light navy. */
-    --accent: #a9bee0;
-    --accent-hover: #c3d2ec;
-    --accent-ink: #1f2f4a;
-    --accent-soft: #1a2540;
+    --page: #111213;        /* the rubber floor */
+    --card: #1a1b1d;
+    --raised: #232427;
+    --line: #2a2b2f;
+    --line-strong: #3d3f44;
+    --ink: #f1f0ec;
+    --muted: #aaa9a3;
+    --faint: #8e8d88;
+    /* On the dark floor the yellow plate becomes the button. */
+    --accent: #f2b705;
+    --accent-hover: #ffc92e;
+    --accent-ink: #17140a;
+    --accent-soft: #2f2810;
     --danger: #ff8a80;
     --warn: #f2c04e;
     --ok: #6fd39a;
@@ -424,7 +434,7 @@ textarea { padding: 10px 12px; resize: vertical; line-height: 1.4; }
    Same idea in every app: soft cards with no hard outline, rounder corners,
    more room inside, and a very light shadow in light mode. These rules come
    last, so they win over the older ones above. */
-:root { --shadow-soft: 0 1px 2px rgba(31, 47, 74, 0.05), 0 8px 24px rgba(31, 47, 74, 0.06); }
+:root { --shadow-soft: 0 1px 2px rgba(24, 25, 27, 0.06), 0 8px 24px rgba(24, 25, 27, 0.06); }
 @media (prefers-color-scheme: dark) { :root { --shadow-soft: none; } }
 .card {
   border-color: transparent;
@@ -436,3 +446,95 @@ textarea { padding: 10px 12px; resize: vertical; line-height: 1.4; }
 h1 { font-size: 1.9rem; letter-spacing: -0.02em; }
 h2 { font-size: 1.1rem; font-weight: 650; }
 .app-header { padding-top: 28px; }
+
+
+/* ---------- Its own look: "plate room" (2026-12-11) ----------
+   Last in the file, so these rules win over the older ones above. */
+
+/* The name, cast in the plate font, with a yellow plate before it:
+   a circle with a hole in the middle (a radial-gradient: dark centre,
+   yellow ring). ::before draws it without touching the HTML. */
+h1 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--condensed);
+  font-stretch: condensed;
+  font-size: 2.1rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  line-height: 1;
+}
+h1::before {
+  content: "";
+  flex: none;
+  width: 0.9em;
+  height: 0.9em;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--ink) 0 18%, var(--plate) 20% 100%);
+  box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.12);
+}
+h2, h3 {
+  font-family: var(--condensed);
+  font-stretch: condensed;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+h2 { font-size: 1.35rem; }
+
+/* Every number you lift or count, in the plate font. */
+.set-number,
+.set-row input,
+.small-field input,
+.muscle-count,
+.vote-button,
+.rest-timer {
+  font-family: var(--condensed);
+  font-stretch: condensed;
+  font-variant-numeric: tabular-nums;
+}
+.set-row input,
+.small-field input { font-size: 1.2rem; }
+
+/* The tab bar: labels in the plate font, and the open tab gets a thick
+   yellow stripe, like the edge of a plate. Every tab gets the same 4px
+   (invisible when closed), so switching tabs doesn't make the text jump. */
+.tabs button {
+  border-top-width: 4px;
+  font-family: var(--condensed);
+  font-stretch: condensed;
+  font-size: 1.05rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.tabs button[aria-selected="true"] { border-top-color: var(--plate); }
+
+/* A done set: the tick turns plate yellow in both modes, with dark text.
+   It's the moment that matters in a workout, so it gets the brightest colour. */
+.tick[aria-pressed="true"] {
+  background: var(--plate);
+  border-color: var(--plate);
+  color: #17140a;
+}
+
+/* Empty lists: a dashed box instead of grey italics, so it reads as
+   "a place waiting for something", not as a missing piece. */
+.empty-note {
+  padding: 14px 12px;
+  border: 1.5px dashed var(--line-strong);
+  border-radius: 14px;
+  font-style: normal;
+  text-align: center;
+  list-style: none;
+}
+
+/* Buttons sink a little while pressed, and a ticked set "clicks" in.
+   Only when the phone hasn't asked for less motion. */
+@media (prefers-reduced-motion: no-preference) {
+  button:not(:disabled):active { transform: scale(0.97); }
+  .tick[aria-pressed="true"] { animation: rack 260ms cubic-bezier(0.3, 1.6, 0.5, 1); }
+}
+@keyframes rack {
+  0% { transform: scale(0.8); }
+}
