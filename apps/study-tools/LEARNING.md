@@ -619,3 +619,11 @@ A new tab, /labo, does the uncertainty maths for lab reports.
 ### Try it yourself
 
 In your last chem lab, take one result you computed by hand and enter it in /labo. Same answer? If not, find which step differs (rule, rounding, or your teacher's convention).
+
+## Bug fix: semicolons in the calendar file (2026-12-11)
+
+`escapeText` in `lib/study/ics.ts` wrote `"\;"` to put a backslash before `;`. In a JavaScript string, `\;` is not a known escape, so it quietly becomes just `;`: no backslash at all. A course name like "Chimie; labo" would have broken the .ics line. The fix is `"\;"` (two backslashes in the code make one real backslash). The test had the same mistake, which is why it passed: a test written with the same misunderstanding as the code can't catch it.
+
+### Try it yourself
+
+In the browser console, type `"\;".length` and then `"\;".length`. Why are they different?

@@ -8,7 +8,7 @@ const names = (id: string | null) => (id === "c1" ? "Chimie" : null);
 
 describe("study slots as a calendar file (5.6)", () => {
   it("escapes commas, semicolons, backslashes and line breaks", () => {
-    expect(escapeText("a, b; c\\d\ne")).toBe("a\\, b\; c\\\\d\\ne");
+    expect(escapeText("a, b; c\\d\ne")).toBe("a\\, b\\; c\\\\d\\ne");
   });
 
   it("folds lines at 75 bytes without cutting an accented letter", () => {

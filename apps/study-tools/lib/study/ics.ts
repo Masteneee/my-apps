@@ -22,7 +22,7 @@ export const DEFAULT_WEEKS = 15;
 
 /** Text inside an .ics line: \ , ; and line breaks need a backslash. */
 export function escapeText(text: string): string {
-  return text.replace(/\\/g, "\\\\").replace(/;/g, "\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+  return text.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
 }
 
 /**
