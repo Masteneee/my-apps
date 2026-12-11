@@ -271,3 +271,23 @@ function saveRecapClosed(key) {
     // not saved: the card will show again next visit, no harm done
   }
 }
+
+// ---------- First steps (2026-12-11): "Hide" on the three-step card ----------
+// Not in the backup: it only hides a card.
+const FIRST_STEPS_KEY = 'budget-app.v1.first-steps-hidden';
+
+function loadFirstStepsHidden() {
+  try {
+    return localStorage.getItem(FIRST_STEPS_KEY) === 'yes';
+  } catch (error) {
+    return false; // storage blocked: the card shows, which is fine
+  }
+}
+
+function saveFirstStepsHidden() {
+  try {
+    localStorage.setItem(FIRST_STEPS_KEY, 'yes');
+  } catch (error) {
+    // not saved: the card comes back next visit, no harm done
+  }
+}

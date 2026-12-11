@@ -180,6 +180,7 @@ function render() {
   renderMonthSwitcher(range, isThisMonth);
   renderSafeToSpend(monthEntries, today, isThisMonth);
   renderRecap(today, isThisMonth);
+  renderFirstSteps();
   renderSummary(monthEntries, isThisMonth);
   renderBudgetStyle(monthEntries);
   renderBudgets(monthEntries, previousEntries);
@@ -1239,6 +1240,67 @@ function renderRecap(today, isThisMonth) {
 document.getElementById('recap-close').addEventListener('click', () => {
   saveRecapClosed(shiftMonth(monthKey(todayISO()), -1));
   recapCard.hidden = true;
+});
+
+// ---------- First steps (2026-12-11) ----------
+// The rules are in logic.js (firstSteps); this draws the card. Built with
+// createElement + textContent, like the rest of the page.
+const firstStepsCard = document.getElementById('first-steps');
+// Where each step's button takes you.
+const FIRST_STEP_TARGETS = { budget: 'plan-title', goal: 'goals-title' };
+
+function renderFirstSteps() {
+  const steps = firstSteps({ entryCount: entries.length, budgetCount: Object.keys(budgets).length, goalCount: goals.length });
+  firstStepsCard.hidden = !showFirstSteps(steps, loadFirstStepsHidden());
+  if (firstStepsCard.hidden) return;
+  const left = steps.filter((step) => !step.done).length;
+  document.getElementById('first-steps-left').textContent = left === 1 ? 'One left.' : left + ' left.';
+  const list = document.getElementById('first-steps-list');
+  list.innerHTML = '';
+  steps.forEach((step, index) => {
+    const item = document.createElement('li');
+    if (step.done) item.className = 'done';
+    const badge = document.createElement('span');
+    badge.className = 'step-badge';
+    badge.setAttribute('aria-hidden', 'true'); // the "(done)" text below is what a screen reader hears
+    badge.textContent = step.done ? '✓' : String(index + 1);
+    const body = document.createElement('div');
+    const label = document.createElement(step.done ? 'span' : 'button');
+    label.className = 'step-label';
+    label.textContent = step.label;
+    if (step.done) {
+      const note = document.createElement('span');
+      note.className = 'visually-hidden';
+      note.textContent = ' (done)';
+      label.appendChild(note);
+    } else {
+      label.type = 'button';
+      label.dataset.step = step.id;
+      const hint = document.createElement('p');
+      hint.className = 'step-hint';
+      hint.textContent = step.hint;
+      body.append(label, hint);
+    }
+    if (step.done) body.append(label);
+    item.append(badge, body);
+    list.appendChild(item);
+  });
+}
+
+document.getElementById('first-steps-list').addEventListener('click', (event) => {
+  const button = event.target.closest('[data-step]');
+  if (!button) return;
+  if (button.dataset.step === 'entry') {
+    addButton.click(); // same as pressing +
+    return;
+  }
+  const target = document.getElementById(FIRST_STEP_TARGETS[button.dataset.step]);
+  if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
+
+document.getElementById('first-steps-hide').addEventListener('click', () => {
+  saveFirstStepsHidden();
+  firstStepsCard.hidden = true;
 });
 
 // ---------- Task 5.2: bills and subscriptions ----------

@@ -1412,6 +1412,23 @@ test('recentExpenses: newest first, no repeats, expenses only, max 4', () => {
   assert.deepStrictEqual(recents.map(logic.recentLabel), ['Bus $3.75', 'Coffee $3.25', 'Fun $10', 'A $1']);
 });
 
+// ---------- First steps (2026-12-11) ----------
+
+test('first steps tick themselves from what is saved', () => {
+  const done = (counts) => logic.firstSteps(counts).filter((step) => step.done).map((step) => step.id);
+  assert.deepStrictEqual(done({ entryCount: 0, budgetCount: 0, goalCount: 0 }), []);
+  assert.deepStrictEqual(done({ entryCount: 4, budgetCount: 0, goalCount: 1 }), ['entry', 'goal']);
+  assert.deepStrictEqual(done({ entryCount: 1, budgetCount: 2, goalCount: 1 }), ['entry', 'budget', 'goal']);
+});
+
+test('the first steps card shows until all done or hidden', () => {
+  const fresh = logic.firstSteps({ entryCount: 0, budgetCount: 0, goalCount: 0 });
+  const finished = logic.firstSteps({ entryCount: 1, budgetCount: 1, goalCount: 1 });
+  assert.strictEqual(logic.showFirstSteps(fresh, false), true);
+  assert.strictEqual(logic.showFirstSteps(fresh, true), false);
+  assert.strictEqual(logic.showFirstSteps(finished, false), false);
+});
+
 // ---------- Summary ----------
 
 (async () => {

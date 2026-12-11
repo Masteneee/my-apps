@@ -1699,10 +1699,29 @@ function gainText(gainCents, gainPercent) {
 // ---------- Sharing with Node ----------
 // In the browser, the functions above are simply global: app.js can call them
 // because logic.js is loaded first. In Node (tests.js), each file is a "module"
+// ---------- First steps (2026-12-11) ----------
+// "Three things to start" for new people, under the hero card. Each step
+// ticks itself from what's saved; the card goes away once all three are done
+// (or on Hide).
+function firstSteps(counts) {
+  return [
+    { id: 'entry', label: 'Add your first entry', hint: 'Press + at the bottom. Money in counts too.', done: counts.entryCount >= 1 },
+    { id: 'budget', label: 'Set a limit for one category', hint: 'In Plan. Food is a good first one.', done: counts.budgetCount >= 1 },
+    { id: 'goal', label: 'Start a savings goal', hint: 'Something you want. It fills up as you put money aside.', done: counts.goalCount >= 1 },
+  ];
+}
+
+// Show the card while a step is left, unless the person hid it.
+function showFirstSteps(steps, hidden) {
+  return !hidden && steps.some((step) => !step.done);
+}
+
 // and only shares what it puts on module.exports. The browser has no "module"
 // variable, so this check makes the same file work in both places.
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
+    firstSteps,
+    showFirstSteps,
     isValidPracticeDeposit,
     addPracticeMoney,
     PROJECTION_RATES,

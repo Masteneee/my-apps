@@ -1638,3 +1638,14 @@ Answers
 
 ### Exercise
 Change `--tooth` from 9px to 5px in `.card.hero`. Which looks more like a real receipt to you? Keep the one you prefer.
+
+## Three things to start (2026-12-11)
+
+**Why:** someone new sees "Safe to spend $0.00" and a lot of empty cards. Three steps show the order that makes the app useful: an entry, a limit, a goal.
+
+**How it works**
+- `logic.js`: `firstSteps({ entryCount, budgetCount, goalCount })` says which steps are done, and `showFirstSteps(steps, hidden)` says whether the card shows. Pure functions, tested in `tests.js`.
+- `storage.js`: `loadFirstStepsHidden()` / `saveFirstStepsHidden()` remember Hide.
+- `app.js`: `renderFirstSteps()` runs inside `render()`, so saving an entry, a limit or a goal ticks the step right away. "Add your first entry" just calls `addButton.click()`: the same thing as pressing +, no copy of the code.
+
+**Exercise:** add a fourth step, "Add a bill", done when `bills.length >= 1`, and have its button scroll to `bills-title`. You'll touch logic.js, app.js and tests.js. (Then change "Three things to start" to "Four things to start"!)
