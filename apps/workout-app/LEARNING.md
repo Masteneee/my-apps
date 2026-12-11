@@ -956,3 +956,21 @@ if you set records. Exercises with a record get a yellow star.
 **Exercise:** the card shows at most 5 exercises. Change `SHARE_MAX_LINES` to 4
 and run `node tests.js`. One test fails: read its message, then fix the test so
 it expects 4 lines and 3 more.
+
+## Road to a goal lift (2026-12-11)
+
+**What you see:** under the Progress chart, a "Goal lift" box. Type 100 for bench press and Rep Book says something like "At this pace, around Friday, Jan 8, 2027 (in about 4 weeks). You gain about 2.5 kg a week. It is a rough guess." With too little data, a flat stretch or a goal more than a year away, it says so instead of making up a date.
+
+### New concepts
+
+**A line of best fit ("least squares").** Each workout day becomes a point: x = the day, y = your strongest set as an estimated one-rep max. The best straight line through the points is the one whose misses, squared and added up, are as small as possible. Its slope is `sum((x - meanX)(y - meanY)) / sum((x - meanX)²)`: how many kg you gain per day. Then: days to goal = (goal − where the line is today) ÷ slope. Same maths as the trend line in a lab report.
+
+**Knowing when not to answer.** A line through 2 points always looks perfect, so the app wants 3 workout days spread over 2 weeks. A slope near zero would give a date in the year 3000, so flat lines and anything past a year get words, not a date.
+
+**Storing in one unit.** You type the goal in kg or lb, but it's saved in kg like every other weight, so switching units never changes your goal.
+
+### Files changed
+`logic.js` (`strengthHistory`, `goalProjection`, `goalText`, + 3 tests), `storage.js` (`loadGoals`, `saveGoals`), `index.html` (the goal box), `app.js` (`renderGoal` and the form), `style.css`.
+
+### Exercise
+Change `GOAL_WINDOW_DAYS` to 28 and run the tests. Which one changes and why? Then think: is a shorter window better for a beginner (fast gains early) or worse (more noise)?

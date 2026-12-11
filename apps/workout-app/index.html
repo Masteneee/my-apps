@@ -168,6 +168,15 @@
           </label>
           <div class="chart-box"><canvas id="progress-chart" aria-label="Best weight over time"></canvas></div>
           <ul id="progress-list" class="progress-list"></ul>
+          <!-- Road to a goal lift: set a target, see a rough date (logic.js goalProjection). -->
+          <form id="goal-form" class="goal-box">
+            <label class="field">
+              <span>Goal lift (<span id="goal-unit">kg</span>)</span>
+              <input id="goal-input" type="text" inputmode="decimal" placeholder="100" autocomplete="off">
+            </label>
+            <button type="submit" class="secondary">Set goal</button>
+            <p id="goal-text" class="goal-text" aria-live="polite"></p>
+          </form>
         </div>
       </div>
 

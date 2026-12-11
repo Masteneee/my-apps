@@ -1444,6 +1444,42 @@ test('shareCardData: bodyweight only has no Moved, and long workouts say how man
   assert.strictEqual(card.more, 2);
 });
 
+// ---------- Road to a goal lift ----------
+
+function benchDay(date, weightKg, reps) {
+  return { date, exercises: [{ exerciseId: 'bench', name: 'Bench press', sets: [{ weightKg, reps, done: true }] }] };
+}
+
+test('goalProjection: a steady climb gives a date', () => {
+  // 1 rep sets so the estimated max equals the weight: +2.5 kg a week.
+  const workouts = [benchDay('2026-11-13', 60, 1), benchDay('2026-11-20', 62.5, 1), benchDay('2026-11-27', 65, 1), benchDay('2026-12-04', 67.5, 1), benchDay('2026-12-11', 70, 1)];
+  const p = logic.goalProjection(workouts, 'bench', 80, '2026-12-11');
+  assert.strictEqual(p.status, 'on-track');
+  assert.strictEqual(p.days, 28); // 10 kg to go at 2.5 kg a week
+  assert.strictEqual(p.date, '2027-01-08');
+  assert.ok(Math.abs(p.perWeekKg - 2.5) < 0.001);
+  assert.strictEqual(logic.goalText(p, 80, 'kg'), 'At this pace, around Friday, Jan 8, 2027 (in about 4 weeks). You gain about 2.5 kg a week. It is a rough guess.');
+});
+
+test('goalProjection: already there, too little data, flat and far', () => {
+  const climb = [benchDay('2026-11-27', 60, 1), benchDay('2026-12-04', 60.5, 1), benchDay('2026-12-11', 61, 1)];
+  assert.strictEqual(logic.goalProjection(climb, 'bench', 60, '2026-12-11').status, 'reached');
+  assert.strictEqual(logic.goalProjection(climb.slice(0, 2), 'bench', 100, '2026-12-11').status, 'need-more');
+  assert.strictEqual(logic.goalProjection(climb, 'bench', 200, '2026-12-11').status, 'far');
+  const flat = [benchDay('2026-11-27', 60, 1), benchDay('2026-12-04', 60, 1), benchDay('2026-12-11', 60, 1)];
+  assert.strictEqual(logic.goalProjection(flat, 'bench', 100, '2026-12-11').status, 'flat');
+  // Three days in one week are not enough spread to guess.
+  const bunched = [benchDay('2026-12-07', 60, 1), benchDay('2026-12-09', 62, 1), benchDay('2026-12-11', 64, 1)];
+  assert.strictEqual(logic.goalProjection(bunched, 'bench', 100, '2026-12-11').status, 'need-more');
+});
+
+test('strengthHistory: keeps the strongest set per day', () => {
+  const day = { date: '2026-12-11', exercises: [{ exerciseId: 'bench', sets: [{ weightKg: 60, reps: 10, done: true }, { weightKg: 65, reps: 3, done: true }, { weightKg: 90, reps: 1, done: false }] }] };
+  const history = logic.strengthHistory([day], 'bench');
+  assert.strictEqual(history.length, 1);
+  assert.ok(Math.abs(history[0].maxKg - 80) < 0.001); // 60 × (1 + 10/30) = 80 beats 65 × 1.1 = 71.5; the unticked 90 doesn't count
+});
+
 // Runs the async tests in order, then prints the total.
 (async () => {
   for (const { name, fn } of asyncTests) {

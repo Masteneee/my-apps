@@ -63,6 +63,11 @@ Group small tasks: one subagent per phase is fine for phases 0 to 3.
 - [x] Phase 4: Accounts (4.1 to 4.3; stays off until config.js has the shared Supabase project's URL and anon key)
 - [x] Phase 5: Community (sharing, upvotes, comments, forks, moderation, 18+)
 - [ ] Phase 6: Must-haves (muscle map, food diary, reading cards...). 6.1 and 6.2 done.
+- [x] Extra (marathon, Dec 11): road to a goal lift on the Progress card.
+  Built: type a goal weight per exercise and get a rough date, from a straight line fitted to your strongest set per workout day.
+  It only guesses with 3 workout days over 2 weeks, and says "flat" or "more than a year" instead of an unreal date.
+  Logic in logic.js (goalProjection) with 3 tests; goals are saved on the device in storage.js.
+  Concept worth understanding: the line of best fit (least squares), the same maths as a lab report's trend line.
 
 ## 7. study-tools
 - [x] Stage 1: Courses + flashcards
@@ -75,3 +80,4 @@ Group small tasks: one subagent per phase is fine for phases 0 to 3.
   Under it, 12 weeks of squares, darker the more answers that day.
   Logic in lib/study/readiness.ts with 7 tests; drawn by components/ExamReadiness.tsx.
   Concept worth understanding: rounding on purpose (floor for the percentage, ceil for the daily pace).
+  Also a gentle streak under the calendar: one free day per week, so one missed day never wipes it.

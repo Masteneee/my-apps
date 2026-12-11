@@ -120,6 +120,29 @@ function saveFirstStepsHidden() {
   return saveValue(FIRST_STEPS_KEY, true); // saveValue turns it into the text "true"
 }
 
+// Goal lifts, per exercise, in kg: { 'bench-press': 100 } (2026-12-11).
+// Kept on this device only, like the first-steps flag.
+const GOALS_KEY = 'workout-app.v1.goals';
+
+function loadGoals() {
+  try {
+    const goals = JSON.parse(localStorage.getItem(GOALS_KEY));
+    if (!goals || typeof goals !== 'object' || Array.isArray(goals)) return {};
+    // Keep only sensible numbers, in case the saved text was changed by hand.
+    const clean = {};
+    Object.keys(goals).forEach((id) => {
+      if (typeof goals[id] === 'number' && goals[id] > 0 && goals[id] <= 1000) clean[id] = goals[id];
+    });
+    return clean;
+  } catch (error) {
+    return {};
+  }
+}
+
+function saveGoals(goals) {
+  return saveValue(GOALS_KEY, goals);
+}
+
 // ---------- Account (task 4.1) ----------
 // The login is saved in localStorage too, so a reload keeps you logged in.
 // cloud.js does the talking; this file decides what gets remembered.

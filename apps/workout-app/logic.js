@@ -1018,8 +1018,106 @@ function shareCardData(workout, earlier, unit) {
   };
 }
 
+// ---------- Road to a goal lift (2026-12-11) ----------
+// "When could I bench 100 kg?" We take your strongest set from each workout
+// day (as an estimated one-rep max, the Epley formula from the records
+// section), draw the straight line that fits them best over the last
+// GOAL_WINDOW_DAYS days, and see where that line crosses your goal.
+// The straight line is called a "least squares" fit: the line that keeps the
+// total of the squared misses as small as possible.
+// Honest limits: beginners rarely climb in a straight line forever, so we
+// only guess a date when there's enough data and the line goes up, and we
+// say "more than a year" instead of a date that far away.
+
+const GOAL_WINDOW_DAYS = 56; // about 8 weeks
+const GOAL_MIN_DAYS = 3; // workout days needed for a guess
+const GOAL_MIN_SPAN = 14; // ...spread over at least this many days
+const GOAL_MAX_DAYS = 365;
+
+// Best estimated max per workout day, oldest first: [{ date, maxKg }].
+function strengthHistory(workouts, exerciseId) {
+  const best = {};
+  workouts.forEach((workout) => {
+    const ex = workout.exercises.find((e) => e.exerciseId === exerciseId);
+    if (!ex) return;
+    ex.sets.forEach((set) => {
+      if (!set.done) return;
+      const max = estimatedMax(set.weightKg, set.reps);
+      if (max > 0 && (!(workout.date in best) || max > best[workout.date])) best[workout.date] = max;
+    });
+  });
+  return Object.keys(best).sort().map((date) => ({ date, maxKg: best[date] }));
+}
+
+// Adds days to 'YYYY-MM-DD' (in UTC, so time zones can't shift it).
+function addDaysTo(dateString, days) {
+  const [y, m, d] = dateString.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
+
+// Returns one of:
+// { status: 'reached', bestKg }            your estimated max is already there
+// { status: 'need-more', days, needed }    too few workout days (or too close together)
+// { status: 'flat', bestKg }               the line isn't going up right now
+// { status: 'far', bestKg }                more than a year away at this pace
+// { status: 'on-track', bestKg, date, days, perWeekKg }
+function goalProjection(workouts, exerciseId, goalKg, todayString) {
+  const all = strengthHistory(workouts, exerciseId);
+  const bestKg = all.reduce((best, p) => Math.max(best, p.maxKg), 0);
+  if (bestKg >= goalKg) return { status: 'reached', bestKg };
+
+  const recent = all.filter((p) => daysBefore(p.date, todayString) <= GOAL_WINDOW_DAYS && daysBefore(p.date, todayString) >= 0);
+  const span = recent.length ? daysBefore(recent[0].date, recent[recent.length - 1].date) : 0;
+  if (recent.length < GOAL_MIN_DAYS || span < GOAL_MIN_SPAN) {
+    return { status: 'need-more', days: recent.length, needed: GOAL_MIN_DAYS };
+  }
+
+  // Least squares: x = days before today (negative = past), y = estimated max.
+  const xs = recent.map((p) => -daysBefore(p.date, todayString));
+  const ys = recent.map((p) => p.maxKg);
+  const meanX = xs.reduce((a, b) => a + b, 0) / xs.length;
+  const meanY = ys.reduce((a, b) => a + b, 0) / ys.length;
+  let top = 0;
+  let bottom = 0;
+  xs.forEach((x, i) => {
+    top += (x - meanX) * (ys[i] - meanY);
+    bottom += (x - meanX) * (x - meanX);
+  });
+  const slope = top / bottom; // kg per day
+  if (!(slope > 0.001)) return { status: 'flat', bestKg };
+
+  // The line's value today, then how many days until it reaches the goal.
+  const todayKg = meanY + slope * (0 - meanX);
+  const days = Math.max(1, Math.ceil((goalKg - todayKg) / slope));
+  if (days > GOAL_MAX_DAYS) return { status: 'far', bestKg };
+  return { status: 'on-track', bestKg, date: addDaysTo(todayString, days), days, perWeekKg: slope * 7 };
+}
+
+// One sentence for the Progress card.
+// 10 -> "10 days", 30 -> "4 weeks".
+function howLong(days) {
+  return days < 14 ? plural(days, 'day') : plural(Math.round(days / 7), 'week');
+}
+
+function goalText(projection, goalKg, unit) {
+  const goal = formatWeight(goalKg, unit);
+  const best = (p) => 'your estimated best is ' + formatWeight(p.bestKg, unit);
+  switch (projection.status) {
+    case 'reached': return 'You can likely lift ' + goal + ' already: ' + best(projection) + '. Time for a new goal?';
+    case 'need-more': return 'Log this lift on ' + plural(projection.needed, 'day') + ' over at least 2 weeks and a date shows up here.';
+    case 'flat': return 'Not climbing over the last 8 weeks (' + best(projection) + '), so no date yet. A plateau is normal.';
+    case 'far': return 'More than a year away at this pace (' + best(projection) + ').';
+    default:
+      return 'At this pace, around ' + longDate(projection.date) + ' (in about ' + howLong(projection.days) +
+        '). You gain about ' + formatWeight(projection.perWeekKg, unit) + ' a week. It is a rough guess.';
+  }
+}
+
 if (typeof module !== 'undefined') {
   module.exports = {
+    strengthHistory,
+    goalProjection,
+    goalText,
     longDate,
     workoutMinutes,
     shareCardData,

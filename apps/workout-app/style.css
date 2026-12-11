@@ -632,3 +632,19 @@ h2 { font-size: 1.35rem; }
 /* Share card button under each workout in History (2026-12-11). */
 .share-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0 0 14px 6.5rem; }
 .share-row .share-message { margin: 0; }
+
+/* Road to a goal lift: sits under the progress list, like a note chalked on the board. */
+.goal-box {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px dashed var(--line);
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.5rem;
+  align-items: end;
+}
+.goal-text {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--muted);
+}

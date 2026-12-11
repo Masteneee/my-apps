@@ -939,6 +939,7 @@ function renderProgress() {
 
   const points = bestWeightHistory(state.workouts, select.value);
   const today = todayString();
+  renderGoal(select.value, today);
 
   // The list is always there: it has the exact numbers, and it's what you
   // see offline when Chart.js couldn't load.
@@ -994,6 +995,38 @@ function renderProgress() {
 }
 
 $('progress-exercise').addEventListener('change', renderProgress);
+
+// ---------- Road to a goal lift (2026-12-11) ----------
+// The goal is typed in your unit and stored in kg, like every weight.
+
+function renderGoal(exerciseId, today) {
+  const goals = loadGoals();
+  const goalKg = goals[exerciseId];
+  $('goal-unit').textContent = unit();
+  $('goal-input').value = goalKg ? String(roundForDisplay(kgToUnit(goalKg, unit()))) : '';
+  $('goal-text').textContent = goalKg
+    ? goalText(goalProjection(state.workouts, exerciseId, goalKg, today), goalKg, unit())
+    : 'Set a goal, like a 100 kg bench, to see a rough date.';
+}
+
+$('goal-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  const exerciseId = $('progress-exercise').value;
+  const typed = $('goal-input').value.trim();
+  const goals = loadGoals();
+  if (typed === '') {
+    delete goals[exerciseId]; // an empty box clears the goal
+  } else {
+    const value = parseWeight(typed);
+    if (value === null || value <= 0) {
+      $('goal-text').textContent = 'Type a weight, like 100 or 102.5.';
+      return;
+    }
+    goals[exerciseId] = unitToKg(value, unit());
+  }
+  saveGoals(goals);
+  renderGoal(exerciseId, todayString());
+});
 
 // ---------- Settings and backup (task 2.5) ----------
 
