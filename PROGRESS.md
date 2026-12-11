@@ -32,6 +32,11 @@ Best next thing for me to do: create one Supabase project and run the media-log 
 - [x] Extra: smarter picks (same creator, fans also loved, everyone's ratings, dislikes)
 - [x] Extra: recent news on title pages
 - [x] Extra: albums (MusicBrainz) as a seventh section
+- [x] Extra (marathon, Dec 11): taste match on other people's profiles.
+  Built: a percentage of how close your ratings are to theirs, a word for it ("Close"), and up to 3 titles you disagree on most.
+  Hidden until you share 5 rated titles; private profiles never show it (their logs never load).
+  Logic in lib/media/taste.ts with 4 tests; the card is components/TasteMatchCard.tsx.
+  Concept worth understanding: turning an average gap into a percentage you can check by hand.
 
 ## 4. wellbeing-app
 - [x] Stage 1: Skeleton + accounts + PWA

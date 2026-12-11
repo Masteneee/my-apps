@@ -12,6 +12,7 @@ import { PosterGrid } from "./PosterGrid";
 import { useProfileLogs } from "./useProfileLogs";
 import { EmptyState } from "./EmptyState";
 import { SkeletonProfile } from "./Skeleton";
+import { TasteMatchCard } from "./TasteMatchCard";
 
 // Who follows this profile and whom it follows (Stage 5), for the counters and the button.
 type Follows = { profileId: string; followers: string[]; following: string[] };
@@ -143,6 +144,11 @@ export function ProfileView({ username }: { username: string }) {
               </div>
             ))}
           </section>
+
+          {/* Taste match: only on someone else's profile, when you're logged in. */}
+          {!isMe && user && lookup.logs.length > 0 && (
+            <TasteMatchCard myId={user.id} theirLogs={lookup.logs} theirName={`@${profile.username}`} />
+          )}
 
           {lookup.logsError && (
             <p role="alert" className="mt-6 text-sm text-danger">

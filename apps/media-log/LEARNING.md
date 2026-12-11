@@ -1725,3 +1725,23 @@ In `cache-item.test.ts`, add a test where the source answers with a different TY
 
 ### Exercise
 Add a scene "Most logged type" that shows `review.topType` (for example "12 movies"). Then add a test in `year-review.test.ts` where two types tie, and check which one wins and why.
+
+## Taste match (2026-12-11)
+
+**What you see:** on someone else's profile (when you're logged in), a ticket-stub card: "71% Close. Based on 5 titles you both rated. You gave the same stars to 2 titles." Under it, the titles you disagree on most: "Dune: You ★★★★★ · @sam ★". Until you share 5 rated titles, it says how many more you need.
+
+### New concepts
+
+**Turning a gap into a percentage.** Ratings go from 0.5 to 5, so the biggest possible gap on one title is 4.5. Average your gaps, divide by 4.5, and subtract from 100 %. Same stars everywhere = 100 %, opposite ends everywhere = 0 %. You can check it with a calculator, which is the point.
+
+**Comparing with a Map.** Each person's ratings go into a `Map` keyed by item id. Then one loop over yours asks `theirs.get(id)`: that's one quick lookup per title instead of searching their whole list each time.
+
+**Newest wins.** If you rewatched a film and changed your rating, only the newest one counts (`created_at` is compared as text, which works because ISO dates sort like text).
+
+**A bonus never blocks.** The card loads YOUR logs separately. If that fails, the card just doesn't show; the profile still works.
+
+### Files changed
+New: `lib/media/taste.ts` (+ 4 tests), `components/TasteMatchCard.tsx`. Changed: `components/ProfileView.tsx`.
+
+### Exercise
+Add a second list, "Where you agree most": titles you both gave 4.5 or 5 stars. Write the function in `taste.ts` with a test first.
