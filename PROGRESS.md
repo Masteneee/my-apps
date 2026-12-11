@@ -70,3 +70,8 @@ Group small tasks: one subagent per phase is fine for phases 0 to 3.
 - [x] Stage 3: Focus timer + anti-procrastination (with the Shorts blocker link)
 - [x] Stage 4: Practice generators (with the explanation levels; going online waits for the owner)
 - [x] Stage 5: Must-haves + explanation levels (5.1 to 5.7, done 2026-12-10)
+- [x] Extra (marathon, Dec 11): exam readiness and review calendar on each course's page.
+  Built: a "Prêt pour l'examen ?" card (share of cards acquises, cards left, cards per day until the exam).
+  Under it, 12 weeks of squares, darker the more answers that day.
+  Logic in lib/study/readiness.ts with 7 tests; drawn by components/ExamReadiness.tsx.
+  Concept worth understanding: rounding on purpose (floor for the percentage, ceil for the daily pace).

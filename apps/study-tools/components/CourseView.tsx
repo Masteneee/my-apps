@@ -8,6 +8,9 @@ import type { Course, DeckWithCount } from "@/lib/study";
 import { formatDuration, minutesThisWeek, weekStart } from "@/lib/study/focus";
 import { daysBetween, localDate, nextExam } from "@/lib/study/sm2";
 import { deckMastery, mistakeNotebook, type DeckMastery } from "@/lib/study/mastery";
+import { sumCounts } from "@/lib/study/readiness";
+import type { Review } from "@/lib/study";
+import { ExamReadiness } from "./ExamReadiness";
 import { MasteryLegend, MasteryStrip } from "./MasteryMap";
 import { buttonPrimary, buttonSecondary, buttonSecondaryInline, card, input, label, link } from "./ui";
 import { useStudy } from "./useStudy";
@@ -28,13 +31,15 @@ export function CourseView({ courseId }: { courseId: string }) {
   // The mastery map: each deck's squares, and how many cards are in the mistake notebook.
   const [mastery, setMastery] = useState<Map<string, DeckMastery>>(new Map());
   const [mistakes, setMistakes] = useState(0);
+  // Every answer of the course, for the review calendar.
+  const [reviews, setReviews] = useState<Review[]>([]);
 
   // Reads the course and its decks without touching the state, so both the
   // first load (effect) and later reloads (after a click) can use it.
   const fetchAll = useCallback(async () => {
     if (!store) return null;
     const found = await store.getCourse(courseId);
-    if (!found) return { found, decks: [], focus: 0, mastery: new Map<string, DeckMastery>(), mistakes: 0 };
+    if (!found) return { found, decks: [], focus: 0, mastery: new Map<string, DeckMastery>(), mistakes: 0, reviews: [] as Review[] };
     // Stage 3: this week's focus minutes for this course (from Monday).
     const today = localDate(new Date().toISOString());
     const sessions = await store.listFocusSessions(new Date(`${weekStart(today)}T00:00:00`).toISOString());
@@ -48,7 +53,14 @@ export function CourseView({ courseId }: { courseId: string }) {
       }),
     );
     const mastery = new Map(loaded.map((d) => [d.deckId, deckMastery(d.cards, d.reviews)]));
-    return { found, decks, focus: mine?.minutes ?? 0, mastery, mistakes: mistakeNotebook(loaded).length };
+    return {
+      found,
+      decks,
+      focus: mine?.minutes ?? 0,
+      mastery,
+      mistakes: mistakeNotebook(loaded).length,
+      reviews: loaded.flatMap((d) => d.reviews),
+    };
   }, [store, courseId]);
 
   const apply = (result: Awaited<ReturnType<typeof fetchAll>>) => {
@@ -58,6 +70,7 @@ export function CourseView({ courseId }: { courseId: string }) {
     setFocusMinutes(result.focus);
     setMastery(result.mastery);
     setMistakes(result.mistakes);
+    setReviews(result.reviews);
   };
   const reload = async () => apply(await fetchAll());
 
@@ -71,6 +84,7 @@ export function CourseView({ courseId }: { courseId: string }) {
         setFocusMinutes(result.focus);
         setMastery(result.mastery);
         setMistakes(result.mistakes);
+        setReviews(result.reviews);
       })
       .catch((e: Error) => !cancelled && setError(e.message));
     return () => {
@@ -128,6 +142,13 @@ export function CourseView({ courseId }: { courseId: string }) {
         onAdd={() => examDate && saveExamDates([...course.examDates, examDate])}
         onRemove={(d) => saveExamDates(course.examDates.filter((x) => x !== d))}
         error={examError}
+      />
+
+      <ExamReadiness
+        counts={sumCounts([...mastery.values()].map((m) => m.counts))}
+        reviews={reviews}
+        today={localDate(new Date().toISOString())}
+        exam={nextExam(course.examDates, localDate(new Date().toISOString()))}
       />
 
       <section className={`${card} flex items-center justify-between gap-3`} aria-label="Concentration">

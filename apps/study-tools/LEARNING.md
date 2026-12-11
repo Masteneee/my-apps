@@ -560,3 +560,23 @@ Sur la page d'un cours, chaque paquet montre maintenant une rangée de petits ca
 
 ### Exercice
 Dans `mastery.test.ts`, ajoute un test : une carte ratée, puis « Bien », puis « À revoir ». Elle doit revenir en « fragile » et rester dans le carnet avec `misses: 2`. Écris le test avant de le lancer, et devine le résultat.
+
+## Prêt pour l'examen ? and the review calendar (2026-12-11)
+
+**What you see:** on a course's page, a new card above the focus timer. It shows how ready you are ("62 %, 62 sur 100 acquises"), a ruler bar with a mark every 10 %, and a line like "38 cartes à consolider, environ 5 par jour d'ici l'examen." Under it, a review calendar: 12 weeks of small squares, one per day, darker blue the more answers you gave that day.
+
+### New concepts
+
+**Reusing a rule instead of inventing one.** "Ready" means the share of cards that are *acquises*, the same rule as the mastery map. One rule in one place (`mastery.ts`) means the map and the percentage can never disagree.
+
+**Rounding down on purpose.** `Math.floor` turns 99.6 % into 99 %. Showing "100 %" with one card left would be a small lie. For the pace, `Math.ceil` rounds UP (38 cards over 8 days = 4.75, shown as 5), because rounding down would leave cards for the last day.
+
+**`color-mix` for shades.** The calendar's four darkness levels mix the ballpoint blue with transparent at 25, 50 and 75 %. No new colours to pick, and it works in dark mode on its own.
+
+**Passing the clock in.** `reviewCalendar` takes a `dayOf` function that turns a review time into a date. The app passes `localDate` (your time zone); the tests pass a simple one, so they give the same answer on any computer.
+
+### Files changed
+New: `lib/study/readiness.ts` (+ 7 tests), `components/ExamReadiness.tsx`. Changed: `components/CourseView.tsx` (keeps every answer for the calendar), `app/globals.css` (`.ink` squares and `.ruler`).
+
+### Exercise
+Add a line under the calendar: your longest run of days in a row with at least one answer. Write it as a pure function in `readiness.ts` that takes the grid, with a test first.

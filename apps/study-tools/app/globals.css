@@ -219,3 +219,38 @@ main {
   font-family: var(--font-display);
   font-weight: 700;
 }
+
+/* ---------------------------------------------------------------------------
+   Exam readiness and the review calendar (components/ExamReadiness.tsx).
+   The calendar is like dots of ink on graph paper: the more answers that
+   day, the more ballpoint blue soaks in. color-mix blends the accent with
+   transparent, so it works in light and dark mode without new colours.
+   --------------------------------------------------------------------------- */
+.ink {
+  display: block;
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  border: 1px solid var(--line);
+}
+.ink-1 { background: color-mix(in srgb, var(--accent) 25%, transparent); }
+.ink-2 { background: color-mix(in srgb, var(--accent) 50%, transparent); }
+.ink-3 { background: color-mix(in srgb, var(--accent) 75%, transparent); }
+.ink-4 { background: var(--accent); border-color: var(--accent); }
+.ink-future { border-style: dashed; opacity: 0.4; }
+
+/* The readiness bar: a ruler with a mark every 10 %. */
+.ruler {
+  position: relative;
+  height: 10px;
+  border-radius: 999px;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), var(--line) calc(10% - 1px) 10%),
+    var(--accent-soft);
+  overflow: hidden;
+}
+.ruler > span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
