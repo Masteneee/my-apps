@@ -291,3 +291,27 @@ function saveFirstStepsHidden() {
     // not saved: the card comes back next visit, no harm done
   }
 }
+
+// Punch card (2026-12-11): which punches you've already seen, so a new one
+// can be announced once. null = never saved (then we save the current ones
+// quietly, so someone with months of data isn't greeted by eight "new" punches).
+const PUNCHES_KEY = 'budget-app.v1.punches-seen';
+
+function loadPunchesSeen() {
+  try {
+    const raw = localStorage.getItem(PUNCHES_KEY);
+    if (raw === null) return null;
+    const list = JSON.parse(raw);
+    return Array.isArray(list) ? list.filter((id) => typeof id === 'string') : null;
+  } catch (error) {
+    return null; // broken or blocked: treat as never saved
+  }
+}
+
+function savePunchesSeen(ids) {
+  try {
+    localStorage.setItem(PUNCHES_KEY, JSON.stringify(ids));
+  } catch (error) {
+    // not saved: the same punch may be announced again next visit, no harm done
+  }
+}

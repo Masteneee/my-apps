@@ -1697,6 +1697,74 @@ function gainText(gainCents, gainPercent) {
 
 
 // ---------- Sharing with Node ----------
+// ---------- Punch card (2026-12-11) ----------
+// Eight small habits, punched like a loyalty card at a café. Nothing is
+// saved: each punch is worked out again from your entries, goals and budgets
+// every time, so it can't get out of step with what's really there.
+// "Finished months" are months before this one: a month still going can't
+// be judged yet. Budgets have no history (the same limits apply to every
+// month), so "under budget" uses today's limits.
+
+const STREAK_DAYS = 7;
+
+// Most days in a row with at least one entry. Dates are "YYYY-MM-DD".
+function longestEntryStreak(entries) {
+  const days = Array.from(new Set(entries.map((e) => e.date))).sort();
+  let best = 0;
+  let run = 0;
+  let previous = null;
+  for (const day of days) {
+    run = previous !== null && addDays(previous, 1) === day ? run + 1 : 1;
+    best = Math.max(best, run);
+    previous = day;
+  }
+  return best;
+}
+
+// The finished months that have at least one expense, oldest first.
+function finishedMonthsWithSpending(entries, todayIsoDate) {
+  const todayKey = monthKey(todayIsoDate);
+  const keys = new Set();
+  for (const entry of entries) {
+    const key = monthKey(entry.date);
+    if (entry.type === 'expense' && key < todayKey) keys.add(key);
+  }
+  return Array.from(keys).sort();
+}
+
+function punchCard(data) {
+  const { entries, goals, budgets, todayIsoDate } = data;
+  const months = finishedMonthsWithSpending(entries, todayIsoDate);
+  const spentIn = (key) => monthTotals(entriesInMonth(entries, key).filter((e) => e.type === 'expense')).outCents;
+
+  const hasBudgets = Object.keys(budgets).length > 0;
+  const underBudget = hasBudgets && months.some((key) =>
+    budgetRows(entriesInMonth(entries, key), budgets).every((row) => !row.isOver));
+  const spentLess = months.some((key) => {
+    const before = shiftMonth(key, -1);
+    return months.includes(before) && spentIn(key) < spentIn(before);
+  });
+  const depositMonths = new Set();
+  for (const goal of goals) for (const deposit of goal.deposits) depositMonths.add(monthKey(deposit.date));
+
+  return [
+    { id: 'first-entry', label: 'First entry', how: 'Add anything you spent or earned.', done: entries.length >= 1 },
+    { id: 'week', label: 'A week in a row', how: 'Add something on ' + STREAK_DAYS + ' days in a row.', done: longestEntryStreak(entries) >= STREAK_DAYS },
+    { id: 'goal', label: 'A goal', how: 'Start a savings goal.', done: goals.length >= 1 },
+    { id: 'goal-reached', label: 'Goal reached', how: 'Fill a goal all the way.', done: goals.some((g) => goalSavedCents(g) >= g.targetCents) },
+    { id: 'under-budget', label: 'Under budget', how: 'Finish a month with every category under its limit.', done: underBudget },
+    { id: 'less', label: 'Spent less', how: 'Spend less in a month than the month before.', done: spentLess },
+    { id: 'saver', label: 'Three months saving', how: 'Put money in a goal in 3 different months.', done: depositMonths.size >= 3 },
+    { id: 'hundred', label: '100 entries', how: 'Keep going: 100 entries in all.', done: entries.length >= 100 },
+  ];
+}
+
+// The punches earned since you last looked: their ids, in card order.
+// seenIds = what was earned last time (saved in the browser).
+function newPunches(punches, seenIds) {
+  return punches.filter((p) => p.done && !seenIds.includes(p.id)).map((p) => p.id);
+}
+
 // In the browser, the functions above are simply global: app.js can call them
 // because logic.js is loaded first. In Node (tests.js), each file is a "module"
 // ---------- First steps (2026-12-11) ----------
@@ -1722,6 +1790,9 @@ if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     firstSteps,
     showFirstSteps,
+    longestEntryStreak,
+    punchCard,
+    newPunches,
     isValidPracticeDeposit,
     addPracticeMoney,
     PROJECTION_RATES,

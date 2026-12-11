@@ -189,7 +189,44 @@ function render() {
   renderComparison(monthEntries, previousEntries, todayKey, isThisMonth ? Number(today.slice(8, 10)) : null);
   renderEntryList(monthEntries, today, isThisMonth);
   renderGoals();
+  renderPunchCard(today);
   renderBills(today);
+}
+
+// ---------- Punch card (2026-12-11) ----------
+// Eight holes; a punched one shows a real hole in the card (CSS), the others
+// say how to earn them. A punch earned since last time is announced once.
+function renderPunchCard(today) {
+  const punches = punchCard({ entries, goals, budgets, todayIsoDate: today });
+  const earned = punches.filter((p) => p.done).map((p) => p.id);
+  const seen = loadPunchesSeen();
+  const fresh = seen === null ? [] : newPunches(punches, seen);
+  if (seen === null || fresh.length > 0) savePunchesSeen(earned);
+
+  document.getElementById('punch-count').textContent = earned.length + ' of ' + punches.length + ' punched';
+  const news = document.getElementById('punch-news');
+  if (fresh.length > 0) {
+    const names = punches.filter((p) => fresh.includes(p.id)).map((p) => p.label);
+    news.textContent = 'New punch: ' + names.join(', ') + '.';
+  }
+  const grid = document.getElementById('punch-grid');
+  grid.innerHTML = '';
+  punches.forEach((punch) => {
+    const item = document.createElement('li');
+    item.className = 'punch' + (punch.done ? ' is-punched' : '') + (fresh.includes(punch.id) ? ' just-punched' : '');
+    const hole = document.createElement('span');
+    hole.className = 'punch-hole';
+    hole.setAttribute('aria-hidden', 'true');
+    const label = document.createElement('span');
+    label.className = 'punch-label';
+    label.textContent = punch.label;
+    const how = document.createElement('span');
+    how.className = 'punch-how';
+    // A screen reader hears "First entry, punched" or "A goal, not yet: Start a savings goal."
+    how.textContent = punch.done ? 'Punched' : punch.how;
+    item.append(hole, label, how);
+    grid.appendChild(item);
+  });
 }
 
 // Task 2.2: the month name, and which switcher buttons make sense right now.

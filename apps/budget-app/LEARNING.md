@@ -1649,3 +1649,23 @@ Change `--tooth` from 9px to 5px in `.card.hero`. Which looks more like a real r
 - `app.js`: `renderFirstSteps()` runs inside `render()`, so saving an entry, a limit or a goal ticks the step right away. "Add your first entry" just calls `addButton.click()`: the same thing as pressing +, no copy of the code.
 
 **Exercise:** add a fourth step, "Add a bill", done when `bills.length >= 1`, and have its button scroll to `bills-title`. You'll touch logic.js, app.js and tests.js. (Then change "Three things to start" to "Four things to start"!)
+
+## The punch card (2026-12-11)
+
+**What you see:** under Goals, a card like a café's loyalty card with eight circles: first entry, a week in a row, a goal, goal reached, under budget, spent less, three months saving, 100 entries. Each habit you earn gets a hole punched through the card. A new one is announced once ("New punch: Under budget.").
+
+### New concepts
+
+**Work it out, don't save it.** No punch is ever stored. `punchCard()` looks at your entries, goals and budgets every time and decides. Delete the entries that earned a punch and the punch goes away too. Saved badges can drift away from the real data; worked-out ones can't.
+
+**Only finished months count.** "Under budget" and "Spent less" skip the month you're in: on the 3rd, you've spent almost nothing, which would be an unfair win. Month keys like "2026-11" compare as text, so `key < todayKey` means "before this month".
+
+**Remembering only what's needed.** The one thing saved is the list of punches you've already seen (`budget-app.v1.punches-seen`), so a new one is announced once. If that list was never saved, we save the current punches quietly instead of announcing them all.
+
+**A hole you can see through.** A punched circle gets the page's background colour (`--background`) and an inner shadow, so it looks cut out of the card rather than coloured in.
+
+### Files changed
+`logic.js` (longestEntryStreak, punchCard, newPunches), `tests.js` (6 tests), `storage.js` (seen punches), `index.html`, `app.js` (renderPunchCard), `style.css`.
+
+### Exercise
+Add a ninth punch, "No-spend weekend": a finished Saturday and Sunday in a row with no expense on either day. Write the test first. Careful: a weekend with no entries at all might just mean you didn't open the app. Is that fair to count?

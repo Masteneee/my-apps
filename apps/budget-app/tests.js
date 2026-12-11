@@ -1429,6 +1429,57 @@ test('the first steps card shows until all done or hidden', () => {
   assert.strictEqual(logic.showFirstSteps(finished, false), false);
 });
 
+// ---------- Punch card (2026-12-11) ----------
+
+let punchId = 0;
+function spend(date, cents, category = 'Food') {
+  punchId += 1;
+  return { id: 'p' + punchId, type: 'expense', amountCents: cents, category, note: '', date, createdAt: punchId };
+}
+const punched = (card) => card.filter((p) => p.done).map((p) => p.id);
+
+test('punch card: nothing punched with no data', () => {
+  const card = logic.punchCard({ entries: [], goals: [], budgets: {}, todayIsoDate: '2026-12-11' });
+  assert.strictEqual(card.length, 8);
+  assert.deepStrictEqual(punched(card), []);
+});
+
+test('longestEntryStreak counts days in a row, across a month end', () => {
+  const entries = ['2026-11-28', '2026-11-29', '2026-11-30', '2026-12-01', '2026-12-01', '2026-12-05'].map((d) => spend(d, 100));
+  assert.strictEqual(logic.longestEntryStreak(entries), 4);
+  assert.strictEqual(logic.longestEntryStreak([]), 0);
+});
+
+test('punch card: under budget and spent less only count finished months', () => {
+  const entries = [
+    spend('2026-10-05', 30000), // October: $300 of food
+    spend('2026-11-05', 15000), // November: $150, under the $200 limit and less than October
+    spend('2026-12-02', 1000),  // December is still going: doesn't count
+  ];
+  const card = logic.punchCard({ entries, goals: [], budgets: { Food: 20000 }, todayIsoDate: '2026-12-11' });
+  assert.deepStrictEqual(punched(card), ['first-entry', 'under-budget', 'less']);
+});
+
+test('punch card: a month over its limit is not under budget', () => {
+  const entries = [spend('2026-11-05', 25000)];
+  const card = logic.punchCard({ entries, goals: [], budgets: { Food: 20000 }, todayIsoDate: '2026-12-11' });
+  assert.ok(!punched(card).includes('under-budget'));
+});
+
+test('punch card: goals, a reached goal and three months of saving', () => {
+  const goal = { id: 'g1', name: 'Bike', targetCents: 30000, targetDate: null, createdAt: 1, deposits: [
+    { amountCents: 10000, date: '2026-09-01' }, { amountCents: 10000, date: '2026-10-01' }, { amountCents: 10000, date: '2026-11-01' },
+  ] };
+  const card = logic.punchCard({ entries: [], goals: [goal], budgets: {}, todayIsoDate: '2026-12-11' });
+  assert.deepStrictEqual(punched(card), ['goal', 'goal-reached', 'saver']);
+});
+
+test('newPunches lists only punches earned since last time', () => {
+  const card = [{ id: 'a', done: true }, { id: 'b', done: true }, { id: 'c', done: false }];
+  assert.deepStrictEqual(logic.newPunches(card, ['a']), ['b']);
+  assert.deepStrictEqual(logic.newPunches(card, ['a', 'b']), []);
+});
+
 // ---------- Summary ----------
 
 (async () => {

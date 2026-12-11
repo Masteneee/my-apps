@@ -1251,3 +1251,38 @@ h2 { font-size: 0.85rem; font-weight: 700; }
 .first-steps-list .done .step-badge { border-style: solid; border-color: var(--money-in); color: var(--money-in); }
 .first-steps-list .done .step-label { color: var(--muted); text-decoration: line-through; cursor: default; }
 #first-steps .quiet-button { width: auto; }
+
+/* ---------- Punch card (2026-12-11) ----------
+   Like the loyalty card from a café: a row of circles printed on card stock,
+   and each habit you earn gets a real hole punched through, so you see the
+   counter colour (--background) through it. Copper ring for "punched". */
+.punch-grid { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+.punch { display: grid; grid-template-columns: 34px 1fr; column-gap: 10px; align-items: center; }
+.punch-hole {
+  grid-row: span 2;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 2px dashed var(--border);
+}
+.punch.is-punched .punch-hole {
+  border: 2px solid var(--accent);
+  background: var(--background); /* the hole: you see the counter through the card */
+  box-shadow: inset 0 2px 3px rgb(0 0 0 / 0.25);
+}
+.punch-label { font-family: var(--mono); font-size: .85rem; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; }
+.punch-how { font-size: .8rem; color: var(--muted); }
+.punch:not(.is-punched) .punch-label { color: var(--muted); }
+.punch-news { margin: 6px 0 0; font-weight: 600; color: var(--accent); min-height: 0; }
+.punch-news:empty { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .punch.just-punched .punch-hole { animation: punch-in 380ms cubic-bezier(0.3, 1.6, 0.5, 1); }
+}
+@keyframes punch-in {
+  0% { transform: scale(1.4); opacity: 0; }
+}
+@media (min-width: 560px) {
+  .punch-grid { grid-template-columns: repeat(4, 1fr); }
+  .punch { grid-template-columns: 1fr; justify-items: center; text-align: center; row-gap: 4px; }
+  .punch-hole { grid-row: auto; }
+}
