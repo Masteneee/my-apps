@@ -524,3 +524,17 @@ Show the same ring on each deck in the course page (`components/CourseView.tsx`)
 
 ### Exercise
 Add a "Télécharger mes données" button on /compte that saves every course, deck and card as a JSON file before you delete anything. (Hint: `new Blob([JSON.stringify(data)])` and a temporary `<a download>`.)
+
+## Trois choses pour commencer (2026-12-11)
+
+**Why:** a new person lands on an empty notebook and doesn't know what Révise wants from them. Three steps, each one a link, show the path: a course, some cards, a first review.
+
+**How it works**
+- `lib/study/first-steps.ts` decides everything with plain functions: which step is done (from the courses and the overview that the home screen already loads, so no extra request), where each link goes, and when the card hides.
+- `components/FirstSteps.tsx` only draws it. "Masquer" is saved in localStorage under a key with your user id, so someone else on the same computer still sees their own card.
+- The card waits for the overview before it appears. Otherwise it would flash "0 of 3" and then jump to the real ticks.
+- The "Ajouter un cours" form got `id="ajouter-cours"`, so a link to `#ajouter-cours` scrolls straight to it.
+
+**Files changed:** `lib/study/first-steps.ts` (new), `lib/study/first-steps.test.ts` (5 tests), `components/FirstSteps.tsx` (new), `components/CoursesView.tsx`.
+
+**Exercise:** step 3 ticks after ONE answered card. Change it so it needs five, then fix the test that breaks. Which test told you?

@@ -7,7 +7,9 @@ import type { Course } from "@/lib/study";
 import { loadOverview, type Overview } from "@/lib/study/overview";
 import { NO_PROGRESS } from "@/lib/study/progress";
 import { localDate } from "@/lib/study/sm2";
+import { useAuth } from "./AuthProvider";
 import { EmptyPage } from "./EmptyPage";
+import { FirstSteps } from "./FirstSteps";
 import { ProgressRing } from "./ProgressRing";
 import { SkeletonPage } from "./Skeleton";
 import { TodayPlan } from "./TodayPlan";
@@ -16,6 +18,7 @@ import { useStudy } from "./useStudy";
 
 export function CoursesView() {
   const { ready, store } = useStudy();
+  const { user } = useAuth();
   const [courses, setCourses] = useState<Course[] | null>(null);
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
@@ -72,6 +75,8 @@ export function CoursesView() {
 
   return (
     <div className="space-y-6">
+      {/* Waits for the overview, so the ticks are right from the first frame. */}
+      {overview && <FirstSteps userId={user?.id ?? "invite"} courses={courses} overview={overview} />}
       {store && overview && <TodayPlan store={store} courses={courses} decks={overview.decks} />}
       <h1 className="text-3xl font-bold">Mes cours</h1>
       {courses.length === 0 ? (
@@ -94,7 +99,8 @@ export function CoursesView() {
           ))}
         </ul>
       )}
-      <form onSubmit={add} className={`${card} space-y-3`}>
+      {/* id: "Ajoute un cours" in the first steps links here. scroll-mt keeps it clear of the top bar. */}
+      <form id="ajouter-cours" onSubmit={add} className={`${card} scroll-mt-24 space-y-3`}>
         <h2 className="font-semibold">Ajouter un cours</h2>
         <div>
           <label htmlFor="course-name" className={label}>Nom</label>
