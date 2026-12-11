@@ -5,8 +5,13 @@
 import { browseAniList } from "@/lib/sources/anilist-browse";
 import { TAGS, type Tag } from "@/lib/media/tags";
 import { samplesForced } from "@/lib/sources/setup";
+import { rateLimitOrNull } from "@/lib/rate-limit";
 
 export async function GET(request: Request) {
+  // Too many calls from this visitor in the last minute? Answer 429 (see lib/rate-limit.ts).
+  const blocked = rateLimitOrNull(request, "browse");
+  if (blocked) return blocked;
+
   const params = new URL(request.url).searchParams;
   // Only real tag names get through (anything else is dropped).
   const tags = (params.get("tags") ?? "").split(",").filter((t): t is Tag => (TAGS as readonly string[]).includes(t));

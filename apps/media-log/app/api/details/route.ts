@@ -4,8 +4,13 @@
 
 import { parseMediaItemParams } from "@/lib/media/links";
 import { getTitleDetails } from "@/lib/sources/server";
+import { rateLimitOrNull } from "@/lib/rate-limit";
 
 export async function GET(request: Request) {
+  // Too many calls from this visitor in the last minute? Answer 429 (see lib/rate-limit.ts).
+  const blocked = rateLimitOrNull(request, "details");
+  if (blocked) return blocked;
+
   const params = new URL(request.url).searchParams;
   // Same "<source>-<id>" format as the page address, so the page can pass its own params.
   const ref = parseMediaItemParams(params.get("type") ?? "", params.get("id") ?? "");

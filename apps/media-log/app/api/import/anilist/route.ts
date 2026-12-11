@@ -6,10 +6,15 @@
 import { cleanAniListUsername, demoAniListImport, fetchAniListImport } from "@/lib/import/anilist";
 import { SourceError } from "@/lib/sources/shared";
 import aniListSample from "@/lib/sources/samples/anilist-search.json";
+import { rateLimitOrNull } from "@/lib/rate-limit";
 
 const NO_STORE = { "Cache-Control": "no-store" }; // someone's list changes all the time
 
 export async function GET(request: Request) {
+  // Too many calls from this visitor in the last minute? Answer 429 (see lib/rate-limit.ts).
+  const blocked = rateLimitOrNull(request, "import");
+  if (blocked) return blocked;
+
   const params = new URL(request.url).searchParams;
   if (params.get("demo") === "1") return Response.json({ entries: demoAniListImport(aniListSample), demo: true }, { headers: NO_STORE });
 

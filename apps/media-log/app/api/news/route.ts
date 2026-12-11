@@ -6,8 +6,13 @@
 import { fetchNews } from "@/lib/sources/news";
 import { samplesForced } from "@/lib/sources/setup";
 import { MEDIA_TYPES, type MediaType } from "@/lib/media/types";
+import { rateLimitOrNull } from "@/lib/rate-limit";
 
 export async function GET(request: Request) {
+  // Too many calls from this visitor in the last minute? Answer 429 (see lib/rate-limit.ts).
+  const blocked = rateLimitOrNull(request, "news");
+  if (blocked) return blocked;
+
   const params = new URL(request.url).searchParams;
   const title = (params.get("title") ?? "").trim();
   const type = params.get("type") ?? "";

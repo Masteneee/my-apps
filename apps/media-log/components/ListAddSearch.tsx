@@ -7,6 +7,7 @@ import { getMediaStore, type ListWithItems, type MediaResult } from "@/lib/media
 import { TYPE_LABELS } from "@/lib/media/display";
 import type { UnifiedSearchResponse } from "@/lib/sources/types";
 import { Poster } from "./Poster";
+import { searchErrorMessage } from "@/lib/sources/api-errors";
 
 type Props = { list: ListWithItems; onAdded: (list: ListWithItems) => void };
 
@@ -31,7 +32,7 @@ export function ListAddSearch({ list, onAdded }: Props) {
     try {
       const params = new URLSearchParams({ q: query, type: "all" });
       const response = await fetch(`/api/search?${params.toString()}`);
-      if (!response.ok) throw new Error(`Search failed (error ${response.status}).`);
+      if (!response.ok) throw new Error(await searchErrorMessage(response));
       const answer = (await response.json()) as UnifiedSearchResponse;
       setResults(answer.results.slice(0, 8)); // a short list is enough here
     } catch (err) {

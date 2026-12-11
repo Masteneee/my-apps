@@ -37,12 +37,13 @@ import {
 import { useAuth } from "./AuthProvider";
 import { LogMediaForm } from "./LogMediaForm";
 import { Poster } from "./Poster";
+import { searchErrorMessage } from "@/lib/sources/api-errors";
 
 async function fetchSearch(query: string, filter: SearchFilter): Promise<UnifiedSearchResponse> {
   // URLSearchParams turns spaces, "&", accents... into URL-safe text.
   const params = new URLSearchParams({ q: query, type: filter });
   const response = await fetch(`/api/search?${params.toString()}`);
-  if (!response.ok) throw new Error(`Search failed (error ${response.status}).`);
+  if (!response.ok) throw new Error(await searchErrorMessage(response));
   return (await response.json()) as UnifiedSearchResponse;
 }
 

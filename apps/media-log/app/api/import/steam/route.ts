@@ -7,10 +7,15 @@ import { demoSteamImport } from "@/lib/import/steam";
 import { sampleCatalog } from "@/lib/sources/catalog";
 import { getSteamImport, steamMissingKeys } from "@/lib/sources/server";
 import { SourceError } from "@/lib/sources/shared";
+import { rateLimitOrNull } from "@/lib/rate-limit";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 
 export async function GET(request: Request) {
+  // Too many calls from this visitor in the last minute? Answer 429 (see lib/rate-limit.ts).
+  const blocked = rateLimitOrNull(request, "import");
+  if (blocked) return blocked;
+
   const params = new URL(request.url).searchParams;
   if (params.get("demo") === "1") {
     return Response.json({ ...demoSteamImport(sampleCatalog(), Math.floor(Date.now() / 1000)), demo: true }, { headers: NO_STORE });

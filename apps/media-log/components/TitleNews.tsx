@@ -16,7 +16,8 @@ export function TitleNews({ title, type }: { title: string; type: MediaType }) {
     let cancelled = false;
     const params = new URLSearchParams({ title, type });
     fetch(`/api/news?${params}`)
-      .then((response) => response.json() as Promise<NewsResult>)
+      // A 429 (too many calls, see lib/rate-limit.ts) or any other error: show no news.
+      .then((response) => (response.ok ? (response.json() as Promise<NewsResult>) : ({ articles: [], mode: "offline" } as NewsResult)))
       .catch((): NewsResult => ({ articles: [], mode: "offline" }))
       .then((result) => {
         if (!cancelled) setNews(result);

@@ -10,8 +10,13 @@ import { searchCacheControl } from "@/lib/sources/cache";
 import { getSourceEntries } from "@/lib/sources/server";
 import { parseSearchFilter, type UnifiedSearchResponse } from "@/lib/sources/types";
 import { unifiedSearch } from "@/lib/sources/unified";
+import { rateLimitOrNull } from "@/lib/rate-limit";
 
 export async function GET(request: Request) {
+  // Too many calls from this visitor in the last minute? Answer 429 (see lib/rate-limit.ts).
+  const blocked = rateLimitOrNull(request, "search");
+  if (blocked) return blocked;
+
   // Reading request.url makes Next.js run this on every request (never cached at build).
   const params = new URL(request.url).searchParams;
   const answer = await unifiedSearch(params.get("q") ?? "", parseSearchFilter(params.get("type")), getSourceEntries());
