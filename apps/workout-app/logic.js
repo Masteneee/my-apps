@@ -1113,8 +1113,21 @@ function goalText(projection, goalKg, unit) {
   }
 }
 
+// ---------- Daily reading card (task 6.6) ----------
+
+// The card for a day: days since 2026-01-01, wrapped around the list with %.
+// Same day = same card on every device, and the list goes in order, so you
+// see all of them before one comes back. ((n % len) + len) % len keeps the
+// answer positive for dates before 2026, where n is negative.
+function cardForDay(cards, todayString) {
+  if (!cards.length) return null;
+  const n = daysBefore('2026-01-01', todayString);
+  return cards[((n % cards.length) + cards.length) % cards.length];
+}
+
 if (typeof module !== 'undefined') {
   module.exports = {
+    cardForDay,
     strengthHistory,
     goalProjection,
     goalText,

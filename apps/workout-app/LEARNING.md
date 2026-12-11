@@ -974,3 +974,24 @@ it expects 4 lines and 3 more.
 
 ### Exercise
 Change `GOAL_WINDOW_DAYS` to 28 and run the tests. Which one changes and why? Then think: is a shorter window better for a beginner (fast gains early) or worse (more noise)?
+
+## Task 6.6: card of the day (2026-12-11)
+
+**What it does:** the Learn tab opens on one short card from public guidelines (training, sleep or food), with a link to the page it comes from. A new card each day.
+
+**Concepts**
+- **Data in its own file:** the 31 cards live in `data/reading-cards.js`, like the exercises and splits. Changing a card never touches the app's code.
+- **Modulo (%) to wrap around:** `cardForDay` counts the days since 2026-01-01 and takes `days % 31`. Day 31 gives 0 again, so the list loops. For a date before the start, `days` is negative and `-1 % 31` is `-1` in JavaScript, so we write `((n % len) + len) % len` to always land between 0 and 30.
+- **Sources you can check:** every card says the guideline in plain words and names its source. Health text should always point back to where it came from, so you (or a teacher) can check it and see if it changed.
+- **Shown as text:** the card goes in with `textContent`, not `innerHTML`, like every other piece of text in Rep Book.
+
+**Where the cards come from (read on 2026-12-11):**
+- Canada's 24-Hour Movement Guidelines for adults 18 to 64: https://csepguidelines.ca/adults-18-64/
+- Canada's food guide, healthy eating recommendations: https://food-guide.canada.ca/en/healthy-eating-recommendations/
+- WHO physical activity fact sheet: https://www.who.int/news-room/fact-sheets/detail/physical-activity
+
+**Files changed:** `data/reading-cards.js` (new), `logic.js` (`cardForDay`), `tests.js` (2 tests), `index.html` (card and script tag), `app.js` (`renderDailyCard`), `style.css` (`.daily-card`).
+
+**How to test:** `node tests.js` (133 pass). Open `index.html`, go to Learn: the card is at the top. To see tomorrow's card, change your computer's date, or in the console run `cardForDay(READING_CARDS, '2026-12-12')`.
+
+**Exercise:** add a "Next card" button that shows the following card without changing the day (hint: keep an offset number and pass a moved date, or index the list yourself).

@@ -86,7 +86,7 @@ Nutrition defaults (proposed by Claude, not yet confirmed by Mastene): nutrients
 - [ ] **6.3 Food diary (L).** Search foods from the Canadian Nutrient File (bundled with the app, French names included) and log them by meal, with recent and favourite foods.
 - [ ] **6.4 Nutrient targets (M).** Calm bars for protein, fibre, calcium, iron and the others, compared with public guidelines.
 - [ ] **6.5 Copy a meal, save a recipe (S).** Copy yesterday's breakfast to today; save a group of foods as a recipe.
-- [ ] **6.6 Daily reading card (M).** About 30 short cards from public guidelines (training, sleep, food), one a day, each with a source link.
+- [x] **6.6 Daily reading card (M).** *(Done 2026-12-11: 31 cards in data/reading-cards.js, written from three pages checked that day; see LEARNING.md.)* About 30 short cards from public guidelines (training, sleep, food), one a day, each with a source link.
 
 ## Later (not now)
 

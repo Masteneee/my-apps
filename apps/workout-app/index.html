@@ -258,6 +258,14 @@
     <!-- Task 3.4: six short cards. Plain HTML: they never change, so they
          don't need JavaScript. -->
     <section id="panel-learn" role="tabpanel" aria-labelledby="tab-learn" hidden>
+      <!-- Task 6.6: today's card from public guidelines (data/reading-cards.js), filled by app.js. -->
+      <article id="daily-card" class="card daily-card" aria-labelledby="daily-card-title" hidden>
+        <p class="daily-card-kicker"><span id="daily-card-topic"></span> · card of the day</p>
+        <h2 id="daily-card-title"></h2>
+        <p id="daily-card-text"></p>
+        <p class="daily-card-source">Source: <a id="daily-card-link" href="#" target="_blank" rel="noopener noreferrer"></a></p>
+      </article>
+
       <h2>The basics</h2>
       <p class="muted">Not medical advice. Sharp pain means stop.</p>
 
@@ -383,6 +391,7 @@
   <script src="data/exercises.js"></script>
   <script src="data/splits.js"></script>
   <script src="data/muscles.js"></script>
+  <script src="data/reading-cards.js"></script>
   <script src="logic.js"></script>
   <script src="config.js"></script>
   <script src="cloud.js"></script>

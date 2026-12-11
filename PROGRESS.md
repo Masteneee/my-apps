@@ -107,7 +107,11 @@ Group small tasks: one subagent per phase is fine for phases 0 to 3.
 - [x] Phase 3: Beginner layer (3.1 to 3.4)
 - [x] Phase 4: Accounts (4.1 to 4.3; stays off until config.js has the shared Supabase project's URL and anon key)
 - [x] Phase 5: Community (sharing, upvotes, comments, forks, moderation, 18+)
-- [ ] Phase 6: Must-haves (muscle map, food diary, reading cards...). 6.1 and 6.2 done.
+- [ ] Phase 6: Must-haves (muscle map, food diary, reading cards...). 6.1, 6.2 and 6.6 done; 6.3 to 6.5 wait on the Canadian Nutrient File.
+  6.6 (marathon, Dec 11): a "card of the day" at the top of the Learn tab, 31 cards on training, sleep and food.
+  Each card is written from Canada's movement guidelines, Canada's food guide or the WHO fact sheet, and links to that page.
+  The day picks the card (days since Jan 1 modulo 31), so it changes at midnight and every card shows before one repeats.
+  Concept worth understanding: the % (modulo) operator to wrap a growing number around a list, and the trick that keeps it positive.
 - [x] Extra (marathon, Dec 11): road to a goal lift on the Progress card.
   Built: type a goal weight per exercise and get a rough date, from a straight line fitted to your strongest set per workout day.
   It only guesses with 3 workout days over 2 weeks, and says "flat" or "more than a year" instead of an unreal date.

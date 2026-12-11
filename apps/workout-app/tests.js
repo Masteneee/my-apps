@@ -1480,6 +1480,28 @@ test('strengthHistory: keeps the strongest set per day', () => {
   assert.ok(Math.abs(history[0].maxKg - 80) < 0.001); // 60 × (1 + 10/30) = 80 beats 65 × 1.1 = 71.5; the unticked 90 doesn't count
 });
 
+test('reading cards: each one is short and links to its source', () => {
+  const { READING_CARDS } = require('./data/reading-cards.js');
+  assert.ok(READING_CARDS.length >= 30);
+  const titles = new Set();
+  READING_CARDS.forEach((card) => {
+    assert.ok(['training', 'sleep', 'food'].includes(card.topic), card.title);
+    assert.ok(card.text.length > 0 && card.text.length <= 280, card.title);
+    assert.ok(/^https:\/\//.test(card.source.url) && card.source.label, card.title);
+    assert.ok(!titles.has(card.title), 'two cards called ' + card.title);
+    titles.add(card.title);
+  });
+});
+
+test('cardForDay: same day, same card; next day, next card; wraps around', () => {
+  const cards = ['a', 'b', 'c'];
+  assert.strictEqual(logic.cardForDay(cards, '2026-01-01'), 'a');
+  assert.strictEqual(logic.cardForDay(cards, '2026-01-02'), 'b');
+  assert.strictEqual(logic.cardForDay(cards, '2026-01-04'), 'a');
+  assert.strictEqual(logic.cardForDay(cards, '2025-12-31'), 'c'); // before the start date still works
+  assert.strictEqual(logic.cardForDay([], '2026-01-01'), null);
+});
+
 // Runs the async tests in order, then prints the total.
 (async () => {
   for (const { name, fn } of asyncTests) {

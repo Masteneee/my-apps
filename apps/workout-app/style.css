@@ -582,6 +582,13 @@ h2 { font-size: 1.35rem; }
 /* ---------- Personal records (2026-12-11) ----------
    A record is stamped onto the page like a number cast into a plate:
    condensed font, a yellow plate stripe on the left, and a short "thud". */
+/* Task 6.6: the card of the day. Plate-yellow edge like the record card, but quiet: no animation. */
+.daily-card { border-left: 6px solid var(--plate); margin-bottom: 20px; }
+.daily-card-kicker { margin: 0; font-family: var(--condensed); text-transform: uppercase; letter-spacing: .06em; font-size: .85rem; color: var(--muted); }
+.daily-card h2 { font-family: var(--condensed); text-transform: uppercase; letter-spacing: .04em; font-size: 1.5rem; margin: .2rem 0 .4rem; }
+.daily-card p { margin: 0 0 .5rem; }
+.daily-card-source { font-size: .85rem; color: var(--muted); margin-bottom: 0; }
+.daily-card-source a { color: var(--ink); }
 .record-card { border-left: 6px solid var(--plate); }
 .record-card h2 { font-family: var(--condensed); text-transform: uppercase; letter-spacing: .04em; font-size: 1.6rem; margin: 0 0 .4rem; }
 .record-list { margin: 0 0 .5rem; padding-left: 1.1rem; }

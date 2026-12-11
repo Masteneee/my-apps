@@ -1836,6 +1836,25 @@ $('community-refresh').addEventListener('click', refreshCommunity);
 $('tab-community').addEventListener('click', refreshCommunity);
 
 
+// ---------- Card of the day (task 6.6) ----------
+// One card from data/reading-cards.js, the same all day (logic.js cardForDay).
+// textContent, not innerHTML: card text is shown as text, never run as code.
+const TOPIC_LABELS = { training: 'Training', sleep: 'Sleep', food: 'Food' };
+
+function renderDailyCard() {
+  const card = cardForDay(READING_CARDS, todayString());
+  if (!card) return;
+  $('daily-card-topic').textContent = TOPIC_LABELS[card.topic];
+  $('daily-card-title').textContent = card.title;
+  $('daily-card-text').textContent = card.text;
+  $('daily-card-link').textContent = card.source.label;
+  $('daily-card-link').href = card.source.url;
+  $('daily-card').hidden = false;
+}
+// Opening the tab picks the card again, so a page left open overnight shows the new day's card.
+$('tab-learn').addEventListener('click', renderDailyCard);
+
+renderDailyCard();
 renderRoutines();
 renderSplits();
 renderLog();
