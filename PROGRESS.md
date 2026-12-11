@@ -69,6 +69,11 @@ Best next thing for me to do: create one Supabase project and run the media-log 
   It stays hidden until there are enough check-ins (3 per weekday, 3 low days).
   Logic in lib/patterns.ts with 7 tests; the card is in InsightsView.tsx.
   Concept worth understanding: bucketing, which means sorting values into groups first and then averaging each group.
+- [x] Extra (marathon, Dec 11): daily reminder on the profile page.
+  Pick a time and download a small calendar file (.ics); your phone's calendar then reminds you every day, with a link to the check-in page.
+  A web app can't wake your phone at a set time without a push server, but your calendar already can. Nothing is sent anywhere.
+  Logic in lib/reminder/ics.ts with 3 tests; the card is components/ReminderCard.tsx.
+  Concept worth understanding: RRULE:FREQ=DAILY. One event, repeated by the calendar itself, instead of 365 events.
 
 ## 5. budget-app (plain HTML/JS, see its CLAUDE.md)
 Group small tasks: one subagent per phase is fine for phases 0 to 2.

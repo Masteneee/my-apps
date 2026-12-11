@@ -839,3 +839,26 @@ New: `lib/patterns.ts` (+ 7 tests in `lib/patterns.test.ts`). Changed: `componen
 
 ### Exercise
 Change `LOW_MOOD` to 1 and run the tests. Which test breaks, and why? Then put it back.
+
+
+## Daily reminder as a calendar file (2026-12-11)
+
+The profile page has a "Daily reminder" card: pick a time, download a file, open it, and your calendar reminds you every day.
+
+### New concepts
+
+**Why not a notification?** A web page can only show a notification while it's running, or through a push server that wakes the phone. We have no push server (and don't want one holding people's schedules). Every calendar app already knows how to buzz at a set time, so we hand it the job.
+
+**The .ics format.** Plain text, one line per property: `DTSTART:20261211T213000` (no "Z" = the phone's own time zone), `RRULE:FREQ=DAILY` (repeat every day), and a `VALARM` block inside the event (the actual buzz). Lines end with `\r\n`, as the standard says.
+
+**A fixed UID.** The event always has the same `UID`, so importing a new file with a new time replaces the old reminder in most calendars instead of adding a second one.
+
+### Files changed
+
+- `lib/reminder/ics.ts` + `ics.test.ts`: time check and the file text.
+- `components/ReminderCard.tsx`: the card. `components/ExportCard.tsx`: `downloadText` is now shared.
+- `components/ProfileView.tsx`: shows the card above "Your data".
+
+### Try it yourself
+
+Change the reminder so it only repeats on weekdays. Hint: `RRULE:FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR`. Update the test first.

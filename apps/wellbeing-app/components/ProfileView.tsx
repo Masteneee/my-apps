@@ -11,6 +11,7 @@ import { useAuth } from "./AuthProvider";
 import { Avatar } from "./Avatar";
 import { DeleteAccountCard } from "./DeleteAccountCard";
 import { ExportCard } from "./ExportCard";
+import { ReminderCard } from "./ReminderCard";
 import { InstallHint } from "./InstallHint";
 import { buttonSecondary, card, link } from "./ui";
 import { SkeletonPage } from "@/components/Skeleton";
@@ -66,6 +67,8 @@ export function ProfileView() {
           </div>
         </dl>
       </section>
+
+      <ReminderCard />
 
       <ExportCard />
 

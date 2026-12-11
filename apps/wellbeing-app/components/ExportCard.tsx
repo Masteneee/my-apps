@@ -19,7 +19,7 @@ import { buttonSecondary, card, link } from "./ui";
 type Format = "json" | "csv";
 
 /** Saves `text` as a file called `fileName` (the browser's normal download). */
-function downloadText(text: string, fileName: string, type: string) {
+export function downloadText(text: string, fileName: string, type: string) {
   const blob = new Blob([text], { type });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
