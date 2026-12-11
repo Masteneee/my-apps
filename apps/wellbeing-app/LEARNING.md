@@ -722,3 +722,41 @@ without reading; typing can't happen by accident.
 ### Try it yourself
 The card also throws away check-ins that were saved offline and never sent. Find the line that does it, and explain in
 one sentence why keeping them would be pointless.
+
+
+## Its own look: "window seat" (2026-12-11)
+
+Every app used to wear the same navy theme. A mood journal should feel personal, so Wellbeing now has its own idea: a
+quiet corner by a window, with a plant on the sill. Linen and moss green by day, a dark garden at night, and a strip of
+sky on the home screen that changes with the time of day.
+
+### New concepts
+
+**Colour tokens.** Every colour lives once, as a CSS variable in `app/globals.css`. Components use names like
+`text-danger` instead of `text-red-600 dark:text-red-400`, so one edit changes the whole app and dark mode comes for
+free. Every text colour was checked for contrast (at least 4.5 to 1, the WCAG "AA" level).
+
+**A variable font with a "casual" axis.** Recursive can go from neat to handwriting-like with one setting
+(`font-variation-settings: "CASL" 1`). Headings use the casual end, so they read a little like your own diary.
+`next/font` downloads the font when the app is built and serves it from your own site, so it works offline too (the
+service worker already keeps everything under `/_next/static/`).
+
+**The sky window.** `lib/home/sky.ts` turns the time into a part of the day (dawn, day, dusk, evening, night), two
+colours for a gradient, and a spot for the sun on an arc: `Math.sin` gives 0 at sunrise, 1 at midday and 0 at sunset,
+which is exactly the shape of the sun's path. At night a crescent moon (a circle with a shadow on one edge) takes its
+place. `sky.test.ts` checks it. The window frame is just a 4px bar down the middle and a thicker bottom border.
+
+**Icons follow the colours.** `npm run icons` redraws the PNG icons from the colours in `scripts/make-icons.mjs`; the
+tab icon (`app/icon.svg`), `app/manifest.ts` and the `themeColor` in `layout.tsx` were updated to match.
+
+### Files changed
+
+- `app/globals.css`: the new palette, `danger` and `warn` tokens, the heading font rule, the sky window styles.
+- `app/layout.tsx`: loads Recursive, new theme colours. `app/manifest.ts`, `app/icon.svg`, `scripts/make-icons.mjs`
+  and the PNG icons.
+- `lib/home/sky.ts` and its test, `components/SkyWindow.tsx`, `components/HomeView.tsx`.
+- Error messages in 8 components now use `text-danger` / `text-warn`.
+
+### Practice exercise
+In `lib/home/sky.ts`, change `SUNRISE` to 7 and `SUNSET` to 17 (a December day in Montreal). Run
+`npx vitest run lib/home` and see which test needs to change, and why.

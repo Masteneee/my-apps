@@ -5,7 +5,7 @@
 import type { MetadataRoute } from "next";
 
 // Keep in sync with --page and --accent in app/globals.css.
-const PAGE_COLOR = "#ffffff";
+const PAGE_COLOR = "#f6f4ef";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {

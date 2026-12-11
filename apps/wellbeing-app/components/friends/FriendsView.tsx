@@ -118,7 +118,7 @@ function AddFriend({ reload }: { reload: () => void }) {
         </button>
       </form>
       {error && (
-        <p role="alert" className="mt-2 text-sm text-red-600 dark:text-red-400">
+        <p role="alert" className="mt-2 text-sm text-danger">
           {error}
         </p>
       )}
@@ -155,7 +155,7 @@ function IncomingRequests({ requests, reload }: { requests: FriendshipView[]; re
         ))}
       </ul>
       {error && (
-        <p role="alert" className="mt-2 text-sm text-red-600 dark:text-red-400">
+        <p role="alert" className="mt-2 text-sm text-danger">
           {error}
         </p>
       )}
@@ -202,7 +202,7 @@ function FriendList({ friends, outgoing, reload }: { friends: FriendshipView[]; 
         ))}
       </ul>
       {error && (
-        <p role="alert" className="mt-2 text-sm text-red-600 dark:text-red-400">
+        <p role="alert" className="mt-2 text-sm text-danger">
           {error}
         </p>
       )}
@@ -240,7 +240,7 @@ function DemoFriendCard({ hasSam, reload }: { hasSam: boolean; reload: () => voi
         To see Sam&apos;s side, log out and log in as <code>{DEMO_FRIEND.email}</code> / <code>{DEMO_FRIEND.password}</code>.
       </p>
       {error && (
-        <p role="alert" className="mt-2 text-sm text-red-600 dark:text-red-400">
+        <p role="alert" className="mt-2 text-sm text-danger">
           {error}
         </p>
       )}

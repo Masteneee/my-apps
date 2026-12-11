@@ -57,7 +57,7 @@ export function UsernameForm({ email }: { email: string }) {
             className="w-full bg-transparent px-1 text-base outline-none"
           />
         </div>
-        <p id="username-help" className={`mt-1 text-xs ${check.ok ? "text-muted" : "text-amber-700 dark:text-amber-300"}`}>
+        <p id="username-help" className={`mt-1 text-xs ${check.ok ? "text-muted" : "text-warn"}`}>
           {check.ok ? `Friends will find you as @${check.value}` : check.error}
         </p>
       </div>
@@ -77,7 +77,7 @@ export function UsernameForm({ email }: { email: string }) {
       </div>
 
       {error && (
-        <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+        <p role="alert" className="text-sm text-danger">
           {error}
         </p>
       )}

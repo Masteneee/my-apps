@@ -12,6 +12,7 @@ import { useEffect } from "react";
 import { greetingFor, nameToShow } from "@/lib/home/greeting";
 import { useAuth } from "./AuthProvider";
 import { FriendsCard } from "./friends/FriendsCard";
+import { SkyWindow } from "./SkyWindow";
 import { StreaksCard } from "./streaks/StreaksCard";
 import { TodayCheckinCard } from "./TodayCheckinCard";
 import { buttonPrimary, buttonSecondary, card } from "./ui";
@@ -53,9 +54,10 @@ export function HomeView() {
 
   return (
     <div className="space-y-5">
+      <SkyWindow now={now} />
       <header>
         <p className="text-sm text-muted">{today}</p>
-        <h1 className="mt-1 text-2xl font-semibold">
+        <h1 className="mt-1 text-3xl font-semibold">
           {greetingFor(now.getHours())}, {nameToShow(profile)}
         </h1>
       </header>

@@ -1,11 +1,23 @@
 // The root layout wraps EVERY page: <html>, <body>, the top bar and the auth
 // state. Pages are rendered where {children} is.
 import type { Metadata, Viewport } from "next";
+import { Recursive } from "next/font/google";
 import { AuthProvider } from "@/components/AuthProvider";
 import { DemoBanner } from "@/components/DemoBanner";
 import { NavBar } from "@/components/NavBar";
 import { ServiceWorkerRegister } from "@/components/ServiceWorkerRegister";
 import "./globals.css";
+
+// The heading font. next/font downloads it once when the app is built and
+// serves it from our own site, so it also works offline and visitors'
+// browsers never contact Google. CASL is Recursive's "casual" setting
+// (0 = neat, 1 = like handwriting); globals.css turns it up for headings.
+const recursive = Recursive({
+  subsets: ["latin"],
+  axes: ["CASL"],
+  variable: "--font-recursive",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   // "%s" is replaced by each page's own title, e.g. "Log in · Wellbeing".
@@ -25,14 +37,14 @@ export const viewport: Viewport = {
   // main area add "safe-area" padding so nothing hides behind it.
   viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
-    { media: "(prefers-color-scheme: dark)", color: "#0b0c0f" },
+    { media: "(prefers-color-scheme: light)", color: "#f6f4ef" },
+    { media: "(prefers-color-scheme: dark)", color: "#101613" },
   ],
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" className={recursive.variable}>
       <body className="min-h-dvh bg-page text-ink antialiased">
         <AuthProvider>
           <DemoBanner />

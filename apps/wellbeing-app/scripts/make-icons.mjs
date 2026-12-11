@@ -2,7 +2,7 @@
 // Run it with `npm run icons` after changing the colours or sizes below.
 // The PNGs it writes are committed, so you only need this to change the icon.
 //
-// The design: a calm navy square with a soft "breathing" circle and ring.
+// The design: a moss-green square with a soft "breathing" circle and ring.
 //
 // How a PNG is made (simplified): a list of pixels (red, green, blue, alpha),
 // squeezed with zlib (the same compression as .zip files), wrapped in a few
@@ -16,8 +16,8 @@ import { deflateSync } from "node:zlib";
 const appDir = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 // Keep in sync with --accent and --page in app/globals.css.
-const BACKGROUND = [31, 47, 74]; // #1f2f4a (navy ink)
-const FOREGROUND = [255, 255, 255]; // #ffffff (white)
+const BACKGROUND = [63, 107, 85]; // #3f6b55 (moss)
+const FOREGROUND = [246, 244, 239]; // #f6f4ef (linen)
 
 /**
  * How much of the pixel at (x, y) each shape covers, from 0 to 1.

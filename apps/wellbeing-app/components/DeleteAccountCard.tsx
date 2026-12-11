@@ -41,8 +41,8 @@ export function DeleteAccountCard() {
   if (!user) return null;
 
   return (
-    <form onSubmit={handleDelete} className={`${card} border-red-300 dark:border-red-900`}>
-      <h2 className="font-semibold text-red-600 dark:text-red-400">Delete my account</h2>
+    <form onSubmit={handleDelete} className={`${card} border-danger/40`}>
+      <h2 className="font-semibold text-danger">Delete my account</h2>
       <p className="mt-1 text-sm text-muted">
         This removes your login, profile, habits, check-ins, friends and shared streaks for good. It can&apos;t be
         undone, so download your data above first if you want a copy.
@@ -60,14 +60,14 @@ export function DeleteAccountCard() {
         className={input}
       />
       {error && (
-        <p role="alert" className="mt-3 text-sm text-red-600 dark:text-red-400">
+        <p role="alert" className="mt-3 text-sm text-danger">
           {error}
         </p>
       )}
       <button
         type="submit"
         disabled={!ready || busy}
-        className="mt-4 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-red-600 px-4 text-base font-medium text-white transition hover:opacity-90 disabled:opacity-40"
+        className="mt-4 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-danger px-4 text-base font-medium text-page transition hover:opacity-90 disabled:opacity-40"
       >
         {busy ? "Deleting..." : "Delete my account"}
       </button>

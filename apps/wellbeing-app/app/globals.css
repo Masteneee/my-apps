@@ -1,37 +1,49 @@
 /* Loads Tailwind. Every class like "px-4" or "rounded-2xl" comes from here. */
 @import "tailwindcss";
 
-/* Our palette, in ONE place. It comes from design/theme.css at the root of the
-   repo: the same navy-ink colours every app uses (white + navy in light mode,
-   black + navy in dark mode). Each colour is a CSS variable that changes in
-   dark mode (below). The @theme block turns them into Tailwind classes:
-   --color-page becomes bg-page / text-page / border-page, and so on.
-   Keep --page and --accent in sync with app/manifest.ts and scripts/make-icons.mjs. */
+/* Wellbeing's own look: "window seat". The idea is a quiet corner by a window
+   with a plant on the sill: linen, moss green, and the light outside that
+   changes through the day (the sky band on the home screen, see
+   lib/home/sky.ts). Headings are in Recursive with its "casual" setting
+   turned up, so they read a little like your own handwriting in a diary.
+   Until December 2026 every app wore the same navy theme from
+   design/theme.css. A mood journal shouldn't look like a gym tracker, so this
+   app now has its own colours.
+   Each colour is a CSS variable that changes in dark mode (below). The @theme
+   block turns them into Tailwind classes: --color-page becomes bg-page /
+   text-page / border-page, and so on. Every text colour passes the WCAG AA
+   contrast check (4.5 to 1) on the page and on cards.
+   Keep --page and --accent in sync with app/manifest.ts, app/layout.tsx
+   (themeColor) and scripts/make-icons.mjs. */
 :root {
   color-scheme: light dark; /* the browser draws form fields and scrollbars to match */
-  --page: #ffffff;
-  --card: #f5f7fa;
-  --ink: #1f2f4a; /* navy ink: main text */
-  --muted: #55627a; /* secondary text */
-  --line: #dde2ea; /* borders */
-  --accent: #1f2f4a; /* navy ink: buttons and links */
+  --page: #f6f4ef; /* linen */
+  --card: #fffdf9;
+  --ink: #23302a; /* moss-black: main text */
+  --muted: #5b6860; /* secondary text */
+  --line: #e2ddd3; /* borders */
+  --accent: #3f6b55; /* moss: buttons and links */
   --accent-ink: #ffffff; /* text ON an accent button */
-  --accent-soft: #e8edf5; /* light navy tint for highlights */
+  --accent-soft: #e1ebe3; /* light moss tint for highlights */
+  --danger: #a63d2f; /* errors and "delete": a brick red */
+  --warn: #8a5a00;
 }
 
-/* The phone or computer is set to dark mode: swap the colours. */
+/* The phone or computer is set to dark mode: the same corner at night. */
 @media (prefers-color-scheme: dark) {
   :root {
-    --page: #0b0c0f; /* near-black */
-    --card: #121722;
-    --ink: #f2f4f8;
-    --muted: #a3adbf;
-    --line: #222b3b;
-    /* Navy ink is too dark to read on black, so buttons flip to light navy
-       with navy text on them. */
-    --accent: #a9bee0;
-    --accent-ink: #1f2f4a;
-    --accent-soft: #1a2540;
+    --page: #101613; /* a garden at night */
+    --card: #18201c;
+    --ink: #eef0ea;
+    --muted: #a9b5ad;
+    --line: #26302b;
+    /* Moss is too dark to read on near-black, so buttons turn sage with
+       dark text on them. */
+    --accent: #9fcfb2;
+    --accent-ink: #10231a;
+    --accent-soft: #1f3328;
+    --danger: #f0a090;
+    --warn: #e6c07a;
   }
 }
 
@@ -45,6 +57,21 @@
   --color-accent: var(--accent);
   --color-accent-ink: var(--accent-ink);
   --color-accent-soft: var(--accent-soft);
+  --color-danger: var(--danger);
+  --color-warn: var(--warn);
+  /* font-hand: the heading font, loaded in app/layout.tsx. */
+  --font-hand: var(--font-recursive), ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Headings in the "handwritten" font. In Tailwind's base layer on purpose:
+   a class like font-sans on one heading still wins over this.
+   CASL 1 = fully casual letters (0 would be the plain, neat version). */
+@layer base {
+  h1,
+  h2 {
+    font-family: var(--font-hand);
+    font-variation-settings: "CASL" 1;
+  }
 }
 
 body {
@@ -77,9 +104,9 @@ body {
    corners instead, like Apple's Journal app. These rules are written outside
    Tailwind's layers on purpose: plain CSS outside a layer beats Tailwind's
    utility classes, so ONE rule here restyles every card at once.
-   A pressed card (aria-pressed) keeps its navy outline: that one means something. */
+   A pressed card (aria-pressed) keeps its coloured outline: that one means something. */
 :root {
-  --shadow-soft: 0 1px 2px rgb(31 47 74 / 0.05), 0 8px 24px rgb(31 47 74 / 0.06);
+  --shadow-soft: 0 1px 2px rgb(35 48 42 / 0.05), 0 8px 24px rgb(35 48 42 / 0.06); /* a hint of moss, not grey */
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -93,6 +120,48 @@ body {
 .bg-card.rounded-2xl {
   border-radius: 1.5rem;
 }
-h1 {
-  letter-spacing: -0.02em;
+
+/* ---------------------------------------------------------------------------
+   The sky window on the home screen (components/SkyWindow.tsx)
+   --------------------------------------------------------------------------- */
+.sky-window {
+  position: relative;
+  height: 5.5rem;
+  overflow: hidden;
+  border-radius: 1.25rem 1.25rem 0.5rem 0.5rem; /* rounded at the top like an arched window */
+  background: linear-gradient(to bottom, var(--sky-top), var(--sky-bottom));
+  /* The sill: a thicker frame at the bottom, in the card colour. */
+  border: 4px solid var(--card);
+  border-bottom-width: 8px;
+  box-shadow: var(--shadow-soft);
+}
+@media (prefers-color-scheme: dark) {
+  .sky-window {
+    /* The same sky, seen from a dark room: a little dimmer. */
+    filter: brightness(0.78) saturate(0.9);
+  }
+}
+.sky-mullion {
+  position: absolute;
+  inset: 0 auto 0 50%;
+  width: 4px;
+  translate: -2px 0;
+  background: var(--card);
+}
+.sky-sun,
+.sky-moon {
+  position: absolute;
+  width: 1.25rem;
+  height: 1.25rem;
+  translate: -50% -50%; /* left/top point at the centre of the circle */
+  border-radius: 999px;
+}
+.sky-sun {
+  background: #fff4dc;
+  box-shadow: 0 0 0 6px rgb(255 244 220 / 0.35), 0 0 24px 8px rgb(255 236 200 / 0.55);
+}
+.sky-moon {
+  /* A crescent: an empty circle with a light shadow inside one edge. */
+  box-shadow: inset -6px -2px 0 0 #f4f1e8;
+  rotate: -20deg;
 }
