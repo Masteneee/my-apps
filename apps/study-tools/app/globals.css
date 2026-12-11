@@ -167,3 +167,55 @@ main {
     opacity: 0;
   }
 }
+
+/* ---------------------------------------------------------------------------
+   The mastery map (components/MasteryMap.tsx): one square per card, like the
+   squares of graph paper. Empty = never seen, red ink = shaky, pale blue =
+   on its way, ballpoint blue = learned. The legend names each colour, so the
+   colour is never the only clue.
+   --------------------------------------------------------------------------- */
+.sq {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  border: 1px solid var(--line);
+}
+.sq-nouvelle {
+  background: transparent;
+}
+.sq-fragile {
+  background: var(--margin);
+  border-color: var(--margin);
+}
+.sq-en-cours {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+.sq-acquise {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+/* The mistake notebook's tab: a sticky note with a red margin on the left. */
+.notebook-tab {
+  border-radius: 0.75rem;
+  background: var(--card);
+  border-left: 4px solid var(--margin);
+  padding: 0.75rem 1rem;
+  box-shadow: var(--shadow-soft);
+}
+
+/* One mistake on the notebook page: ruled lines behind the text, like the
+   paper of a real notebook (a 1px line every 1.75rem, the line height). */
+.ruled {
+  background-image: linear-gradient(transparent calc(1.75rem - 1px), var(--line) calc(1.75rem - 1px));
+  background-size: 100% 1.75rem;
+  line-height: 1.75rem;
+}
+/* The red count in the margin, like a teacher's "×3". */
+.miss-count {
+  color: var(--danger);
+  font-family: var(--font-display);
+  font-weight: 700;
+}

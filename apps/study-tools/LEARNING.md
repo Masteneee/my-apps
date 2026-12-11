@@ -538,3 +538,25 @@ Add a "Télécharger mes données" button on /compte that saves every course, de
 **Files changed:** `lib/study/first-steps.ts` (new), `lib/study/first-steps.test.ts` (5 tests), `components/FirstSteps.tsx` (new), `components/CoursesView.tsx`.
 
 **Exercise:** step 3 ticks after ONE answered card. Change it so it needs five, then fix the test that breaks. Which test told you?
+
+## Carte de maîtrise et carnet d'erreurs (2026-12-11)
+
+Sur la page d'un cours, chaque paquet montre maintenant une rangée de petits carrés, un par carte, comme les carreaux d'une feuille quadrillée. Vide = jamais vue, rouge = fragile, bleu pâle = en cours, bleu = acquise. Sous la légende, un onglet « Carnet d'erreurs » mène à la liste des cartes qui te résistent, avec un bouton « Refaire ces cartes ».
+
+### Nouveaux concepts
+
+**Un état calculé, jamais enregistré.** Aucune colonne « maîtrise » dans la base. `cardMastery()` (lib/study/mastery.ts) relit les réponses d'une carte et décide : dernière réponse « À revoir » ou « Difficile » = fragile ; deux bonnes de suite = acquise ; sinon en cours. Comme rien n'est copié, ça ne peut pas être « en retard » sur tes vraies réponses.
+
+**Une erreur se « répare ».** Le carnet garde les cartes ratées au moins une fois et pas encore acquises depuis. Dès que tu en réussis une deux fois de suite, elle quitte le carnet. L'ordre : les fragiles d'abord, puis les plus ratées, puis les plus récentes.
+
+**La couleur n'est jamais le seul indice.** Une personne daltonienne ne distingue pas forcément rouge et bleu. Donc la légende nomme chaque couleur, et chaque rangée a une phrase cachée pour les lecteurs d'écran (`sr-only`) : « 3 fragiles, 12 acquises ».
+
+**Passer une liste dans l'adresse.** « Refaire ces cartes » va à `/cours/<id>/reviser?cartes=a,b,c`. La page coupe à 50 cartes (`slice(0, 50)`) pour que l'adresse reste courte, et `ReviewView` ne garde que ces cartes, peu importe leur date prévue.
+
+### Fichiers modifiés
+
+- Nouveaux : `lib/study/mastery.ts` (+ 9 tests), `components/MasteryMap.tsx`, `components/MistakesView.tsx`, `app/cours/[id]/erreurs/page.tsx`.
+- `components/CourseView.tsx` charge les cartes et réponses de chaque paquet. `components/ReviewView.tsx` et `app/cours/[id]/reviser/page.tsx` acceptent `?cartes=`. `app/globals.css` : les carrés `.sq-…`, l'onglet du carnet et les lignes du cahier (`.ruled`).
+
+### Exercice
+Dans `mastery.test.ts`, ajoute un test : une carte ratée, puis « Bien », puis « À revoir ». Elle doit revenir en « fragile » et rester dans le carnet avec `misses: 2`. Écris le test avant de le lancer, et devine le résultat.

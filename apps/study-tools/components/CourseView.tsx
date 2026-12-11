@@ -7,6 +7,8 @@ import { useCallback, useEffect, useState } from "react";
 import type { Course, DeckWithCount } from "@/lib/study";
 import { formatDuration, minutesThisWeek, weekStart } from "@/lib/study/focus";
 import { daysBetween, localDate, nextExam } from "@/lib/study/sm2";
+import { deckMastery, mistakeNotebook, type DeckMastery } from "@/lib/study/mastery";
+import { MasteryLegend, MasteryStrip } from "./MasteryMap";
 import { buttonPrimary, buttonSecondary, buttonSecondaryInline, card, input, label, link } from "./ui";
 import { useStudy } from "./useStudy";
 import { SkeletonPage } from "./Skeleton";
@@ -23,18 +25,30 @@ export function CourseView({ courseId }: { courseId: string }) {
   const [examDate, setExamDate] = useState("");
   const [examError, setExamError] = useState<string | null>(null);
   const [focusMinutes, setFocusMinutes] = useState<number | null>(null);
+  // The mastery map: each deck's squares, and how many cards are in the mistake notebook.
+  const [mastery, setMastery] = useState<Map<string, DeckMastery>>(new Map());
+  const [mistakes, setMistakes] = useState(0);
 
   // Reads the course and its decks without touching the state, so both the
   // first load (effect) and later reloads (after a click) can use it.
   const fetchAll = useCallback(async () => {
     if (!store) return null;
     const found = await store.getCourse(courseId);
-    if (!found) return { found, decks: [], focus: 0 };
+    if (!found) return { found, decks: [], focus: 0, mastery: new Map<string, DeckMastery>(), mistakes: 0 };
     // Stage 3: this week's focus minutes for this course (from Monday).
     const today = localDate(new Date().toISOString());
     const sessions = await store.listFocusSessions(new Date(`${weekStart(today)}T00:00:00`).toISOString());
     const mine = minutesThisWeek(sessions, today).find((w) => w.courseId === courseId);
-    return { found, decks: await store.listDecks(courseId), focus: mine?.minutes ?? 0 };
+    const decks = await store.listDecks(courseId);
+    // Every card and answer of the course, for the map and the notebook.
+    const loaded = await Promise.all(
+      decks.map(async (d) => {
+        const [cards, reviews] = await Promise.all([store.listCards(d.id), store.listReviews(d.id)]);
+        return { deckId: d.id, cards, reviews };
+      }),
+    );
+    const mastery = new Map(loaded.map((d) => [d.deckId, deckMastery(d.cards, d.reviews)]));
+    return { found, decks, focus: mine?.minutes ?? 0, mastery, mistakes: mistakeNotebook(loaded).length };
   }, [store, courseId]);
 
   const apply = (result: Awaited<ReturnType<typeof fetchAll>>) => {
@@ -42,6 +56,8 @@ export function CourseView({ courseId }: { courseId: string }) {
     setCourse(result.found);
     setDecks(result.decks);
     setFocusMinutes(result.focus);
+    setMastery(result.mastery);
+    setMistakes(result.mistakes);
   };
   const reload = async () => apply(await fetchAll());
 
@@ -53,6 +69,8 @@ export function CourseView({ courseId }: { courseId: string }) {
         setCourse(result.found);
         setDecks(result.decks);
         setFocusMinutes(result.focus);
+        setMastery(result.mastery);
+        setMistakes(result.mistakes);
       })
       .catch((e: Error) => !cancelled && setError(e.message));
     return () => {
@@ -130,12 +148,26 @@ export function CourseView({ courseId }: { courseId: string }) {
           Un paquet = un chapitre ou un thème, par exemple « Intégration par parties ». Crée le premier plus bas.
         </EmptyPage>
       ) : (
+        <section className="space-y-3" aria-labelledby="decks-title">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 id="decks-title" className="font-semibold">Carte de maîtrise</h2>
+            <MasteryLegend />
+          </div>
+          {mistakes > 0 && (
+            <Link href={`/cours/${course.id}/erreurs`} className="notebook-tab block">
+              <span className="font-semibold">Carnet d&apos;erreurs</span>{" "}
+              <span className="text-muted">
+                {mistakes} carte{mistakes === 1 ? "" : "s"} qui te résiste{mistakes === 1 ? "" : "nt"} →
+              </span>
+            </Link>
+          )}
         <ul className="space-y-3">
           {decks.map((deck) => (
             <li key={deck.id} className={`${card} flex items-center justify-between gap-3`}>
               <Link href={`/paquet/${deck.id}`} className="min-w-0 flex-1">
                 <span className="block font-semibold">{deck.name}</span>
                 <span className="text-sm text-muted">{deck.cardCount} carte{deck.cardCount === 1 ? "" : "s"}</span>
+                {mastery.get(deck.id) && deck.cardCount > 0 && <MasteryStrip mastery={mastery.get(deck.id)!} />}
               </Link>
               {deck.cardCount > 0 && (
                 <Link href={`/paquet/${deck.id}/reviser`} className="rounded-xl bg-accent px-4 py-3 text-sm font-medium text-accent-ink">
@@ -145,6 +177,7 @@ export function CourseView({ courseId }: { courseId: string }) {
             </li>
           ))}
         </ul>
+        </section>
       )}
 
       <MixedReview courseId={course.id} decks={decks.filter((d) => d.cardCount > 0)} />

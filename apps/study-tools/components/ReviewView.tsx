@@ -22,13 +22,16 @@ import { SkeletonPage } from "./Skeleton";
 const GRADES: Grade[] = [1, 2, 3, 4];
 
 /** One deck, or several decks of one course mixed together (5.4). */
-export type ReviewSource = { kind: "deck"; deckId: string } | { kind: "mixed"; courseId: string; deckIds: string[] };
+export type ReviewSource =
+  | { kind: "deck"; deckId: string }
+  // cardIds (the mistake notebook): only these cards, all of them, whatever their schedule.
+  | { kind: "mixed"; courseId: string; deckIds: string[]; cardIds?: string[] };
 
 /**
  * What the page needs to know about what it reviews: a name, where "back"
  * goes, and the course (5.7: the explanation level is remembered per course).
  */
-type Target = { name: string; backHref: string; againHref: string; courseId: string };
+type Target = { name: string; backHref: string; againHref: string; courseId: string; againLabel?: string };
 
 export function ReviewView({ source, all = false, max = null }: { source: ReviewSource; all?: boolean; max?: number | null }) {
   const { ready, store } = useStudy();
@@ -63,7 +66,7 @@ export function ReviewView({ source, all = false, max = null }: { source: Review
       // Each deck plans its own day (so each keeps its 20-new-cards limit),
       // then the due cards of every deck are shuffled together, then the new ones.
       const plans = loaded.decks.map((d) => planDeck(d.cards.map((c) => c.id), d.reviews, today, exam, newStartedToday(d.reviews, today)));
-      const queue = all
+      const queue = all || loaded.onlyChosen
         ? startSession(list.map((c) => c.id)).queue
         : mixedQueue(plans);
       // ?max=N (from the home screen's plan): due cards come first, so cutting the end only leaves new cards for later.
@@ -134,7 +137,7 @@ export function ReviewView({ source, all = false, max = null }: { source: Review
         {all ? (
           <button type="button" className={buttonPrimary} onClick={() => setSession(startSession([...cards.keys()]))}>Recommencer</button>
         ) : (
-          <Link href={target.againHref} className={buttonPrimary}>Tout revoir quand même</Link>
+          <Link href={target.againHref} className={buttonPrimary}>{target.againLabel ?? "Tout revoir quand même"}</Link>
         )}
       </div>
     );
@@ -223,6 +226,7 @@ async function loadSource(store: StudyStore, source: ReviewSource) {
       target: { name: deck.name, backHref: `/paquet/${deck.id}`, againHref: `/paquet/${deck.id}/reviser?tout=1`, courseId: deck.courseId },
       examDates: course?.examDates ?? [],
       decks: [await loadDeck(deck.id)],
+      onlyChosen: false,
     };
   }
   const course = await store.getCourse(source.courseId);
@@ -231,9 +235,22 @@ async function loadSource(store: StudyStore, source: ReviewSource) {
   const decks = (await store.listDecks(course.id)).filter((d) => source.deckIds.length === 0 || source.deckIds.includes(d.id));
   if (decks.length === 0) return null;
   const query = source.deckIds.length ? `&paquets=${source.deckIds.join(",")}` : "";
+  const loaded = await Promise.all(decks.map((d) => loadDeck(d.id)));
+  const chosen = source.cardIds?.length ? new Set(source.cardIds) : null;
+  if (chosen) {
+    // The mistake notebook: keep only the chosen cards (their reviews stay, for the schedule).
+    const only = loaded.map((d) => ({ ...d, cards: d.cards.filter((c) => chosen.has(c.id)) }));
+    return {
+      target: { name: `${course.name} (carnet d'erreurs)`, backHref: `/cours/${course.id}/erreurs`, againHref: `/cours/${course.id}/erreurs`, againLabel: "Retour au carnet", courseId: course.id },
+      examDates: course.examDates,
+      decks: only,
+      onlyChosen: true,
+    };
+  }
   return {
     target: { name: `${course.name} (mélangé)`, backHref: `/cours/${course.id}`, againHref: `/cours/${course.id}/reviser?tout=1${query}`, courseId: course.id },
     examDates: course.examDates,
-    decks: await Promise.all(decks.map((d) => loadDeck(d.id))),
+    decks: loaded,
+    onlyChosen: false,
   };
 }
