@@ -12,6 +12,7 @@ import { newSeed, seeded } from "@/lib/practice/random";
 import { isClose, parseFrNumber } from "@/lib/practice/tex";
 import { RichText } from "./RichText";
 import { buttonPrimary, buttonSecondary, buttonSecondaryInline, card, input, label, link } from "./ui";
+import { SkeletonPage } from "./Skeleton";
 
 export function PracticeView({ id, seed }: { id: string; seed: number | null }) {
   const router = useRouter();
@@ -26,7 +27,7 @@ export function PracticeView({ id, seed }: { id: string; seed: number | null }) 
   const exercise = useMemo(() => (generator && seed !== null ? generator.make(seeded(seed)) : null), [generator, seed]);
 
   if (!generator) return <p className={card}>Cet exercice n&apos;existe pas. <Link href="/exercices" className={link}>Voir la liste</Link></p>;
-  if (!exercise) return <p className="text-muted">Chargement...</p>;
+  if (!exercise) return <SkeletonPage label="Chargement de l'exercice" />;
 
   return (
     <div className="space-y-6">

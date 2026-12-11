@@ -17,6 +17,7 @@ import { CardExplanation } from "./CardExplanation";
 import { RichText } from "./RichText";
 import { buttonPrimary, buttonSecondary, card, input, link } from "./ui";
 import { useStudy } from "./useStudy";
+import { SkeletonPage } from "./Skeleton";
 
 const GRADES: Grade[] = [1, 2, 3, 4];
 
@@ -101,7 +102,7 @@ export function ReviewView({ source, all = false, max = null }: { source: Review
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  if (!ready || target === undefined || (target && !session)) return <p className="text-muted">Chargement...</p>;
+  if (!ready || target === undefined || (target && !session)) return <SkeletonPage label="Chargement des cartes" />;
   if (target === null || !session) return <p className={card}>Ces cartes n&apos;existent pas (ou ne sont pas à toi). <Link href="/" className={link}>Retour</Link></p>;
 
   const back = <Link href={target.backHref} className={`${link} text-sm`}>← {target.name}</Link>;
@@ -119,8 +120,11 @@ export function ReviewView({ source, all = false, max = null }: { source: Review
             </>
           ) : (
             <>
-              <h1 className="text-xl font-semibold">Terminé !</h1>
-              <p className="mt-2 text-muted">{session.seen} réponses.</p>
+              {/* pop: a small bounce when the session ends (off with reduce motion). */}
+              <h1 className="pop text-2xl font-bold">Terminé !</h1>
+              <p className="mt-2 text-muted">
+                <span className="mark text-ink">{session.seen} réponse{session.seen === 1 ? "" : "s"}</span> aujourd&apos;hui.
+              </p>
               <ul className="mt-3 space-y-1 text-sm">
                 {GRADES.map((g) => <li key={g}>{GRADE_LABELS[g]} : {session.counts[g]}</li>)}
               </ul>
@@ -194,7 +198,7 @@ export function ReviewView({ source, all = false, max = null }: { source: Review
           ))}
         </div>
       )}
-      {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+      {error && <p role="alert" className="text-sm text-danger">{error}</p>}
     </div>
   );
 }

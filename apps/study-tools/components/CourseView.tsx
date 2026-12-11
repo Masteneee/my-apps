@@ -9,6 +9,8 @@ import { formatDuration, minutesThisWeek, weekStart } from "@/lib/study/focus";
 import { daysBetween, localDate, nextExam } from "@/lib/study/sm2";
 import { buttonPrimary, buttonSecondary, buttonSecondaryInline, card, input, label, link } from "./ui";
 import { useStudy } from "./useStudy";
+import { SkeletonPage } from "./Skeleton";
+import { EmptyPage } from "./EmptyPage";
 
 export function CourseView({ courseId }: { courseId: string }) {
   const router = useRouter();
@@ -90,14 +92,14 @@ export function CourseView({ courseId }: { courseId: string }) {
     router.push("/");
   }
 
-  if (!ready || course === undefined) return <p className="text-muted">Chargement...</p>;
+  if (!ready || course === undefined) return <SkeletonPage label="Chargement du cours" />;
   if (course === null) return <p className={card}>Ce cours n&apos;existe pas (ou n&apos;est pas à toi). <Link href="/" className={link}>Retour</Link></p>;
 
   return (
     <div className="space-y-6">
       <div>
         <Link href="/" className={`${link} text-sm`}>← Mes cours</Link>
-        <h1 className="mt-2 text-2xl font-semibold">{course.name}</h1>
+        <h1 className="mt-2 text-3xl font-bold">{course.name}</h1>
         {course.code && <p className="text-muted">{course.code}</p>}
       </div>
 
@@ -124,7 +126,9 @@ export function CourseView({ courseId }: { courseId: string }) {
       </section>
 
       {decks.length === 0 ? (
-        <p className="text-muted">Pas encore de paquet. Un paquet = un chapitre ou un thème (ex. « Intégration par parties »).</p>
+        <EmptyPage picture="cards" title="Pas encore de paquet" className={card}>
+          Un paquet = un chapitre ou un thème, par exemple « Intégration par parties ». Crée le premier plus bas.
+        </EmptyPage>
       ) : (
         <ul className="space-y-3">
           {decks.map((deck) => (
@@ -148,7 +152,7 @@ export function CourseView({ courseId }: { courseId: string }) {
       <form onSubmit={addDeck} className={`${card} space-y-3`}>
         <label htmlFor="deck-name" className={label}>Nouveau paquet</label>
         <input id="deck-name" required maxLength={80} value={deckName} onChange={(e) => setDeckName(e.target.value)} placeholder="Intégration par parties" className={input} />
-        {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+        {error && <p role="alert" className="text-sm text-danger">{error}</p>}
         <button type="submit" className={buttonPrimary}>Créer le paquet</button>
       </form>
 
@@ -157,7 +161,7 @@ export function CourseView({ courseId }: { courseId: string }) {
         <div className={`${card} space-y-3`}>
           <p>Supprimer « {course.name} » avec tous ses paquets et cartes ? C&apos;est définitif.</p>
           <button type="button" className={buttonSecondary} onClick={() => setConfirmDelete(false)} autoFocus>Garder le cours</button>
-          <button type="button" className={`${buttonSecondary} text-red-600 dark:text-red-400`} onClick={deleteCourse}>Supprimer</button>
+          <button type="button" className={`${buttonSecondary} text-danger`} onClick={deleteCourse}>Supprimer</button>
         </div>
       ) : (
         <button type="button" className={`${link} text-sm text-muted`} onClick={() => setConfirmDelete(true)}>Supprimer ce cours</button>
@@ -212,7 +216,7 @@ function ExamDates(props: {
         <input id="exam-date" type="date" value={props.value} onChange={(e) => props.onChange(e.target.value)} className={`${input} mt-0 min-w-0 flex-1`} />
         <button type="submit" className={buttonSecondaryInline}>Ajouter</button>
       </form>
-      {props.error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{props.error}</p>}
+      {props.error && <p role="alert" className="text-sm text-danger">{props.error}</p>}
     </section>
   );
 }

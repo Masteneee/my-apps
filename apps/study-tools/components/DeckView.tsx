@@ -12,6 +12,8 @@ import { localDate, newStartedToday, nextExam, planDeck } from "@/lib/study/sm2"
 import { RichText } from "./RichText";
 import { buttonPrimary, buttonSecondary, card, input, label, link } from "./ui";
 import { useStudy } from "./useStudy";
+import { SkeletonPage } from "./Skeleton";
+import { EmptyPage } from "./EmptyPage";
 
 export function DeckView({ deckId }: { deckId: string }) {
   const router = useRouter();
@@ -118,7 +120,7 @@ export function DeckView({ deckId }: { deckId: string }) {
     }
   }
 
-  if (!ready || deck === undefined) return <p className="text-muted">Chargement...</p>;
+  if (!ready || deck === undefined) return <SkeletonPage label="Chargement du paquet" />;
   if (deck === null) return <p className={card}>Ce paquet n&apos;existe pas (ou n&apos;est pas à toi). <Link href="/" className={link}>Retour</Link></p>;
 
   return (
@@ -126,7 +128,7 @@ export function DeckView({ deckId }: { deckId: string }) {
       <div>
         <Link href={`/cours/${deck.courseId}`} className={`${link} text-sm`}>← Retour au cours</Link>
         <div className="mt-2 flex items-center justify-between gap-3">
-          <h1 className="text-2xl font-semibold">{deck.name}</h1>
+          <h1 className="text-3xl font-bold">{deck.name}</h1>
         </div>
         {cards.length > 0 && <TodayPlan deckId={deckId} cards={cards} reviews={reviews} examDates={course?.examDates ?? []} />}
       </div>
@@ -173,7 +175,7 @@ export function DeckView({ deckId }: { deckId: string }) {
             <RichText text={back} />
           </div>
         )}
-        {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+        {error && <p role="alert" className="text-sm text-danger">{error}</p>}
         <button type="submit" className={buttonPrimary}>{editing ? "Enregistrer" : "Ajouter la carte"}</button>
         {editing && <button type="button" className={buttonSecondary} onClick={() => startEdit(null)}>Annuler</button>}
       </form>
@@ -212,6 +214,11 @@ export function DeckView({ deckId }: { deckId: string }) {
         </div>
       </details>
 
+      {cards.length === 0 && (
+        <EmptyPage picture="cards" title="Aucune carte pour l'instant">
+          Écris ta première question dans le formulaire plus haut, ou importe un fichier CSV.
+        </EmptyPage>
+      )}
       <ul className="space-y-3">
         {cards.map((c) => (
           <li key={c.id} className={card}>
@@ -231,7 +238,7 @@ export function DeckView({ deckId }: { deckId: string }) {
           <button type="button" className={buttonSecondary} onClick={() => setConfirmDelete(false)} autoFocus>Garder le paquet</button>
           <button
             type="button"
-            className={`${buttonSecondary} text-red-600 dark:text-red-400`}
+            className={`${buttonSecondary} text-danger`}
             onClick={async () => {
               await store?.deleteDeck(deck.id);
               router.push(`/cours/${deck.courseId}`);

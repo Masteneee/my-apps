@@ -33,6 +33,8 @@ import { useAuth } from "./AuthProvider";
 import { SlotPlanner } from "./SlotPlanner";
 import { buttonPrimary, buttonSecondary, card, input, label, link } from "./ui";
 import { useStudy } from "./useStudy";
+import { SkeletonPage } from "./Skeleton";
+import { EmptyPage } from "./EmptyPage";
 
 /** What the page shows after a timer stops. */
 type Ended = { kind: TimerKind; minutes: number; completed: boolean };
@@ -140,7 +142,7 @@ export function FocusView({ initialCourseId }: { initialCourseId: string | null 
     setTimer(t);
   }
 
-  if (!ready || !loaded) return <p className="text-muted">Chargement...</p>;
+  if (!ready || !loaded) return <SkeletonPage label="Chargement de la minuterie" />;
 
   const today = localDate(new Date(now).toISOString());
   const courseName = (id: string | null) => (id === null ? "Sans cours" : courses.find((c) => c.id === id)?.name ?? "Cours supprimé");
@@ -180,7 +182,7 @@ export function FocusView({ initialCourseId }: { initialCourseId: string | null 
         </section>
       )}
 
-      {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+      {error && <p role="alert" className="text-sm text-danger">{error}</p>}
 
       <Stats sessions={sessions} today={today} courseName={courseName} />
 
@@ -250,7 +252,9 @@ function Stats({ sessions, today, courseName }: { sessions: FocusSession[]; toda
         {streak.best > 1 && <span className="block text-sm text-muted">Record : {streak.best} jours</span>}
       </p>
       {week.length === 0 ? (
-        <p className="text-sm text-muted">Rien encore cette semaine.</p>
+        <EmptyPage picture="clock" title="Rien encore cette semaine">
+          Lance « Juste 5 minutes » : commencer, c&apos;est le plus dur. Le reste suit souvent.
+        </EmptyPage>
       ) : (
         <>
           <ul className="space-y-2">
