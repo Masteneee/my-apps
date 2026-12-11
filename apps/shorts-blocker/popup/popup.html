@@ -37,12 +37,27 @@
     <ul id="site-list"></ul>
     <p class="hint">Changes apply right away and are saved.</p>
 
+    <!-- Strict / gentle / schedule (src/mode.js). Real radio buttons, drawn
+         as three remote-control keys: arrow keys move between them. -->
+    <h2 id="mode-title">How strict</h2>
+    <div class="mode-keys" role="radiogroup" aria-labelledby="mode-title">
+      <label><input type="radio" name="mode" value="strict" /><span>Strict</span></label>
+      <label><input type="radio" name="mode" value="gentle" /><span>Gentle</span></label>
+      <label><input type="radio" name="mode" value="schedule" /><span>Schedule</span></label>
+    </div>
+    <div class="schedule-times" id="schedule-times" hidden>
+      <label>Strict from <input type="time" id="strict-from" required /></label>
+      <label>to <input type="time" id="strict-to" required /></label>
+    </div>
+    <p class="hint" id="mode-summary" role="status"></p>
+
     <!-- Order matters: popup.js uses BlockerSettings and BlockerCounter, created
          by the two files before it. Extension pages can't run inline <script>
          code (Chrome's security rule), so the code is always in separate files. -->
     <script src="../src/settings.js"></script>
     <script src="../src/counter.js"></script>
     <script src="../src/focus.js"></script>
+    <script src="../src/mode.js"></script>
     <script src="popup.js"></script>
   </body>
 </html>

@@ -57,6 +57,8 @@ describe('manifest.json', () => {
       expect(entry.js.indexOf('src/settings.js')).toBeGreaterThanOrEqual(0);
       expect(entry.js.indexOf('src/focus.js')).toBeGreaterThan(entry.js.indexOf('src/settings.js'));
       expect(entry.js.indexOf('src/focus.js')).toBeLessThan(entry.js.indexOf('src/blocker-core.js'));
+      // blocker-core.js uses BlockerMode, so mode.js must come before it.
+      expect(entry.js.indexOf('src/mode.js')).toBe(entry.js.length - 3);
     }
   });
 

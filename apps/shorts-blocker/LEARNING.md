@@ -363,3 +363,56 @@ and the hour when it happens most.
 **Exercise:** `summary` finds the busiest HOUR. Write `busiestWeekday(stored,
 todayKey, count)` that returns which day of the week (0 = Sunday) had the most
 blocks. Hint: `new Date(day + 'T12:00:00Z').getUTCDay()`. Add two tests first.
+
+## Strict, gentle and a schedule (2026-12-11)
+
+**What you can do now:** under "How strict" in the popup, pick:
+
+- **Strict:** short-video pages are blocked right away, like before.
+- **Gentle:** a short-video page shows a pause screen with a 10-second
+  countdown. Then you choose: **Leave this page**, or **Watch anyway**, which
+  lets you in for 10 minutes in that tab only.
+- **Schedule:** strict between two times you set (8:00 AM to 9:00 PM to start),
+  gentle the rest of the time.
+
+A Révise focus session is always strict, whatever you picked. Shorts mixed
+into feeds stay hidden in every mode: the pause is for pages you open on purpose.
+
+**Concepts**
+
+- **One rule, decided in one place.** `effectiveMode` in `src/mode.js` answers
+  "strict or gentle right now?". Every site goes through `redirectTo` in
+  `blocker-core.js`, which asks that question, so no site file had to change.
+- **Times that cross midnight.** A range like 22:00 to 06:00 is "after 22:00
+  OR before 06:00", not "between". `inRange` handles both kinds; the tests
+  check each.
+- **Shadow DOM.** The pause screen sits inside a shadow root: its own little
+  bubble of HTML and CSS. YouTube's styles can't change how it looks, and our
+  styles can't break YouTube.
+- **A timer that can't be cheated by lag.** The countdown compares the clock
+  with the end time on every tick instead of subtracting 1. If Chrome slows the
+  timer in a background tab, the number is still right when you come back.
+- **sessionStorage is per tab.** The 10-minute pass is saved there, so it
+  only opens the tab where you chose it, and it's gone when the tab closes.
+  `passIsValid` also refuses a pass that claims to last longer than 10 minutes.
+- **Only "Leave this page" counts as a block** in gentle mode. If you chose to
+  watch, the counter doesn't pretend it stopped you.
+
+**Files changed**
+
+- `src/mode.js` (new) and `tests/mode.test.js` (new).
+- `src/blocker-core.js`: `redirectTo` now picks strict or gentle; the pause screen.
+- `manifest.json`: loads `src/mode.js` before the engine; version 0.6.0.
+- `popup/popup.html`, `popup/popup.js`, `popup/popup.css`: the three keys and the times.
+- `tests/manifest.test.js`: checks `mode.js` loads before `blocker-core.js`.
+
+**Try it by hand**
+
+1. `chrome://extensions`, reload Short-Form Blocker.
+2. Popup > How strict > **Gentle**. Open `https://www.youtube.com/shorts/` plus any Short id.
+3. The pause screen counts down from 10. "Watch anyway" unlocks at 0.
+4. Pick **Schedule** and set times around the current hour: the line under the keys says which one applies now.
+
+**Exercise:** add a fourth choice, **Weekdays**: strict on school days during
+the schedule hours, gentle all weekend. Start in `tests/mode.test.js` with
+`new Date(2026, 11, 12, 10)` (a Saturday) and `getDay()`.

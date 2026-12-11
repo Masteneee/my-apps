@@ -53,6 +53,8 @@
   // Focus mode: say so, with the end time, so a switch that's "off" but
   // still blocking isn't a mystery.
   function showFocus(until) {
+    focusUntilNow = typeof until === 'number' ? until : null;
+    showMode(); // the "how strict" line says when a focus session overrides it
     if (!isFocusActive(until, Date.now())) {
       focusNote.hidden = true;
       return;
@@ -61,6 +63,42 @@
     focusNote.textContent = `Focus session until ${end}: every site is blocked.`;
     focusNote.hidden = false;
   }
+
+  // ---------- How strict (src/mode.js) ----------
+  const { MODE_KEY, cleanMode, modeSummary } = globalThis.BlockerMode;
+  const modeRadios = document.querySelectorAll('input[name="mode"]');
+  const scheduleBox = document.getElementById('schedule-times');
+  const strictFrom = document.getElementById('strict-from');
+  const strictTo = document.getElementById('strict-to');
+  const modeSummaryText = document.getElementById('mode-summary');
+  let modeSetting = cleanMode(undefined);
+  let focusUntilNow = null;
+
+  function showMode() {
+    for (const radio of modeRadios) radio.checked = radio.value === modeSetting.mode;
+    scheduleBox.hidden = modeSetting.mode !== 'schedule';
+    strictFrom.value = modeSetting.strictFrom;
+    strictTo.value = modeSetting.strictTo;
+    modeSummaryText.textContent = modeSummary(modeSetting, new Date(), isFocusActive(focusUntilNow, Date.now()));
+  }
+
+  // cleanMode again before saving: an empty time box keeps the old time.
+  function saveMode(changes) {
+    modeSetting = cleanMode({ ...modeSetting, ...changes });
+    chrome.storage.sync.set({ [MODE_KEY]: modeSetting });
+    showMode();
+  }
+
+  for (const radio of modeRadios) {
+    radio.addEventListener('change', () => saveMode({ mode: radio.value }));
+  }
+  strictFrom.addEventListener('change', () => saveMode({ strictFrom: strictFrom.value }));
+  strictTo.addEventListener('change', () => saveMode({ strictTo: strictTo.value }));
+
+  chrome.storage.sync.get(MODE_KEY, (result) => {
+    modeSetting = cleanMode(result[MODE_KEY]);
+    showMode();
+  });
 
   // A popup closes as soon as you click away, so the stats get their own tab.
   // chrome.tabs.create needs no extra permission for our own pages.

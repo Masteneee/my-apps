@@ -1,0 +1,90 @@
+// How strict the blocker is (2026-12-11). Pure logic, tested in tests/mode.test.js.
+//
+// Three choices, saved in chrome.storage.sync under MODE_KEY:
+//   strict   - short-video pages are blocked, like before
+//   gentle   - a short-video page shows a 10-second pause first, then a
+//              "Watch anyway" button lets you in for 10 minutes in that tab
+//   schedule - strict between strictFrom and strictTo (say 8:00 to 21:00,
+//              your study hours), gentle the rest of the time
+// A Révise focus session is ALWAYS strict, whatever you picked.
+// Feed shelves stay hidden in every mode: the pause is about pages you open
+// on purpose, not about things pushed at you.
+
+(function () {
+  const MODE_KEY = 'blockMode';
+  const MODES = ['strict', 'gentle', 'schedule'];
+  const DEFAULT_MODE = Object.freeze({ mode: 'strict', strictFrom: '08:00', strictTo: '21:00' });
+  const WAIT_SECONDS = 10;
+  const PASS_MINUTES = 10;
+
+  const TIME_PATTERN = /^([01]\d|2[0-3]):([0-5]\d)$/;
+
+  // "21:30" -> 1290 (minutes after midnight), or null if it isn't a time.
+  function minutesOf(time) {
+    const match = TIME_PATTERN.exec(time);
+    return match ? Number(match[1]) * 60 + Number(match[2]) : null;
+  }
+
+  // Whatever was saved (or nothing, or junk) -> a complete, clean setting.
+  function cleanMode(stored) {
+    const result = { ...DEFAULT_MODE };
+    if (!stored || typeof stored !== 'object') return result;
+    if (MODES.includes(stored.mode)) result.mode = stored.mode;
+    if (minutesOf(stored.strictFrom) !== null) result.strictFrom = stored.strictFrom;
+    if (minutesOf(stored.strictTo) !== null) result.strictTo = stored.strictTo;
+    return result;
+  }
+
+  // Is `minutes` inside from..to? Handles ranges that cross midnight
+  // (22:00 to 06:00). from === to means "all day".
+  function inRange(minutes, from, to) {
+    if (from === to) return true;
+    return from < to ? minutes >= from && minutes < to : minutes >= from || minutes < to;
+  }
+
+  // The rule that applies right now: 'strict' or 'gentle'.
+  function effectiveMode(stored, date, focusActive) {
+    if (focusActive) return 'strict';
+    const setting = cleanMode(stored);
+    if (setting.mode !== 'schedule') return setting.mode;
+    const now = date.getHours() * 60 + date.getMinutes();
+    return inRange(now, minutesOf(setting.strictFrom), minutesOf(setting.strictTo)) ? 'strict' : 'gentle';
+  }
+
+  // A pass from "Watch anyway": valid until its end time, and never longer
+  // than PASS_MINUTES from now (a changed clock can't make it last a day).
+  function passIsValid(until, nowMs) {
+    return typeof until === 'number' && until > nowMs && until <= nowMs + PASS_MINUTES * 60000;
+  }
+
+  // "21:00" -> "9:00 PM" for the popup.
+  function timeLabel(time) {
+    const minutes = minutesOf(time);
+    if (minutes === null) return time;
+    const h = Math.floor(minutes / 60);
+    const m = String(minutes % 60).padStart(2, '0');
+    return `${h % 12 === 0 ? 12 : h % 12}:${m} ${h < 12 ? 'AM' : 'PM'}`;
+  }
+
+  // One line for the popup: what applies now.
+  function modeSummary(stored, date, focusActive) {
+    if (focusActive) return 'Focus session: strict for every site.';
+    const setting = cleanMode(stored);
+    const now = effectiveMode(setting, date, false);
+    if (setting.mode === 'strict') return 'Strict: short-video pages are always blocked.';
+    if (setting.mode === 'gentle') return `Gentle: a ${WAIT_SECONDS}-second pause, then you choose.`;
+    return now === 'strict'
+      ? `Strict right now, gentle after ${timeLabel(setting.strictTo)}.`
+      : `Gentle right now, strict from ${timeLabel(setting.strictFrom)}.`;
+  }
+
+  const BlockerMode = {
+    MODE_KEY, MODES, DEFAULT_MODE, WAIT_SECONDS, PASS_MINUTES,
+    minutesOf, cleanMode, inRange, effectiveMode, passIsValid, timeLabel, modeSummary,
+  };
+
+  globalThis.BlockerMode = BlockerMode;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = BlockerMode;
+  }
+})();
