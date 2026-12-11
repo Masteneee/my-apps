@@ -12,6 +12,7 @@
 import Image from "next/image";
 import { useState } from "react";
 import { isOptimizableCover } from "@/lib/media/covers";
+import { posterColor, rgbToCss } from "@/lib/media/tint";
 
 type Props = {
   src: string | null;
@@ -25,11 +26,35 @@ type Props = {
   sizes?: string;
   /** True for the one big cover at the top of a page: load it right away, not lazily. */
   eager?: boolean;
+  /** Called with the cover's main colour ("rgb(r g b)") once it has loaded. */
+  onColor?: (color: string) => void;
 };
+
+/**
+ * Reads the main colour of a loaded cover. It draws the picture 16 pixels wide
+ * on a canvas nobody sees and asks posterColor() (lib/media/tint.ts) about it.
+ * Only works for covers served by our own site (/_next/image): the browser
+ * refuses to let a page read the pixels of a picture from another site, and
+ * then getImageData throws. In that case we simply skip the tint.
+ */
+function readColor(img: HTMLImageElement): string | null {
+  try {
+    const canvas = document.createElement("canvas");
+    canvas.width = 16;
+    canvas.height = 16;
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    if (!context) return null;
+    context.drawImage(img, 0, 0, 16, 16);
+    const color = posterColor(context.getImageData(0, 0, 16, 16).data);
+    return color ? rgbToCss(color) : null;
+  } catch {
+    return null;
+  }
+}
 
 export const GRID_SIZES = "(min-width: 768px) 160px, 33vw";
 
-export function Poster({ src, title, className = "", sizes = GRID_SIZES, eager = false }: Props) {
+export function Poster({ src, title, className = "", sizes = GRID_SIZES, eager = false, onColor }: Props) {
   // We remember WHICH address failed, so if `src` changes to a new address
   // we try again instead of showing the fallback forever.
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
@@ -61,6 +86,11 @@ export function Poster({ src, title, className = "", sizes = GRID_SIZES, eager =
         loading={eager ? "eager" : "lazy"}
         fetchPriority={eager ? "high" : "auto"}
         onError={() => setFailedSrc(src)}
+        onLoad={(event) => {
+          if (!onColor || !isOptimizableCover(src)) return;
+          const color = readColor(event.currentTarget);
+          if (color) onColor(color);
+        }}
         className="object-cover"
       />
     </div>

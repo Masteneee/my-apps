@@ -135,6 +135,9 @@ export function MediaItemView({ itemRef }: { itemRef: MediaItemRef }) {
   const { status, user, profile, profileLoading } = useAuth();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [logging, setLogging] = useState(false);
+  // The poster's main colour, for the glow behind the header. Remembered with
+  // the item it belongs to, so a new title never shows the last one's colour.
+  const [tint, setTint] = useState<{ key: string; color: string } | null>(null);
   const key = keyOf(itemRef);
   const userId = user?.id ?? null;
   // `itemRef` could be a new object on every render, so the hooks below depend
@@ -223,10 +226,25 @@ export function MediaItemView({ itemRef }: { itemRef: MediaItemRef }) {
 
   return (
     <div>
-      {/* Header: cover + the essentials. Stacks on phones, side by side from 640px up. */}
-      <section className="flex flex-col gap-6 sm:flex-row">
+      {/* Header: cover + the essentials. Stacks on phones, side by side from 640px up.
+          `relative` + the glow div: the poster's colour spreads softly behind
+          the header (see .poster-glow in globals.css). */}
+      <section className="relative isolate flex flex-col gap-6 sm:flex-row">
+        <div
+          aria-hidden="true"
+          className="poster-glow"
+          style={tint?.key === key ? ({ "--tint": tint.color } as React.CSSProperties) : undefined}
+          data-on={tint?.key === key ? "true" : undefined}
+        />
         <div className="mx-auto w-40 shrink-0 sm:mx-0 sm:w-48">
-          <Poster src={media.coverUrl} title={media.title} sizes="192px" eager />
+          <Poster
+            src={media.coverUrl}
+            title={media.title}
+            sizes="192px"
+            eager
+            className="shadow-xl"
+            onColor={(color) => setTint({ key, color })}
+          />
         </div>
         <div className="min-w-0 flex-1">
           <p className="text-xs font-medium tracking-wide text-accent uppercase">{TYPE_LABELS[media.type].one}</p>

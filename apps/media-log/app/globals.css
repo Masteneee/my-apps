@@ -114,3 +114,41 @@ body {
 .bg-card.rounded-2xl {
   border-radius: 1.5rem;
 }
+
+/* Poster glow on a title page: the header sits in a soft light of the
+   poster's main colour (found by lib/media/tint.ts). The glow is a layer
+   behind the header (z-index -1), a bit bigger than it (negative inset), and
+   fades in once the colour is known. The ellipse touches the layer's four
+   edges exactly, so the colour fades to nothing before any edge: no hard
+   lines. color-mix blends the colour with nothing ("transparent"), which is
+   how we make it see-through. */
+.poster-glow {
+  position: absolute;
+  inset: -2rem -1rem; /* spills a little past the header, never past the screen */
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 600ms ease;
+  background: radial-gradient(
+    ellipse 50% 50% at 50% 50%,
+    color-mix(in srgb, var(--tint, transparent) 34%, transparent),
+    transparent 100%
+  );
+}
+.poster-glow[data-on="true"] {
+  opacity: 1;
+}
+@media (prefers-color-scheme: dark) {
+  .poster-glow {
+    background: radial-gradient(
+      ellipse 50% 50% at 50% 50%,
+      color-mix(in srgb, var(--tint, transparent) 42%, transparent),
+      transparent 100%
+    );
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .poster-glow {
+    transition: none;
+  }
+}
