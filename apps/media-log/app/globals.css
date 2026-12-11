@@ -1,51 +1,55 @@
 /* Loads Tailwind. Every class like "bg-page" or "px-4" comes from here. */
 @import "tailwindcss";
 
-/* Our palette, in ONE place. It comes from design/theme.css at the root of the
-   repo: the same navy-ink colours every app uses (white + navy in light mode,
-   black + navy in dark mode). Each colour is a CSS variable; the dark block
-   below swaps the values when the phone or computer is in dark mode.
-   The @theme block turns them into Tailwind classes: --color-page becomes
-   bg-page / text-page / border-page, and so on. So components say WHAT a
-   colour is for ("muted text") and this file decides WHICH colour that is. */
+/* Media Log's own palette: "matinee" by day, "cinema" by night.
+   Until December 2026 every app wore the same navy theme from design/theme.css.
+   A media log, a gym tracker and a mood journal shouldn't look like siblings, so
+   this app now has its own look: warm ticket-paper and black ink in light mode,
+   a dark room with marquee-amber lights in dark mode. Posters are the colour;
+   the page stays warm and quiet around them.
+   Each colour is a CSS variable; the dark block below swaps the values when the
+   phone or computer is in dark mode. The @theme block turns them into Tailwind
+   classes: --color-page becomes bg-page / text-page / border-page, and so on.
+   So components say WHAT a colour is for ("muted text") and this file decides
+   WHICH colour that is. Every text colour passes the WCAG AA contrast check
+   (4.5 to 1) on the page and on cards. */
 :root {
   color-scheme: light dark; /* the browser draws scrollbars and form fields to match */
-  --page: #ffffff;
-  --card: #f5f7fa;
-  --raised: #ebeff5; /* inputs, chips and hover states */
-  --line: #dde2ea; /* thin borders and dividers */
-  --line-strong: #c3cbd8; /* input and button borders */
-  --ink: #1f2f4a; /* navy ink: main text */
-  --muted: #55627a; /* secondary text */
-  --faint: #7a859a; /* decorations only, not text you need to read */
-  --accent: #1f2f4a; /* navy ink: buttons, links, selected things */
-  --accent-hover: #2b4470;
-  --accent-ink: #ffffff; /* text ON an accent button */
-  --accent-soft: #e8edf5;
-  /* The only non-blue colours: they mean something (error, warning, success). */
-  --danger: #b42318;
-  --warn: #8a5a00;
-  --ok: #1e7a46;
+  --page: #f6f2ea; /* ticket paper */
+  --card: #fffcf6;
+  --raised: #ede6d9; /* inputs, chips and hover states */
+  --line: #e3dacb; /* thin borders and dividers */
+  --line-strong: #cbbea8; /* input and button borders */
+  --ink: #1d1915; /* warm black ink: main text */
+  --muted: #665c51; /* secondary text */
+  --faint: #998d7e; /* decorations only, not text you need to read */
+  --accent: #c2410c; /* burnt orange, like an old cinema seat: buttons, links */
+  --accent-hover: #9a3412;
+  --accent-ink: #fffaf3; /* text ON an accent button */
+  --accent-soft: #f8e3d3;
+  /* Colours that mean something. warn is also the colour of the rating stars. */
+  --danger: #be123c;
+  --warn: #9a5b05;
+  --ok: #25703f;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --page: #0b0c0f; /* near-black */
-    --card: #121722; /* black with a little navy */
-    --raised: #1a2232;
-    --line: #222b3b;
-    --line-strong: #34405a;
-    --ink: #f2f4f8;
-    --muted: #a3adbf;
-    --faint: #6e788c;
-    /* Navy ink is too dark to read on black, so buttons flip to light navy
-       with navy text on them. */
-    --accent: #a9bee0;
-    --accent-hover: #c3d2ec;
-    --accent-ink: #1f2f4a;
-    --accent-soft: #1a2540;
-    --danger: #ff8a80;
-    --warn: #f2c04e;
+    --page: #0e0c0b; /* the room when the lights go down */
+    --card: #181513;
+    --raised: #231f1b;
+    --line: #2b2622;
+    --line-strong: #40392f;
+    --ink: #f4efe7;
+    --muted: #b2a798;
+    --faint: #7b7166;
+    /* Marquee amber: the bulbs around a cinema sign. Dark text on it. */
+    --accent: #f5a524;
+    --accent-hover: #f8bd55;
+    --accent-ink: #1c1306;
+    --accent-soft: #2c210f;
+    --danger: #fb7185;
+    --warn: #f8c04a;
     --ok: #6fd39a;
   }
 }
@@ -67,11 +71,26 @@
   --color-danger: var(--danger);
   --color-warn: var(--warn);
   --color-ok: var(--ok);
+  /* font-display: the marquee font for titles, loaded in app/layout.tsx. */
+  --font-display: var(--font-marquee), ui-sans-serif, system-ui, sans-serif;
 }
 
 body {
-  /* System fonts: fast (nothing to download) and look native on every device. */
+  /* Body text stays in the system font: fast and easy to read at small sizes. */
   font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+/* Titles use Big Shoulders, a tall, narrow font drawn after Chicago's old
+   signs: it reads like the letters on a cinema marquee. Narrow letters also
+   fit long titles ("The Lord of the Rings: The Return of the King") on a phone.
+   This rule sits in Tailwind's "base" layer on purpose: classes like text-3xl
+   or font-semibold on a heading still win over it. */
+@layer base {
+  h1,
+  h2 {
+    font-family: var(--font-display);
+    font-weight: 800;
+  }
 }
 
 /* Polish pass (2026-12): a calmer, "journal" look, shared by every app.
@@ -79,9 +98,9 @@ body {
    corners instead, like Apple's Journal app. These rules are written outside
    Tailwind's layers on purpose: plain CSS outside a layer beats Tailwind's
    utility classes, so ONE rule here restyles every card at once.
-   A pressed card (aria-pressed) keeps its navy outline: that one means something. */
+   A pressed card (aria-pressed) keeps its accent outline: that one means something. */
 :root {
-  --shadow-soft: 0 1px 2px rgb(31 47 74 / 0.05), 0 8px 24px rgb(31 47 74 / 0.06);
+  --shadow-soft: 0 1px 2px rgb(60 40 20 / 0.06), 0 8px 24px rgb(60 40 20 / 0.07); /* warm brown, not grey */
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -94,7 +113,4 @@ body {
 }
 .bg-card.rounded-2xl {
   border-radius: 1.5rem;
-}
-h1 {
-  letter-spacing: -0.02em;
 }

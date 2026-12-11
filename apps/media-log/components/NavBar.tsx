@@ -18,7 +18,8 @@ export function NavBar() {
     <header className="border-b border-line bg-page/80">
       {/* flex-wrap lets the links drop to a second line on very narrow phones. */}
       <nav className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-3">
-        <Link href="/" className="text-lg font-bold tracking-tight">
+        {/* The logo, set in the marquee font like the letters on a cinema sign. */}
+        <Link href="/" className="font-display text-2xl font-extrabold uppercase tracking-wide">
           Media<span className="text-accent">Log</span>
         </Link>
 
