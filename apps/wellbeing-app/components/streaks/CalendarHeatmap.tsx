@@ -14,7 +14,7 @@ import { shortDate } from "@/lib/calendar";
 // Full class names written out: Tailwind only finds classes that appear
 // whole in the code, so `bg-accent/${n}` built at runtime would get no CSS.
 // The /15, /30 ... is the opacity of the accent colour (darker = more).
-const MOOD_COLOURS: Record<number, string> = {
+export const MOOD_COLOURS: Record<number, string> = {
   1: "bg-accent/15",
   2: "bg-accent/30",
   3: "bg-accent/50",

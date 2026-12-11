@@ -801,3 +801,23 @@ what a habit is for.
 - Why a separate `TodayCards` component? React's rule: hooks must run in the same order on every render, so you can't call one after an early `return`. A child component gets its own hooks.
 
 **Exercise:** `StreaksCard` now takes a `loaded` prop. Open `components/streaks/StreaksView.tsx`: it still calls `useStreakData` itself. Why is that fine there? (Hint: how many cards on that page need the data?)
+
+## Year in pixels (2026-12-11)
+
+**What you see:** Insights has a new button, "Your year in pixels". It opens a grid with one column per month and one row per day, and every square is coloured by that day's mood, like a cross-stitch sampler you fill in one stitch a day. Tap a mood in the key ("Great 41") and only those days stay lit.
+
+### New concepts
+
+**A fixed grid for months of different lengths.** Every month gets 31 rows. Days that don't exist (February 30, April 31) get `date: null` and are drawn invisible, so the columns still line up. To know how long a month is, `new Date(Date.UTC(year, month + 1, 0))` asks for "day 0 of next month", which JavaScript turns into the last day of this month. That also gets leap years right for free (tested with 2028).
+
+**Dimming instead of hiding.** The mood filter lowers the other squares to 15% opacity instead of removing them, so the shape of the year stays and your eye finds the lit ones.
+
+**A table for a grid.** A screen reader can't "see" colours, so the grid is a real `<table>`: it can read "Mar, 14: Good" by moving across rows and columns. The month letters (J F M...) have the rest of the name hidden for screen readers only (`sr-only`).
+
+**Offline too.** `/insights/year` was added to the service worker's app shell list, so the page opens without internet once the app has been installed.
+
+### Files changed
+New: `lib/year-pixels.ts` (+ 6 tests), `app/insights/year/page.tsx`, `components/insights/YearPixelsView.tsx`. Changed: `CalendarHeatmap.tsx` (shares its mood colours), `InsightsView.tsx` (the button), `globals.css` (the sampler stitches), `public/sw.js`.
+
+### Exercise
+Under the grid, add one line: your best month, the one with the highest average mood (only months with at least 5 mood days). Write it as a pure function in `year-pixels.ts` with a test first.

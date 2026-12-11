@@ -125,6 +125,9 @@ function Insights({ data }: { data: StreakData }) {
         </ul>
       </details>
 
+      <Link href="/insights/year" className={buttonSecondary}>
+        Your year in pixels
+      </Link>
       <Link href="/streaks" className={buttonSecondary}>
         Streaks and calendar
       </Link>

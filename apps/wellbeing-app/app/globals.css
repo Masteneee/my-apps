@@ -165,3 +165,11 @@ body {
   box-shadow: inset -6px -2px 0 0 #f4f1e8;
   rotate: -20deg;
 }
+
+/* Year in pixels (2026-12-11): the card looks like a cross-stitch sampler,
+   with a row of running stitches just inside its edge (a dashed outline
+   pulled in by 6px). Decoration only: it carries no meaning. */
+.sampler {
+  outline: 1.5px dashed color-mix(in srgb, var(--accent) 35%, transparent);
+  outline-offset: -6px;
+}
