@@ -1,10 +1,18 @@
 // Wraps every page: <html>, the top bar and the login state.
 import type { Metadata, Viewport } from "next";
+import { Bitter } from "next/font/google";
 import "katex/dist/katex.min.css"; // the fonts and spacing KaTeX needs for math
 import { AuthProvider } from "@/components/AuthProvider";
 import { DemoBanner } from "@/components/DemoBanner";
 import { NavBar } from "@/components/NavBar";
 import "./globals.css";
+
+// The heading font: Bitter, a slab serif that looks like a textbook's titles.
+// next/font downloads it once when the app is built and serves it from our own
+// site, so browsers never contact Google. It's a "variable" font: one file
+// holds every weight. It sets the CSS variable --font-bitter, which
+// app/globals.css turns into the font-display class.
+const bitter = Bitter({ subsets: ["latin"], variable: "--font-bitter", display: "swap" });
 
 export const metadata: Metadata = {
   title: { default: "Révise", template: "%s · Révise" },
@@ -15,14 +23,14 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
-    { media: "(prefers-color-scheme: dark)", color: "#0b0c0f" },
+    { media: "(prefers-color-scheme: light)", color: "#f8f7f2" },
+    { media: "(prefers-color-scheme: dark)", color: "#11141b" },
   ],
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="fr">
+    <html lang="fr" className={bitter.variable}>
       <body className="min-h-dvh bg-page text-ink antialiased">
         <AuthProvider>
           <DemoBanner />

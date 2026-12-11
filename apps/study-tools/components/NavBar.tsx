@@ -9,8 +9,9 @@ export function NavBar() {
   return (
     <header className="border-b border-line">
       <nav className="mx-auto flex h-14 max-w-2xl items-center justify-between px-5">
-        <Link href="/" className="shrink-0 text-lg font-semibold tracking-tight">
-          Révise
+        {/* The name in the textbook font, with a stroke of highlighter on "é". */}
+        <Link href="/" className="shrink-0 font-display text-xl font-bold tracking-tight">
+          R<span className="mark">é</span>vise
         </Link>
         {/* text-sm on phones so four links fit next to the logo. */}
         <div className="flex items-center text-sm sm:gap-1 sm:text-base">

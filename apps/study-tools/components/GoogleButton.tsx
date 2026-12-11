@@ -17,7 +17,7 @@ export function GoogleButton() {
         Continuer avec Google
       </button>
       {!available && <p className="mt-2 text-xs text-muted">Google s&apos;active quand les clés Supabase sont dans .env.local.</p>}
-      {error && <p className="mt-2 text-sm text-red-600 dark:text-red-400">{error}</p>}
+      {error && <p className="mt-2 text-sm text-danger">{error}</p>}
     </div>
   );
 }

@@ -131,7 +131,7 @@ export function SlotPlanner({ store, courses, footer }: { store: StudyStore; cou
           <label htmlFor="slot-place" className={label}>Où ? <span className="font-normal text-muted">(facultatif)</span></label>
           <input id="slot-place" maxLength={60} className={input} value={place} onChange={(e) => setPlace(e.target.value)} placeholder="Bibliothèque, 2e étage" />
         </div>
-        {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+        {error && <p role="alert" className="text-sm text-danger">{error}</p>}
         <button type="submit" className={buttonPrimary}>Ajouter la plage</button>
       </form>
       </details>

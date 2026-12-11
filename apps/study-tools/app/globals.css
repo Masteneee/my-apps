@@ -1,37 +1,50 @@
 /* Loads Tailwind. Every class like "px-4" or "rounded-2xl" comes from here. */
 @import "tailwindcss";
 
-/* Our palette, in ONE place. It comes from design/theme.css at the root of the
-   repo: the same navy-ink colours every app uses (white + navy in light mode,
-   black + navy in dark mode). Each colour is a CSS variable that changes in
-   dark mode (below). The @theme block turns them into Tailwind classes:
-   --color-page becomes bg-page / text-page / border-page, and so on.
-   Copied from apps/wellbeing-app. */
+/* Our palette, in ONE place: "cahier" (2026-12-11).
+   Révise used to share the navy theme with every other app. Now it has its
+   own look, taken from the school notebook: off-white paper with a faint
+   blue grid, graphite text, ballpoint-blue buttons, the red margin line and
+   a yellow highlighter for the numbers that matter. At night it becomes a
+   dark notebook page with the same blue ink, lighter.
+   Every text colour passes the WCAG AA contrast check (4.5:1) on the page,
+   on cards and on accent-soft (checked with a small script, see LEARNING.md).
+   Each colour is a CSS variable that changes in dark mode (below). The @theme
+   block turns them into Tailwind classes: --color-page becomes bg-page,
+   text-page, border-page, and so on. */
 :root {
   color-scheme: light dark; /* the browser draws form fields and scrollbars to match */
-  --page: #ffffff;
-  --card: #f5f7fa;
-  --ink: #1f2f4a; /* navy ink: main text */
-  --muted: #55627a; /* secondary text */
-  --line: #dde2ea; /* borders */
-  --accent: #1f2f4a; /* navy ink: buttons and links */
+  --page: #f8f7f2; /* notebook paper */
+  --card: #ffffff; /* a fresh sheet on top */
+  --ink: #1f2430; /* graphite: main text */
+  --muted: #5a6070; /* secondary text */
+  --line: #e3e1d8; /* borders */
+  --accent: #2347a3; /* ballpoint blue: buttons and links */
   --accent-ink: #ffffff; /* text ON an accent button */
-  --accent-soft: #e8edf5; /* light navy tint for highlights */
+  --accent-soft: #e6ecf9; /* light blue tint for highlights */
+  --danger: #b3261e; /* errors and "Supprimer" */
+  --margin: #d9534f; /* the red margin line (decoration only, never text) */
+  --mark: #fff09a; /* highlighter yellow, BEHIND ink text */
+  --grid: rgb(35 71 163 / 0.07); /* the faint blue squares on the page */
 }
 
-/* The phone or computer is set to dark mode: swap the colours. */
+/* The phone or computer is set to dark mode: a notebook read at night. */
 @media (prefers-color-scheme: dark) {
   :root {
-    --page: #0b0c0f; /* near-black */
-    --card: #121722;
-    --ink: #f2f4f8;
-    --muted: #a3adbf;
-    --line: #222b3b;
-    /* Navy ink is too dark to read on black, so buttons flip to light navy
-       with navy text on them. */
-    --accent: #a9bee0;
-    --accent-ink: #1f2f4a;
-    --accent-soft: #1a2540;
+    --page: #11141b;
+    --card: #181c25;
+    --ink: #eceef3;
+    --muted: #a4abba;
+    --line: #262c38;
+    /* Ballpoint blue is too dark on black, so buttons use a light blue with
+       dark text on them. */
+    --accent: #9fb6ff;
+    --accent-ink: #101a3a;
+    --accent-soft: #1d2740;
+    --danger: #ff9a8f;
+    --margin: #b8504b;
+    --mark: #4a4214; /* a dimmed highlighter, so light text stays readable on it */
+    --grid: rgb(159 182 255 / 0.05);
   }
 }
 
@@ -45,9 +58,20 @@
   --color-accent: var(--accent);
   --color-accent-ink: var(--accent-ink);
   --color-accent-soft: var(--accent-soft);
+  --color-danger: var(--danger);
+  --color-mark: var(--mark);
+  /* font-display = Bitter, a slab serif like the headings in a textbook.
+     It's loaded by next/font in app/layout.tsx, which sets --font-bitter. */
+  --font-display: var(--font-bitter), ui-serif, Georgia, serif;
 }
 
 body {
+  /* The grid paper: two repeating gradients, each one a 1px line every 22px,
+     one going across and one going down. No image file to download. */
+  background-image:
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 22px 22px;
   /* System fonts: fast (nothing to download, also works offline) and look native. */
   font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   /* No grey flash when tapping buttons on phones. */
@@ -62,7 +86,7 @@ body {
    utility classes, so ONE rule here restyles every card at once.
    A pressed card (aria-pressed) keeps its navy outline: that one means something. */
 :root {
-  --shadow-soft: 0 1px 2px rgb(31 47 74 / 0.05), 0 8px 24px rgb(31 47 74 / 0.06);
+  --shadow-soft: 0 1px 2px rgb(31 36 48 / 0.06), 0 8px 24px rgb(31 36 48 / 0.06);
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -76,6 +100,70 @@ body {
 .bg-card.rounded-2xl {
   border-radius: 1.5rem;
 }
-h1 {
-  letter-spacing: -0.02em;
+/* Headings in the textbook font. In @layer base, so a class like font-sans
+   on one heading can still change it. */
+@layer base {
+  h1,
+  h2 {
+    font-family: var(--font-display);
+    letter-spacing: -0.01em;
+  }
+}
+
+/* The red margin line of a notebook page, down the left of the content.
+   A gradient sized 1.5px wide and the full height is just a line. Cards sit
+   to its right, so it shows between the screen edge and the cards. */
+main {
+  background: linear-gradient(var(--margin), var(--margin)) no-repeat 0.55rem 0 / 1.5px 100%;
+}
+
+/* The highlighter: a yellow band behind a word, a bit slanted at the ends
+   like a real stroke (104deg), with a little room on each side.
+   Use it on the ONE number that matters on a screen, never on whole sentences. */
+.mark {
+  background: linear-gradient(104deg, transparent 0.15em, var(--mark) 0.15em, var(--mark) calc(100% - 0.15em), transparent calc(100% - 0.15em));
+  padding: 0 0.3em;
+  margin: 0 -0.05em;
+  border-radius: 0.2em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone; /* if it wraps, each line gets its own band */
+}
+
+/* Buttons sink a little while pressed: feedback that the tap landed.
+   motion-safe only, so it's off when the phone asks for less motion. */
+@media (prefers-reduced-motion: no-preference) {
+  @layer base {
+    button:not(:disabled):active,
+    a[class*="bg-accent"]:active {
+      scale: 0.97;
+    }
+  }
+  /* Each page settles in instead of popping. */
+  main > * {
+    animation: page-in 220ms ease-out both;
+  }
+  .pop {
+    animation: pop 360ms cubic-bezier(0.3, 1.5, 0.5, 1) both;
+  }
+  /* The progress ring draws itself from empty to its value (ProgressRing.tsx). */
+  .ring-fill {
+    animation: ring-in 700ms ease-out both;
+  }
+}
+@keyframes ring-in {
+  from {
+    stroke-dasharray: 0 1000;
+  }
+}
+@keyframes page-in {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+@keyframes pop {
+  0% {
+    scale: 0.85;
+    opacity: 0;
+  }
 }

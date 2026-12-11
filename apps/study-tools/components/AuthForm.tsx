@@ -70,7 +70,7 @@ export function AuthForm({ kind }: { kind: "login" | "signup" }) {
           />
           {isSignup && <p className="mt-1 text-xs text-muted">Au moins {PASSWORD_MIN} caractères.</p>}
         </div>
-        {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+        {error && <p role="alert" className="text-sm text-danger">{error}</p>}
         <button type="submit" disabled={busy} className={buttonPrimary}>
           {busy ? "Un instant..." : isSignup ? "Créer mon compte" : "Me connecter"}
         </button>
