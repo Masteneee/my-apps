@@ -1666,3 +1666,36 @@ for less motion.
 ### Practice exercise
 Give the star rating a `.pop` when you pick a rating in `LogMediaForm`. Hint: put `key={rating}` on the element that
 shows the stars.
+
+## Security: only the server writes the shared title list (2026-12-11)
+
+`media_items` is shared: when you log Dune, everyone who logs Dune after you points at the same row. Until now, any logged-in user could insert that row with any title and cover. The first one to save a title decided what everyone saw. That's called **cache poisoning**.
+
+### New concepts
+
+**Send WHICH, not WHAT.** The browser now sends only `{type, source, sourceId}` to `POST /api/media/cache`. The server asks the source itself (TMDB, AniList...) for the title, year and cover, and saves that. Text typed or changed in a browser never reaches the shared list.
+
+**The secret key.** To write a row that users can't write, the server uses Supabase's secret key, which skips Row Level Security. It's in `lib/supabase/admin.ts`, read from `SUPABASE_SECRET_KEY`. Next.js only copies variables starting with `NEXT_PUBLIC_` into browser code, so this one can't leak there. It's the most powerful key you own: never in the repo, never in a chat.
+
+**Checking who's asking.** The browser sends its login token in the `Authorization` header. The route asks Supabase who that token belongs to (`auth.getUser(token)`). No valid login = 401.
+
+**Logic with fakes.** `lib/media/cache-item.ts` takes its database and source as parameters ("dependencies"). The tests pass fake ones, so they can check "what the source says is saved, not what the browser sent" without a network or database.
+
+**A safe rollout.** Without the secret key, the route answers 501 and the app keeps the old way, so nothing breaks before the setup. The migration that removes the old way (`20261211010000_media_items_server_only.sql`) runs last, once the key works (see SETUP-NEEDED.md).
+
+### Files changed
+
+- New: `lib/media/cache-item.ts` (+ 8 tests), `lib/supabase/admin.ts`, `app/api/media/cache/route.ts`, the migration.
+- `lib/media/supabase.ts`: asks the route first. `lib/rate-limit.ts`: a `cache` limit (30 a minute). `.env.example`: `SUPABASE_SECRET_KEY`.
+
+### Quiz
+1. Why not just check the title in the browser before saving it?
+2. What happens if you run the migration before setting the secret key?
+
+Answers
+
+1. Anyone can change the code running in their own browser, or call Supabase directly with the public key. Only the server is under your control.
+2. Users can no longer insert, and the server has no key to do it for them: logging a title nobody has logged yet fails until the key is set.
+
+### Exercise
+In `cache-item.test.ts`, add a test where the source answers with a different TYPE (a series instead of a movie, same id). What status should come back?

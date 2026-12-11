@@ -82,6 +82,7 @@ export const ROUTE_LIMITS = {
   details: 60,
   news: 20,
   import: 5,
+  cache: 30, // saving a title the first time anyone logs it
 } as const;
 
 export type LimitedRoute = keyof typeof ROUTE_LIMITS;

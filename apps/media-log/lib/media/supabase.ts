@@ -103,6 +103,23 @@ export function createSupabaseMediaStore(supabase: SupabaseClient): MediaStore {
     return userId;
   }
 
+  /** Asks /api/media/cache to save the title. Returns null if that route isn't set up. */
+  async function cacheThroughServer(fields: { type: string; source: string; source_id: string }): Promise<MediaItem | null> {
+    const { data } = await supabase.auth.getSession();
+    const token = data.session?.access_token;
+    if (!token) throw new Error("You need to be logged in to log something.");
+    const response = await fetch("/api/media/cache", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      // Only WHICH title: the server looks up the rest itself.
+      body: JSON.stringify({ type: fields.type, source: fields.source, sourceId: fields.source_id }),
+    });
+    if (response.status === 501) return null;
+    const body = (await response.json().catch(() => ({}))) as { item?: MediaItem; error?: string };
+    if (!response.ok || !body.item) throw new Error(body.error ?? "Couldn't save this title. Try again.");
+    return body.item;
+  }
+
   /** Find the cached item, or create it the first time anyone logs it (or adds it to a list). */
   async function findOrCreateMediaItem(result: MediaResult): Promise<MediaItem> {
     const fields = mediaItemFields(result);
@@ -119,6 +136,12 @@ export function createSupabaseMediaStore(supabase: SupabaseClient): MediaStore {
     const existing = await findExisting();
     if (existing.error) throw new Error(friendlyMediaError(existing.error));
     if (existing.data) return existing.data as MediaItem;
+
+    // The safe way first: the server checks the title with its source and
+    // saves it (lib/media/cache-item.ts). null = that server isn't set up yet
+    // (no secret key), so we keep the old way below for now.
+    const viaServer = await cacheThroughServer(fields);
+    if (viaServer) return viaServer;
 
     const inserted = await supabase.from("media_items").insert(fields).select(MEDIA_COLUMNS).single();
     if (!inserted.error) return inserted.data as MediaItem;
