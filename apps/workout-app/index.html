@@ -104,6 +104,13 @@
         <p id="log-message" class="form-message" role="status"></p>
       </div>
 
+      <!-- 2026-12-11: new personal records, shown right after you finish. -->
+      <section id="record-card" class="card record-card" aria-labelledby="record-title" hidden>
+        <h2 id="record-title">New record</h2>
+        <ul id="record-list" class="record-list"></ul>
+        <button type="button" id="record-close" class="quiet">Close</button>
+      </section>
+
       <!-- Task 2.1 to 2.3: the workout in progress. app.js fills #active-exercises. -->
       <div id="active-workout" hidden>
         <div class="section-head">
@@ -111,6 +118,17 @@
           <span id="active-progress" class="chip"></span>
         </div>
         <ol id="active-exercises" class="stack"></ol>
+
+        <!-- 2026-12-11: plate math. Tapping a weight box fills it in. -->
+        <details id="plate-calc" class="card plate-calc">
+          <summary>Plate math</summary>
+          <label class="field">
+            <span>Total weight (<span id="plate-unit">kg</span>)</span>
+            <input id="plate-weight" type="text" inputmode="decimal" autocomplete="off" placeholder="82.5">
+          </label>
+          <div id="plate-bar" class="plate-bar" aria-hidden="true"></div>
+          <p id="plate-text" class="plate-text" role="status"></p>
+        </details>
         <p id="finish-message" class="form-message" role="status"></p>
         <div class="button-row" id="finish-row">
           <button type="button" id="finish-workout" class="primary wide">Finish and save</button>

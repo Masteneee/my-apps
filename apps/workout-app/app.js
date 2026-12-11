@@ -366,6 +366,7 @@ function renderStartCard() {
 }
 
 function startWorkoutFor(routine) {
+  $('record-card').hidden = true; // last workout's records make way for the new one
   showTab($('tab-log'));
   if (state.active) {
     $('finish-message').textContent = 'Finish or discard this workout before starting another.';
@@ -508,8 +509,64 @@ $('finish-workout').addEventListener('click', () => {
   clearActiveWorkout();
   stopRestTimer();
   const summary = workoutSummary(finished);
+  // Records are checked against every workout BEFORE this one.
+  const records = newRecords(finished, state.workouts.filter((w) => w.id !== finished.id));
   renderLog();
   $('log-message').textContent = 'Saved: ' + plural(summary.setsDone, 'set') + '. Nice work.';
+  showRecords(records);
+});
+
+// ---------- Personal records (2026-12-11) ----------
+
+// The "New record" card after a workout. Stays until you close it or start the next workout.
+function showRecords(records) {
+  const card = $('record-card');
+  card.hidden = records.length === 0;
+  if (records.length === 0) return;
+  $('record-title').textContent = records.length === 1 ? 'New record' : records.length + ' new records';
+  $('record-list').replaceChildren(...records.map((record) => el('li', {}, recordText(record, unit()))));
+  // Restart the stamp animation even if the card was already showing.
+  card.classList.remove('stamp');
+  void card.offsetWidth; // reading the size makes the browser notice the class was removed
+  card.classList.add('stamp');
+}
+$('record-close').addEventListener('click', () => { $('record-card').hidden = true; });
+
+// ---------- Plate math (2026-12-11) ----------
+
+// Draws the bar: the plates of one side, biggest next to the collar, as blocks
+// whose height follows the plate's weight. The text says the same in words.
+function renderPlates() {
+  $('plate-unit').textContent = unit();
+  const box = $('plate-weight');
+  const text = $('plate-text');
+  const bar = $('plate-bar');
+  bar.replaceChildren();
+  const target = parseWeight(box.value);
+  if (!box.value.trim()) { text.textContent = ''; return; }
+  if (target === null) { text.textContent = 'Type a number like 82.5.'; return; }
+  const result = platesPerSide(target, unit());
+  if (!result) { text.textContent = 'That is lighter than the empty bar (' + PLATES[unit()].bar + ' ' + unit() + ').'; return; }
+  const biggest = PLATES[unit()].plates[0];
+  bar.append(el('span', { class: 'plate-sleeve' }));
+  result.perSide.forEach((plate) => {
+    const node = el('span', { class: 'plate' }, String(plate));
+    node.style.height = Math.round(34 + 46 * (plate / biggest)) + 'px';
+    bar.append(node);
+  });
+  bar.append(el('span', { class: 'plate-shaft' }));
+  const words = result.perSide.length
+    ? 'Each side: ' + result.perSide.join(' + ') + ' ' + unit() + '.'
+    : 'Just the empty bar.';
+  text.textContent = words + (result.leftover > 0 ? ' ' + result.leftover + ' ' + unit() + ' short: these plates can\'t make it exactly.' : '');
+}
+$('plate-weight').addEventListener('input', renderPlates);
+// Tapping a weight box in the workout copies its number into the calculator.
+$('active-exercises').addEventListener('focusin', (event) => {
+  const box = event.target.closest('[data-field="weight"]');
+  if (!box || !box.value.trim()) return;
+  $('plate-weight').value = box.value;
+  renderPlates();
 });
 
 $('discard-workout').addEventListener('click', () => {
@@ -586,6 +643,7 @@ function renderHistory() {
   list.replaceChildren();
   const today = todayString();
   const workouts = sortNewestFirst(state.workouts);
+  const records = recordsByWorkout(state.workouts); // { workoutId: how many records it set }
   $('history-empty').hidden = workouts.length > 0;
   workouts.forEach((workout) => {
     const summary = workoutSummary(workout);
@@ -597,6 +655,7 @@ function renderHistory() {
         el('span', { class: 'history-name' }, workout.routineName),
         el('span', { class: 'muted small-text' }, plural(summary.setsDone, 'set') +
           (summary.volumeKg ? ' · ' + formatWeight(summary.volumeKg, unit()) + ' moved' : '')),
+        records[workout.id] ? el('span', { class: 'pr-chip' }, records[workout.id] === 1 ? 'Record' : records[workout.id] + ' records') : null,
       ]),
       el('ul', { class: 'history-sets' }, doneExercises.map((ex) => el('li', {}, [
         el('strong', {}, ex.name + ': '),
@@ -916,6 +975,7 @@ function renderLog() {
   renderFirstSteps(); // a finished workout can tick a step
   renderStartCard();
   renderActive();
+  renderPlates(); // the unit may have changed in Settings
   renderHistory();
   renderMuscleMap();
   renderProgress();

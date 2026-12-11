@@ -1333,6 +1333,70 @@ test('daysAgoText', () => {
   assert.strictEqual(logic.daysAgoText(4), '4 days ago');
 });
 
+// ---------- Personal records and plates (2026-12-11) ----------
+
+// A finished workout with one exercise and the given sets ([kg, reps], all ticked).
+function liftDay(id, date, sets, exerciseId = 'bench-press') {
+  return {
+    id, routineId: 'r1', routineName: 'Push day', date, startedAt: date + 'T10:00:00.000Z', finishedAt: date + 'T11:00:00.000Z',
+    exercises: [{ exerciseId, name: 'Bench press', restSec: 120, sets: sets.map(([kg, reps]) => ({ targetReps: reps, weightKg: kg, reps, done: true })) }],
+  };
+}
+
+test('estimatedMax uses Epley for 1 to 12 reps only', () => {
+  assert.strictEqual(logic.estimatedMax(100, 1), 100);
+  assert.strictEqual(logic.estimatedMax(60, 10), 80);
+  assert.strictEqual(logic.estimatedMax(60, 13), 0);
+  assert.strictEqual(logic.estimatedMax(0, 5), 0);
+});
+
+test('newRecords: the first time is not a record', () => {
+  assert.deepStrictEqual(logic.newRecords(liftDay('w1', '2026-12-01', [[60, 8]]), []), []);
+});
+
+test('newRecords: a heavier set is a weight record', () => {
+  const before = [liftDay('w1', '2026-12-01', [[60, 8], [60, 8]])];
+  const records = logic.newRecords(liftDay('w2', '2026-12-03', [[62.5, 6]]), before);
+  assert.strictEqual(records.length, 1);
+  assert.strictEqual(records[0].kind, 'weight');
+  assert.strictEqual(logic.recordText(records[0], 'kg'), 'Bench press: 62.5 kg, your heaviest yet (was 60 kg)');
+});
+
+test('newRecords: more reps at a lighter weight can be a strength record', () => {
+  const before = [liftDay('w1', '2026-12-01', [[65, 3]])]; // about 71.5 kg for one
+  const records = logic.newRecords(liftDay('w2', '2026-12-03', [[60, 10]]), before); // about 80 kg for one
+  assert.strictEqual(records.length, 1);
+  assert.strictEqual(records[0].kind, 'strength');
+  assert.strictEqual(logic.recordText(records[0], 'kg'), 'Bench press: 60 kg × 10, your strongest set yet (was 65 kg × 3)');
+});
+
+test('newRecords: matching your best is not a record, and unticked sets do not count', () => {
+  const before = [liftDay('w1', '2026-12-01', [[60, 8]])];
+  const same = liftDay('w2', '2026-12-03', [[60, 8]]);
+  same.exercises[0].sets.push({ targetReps: 8, weightKg: 100, reps: 8, done: false });
+  assert.deepStrictEqual(logic.newRecords(same, before), []);
+});
+
+test('recordsByWorkout counts records in date order', () => {
+  const workouts = [
+    liftDay('w3', '2026-12-05', [[65, 5]]),
+    liftDay('w1', '2026-12-01', [[60, 5]]),
+    liftDay('w2', '2026-12-03', [[62.5, 5]]),
+  ];
+  assert.deepStrictEqual(logic.recordsByWorkout(workouts), { w2: 1, w3: 1 });
+});
+
+test('platesPerSide: bar, then the biggest plates that fit', () => {
+  assert.deepStrictEqual(logic.platesPerSide(82.5, 'kg'), { bar: 20, perSide: [25, 5, 1.25], leftover: 0 });
+  assert.deepStrictEqual(logic.platesPerSide(20, 'kg'), { bar: 20, perSide: [], leftover: 0 });
+  assert.deepStrictEqual(logic.platesPerSide(225, 'lb'), { bar: 45, perSide: [45, 45], leftover: 0 });
+  assert.strictEqual(logic.platesPerSide(15, 'kg'), null);
+});
+
+test('platesPerSide: says what is left over when plates cannot make it', () => {
+  assert.deepStrictEqual(logic.platesPerSide(21, 'kg'), { bar: 20, perSide: [], leftover: 1 });
+});
+
 // Runs the async tests in order, then prints the total.
 (async () => {
   for (const { name, fn } of asyncTests) {

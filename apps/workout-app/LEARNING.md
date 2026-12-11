@@ -891,3 +891,25 @@ Swap the plate colour for another bumper plate: blue (20 kg, try `#1f5fbf`) or g
 - Ticked steps get a hidden " (done)" for screen readers (`.visually-hidden`), because a ✓ alone means nothing when read aloud.
 
 **Exercise:** the third step needs 3 workouts. Find that number in logic.js, change it to 5, and run `node tests.js`. Which test fails, and why is that a good thing?
+
+## Records and plate math (2026-12-11)
+
+**What you see:** when you finish a workout that beats your best on an exercise, a "New record" card is stamped onto the Log tab ("Bench press: 62.5 kg, your heaviest yet (was 60 kg)"). History marks those workouts with a yellow "Record" tag. During a workout, "Plate math" under the exercises tells you what to load on each side of the bar; tapping a weight box fills it in.
+
+### New concepts
+
+**Comparing sets of different sizes.** Is 60 kg × 10 better than 65 kg × 3? The Epley formula guesses what you could lift once: `weight × (1 + reps / 30)`. 60 × 10 gives 80, 65 × 3 gives 71.5, so the 10-rep set is the stronger one. It's a guess that gets worse with many reps, so `estimatedMax` gives 0 (no guess) above 12 reps.
+
+**Compare with the past, not with yourself.** `newRecords(workout, earlier)` gets the workout AND the list of workouts before it. In app.js we filter the new workout out of the list first; forgetting that would compare it with itself and never find a record. `recordsByWorkout` sorts by date and compares each workout only with the ones before it.
+
+**A greedy algorithm.** For the plates: take the biggest plate that still fits, and repeat. Simple, and with normal gym plates it gives the fewest plates. We count in hundredths (`Math.round(x * 100)`) so 2.5 + 1.25 doesn't turn into 3.7499999 (computers store decimals in binary, and some can't be stored exactly).
+
+**Restarting a CSS animation.** Removing a class and adding it back in the same moment does nothing: the browser only looks at the end result. Reading `card.offsetWidth` in between forces it to notice the class was gone, so the stamp plays again.
+
+**Fixed while here:** the delete-account box used `var(--border)`, a colour that doesn't exist in this app (it's `--line`), so its dashed line didn't show.
+
+### Files changed
+`logic.js` (estimatedMax, bestSets, newRecords, recordText, recordsByWorkout, PLATES, platesPerSide), `tests.js` (8 tests), `index.html` (record card, plate math), `app.js`, `style.css`.
+
+### Exercise
+Some gyms have 0.5 kg micro plates. Add 0.5 to the kg plates in `PLATES`, then write a test for 21 kg. What should `perSide` be now?

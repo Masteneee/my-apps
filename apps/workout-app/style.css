@@ -541,7 +541,7 @@ h2 { font-size: 1.35rem; }
 
 /* Delete account (2026-12-11): folded away under a quiet line, so it never
    sits next to "Sync now" looking like an everyday button. */
-.delete-account { margin-top: 1rem; border-top: 1px dashed var(--border); padding-top: .75rem; }
+.delete-account { margin-top: 1rem; border-top: 1px dashed var(--line); padding-top: .75rem; }
 .delete-account summary { cursor: pointer; color: var(--danger); font-weight: 600; min-height: 40px; display: flex; align-items: center; }
 .delete-account label { display: block; margin-top: .5rem; }
 .delete-account input { max-width: 12rem; text-transform: uppercase; }
@@ -578,3 +578,53 @@ h2 { font-size: 1.35rem; }
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* ---------- Personal records (2026-12-11) ----------
+   A record is stamped onto the page like a number cast into a plate:
+   condensed font, a yellow plate stripe on the left, and a short "thud". */
+.record-card { border-left: 6px solid var(--plate); }
+.record-card h2 { font-family: var(--condensed); text-transform: uppercase; letter-spacing: .04em; font-size: 1.6rem; margin: 0 0 .4rem; }
+.record-list { margin: 0 0 .5rem; padding-left: 1.1rem; }
+.record-list li { margin: .2rem 0; }
+.pr-chip {
+  display: inline-block;
+  margin-left: .4rem;
+  padding: 1px 8px;
+  border-radius: 4px;
+  background: var(--plate);
+  color: #17140a; /* dark text on yellow in both modes: 10.6:1 */
+  font-family: var(--condensed);
+  font-size: .8rem;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .record-card.stamp { animation: stamp 420ms cubic-bezier(0.3, 1.5, 0.5, 1); }
+}
+@keyframes stamp {
+  0% { transform: scale(1.08) rotate(-1deg); opacity: 0; }
+  60% { transform: scale(0.98); opacity: 1; }
+}
+
+/* ---------- Plate math (2026-12-11) ----------
+   One side of a barbell: the sleeve, the plates (biggest by the collar),
+   then the shaft going off to the middle. Plates are the yellow of a bumper,
+   their height follows their weight. */
+.plate-calc { margin: 12px 0; }
+.plate-calc summary { cursor: pointer; font-weight: 600; min-height: 40px; display: flex; align-items: center; }
+.plate-bar { display: flex; align-items: center; gap: 3px; min-height: 90px; margin: .5rem 0; overflow-x: auto; }
+.plate-sleeve { width: 16px; height: 14px; background: var(--line-strong); border-radius: 3px; }
+.plate-shaft { flex: 1; min-width: 40px; height: 8px; background: var(--line-strong); border-radius: 2px; }
+.plate {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  border-radius: 4px;
+  background: var(--plate);
+  color: #17140a;
+  font-family: var(--condensed);
+  font-size: .75rem;
+  writing-mode: vertical-rl; /* the number runs up the plate's edge */
+}
+.plate-text { margin: 0; }

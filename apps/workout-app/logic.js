@@ -854,8 +854,121 @@ function showFirstSteps(steps, hidden) {
   return !hidden && steps.some((step) => !step.done);
 }
 
+// ---------- Personal records (2026-12-11) ----------
+// When you finish a workout, Rep Book checks every exercise against all your
+// earlier workouts and celebrates a new best. Two kinds:
+// - "weight": the heaviest ticked set you've ever done for that exercise.
+// - "strength": your strongest set, even at a lighter weight. 60 kg × 10 is
+//   stronger than 65 kg × 3. To compare them we estimate how much you could
+//   lift ONCE (the Epley formula: weight × (1 + reps / 30)). It's an estimate,
+//   so we only use it for sets of 1 to 12 reps, where it's close enough.
+// The first time you do an exercise is not a record: there's nothing to beat.
+
+const RECORD_MAX_REPS = 12;
+
+// Estimated one-rep max in kg, or 0 when it can't be estimated.
+function estimatedMax(weightKg, reps) {
+  if (!(weightKg > 0) || !(reps >= 1) || reps > RECORD_MAX_REPS) return 0;
+  if (reps === 1) return weightKg;
+  return weightKg * (1 + reps / 30);
+}
+
+// The best ticked set of one exercise in a list of workouts: heaviest weight,
+// and the set with the biggest estimated max. null if it was never done with weight.
+function bestSets(workouts, exerciseId) {
+  let heaviest = null;
+  let strongest = null;
+  workouts.forEach((workout) => {
+    const ex = workout.exercises.find((e) => e.exerciseId === exerciseId);
+    if (!ex) return;
+    ex.sets.forEach((set) => {
+      if (!set.done || !(set.weightKg > 0)) return;
+      if (!heaviest || set.weightKg > heaviest.weightKg) heaviest = set;
+      const max = estimatedMax(set.weightKg, set.reps);
+      if (max > 0 && (!strongest || max > estimatedMax(strongest.weightKg, strongest.reps))) strongest = set;
+    });
+  });
+  return heaviest ? { heaviest, strongest } : null;
+}
+
+// The records set in `workout`, compared with `earlier` workouts (not including it).
+// One record per exercise at most: a heavier weight beats a stronger set.
+// Returns [{ exerciseId, name, kind: 'weight' | 'strength', set, previous }].
+function newRecords(workout, earlier) {
+  const records = [];
+  workout.exercises.forEach((ex) => {
+    const now = bestSets([workout], ex.exerciseId);
+    const before = bestSets(earlier, ex.exerciseId);
+    if (!now || !before) return; // nothing lifted now, or first time ever
+    if (now.heaviest.weightKg > before.heaviest.weightKg) {
+      records.push({ exerciseId: ex.exerciseId, name: ex.name, kind: 'weight', set: now.heaviest, previous: before.heaviest });
+    } else if (now.strongest && before.strongest &&
+      estimatedMax(now.strongest.weightKg, now.strongest.reps) > estimatedMax(before.strongest.weightKg, before.strongest.reps) + 0.01) {
+      records.push({ exerciseId: ex.exerciseId, name: ex.name, kind: 'strength', set: now.strongest, previous: before.strongest });
+    }
+  });
+  return records;
+}
+
+// One line for a record: "Bench press: 62.5 kg, your heaviest yet (was 60 kg)".
+function recordText(record, unit) {
+  if (record.kind === 'weight') {
+    return record.name + ': ' + formatWeight(record.set.weightKg, unit) + ', your heaviest yet (was ' + formatWeight(record.previous.weightKg, unit) + ')';
+  }
+  return record.name + ': ' + formatSet(record.set, unit) + ', your strongest set yet (was ' + formatSet(record.previous, unit) + ')';
+}
+
+// How many records each workout set, by workout id, for the History list.
+// Each workout is compared only with the ones BEFORE it (by date, then start time).
+function recordsByWorkout(workouts) {
+  const ordered = workouts.slice().sort((a, b) => (a.date + (a.startedAt || '')).localeCompare(b.date + (b.startedAt || '')));
+  const counts = {};
+  ordered.forEach((workout, index) => {
+    const found = newRecords(workout, ordered.slice(0, index)).length;
+    if (found > 0) counts[workout.id] = found;
+  });
+  return counts;
+}
+
+// ---------- Plate calculator (2026-12-11) ----------
+// "What do I put on the bar for 82.5 kg?" Take off the bar, halve what's left
+// (each side gets the same), then use the biggest plate that fits, again and
+// again. That greedy way gives the fewest plates for normal gym plates.
+
+const PLATES = {
+  kg: { bar: 20, plates: [25, 20, 15, 10, 5, 2.5, 1.25] },
+  lb: { bar: 45, plates: [45, 35, 25, 10, 5, 2.5] },
+};
+
+// target and the answer are in the unit you lift in (kg or lb).
+// Returns { bar, perSide: [20, 5, 1.25], leftover } where leftover is what
+// couldn't be made with these plates (0 when it fits exactly), or null when
+// the target is lighter than the empty bar.
+function platesPerSide(target, unit) {
+  const setup = PLATES[unit] || PLATES.kg;
+  if (!(target >= setup.bar)) return null;
+  // Work in hundredths so 2.5 and 1.25 add up without floating-point crumbs.
+  let side = Math.round(((target - setup.bar) / 2) * 100);
+  const perSide = [];
+  setup.plates.forEach((plate) => {
+    const size = Math.round(plate * 100);
+    while (side >= size) {
+      perSide.push(plate);
+      side -= size;
+    }
+  });
+  return { bar: setup.bar, perSide, leftover: (side * 2) / 100 };
+}
+
 if (typeof module !== 'undefined') {
   module.exports = {
+    estimatedMax,
+    bestSets,
+    newRecords,
+    recordText,
+    recordsByWorkout,
+    PLATES,
+    platesPerSide,
     firstSteps,
     showFirstSteps,
     appName,
