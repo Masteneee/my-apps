@@ -1,0 +1,24 @@
+---
+// The "page not found" page. Astro turns this file into 404.html, and hosts
+// like Vercel show it for any address that doesn't exist, instead of their
+// own plain grey error. It keeps the site's header and look, so a typo in a
+// link doesn't feel like the site broke.
+import Base from '../layouts/Base.astro';
+---
+<Base title="Page not found" description="This page doesn't exist. Search the questions or go back to the home page.">
+  <div class="py-12 text-center">
+    <p class="text-6xl font-extrabold text-indigo-600 dark:text-indigo-400">404</p>
+    <h1 class="mt-4 text-3xl font-extrabold tracking-tight sm:text-4xl">Have you ever wondered where this page went?</h1>
+    <p class="mx-auto mt-4 max-w-md text-lg text-slate-600 dark:text-slate-400">
+      So have we. The link may have a typo, or the page moved.
+    </p>
+    <div class="mt-8 flex flex-wrap justify-center gap-3">
+      <a href="/" class="rounded-full bg-indigo-600 px-5 py-2 font-semibold text-white hover:bg-indigo-500 dark:bg-indigo-400 dark:text-slate-950 dark:hover:bg-indigo-300">
+        Home
+      </a>
+      <a href="/search" class="rounded-full border border-slate-300 px-5 py-2 font-semibold hover:bg-slate-100 dark:border-slate-600 dark:hover:bg-slate-800">
+        Search the questions
+      </a>
+    </div>
+  </div>
+</Base>
