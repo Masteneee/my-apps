@@ -39,6 +39,11 @@ Best next thing for me to do: create one Supabase project and run the media-log 
 - [x] Stage 3: Streaks + calendar
 - [x] Stage 4: Friends + shared streaks
 - [x] Stage 5: Insights + ship
+- [x] Extra (marathon, Dec 11): gentle patterns on the Insights page.
+  Built: a Patterns card with average mood per weekday and a "bounce back" line (after a low day, how often the next day was better).
+  It stays hidden until there are enough check-ins (3 per weekday, 3 low days).
+  Logic in lib/patterns.ts with 7 tests; the card is in InsightsView.tsx.
+  Concept worth understanding: bucketing, which means sorting values into groups first and then averaging each group.
 
 ## 5. budget-app (plain HTML/JS, see its CLAUDE.md)
 Group small tasks: one subagent per phase is fine for phases 0 to 2.

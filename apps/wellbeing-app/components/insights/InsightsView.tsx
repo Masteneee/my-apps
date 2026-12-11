@@ -23,6 +23,7 @@ import {
   type HabitMoodInsight,
   type WeeklySummary,
 } from "@/lib/insights";
+import { bounceBack, bounceSentence, PATTERN_WEEKS, weekdayPattern, weekdaySentence } from "@/lib/patterns";
 import { useStreakData, type StreakData } from "../streaks/useStreakData";
 import { buttonSecondary, card } from "../ui";
 import { useRequireAccount } from "../useRequireAccount";
@@ -95,6 +96,8 @@ function Insights({ data }: { data: StreakData }) {
 
       <HabitsAndMood summary={summary} />
 
+      <Patterns data={data} today={summary.today} />
+
       <section className="rounded-2xl bg-accent-soft p-5 text-sm" aria-labelledby="not-cause">
         <h2 id="not-cause" className="font-semibold">
           Together, not cause
@@ -132,6 +135,47 @@ function Insights({ data }: { data: StreakData }) {
         Streaks and calendar
       </Link>
     </div>
+  );
+}
+
+/**
+ * Gentle patterns (lib/patterns.ts): which weekday tends to be higher or
+ * lower, and how often a low day was followed by a better one. Each part
+ * stays hidden until there are enough days, so a new account sees nothing odd.
+ */
+function Patterns({ data, today }: { data: StreakData; today: string }) {
+  const weekdays = weekdayPattern(data.checkinDays, today);
+  const bounce = bounceBack(data.checkinDays, today);
+  const counted = weekdays.weekdays.filter((w) => w.average !== null);
+  if (counted.length < 3 && !bounce.enough) return null;
+
+  return (
+    <section className={card} aria-labelledby="patterns">
+      <h2 id="patterns" className="font-semibold">
+        Patterns
+      </h2>
+      <p className="mt-1 text-sm text-muted">The last {PATTERN_WEEKS} weeks.</p>
+      {counted.length >= 3 && (
+        <>
+          <p className="mt-3 text-sm">{weekdaySentence(weekdays)}</p>
+          {/* Seven small columns, Monday first. Height = average mood; a dash when a day has too few check-ins. */}
+          <ul className="mt-3 grid grid-cols-7 gap-1 text-center text-xs" aria-label="Average mood by weekday">
+            {weekdays.weekdays.map((w) => (
+              <li key={w.name}>
+                <span aria-hidden="true" className="mx-auto flex h-14 w-5 items-end rounded-full bg-accent-soft">
+                  {w.average !== null && (
+                    <span className="block w-5 rounded-full bg-accent" style={{ height: `${(w.average / 5) * 100}%` }} />
+                  )}
+                </span>
+                <span className="mt-1 block text-muted">{w.name.slice(0, 2)}</span>
+                <span className="block tabular-nums">{w.average === null ? "–" : formatMood(w.average)}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {bounce.enough && <p className="mt-4 text-sm">{bounceSentence(bounce)}</p>}
+    </section>
   );
 }
 

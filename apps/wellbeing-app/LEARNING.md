@@ -821,3 +821,21 @@ New: `lib/year-pixels.ts` (+ 6 tests), `app/insights/year/page.tsx`, `components
 
 ### Exercise
 Under the grid, add one line: your best month, the one with the highest average mood (only months with at least 5 mood days). Write it as a pure function in `year-pixels.ts` with a test first.
+
+## Gentle patterns (2026-12-11)
+
+**What you see:** Insights has a new "Patterns" card under "Habits and mood". It shows seven small columns, one per weekday, and a sentence like "Your mood tends to be highest on Fridays and lowest on Mondays." Under it: "After a low day, the next day was better 4 of 5 times." The card stays hidden until there are enough check-ins, so a new account sees nothing.
+
+### New concepts
+
+**Grouping into buckets.** `weekdayPattern` makes seven empty lists (one per weekday) and drops each day's mood into the right one, then averages each list. Bucketing then averaging is the same trick behind most charts you'll ever draw.
+
+**Moving the week to Monday first.** `weekdayOf` gives 0 for Sunday, like JavaScript's `getDay()`. `(weekday + 6) % 7` shifts it so Monday is 0 and Sunday is 6. The `%` (remainder) wraps 7 back to 0.
+
+**Not saying what the data can't back.** A weekday needs 3 mood days before it gets an average, at least 3 weekdays must have one before we name a best and worst, and a gap under 0.3 is "about the same". For bounce-back, a low day with no mood the next day is skipped: we don't know how that day went.
+
+### Files changed
+New: `lib/patterns.ts` (+ 7 tests in `lib/patterns.test.ts`). Changed: `components/insights/InsightsView.tsx` (the Patterns card).
+
+### Exercise
+Change `LOW_MOOD` to 1 and run the tests. Which test breaks, and why? Then put it back.
