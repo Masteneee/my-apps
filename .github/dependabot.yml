@@ -1,0 +1,34 @@
+# Dependabot: GitHub checks the libraries each app uses, once a week, and
+# opens a pull request when one has a fix (security fixes first). Nothing
+# updates by itself: you read the PR, let the tests run, and merge it or not.
+#
+# "groups" puts all the small updates of one app into ONE pull request a
+# week, so the repo doesn't fill up with dozens of them.
+# This file only starts working once it is on the main branch.
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directories:
+      - "/apps/media-log"
+      - "/apps/wellbeing-app"
+      - "/apps/study-tools"
+      - "/apps/wondered-site"
+      - "/apps/shorts-blocker"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
+
+  # The workflows in .github/workflows use "actions" that also get updates.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    groups:
+      actions:
+        patterns:
+          - "*"
