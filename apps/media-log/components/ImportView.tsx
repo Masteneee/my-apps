@@ -1,6 +1,8 @@
 "use client";
-// The import page: two panels (AniList, Steam) that work the same way.
-// 1. Preview: our server reads your list and converts it (lib/import/*).
+// The import page: three panels (AniList, Steam, Letterboxd) that work the same way.
+// 1. Preview: your list is read and converted (lib/import/*). AniList and Steam
+//    go through our server; a Letterboxd file is read in the browser, and only
+//    the film names go to our server to find them on TMDB.
 // 2. We compare it with your diary (planImport): new titles vs already logged.
 // 3. Import: each new title is saved with addLog(), one after the other, the
 //    same way the "Log it" form saves (same checks). One failure doesn't stop the rest.
@@ -11,13 +13,14 @@ import { getMediaStore } from "@/lib/media";
 import { ratingToStars, statusLabel, TYPE_LABELS } from "@/lib/media/display";
 import { mediaItemPath } from "@/lib/media/links";
 import { countLabel, planImport, toLogInput, type ImportEntry, type ImportPlan } from "@/lib/import/plan";
+import { LETTERBOXD_DEMO_CSV, matchLetterboxdRows, parseLetterboxdCsv, type MatchBatch } from "@/lib/import/letterboxd";
 import { useAuth } from "./AuthProvider";
 
 type Answer = { entries?: ImportEntry[]; unmatched?: string[]; demo?: boolean; error?: string; missingKeys?: string[] };
 
 type Stage =
   | { step: "idle" }
-  | { step: "loading" }
+  | { step: "loading"; note?: string }
   | { step: "error"; message: string }
   | { step: "missing-keys"; keys: string[] }
   | { step: "preview"; plan: ImportPlan; unmatched: string[]; demo: boolean }
@@ -27,6 +30,55 @@ type Stage =
 /** How many preview lines we show before "...and N more". */
 const PREVIEW_LINES = 12;
 
+/** What a panel does when you press Preview: get the list, in our words. */
+type Loader = (input: { text: string; file: File | null; demo: boolean }, report: (note: string) => void) => Promise<Answer>;
+
+/** For AniList and Steam: one GET to our server does everything. */
+function fromUrl(buildUrl: (text: string, demo: boolean) => string): Loader {
+  return async ({ text, demo }) => {
+    const response = await fetch(buildUrl(text, demo));
+    const answer = (await response.json()) as Answer;
+    return response.ok || answer.error || answer.missingKeys ? answer : { error: "Something went wrong." };
+  };
+}
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Asks our server to find up to 20 films on TMDB. Too many at once (429)? Wait and try again, 3 times. */
+const matchOnServer: MatchBatch = async (films) => {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const response = await fetch("/api/import/letterboxd", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ films }),
+    });
+    if (response.status === 429) {
+      await wait(20_000);
+      continue;
+    }
+    const answer = (await response.json()) as { matches?: (ImportEntry["media"] | null)[]; error?: string };
+    if (!response.ok || !answer.matches) throw new Error(answer.error ?? "Couldn't match the films.");
+    return answer.matches;
+  }
+  throw new Error("The server is busy. Wait a minute and try again.");
+};
+
+/** For Letterboxd: read the CSV here, then match the films in batches. */
+const fromLetterboxdFile: Loader = async ({ file, demo }, report) => {
+  const text = demo ? LETTERBOXD_DEMO_CSV : await file!.text();
+  const rows = parseLetterboxdCsv(text, demo ? "diary.csv" : file!.name);
+  if (!rows) return { error: "That isn't a Letterboxd file. Pick diary.csv, ratings.csv, watched.csv or watchlist.csv from the export." };
+  if (rows.length === 0) return { error: "That file has no films in it." };
+  try {
+    const { entries, unmatched } = await matchLetterboxdRows(rows, matchOnServer, (done, total) =>
+      report(`Finding films on TMDB: ${done} of ${total}...`),
+    );
+    return { entries, unmatched, demo };
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "Couldn't match the films." };
+  }
+};
+
 function ImportPanel({
   id,
   title,
@@ -34,7 +86,8 @@ function ImportPanel({
   label,
   placeholder,
   extra,
-  buildUrl,
+  fileAccept,
+  load,
 }: {
   id: string;
   title: string;
@@ -42,20 +95,22 @@ function ImportPanel({
   label: string;
   placeholder: string;
   extra?: React.ReactNode;
-  buildUrl: (value: string, demo: boolean) => string;
+  /** Set it (like ".csv") to pick a file instead of typing a name. */
+  fileAccept?: string;
+  load: Loader;
 }) {
   const { user } = useAuth();
   const [value, setValue] = useState("");
+  const [file, setFile] = useState<File | null>(null);
   const [stage, setStage] = useState<Stage>({ step: "idle" });
 
   async function preview(demo: boolean) {
     if (!user) return;
     setStage({ step: "loading" });
     try {
-      const response = await fetch(buildUrl(value, demo));
-      const answer = (await response.json()) as Answer;
+      const answer = await load({ text: value, file, demo }, (note) => setStage({ step: "loading", note }));
       if (answer.missingKeys) return setStage({ step: "missing-keys", keys: answer.missingKeys });
-      if (!response.ok || !answer.entries) return setStage({ step: "error", message: answer.error ?? "Something went wrong." });
+      if (!answer.entries) return setStage({ step: "error", message: answer.error ?? "Something went wrong." });
       const myLogs = await getMediaStore().getLogsForUser(user.id);
       setStage({ step: "preview", plan: planImport(answer.entries, myLogs), unmatched: answer.unmatched ?? [], demo: !!answer.demo });
     } catch {
@@ -97,16 +152,26 @@ function ImportPanel({
         <label htmlFor={`${id}-input`} className="sr-only">
           {label}
         </label>
-        <input
-          id={`${id}-input`}
-          value={value}
-          onChange={(event) => setValue(event.target.value)}
-          placeholder={placeholder}
-          className="min-w-0 flex-1 rounded-md border border-line-strong bg-page px-3 py-2 text-ink"
-        />
+        {fileAccept ? (
+          <input
+            id={`${id}-input`}
+            type="file"
+            accept={fileAccept}
+            onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+            className="min-w-0 flex-1 rounded-md border border-line-strong bg-page px-3 py-2 text-sm text-ink file:mr-3 file:rounded file:border-0 file:bg-line file:px-2 file:py-1 file:text-ink"
+          />
+        ) : (
+          <input
+            id={`${id}-input`}
+            value={value}
+            onChange={(event) => setValue(event.target.value)}
+            placeholder={placeholder}
+            className="min-w-0 flex-1 rounded-md border border-line-strong bg-page px-3 py-2 text-ink"
+          />
+        )}
         <button
           type="submit"
-          disabled={!value.trim() || stage.step === "loading" || stage.step === "importing"}
+          disabled={(fileAccept ? !file : !value.trim()) || stage.step === "loading" || stage.step === "importing"}
           className="rounded-md bg-accent px-4 py-2 text-sm font-medium text-accent-ink hover:bg-accent-hover disabled:opacity-50"
         >
           Preview
@@ -118,7 +183,7 @@ function ImportPanel({
       </button>
 
       <div className="mt-4" aria-live="polite">
-        {stage.step === "loading" && <p className="text-sm text-muted">Reading the list...</p>}
+        {stage.step === "loading" && <p className="text-sm text-muted">{stage.note ?? "Reading the list..."}</p>}
         {stage.step === "error" && (
           <p role="alert" className="text-sm text-danger">
             {stage.message}
@@ -261,7 +326,7 @@ export function ImportView() {
         }
         label="AniList username"
         placeholder="Your AniList username"
-        buildUrl={(value, demo) => (demo ? "/api/import/anilist?demo=1" : `/api/import/anilist?user=${encodeURIComponent(value.trim())}`)}
+        load={fromUrl((value, demo) => (demo ? "/api/import/anilist?demo=1" : `/api/import/anilist?user=${encodeURIComponent(value.trim())}`))}
       />
 
       <ImportPanel
@@ -280,9 +345,27 @@ export function ImportView() {
             Also add games I never played (as &quot;Want to play&quot;)
           </label>
         }
-        buildUrl={(value, demo) =>
-          demo ? "/api/import/steam?demo=1" : `/api/import/steam?profile=${encodeURIComponent(value.trim())}${unplayed ? "&unplayed=1" : ""}`
+        load={fromUrl((value, demo) =>
+          demo ? "/api/import/steam?demo=1" : `/api/import/steam?profile=${encodeURIComponent(value.trim())}${unplayed ? "&unplayed=1" : ""}`,
+        )}
+      />
+
+      <ImportPanel
+        id="letterboxd"
+        title="Letterboxd (movies)"
+        intro={
+          <>
+            <p>
+              On Letterboxd: Settings › Import &amp; Export › Export your data. Unzip it and pick <code>diary.csv</code> (keeps your
+              watch dates), <code>ratings.csv</code>, <code>watched.csv</code> or <code>watchlist.csv</code>.
+            </p>
+            <p>The file stays on your device. Only film names and years are sent, to find each one on TMDB.</p>
+          </>
         }
+        label="Letterboxd CSV file"
+        placeholder=""
+        fileAccept=".csv,text/csv"
+        load={fromLetterboxdFile}
       />
     </div>
   );

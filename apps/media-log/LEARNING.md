@@ -1809,3 +1809,24 @@ A new page, /u/<name>/tiers, puts rated titles in S, A, B, C and D rows.
 ### Try it yourself
 
 Change `tierFromRating` so 4.5★ counts as S. Which test breaks? Update it, then decide which rule you prefer.
+
+## Letterboxd import (2026-12-11)
+
+**What it does:** the Import page has a third panel. You pick a CSV file from Letterboxd's data export, preview what's new, and import it like AniList or Steam.
+
+**Concepts**
+- **Reading a file in the browser:** `file.text()` gives the file's content without uploading it. Only the film names and years leave your device.
+- **CSV with quotes:** cells are split by commas, except inside "double quotes", where a comma or a line break is part of the text and `""` means one quote. `parseCsv` walks the text one character at a time and remembers whether it is inside quotes.
+- **Batches and rate limits:** 300 films would be 300 TMDB searches. The browser sends 20 at a time, the route searches those 20 at once with `Promise.all`, and if the server answers 429 (too many calls) the browser waits 20 seconds and tries again.
+- **Rather skip than guess:** `pickLetterboxdMatch` only accepts the same title (ignoring case and accents) and a year within one. A wrong film in your diary is worse than a film you add by hand.
+- **One panel, different loaders:** `ImportPanel` now takes a `load` function instead of a URL. AniList and Steam use `fromUrl`, Letterboxd uses `fromLetterboxdFile`; the preview and import steps are shared.
+
+**Files changed**
+- `lib/import/letterboxd.ts` (new): CSV reader, row cleaning, matching, batching, demo CSV. Tests in `letterboxd.test.ts` (7).
+- `app/api/import/letterboxd/route.ts` (new): POST route, TMDB search per film, falls back to samples.
+- `lib/rate-limit.ts`: new `letterboxd` limit.
+- `components/ImportView.tsx`: `load` prop, file picker, progress note, Letterboxd panel.
+
+**How to test:** `npm test`. Then `npm run dev`, open /import and press "Try a demo list" under Letterboxd: 4 films match and "A Film That Does Not Exist" is listed as not matched.
+
+**Exercise:** Letterboxd's `diary.csv` has a "Tags" column. Add the tags to the row in `parseLetterboxdCsv` (split on ", ") and write a test for it.

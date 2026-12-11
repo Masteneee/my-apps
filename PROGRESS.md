@@ -57,6 +57,11 @@ Best next thing for me to do: create one Supabase project and run the media-log 
   On your own list, tap a poster then a row to move it; moves stay on this device, and "Put everything back by rating" undoes them. Others see rating rows only.
   Logic in lib/media/tiers.ts with 5 tests; the page is components/TierListView.tsx. Tap-to-move instead of drag, because dragging is fiddly on phones.
   Concept worth understanding: storing only the differences (the moves), not the whole board, so new ratings still land in the right row.
+- [x] Extra (marathon, Dec 11): Letterboxd import (third panel on /import).
+  Pick diary.csv, ratings.csv, watched.csv or watchlist.csv from Letterboxd's export; the file is read in the browser.
+  Only names and years go to POST /api/import/letterboxd, 20 at a time, which finds each film on TMDB (own rate limit, 30 a minute).
+  A film is matched only on the same title and a year within one; anything else is listed as "couldn't be matched" instead of guessed.
+  Concept worth understanding: a CSV reader has to handle quotes, because "Crouching Tiger, Hidden Dragon" has a comma inside the name.
 
 ## 4. wellbeing-app
 - [x] Stage 1: Skeleton + accounts + PWA
