@@ -960,8 +960,69 @@ function platesPerSide(target, unit) {
   return { bar: setup.bar, perSide, leftover: (side * 2) / 100 };
 }
 
+// ---------- Share card (2026-12-11) ----------
+// Everything the share picture needs, worked out here so it can be tested.
+// app.js only draws it. Nothing private goes on the card: no account, no
+// body weight, only what this one workout was.
+
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']; // MONTHS is near friendlyDate above
+const SHARE_MAX_LINES = 5;
+
+// '2026-12-11' -> 'Friday, Dec 11, 2026'. Built by hand so the card reads the
+// same on every computer, whatever its language setting.
+function longDate(dateString) {
+  const [y, m, d] = dateString.split('-').map(Number);
+  const day = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+  return WEEKDAYS[day] + ', ' + MONTHS[m - 1] + ' ' + d + ', ' + y;
+}
+
+// Minutes between start and finish, or null when it can't be trusted
+// (missing, backwards, or over 5 hours: probably left open by mistake).
+function workoutMinutes(workout) {
+  const start = Date.parse(workout.startedAt);
+  const end = Date.parse(workout.finishedAt);
+  if (!Number.isFinite(start) || !Number.isFinite(end)) return null;
+  const minutes = Math.round((end - start) / 60000);
+  return minutes >= 1 && minutes <= 300 ? minutes : null;
+}
+
+// { title, date, stats: [{ label, value }], lines: [{ name, best, record }],
+//   more, recordCount }. `earlier` = workouts before this one (for records).
+function shareCardData(workout, earlier, unit) {
+  const summary = workoutSummary(workout);
+  const minutes = workoutMinutes(workout);
+  const recordIds = new Set(newRecords(workout, earlier).map((r) => r.exerciseId));
+  const stats = [{ label: 'Sets', value: String(summary.setsDone) }];
+  if (summary.volumeKg) stats.push({ label: 'Moved', value: formatWeight(summary.volumeKg, unit) });
+  if (minutes) stats.push({ label: 'Time', value: minutes + ' min' });
+
+  const done = workout.exercises.filter((ex) => ex.sets.some((set) => set.done));
+  const lines = done.slice(0, SHARE_MAX_LINES).map((ex) => {
+    const doneSets = ex.sets.filter((set) => set.done);
+    // The heaviest set, and among equal weights the one with more reps.
+    const best = doneSets.reduce((a, b) =>
+      b.weightKg > a.weightKg || (b.weightKg === a.weightKg && b.reps > a.reps) ? b : a);
+    return {
+      name: ex.name,
+      best: formatSet(best, unit) + (doneSets.length > 1 ? '  (' + doneSets.length + ' sets)' : ''),
+      record: recordIds.has(ex.exerciseId),
+    };
+  });
+  return {
+    title: workout.routineName,
+    date: longDate(workout.date),
+    stats,
+    lines,
+    more: Math.max(0, done.length - SHARE_MAX_LINES),
+    recordCount: recordIds.size,
+  };
+}
+
 if (typeof module !== 'undefined') {
   module.exports = {
+    longDate,
+    workoutMinutes,
+    shareCardData,
     estimatedMax,
     bestSets,
     newRecords,

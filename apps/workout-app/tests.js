@@ -1397,6 +1397,53 @@ test('platesPerSide: says what is left over when plates cannot make it', () => {
   assert.deepStrictEqual(logic.platesPerSide(21, 'kg'), { bar: 20, perSide: [], leftover: 1 });
 });
 
+
+test('longDate writes the day out the same everywhere', () => {
+  assert.strictEqual(logic.longDate('2026-12-11'), 'Friday, Dec 11, 2026');
+  assert.strictEqual(logic.longDate('2027-01-01'), 'Friday, Jan 1, 2027');
+});
+
+test('workoutMinutes ignores missing, backwards and forgotten workouts', () => {
+  assert.strictEqual(logic.workoutMinutes({ startedAt: '2026-12-11T10:00:00Z', finishedAt: '2026-12-11T10:52:20Z' }), 52);
+  assert.strictEqual(logic.workoutMinutes({ startedAt: '2026-12-11T10:00:00Z', finishedAt: null }), null);
+  assert.strictEqual(logic.workoutMinutes({ startedAt: '2026-12-11T10:00:00Z', finishedAt: '2026-12-11T09:00:00Z' }), null);
+  assert.strictEqual(logic.workoutMinutes({ startedAt: '2026-12-11T10:00:00Z', finishedAt: '2026-12-11T19:00:00Z' }), null);
+});
+
+test('shareCardData: stats, best set per exercise and records', () => {
+  const set = (weightKg, reps, done = true) => ({ weightKg, reps, targetReps: reps, done });
+  const before = { id: 'a', routineName: 'Push', date: '2026-12-04', startedAt: '2026-12-04T10:00:00Z', exercises: [
+    { exerciseId: 'bench', name: 'Bench press', sets: [set(60, 8)] },
+  ] };
+  const today = { id: 'b', routineName: 'Push', date: '2026-12-11', startedAt: '2026-12-11T10:00:00Z', finishedAt: '2026-12-11T10:45:00Z', exercises: [
+    { exerciseId: 'bench', name: 'Bench press', sets: [set(62.5, 5), set(60, 8), set(70, 1, false)] },
+    { exerciseId: 'dips', name: 'Dips', sets: [set(0, 10), set(0, 12)] },
+    { exerciseId: 'fly', name: 'Cable fly', sets: [set(10, 12, false)] },
+  ] };
+  const card = logic.shareCardData(today, [before], 'kg');
+  assert.strictEqual(card.title, 'Push');
+  assert.strictEqual(card.date, 'Friday, Dec 11, 2026');
+  assert.deepStrictEqual(card.stats, [
+    { label: 'Sets', value: '4' },
+    { label: 'Moved', value: '793 kg' },
+    { label: 'Time', value: '45 min' },
+  ]);
+  assert.deepStrictEqual(card.lines, [
+    { name: 'Bench press', best: '62.5 kg × 5  (2 sets)', record: true },
+    { name: 'Dips', best: '12 reps  (2 sets)', record: false },
+  ]);
+  assert.strictEqual(card.more, 0);
+  assert.strictEqual(card.recordCount, 1);
+});
+
+test('shareCardData: bodyweight only has no Moved, and long workouts say how many more', () => {
+  const exercises = [1, 2, 3, 4, 5, 6, 7].map((n) => ({ exerciseId: 'e' + n, name: 'Move ' + n, sets: [{ weightKg: 0, reps: 10, done: true }] }));
+  const card = logic.shareCardData({ routineName: 'Home', date: '2026-12-11', exercises }, [], 'lb');
+  assert.deepStrictEqual(card.stats, [{ label: 'Sets', value: '7' }]);
+  assert.strictEqual(card.lines.length, 5);
+  assert.strictEqual(card.more, 2);
+});
+
 // Runs the async tests in order, then prints the total.
 (async () => {
   for (const { name, fn } of asyncTests) {

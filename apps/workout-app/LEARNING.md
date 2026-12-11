@@ -913,3 +913,46 @@ Swap the plate colour for another bumper plate: blue (20 kg, try `#1f5fbf`) or g
 
 ### Exercise
 Some gyms have 0.5 kg micro plates. Add 0.5 to the kg plates in `PLATES`, then write a test for 21 kg. What should `perSide` be now?
+
+## Share card (2026-12-11)
+
+**What you can do now:** open a workout in History and press **Share card**.
+On a phone the share sheet opens (Messages, Instagram, and so on). On a
+computer a PNG lands in your downloads. The card shows the routine, the date,
+sets, weight moved, how long it took, each exercise's best set, and a stamp
+if you set records. Exercises with a record get a yellow star.
+
+**Concepts**
+
+- **Work out the data, then draw it.** `shareCardData` in `logic.js` decides
+  WHAT goes on the card and is tested in `tests.js`. `drawShareCard` in
+  `app.js` only paints it. Bugs in the numbers get caught by `node tests.js`,
+  without opening a browser.
+- **Canvas.** A `<canvas>` is a picture you paint with code: `fillRect` for
+  boxes, `arc` for circles, `fillText` for words. `measureText` tells you how
+  wide a word will be, which `fitText` uses to cut long names with "...".
+- **Blob and File.** `canvas.toBlob` turns the painting into PNG bytes in
+  memory. A `File` is a Blob with a name. `navigator.share({ files })` hands it
+  to the phone's share sheet; when that's missing, a temporary download link
+  does the same job as the backup button.
+- **Don't trust a clock blindly.** `workoutMinutes` drops times that are
+  missing, backwards, or over 5 hours (a workout left open overnight), so the
+  card never says "614 min".
+- **Nothing leaves the device by itself.** The picture is made in your
+  browser. Only you decide where it goes.
+
+**Files changed**
+
+- `logic.js`: `longDate`, `workoutMinutes`, `shareCardData` (+ 4 tests in `tests.js`).
+- `app.js`: `shareRow`, `shareWorkout`, `fitText`, `drawShareCard`; History rows get the button.
+- `style.css`: `.share-row`.
+
+**Try it by hand**
+
+1. Open `index.html`, go to Log, finish a workout with a few ticked sets.
+2. Scroll to History, open that workout, press **Share card**.
+3. On a computer, open the PNG from your downloads and check the numbers match the History row.
+
+**Exercise:** the card shows at most 5 exercises. Change `SHARE_MAX_LINES` to 4
+and run `node tests.js`. One test fails: read its message, then fix the test so
+it expects 4 lines and 3 more.

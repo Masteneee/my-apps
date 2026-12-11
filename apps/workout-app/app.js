@@ -661,8 +661,174 @@ function renderHistory() {
         el('strong', {}, ex.name + ': '),
         ex.sets.filter((set) => set.done).map((set) => formatSet(set, unit())).join(', '),
       ]))),
+      shareRow(workout),
     ])));
   });
+}
+
+// ---------- Share card (2026-12-11) ----------
+// A picture of one workout you can send to a friend or post. Drawn on a
+// <canvas> (a box you paint on with code), then shared or downloaded as a PNG.
+// It is made on this device only: nothing is uploaded.
+
+function shareRow(workout) {
+  const message = el('p', { class: 'form-message share-message', role: 'status' });
+  const button = el('button', { type: 'button', class: 'secondary share-button' }, 'Share card');
+  button.addEventListener('click', async () => {
+    button.disabled = true;
+    message.textContent = 'Making the picture...';
+    try {
+      message.textContent = await shareWorkout(workout);
+    } catch (error) {
+      message.textContent = 'Could not make the picture on this browser.';
+    }
+    button.disabled = false;
+  });
+  return el('div', { class: 'share-row' }, [button, message]);
+}
+
+// Only workouts BEFORE this one count when deciding what was a record.
+function workoutsBefore(workout) {
+  const key = (w) => w.date + (w.startedAt || '');
+  return state.workouts.filter((w) => w.id !== workout.id && key(w) < key(workout));
+}
+
+async function shareWorkout(workout) {
+  const data = shareCardData(workout, workoutsBefore(workout), unit());
+  const canvas = await drawShareCard(data);
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+  if (!blob) throw new Error('no image');
+  const fileName = 'rep-book-' + workout.date + '.png';
+  const file = new File([blob], fileName, { type: 'image/png' });
+  // Phones: the share sheet (Messages, Instagram...). It throws AbortError if
+  // you close the sheet; that's a choice, not a failure.
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file], title: data.title });
+      return 'Shared.';
+    } catch (error) {
+      if (error.name === 'AbortError') return '';
+    }
+  }
+  // Computers: download it, like the backup file.
+  const url = URL.createObjectURL(blob);
+  const link = el('a', { href: url, download: fileName });
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return 'Saved as ' + fileName + ' in your downloads.';
+}
+
+// Cuts text with "..." until it fits `maxWidth` pixels.
+function fitText(ctx, text, maxWidth) {
+  if (ctx.measureText(text).width <= maxWidth) return text;
+  let cut = text;
+  while (cut.length > 1 && ctx.measureText(cut + '...').width > maxWidth) cut = cut.slice(0, -1);
+  return cut.trimEnd() + '...';
+}
+
+// The look: the iron floor of the app's dark mode, chalk text, and the yellow
+// of a 15 kg plate. A big plate peeks in from the top right corner.
+async function drawShareCard(data) {
+  const W = 1080;
+  const H = 1350;
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  const condensed = getComputedStyle(document.documentElement).getPropertyValue('--condensed').trim() || 'sans-serif';
+  if (document.fonts && document.fonts.ready) await document.fonts.ready;
+
+  const IRON = '#111213';
+  const CHALK = '#f1f0ec';
+  const DUST = '#8e8d88';
+  const PLATE = '#f2b705';
+  const PAD = 90;
+
+  ctx.fillStyle = IRON;
+  ctx.fillRect(0, 0, W, H);
+
+  // The plate: two rings and a hole, mostly off the canvas.
+  ctx.strokeStyle = PLATE;
+  ctx.lineWidth = 34;
+  ctx.beginPath(); ctx.arc(W - 60, 80, 250, 0, Math.PI * 2); ctx.stroke();
+  ctx.lineWidth = 6;
+  ctx.beginPath(); ctx.arc(W - 60, 80, 170, 0, Math.PI * 2); ctx.stroke();
+  ctx.fillStyle = PLATE;
+  ctx.beginPath(); ctx.arc(W - 60, 80, 48, 0, Math.PI * 2); ctx.fill();
+
+  // A strip of chalk tick marks down the left edge, like a tally.
+  ctx.fillStyle = 'rgba(241, 240, 236, 0.12)';
+  for (let y = 120; y < H - 120; y += 26) ctx.fillRect(34, y, 22, 5);
+
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = DUST;
+  ctx.font = '600 34px ' + condensed;
+  ctx.fillText('REP BOOK', PAD, 150);
+  ctx.font = '32px system-ui, sans-serif';
+  ctx.fillText(data.date, PAD, 200);
+
+  ctx.fillStyle = CHALK;
+  ctx.font = '700 128px ' + condensed;
+  ctx.fillText(fitText(ctx, data.title.toUpperCase(), W - PAD * 2 - 140), PAD, 340);
+
+  // Stats: big yellow numbers with small labels above, side by side.
+  const statTop = 430;
+  const statWidth = (W - PAD * 2) / Math.max(data.stats.length, 1);
+  data.stats.forEach((stat, i) => {
+    const x = PAD + i * statWidth;
+    ctx.fillStyle = DUST;
+    ctx.font = '600 30px ' + condensed;
+    ctx.fillText(stat.label.toUpperCase(), x, statTop);
+    ctx.fillStyle = PLATE;
+    ctx.font = '700 92px ' + condensed;
+    ctx.fillText(fitText(ctx, stat.value, statWidth - 24), x, statTop + 92);
+  });
+
+  // The exercises, each on a line with its best set on the right.
+  let y = 650;
+  ctx.strokeStyle = 'rgba(241, 240, 236, 0.18)';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([10, 10]);
+  data.lines.forEach((line) => {
+    ctx.beginPath(); ctx.moveTo(PAD, y - 58); ctx.lineTo(W - PAD, y - 58); ctx.stroke();
+    ctx.font = '600 44px system-ui, sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillStyle = CHALK;
+    ctx.fillText(line.best, W - PAD, y);
+    const bestWidth = ctx.measureText(line.best).width;
+    ctx.textAlign = 'left';
+    ctx.font = '44px system-ui, sans-serif';
+    ctx.fillStyle = line.record ? PLATE : CHALK;
+    const name = (line.record ? '★ ' : '') + line.name;
+    ctx.fillText(fitText(ctx, name, W - PAD * 2 - bestWidth - 40), PAD, y);
+    y += 104;
+  });
+  ctx.setLineDash([]);
+  if (data.more > 0) {
+    ctx.fillStyle = DUST;
+    ctx.font = '36px system-ui, sans-serif';
+    ctx.fillText('+ ' + plural(data.more, 'more exercise'), PAD, y - 20);
+  }
+
+  // A stamp for records, tilted a little like the one in the app.
+  if (data.recordCount > 0) {
+    const label = data.recordCount === 1 ? 'NEW RECORD' : data.recordCount + ' NEW RECORDS';
+    ctx.save();
+    ctx.translate(W - PAD - 10, H - 150);
+    ctx.rotate(-0.08);
+    ctx.font = '700 64px ' + condensed;
+    const w = ctx.measureText(label).width + 56;
+    ctx.strokeStyle = PLATE;
+    ctx.lineWidth = 6;
+    ctx.strokeRect(-w, -66, w, 96);
+    ctx.fillStyle = PLATE;
+    ctx.textAlign = 'right';
+    ctx.fillText(label, -28, 4);
+    ctx.restore();
+  }
+  return canvas;
 }
 
 // ---------- Muscle map (task 6.1) ----------
