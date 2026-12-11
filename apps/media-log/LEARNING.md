@@ -1464,3 +1464,42 @@ The owner felt the apps had too much writing. Research (Apple's writing guidelin
 ### Try it yourself
 
 Find one more sentence in the app longer than 12 words and rewrite it in 6 or fewer. Read it out loud: if it still makes sense, keep it.
+
+
+## Security pass: rate limits, private profiles, deleting your account (2026-12-11)
+
+A research pass on what goes wrong in "vibe-coded" apps found three gaps here: anyone could call the search and import
+routes thousands of times (burning the API keys), there was no way to hide your profile, and no way to delete your
+account. All three are fixed.
+
+### New concepts
+
+**Rate limiting.** The server remembers, for each visitor (by IP address), the times of their recent calls. If there are
+already 30 in the last minute, it answers `429 Too Many Requests` with a `Retry-After` header instead of doing the work.
+The memory lives in one server, so on Vercel (many servers) it slows abusers down but isn't a wall. Vercel Firewall can
+add a real one later (see SETUP-NEEDED.md).
+
+**A database function that only checks "who are you?".** `can_see_user(owner_id)` returns true if the logs belong to
+you or the owner isn't private. The RLS policies on `logs`, `lists` and `list_items` call it, so the rule is written once
+and every table uses it. Even if the website forgot to hide a private profile, the database would still send nothing.
+
+**`security definer` and `rpc()`.** Normal users can't touch the login table (`auth.users`). `delete_my_account()` is a
+function marked `security definer`, which means it runs with its owner's rights, so it can delete a login. It's safe
+because the only id it ever uses is `auth.uid()`, the caller. The app calls it with `supabase.rpc("delete_my_account")`.
+
+**Cascades.** Your logs, lists, likes and follows point at your account with `on delete cascade`, so deleting the login
+deletes all of them. Révise and Rep Book use the same Supabase project, so their data for that login goes too.
+
+### Files changed
+
+- `lib/rate-limit.ts` (+ test) and the six routes in `app/api/`: the limit check at the top of each route.
+- `lib/sources/api-errors.ts` (+ test), `MediaSearch`, `ListAddSearch`, `TitleNews`: a plain message instead of a crash on 429.
+- `supabase/migrations/20261211000000_private_profiles_and_delete.sql`: `is_private`, `can_see_user`, the new policies,
+  `delete_my_account()`.
+- `lib/auth/types.ts`, `supabase.ts`, `mock.ts` (+ test): `setProfilePrivate()` and `deleteAccount()`.
+- `app/settings/page.tsx`, `components/SettingsView.tsx`, `components/ProfileView.tsx`: the Settings page and the
+  "This profile is private" message.
+
+### Practice exercise
+The news route allows 20 calls a minute. Change it to 3 in `ROUTE_LIMITS`, run `npm run dev`, and refresh a title page
+four times quickly. What does the news section show? Put it back to 20 afterwards.
