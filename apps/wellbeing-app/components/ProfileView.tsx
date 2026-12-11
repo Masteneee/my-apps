@@ -9,6 +9,7 @@ import { getAuthService } from "@/lib/auth";
 import { nameToShow } from "@/lib/home/greeting";
 import { useAuth } from "./AuthProvider";
 import { Avatar } from "./Avatar";
+import { DeleteAccountCard } from "./DeleteAccountCard";
 import { ExportCard } from "./ExportCard";
 import { InstallHint } from "./InstallHint";
 import { buttonSecondary, card, link } from "./ui";
@@ -66,6 +67,8 @@ export function ProfileView() {
       </section>
 
       <ExportCard />
+
+      <DeleteAccountCard />
 
       <InstallHint />
 

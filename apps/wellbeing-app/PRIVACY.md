@@ -46,8 +46,8 @@ entries. Friends and shared streaks aren't in it, because they involve another p
 - **Demo mode:** clear this site's data in your browser (in Chrome: the icon left of the address >
   Site settings > Delete data). Everything is gone.
 - **With an account:** remove a friend and your shared streaks with them are deleted. To delete
-  everything, ask the person running this app to delete your account (Supabase > Authentication >
-  Users > Delete user). Your profile, habits, check-ins, habit entries and friendships are then deleted
-  with it (`on delete cascade` in the migrations). There's no delete button in the app yet. Download your
-  data first if you want to keep it.
+  everything, use **Delete my account** at the bottom of your profile page. It calls
+  `delete_my_account()` (migration `20261211000000`), and your login, profile, habits, check-ins, habit
+  entries, friendships and shared streaks are all deleted with it (`on delete cascade`). It can't be
+  undone. Download your data first if you want to keep it.
 - Logging out doesn't delete anything. On a shared computer, clear the site's data afterwards too.

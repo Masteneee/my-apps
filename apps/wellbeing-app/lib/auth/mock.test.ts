@@ -144,3 +144,24 @@ describe("mock auth: storage", () => {
     expect(await auth.getCurrentUser()).not.toBeNull();
   });
 });
+
+describe("mock auth: deleting the account", () => {
+  it("removes the account and profile, signs out, and tells listeners", async () => {
+    await auth.signUp("me@example.com", "secret1");
+    await auth.createProfile({ username: "amasten" });
+    const seen: unknown[] = [];
+    auth.onAuthChange((user) => seen.push(user));
+
+    await auth.deleteAccount();
+
+    expect(await auth.getCurrentUser()).toBeNull();
+    expect(await auth.getProfileForUser("user-1")).toBeNull();
+    expect(seen).toEqual([null]);
+    // The login is really gone, so the old password no longer works.
+    await expect(auth.signIn("me@example.com", "secret1")).rejects.toThrow();
+  });
+
+  it("refuses when nobody is signed in", async () => {
+    await expect(auth.deleteAccount()).rejects.toThrow("logged in");
+  });
+});

@@ -692,3 +692,33 @@ The owner felt the apps had too much writing. Research (Apple's writing guidelin
 ### Try it yourself
 
 Find one more sentence in the app longer than 12 words and rewrite it in 6 or fewer. Read it out loud: if it still makes sense, keep it.
+
+
+## Delete my account (2026-12-11)
+
+Until now, deleting an account meant asking whoever runs the app. Store rules and privacy laws expect a button, so the
+profile page now has one, under "Your data".
+
+### New concepts
+
+**`security definer` and `rpc()`.** Normal users can never touch the login table (`auth.users`), which is good.
+`delete_my_account()` is a database function marked `security definer`: it runs with its owner's rights, so it can delete
+a login. It's safe because the only id it uses is `auth.uid()`, the person calling it. The app calls it with
+`supabase.rpc("delete_my_account")`.
+
+**Cascades do the cleanup.** Profiles, habits, check-ins and habit entries point at the account with
+`on delete cascade`, and friendships and shared streaks cascade from those. One delete removes everything.
+
+**Typing a word to confirm.** The button only unlocks once you type your username. A plain "Are you sure?" gets clicked
+without reading; typing can't happen by accident.
+
+### Files changed
+
+- `supabase/migrations/20261211000000_delete_my_account.sql`: the function.
+- `lib/auth/types.ts`, `supabase.ts`, `mock.ts` (+ test): `deleteAccount()`.
+- `components/DeleteAccountCard.tsx`, `components/ProfileView.tsx`: the card on the profile page.
+- `app/privacy/page.tsx`, `PRIVACY.md`: the privacy page now points to the button.
+
+### Try it yourself
+The card also throws away check-ins that were saved offline and never sent. Find the line that does it, and explain in
+one sentence why keeping them would be pointless.

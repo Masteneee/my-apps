@@ -54,4 +54,9 @@ export interface AuthService {
   getProfileForUser(userId: string): Promise<Profile | null>;
   /** Creates the profile of the signed-in user. Throws a friendly Error on failure. */
   createProfile(input: NewProfile): Promise<Profile>;
+  /**
+   * Deletes the signed-in account and everything it owns (profile, habits,
+   * check-ins, friendships), then signs out. Can't be undone.
+   */
+  deleteAccount(): Promise<void>;
 }

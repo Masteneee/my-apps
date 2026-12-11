@@ -134,6 +134,19 @@ export function createMockAuthService(
       notify(null);
     },
 
+    async deleteAccount() {
+      const db = load();
+      const user = currentUser(db);
+      if (!user) throw new Error("You need to be logged in to delete your account.");
+      // Demo mode only: the demo habits and check-ins stay in this browser's
+      // storage, but nobody can sign in to see them any more.
+      db.users = db.users.filter((u) => u.id !== user.id);
+      db.profiles = db.profiles.filter((p) => p.id !== user.id);
+      db.currentUserId = null;
+      save(db);
+      notify(null);
+    },
+
     onAuthChange(listener) {
       listeners.add(listener);
       return () => {

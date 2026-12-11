@@ -115,9 +115,9 @@ export default function PrivacyPage() {
           </li>
           <li>
             <strong>With an account:</strong> remove a friend and your shared streaks with them are deleted. To delete
-            everything, ask the person running this app to delete your account: your profile, habits, check-ins, habit
-            entries and friendships are then all deleted with it. There&apos;s no delete button in the app yet. Download
-            your data first if you want to keep it.
+            everything, use <strong>Delete my account</strong> at the bottom of your profile page: your login,
+            profile, habits, check-ins, habit entries, friendships and shared streaks are all deleted with it, and it
+            can&apos;t be undone. Download your data first if you want to keep it.
           </li>
           <li>Logging out doesn&apos;t delete anything. On a shared computer, clear the site&apos;s data afterwards too.</li>
         </ul>

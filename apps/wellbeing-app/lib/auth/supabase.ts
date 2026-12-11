@@ -99,6 +99,15 @@ export function createSupabaseAuthService(supabase: SupabaseClient): AuthService
       if (error) throw new Error(friendlySupabaseError(error));
     },
 
+    async deleteAccount() {
+      // rpc() calls a database function: delete_my_account() in the 20261211
+      // migration. It can only ever delete the account of whoever calls it.
+      const { error } = await supabase.rpc("delete_my_account");
+      if (error) throw new Error(friendlySupabaseError(error));
+      // The account is gone, so the session saved in this browser is useless.
+      await supabase.auth.signOut({ scope: "local" });
+    },
+
     onAuthChange(listener) {
       // Careful: don't call other Supabase functions directly inside this
       // callback (Supabase warns it can freeze). We only pass the user along.
