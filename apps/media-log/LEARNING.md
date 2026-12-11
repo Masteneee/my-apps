@@ -1823,10 +1823,30 @@ Change `tierFromRating` so 4.5★ counts as S. Which test breaks? Update it, the
 
 **Files changed**
 - `lib/import/letterboxd.ts` (new): CSV reader, row cleaning, matching, batching, demo CSV. Tests in `letterboxd.test.ts` (7).
-- `app/api/import/letterboxd/route.ts` (new): POST route, TMDB search per film, falls back to samples.
-- `lib/rate-limit.ts`: new `letterboxd` limit.
+- `app/api/import/letterboxd/route.ts` (new): POST route, TMDB search per film, falls back to samples. (Replaced by `/api/import/match` in the next section.)
+- `lib/rate-limit.ts`: new `letterboxd` limit (now called `match`).
 - `components/ImportView.tsx`: `load` prop, file picker, progress note, Letterboxd panel.
 
 **How to test:** `npm test`. Then `npm run dev`, open /import and press "Try a demo list" under Letterboxd: 4 films match and "A Film That Does Not Exist" is listed as not matched.
 
 **Exercise:** Letterboxd's `diary.csv` has a "Tags" column. Add the tags to the row in `parseLetterboxdCsv` (split on ", ") and write a test for it.
+
+## Goodreads import and one shared match route (2026-12-11)
+
+**What it does:** a fourth panel on /import reads Goodreads' library export. Letterboxd and Goodreads now use the same pieces.
+
+**Concepts**
+- **Generics:** `matchInBatches<Row>(rows, toQuery, toEntry, ...)` doesn't know what a row is. You hand it two small functions: how to turn a row into a search, and how to turn a row plus the found title into an import entry. TypeScript checks that both functions agree on `Row`.
+- **A lookup table instead of if/else:** the route has `CATALOGS = { movie: {...}, book: {...} }`. Adding a type later means one new line, not a new route.
+- **Comparing book titles:** catalogs write series and subtitles differently, so `mainTitle` keeps only the part before "(Series, #1)" and before ":". The author's last name must match too, so "Dune" by someone else is skipped.
+
+**Files changed**
+- `lib/import/csv.ts` (new, moved out of letterboxd.ts) and `csv.test.ts`.
+- `lib/import/match.ts` (new): batch size, request check, `matchInBatches`. Test in `match.test.ts`.
+- `lib/import/goodreads.ts` (new) and `goodreads.test.ts` (3 tests).
+- `app/api/import/match/route.ts` (new) replaces `app/api/import/letterboxd/route.ts`.
+- `components/ImportView.tsx`: `matchOnServer(type)`, `fromFile(...)`, Goodreads panel.
+
+**How to test:** `npm test` (581 pass). In `npm run dev`, /import > Goodreads > "Try a demo list": Dune, Project Hail Mary, The Hobbit (Reading) and The Last Wish (Want to read) match; the made-up book doesn't.
+
+**Exercise:** Goodreads has a "Read Count" column. When it's 2 or more, the book was reread. Add `reread: boolean` to `GoodreadsRow` and pass it as `rewatch` in `goodreadsEntry`, with a test.

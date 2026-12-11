@@ -1,8 +1,8 @@
 "use client";
-// The import page: three panels (AniList, Steam, Letterboxd) that work the same way.
+// The import page: four panels (AniList, Steam, Letterboxd, Goodreads) that work the same way.
 // 1. Preview: your list is read and converted (lib/import/*). AniList and Steam
-//    go through our server; a Letterboxd file is read in the browser, and only
-//    the film names go to our server to find them on TMDB.
+//    go through our server; a Letterboxd or Goodreads file is read in the
+//    browser, and only the titles go to our server to find them in a catalog.
 // 2. We compare it with your diary (planImport): new titles vs already logged.
 // 3. Import: each new title is saved with addLog(), one after the other, the
 //    same way the "Log it" form saves (same checks). One failure doesn't stop the rest.
@@ -13,7 +13,9 @@ import { getMediaStore } from "@/lib/media";
 import { ratingToStars, statusLabel, TYPE_LABELS } from "@/lib/media/display";
 import { mediaItemPath } from "@/lib/media/links";
 import { countLabel, planImport, toLogInput, type ImportEntry, type ImportPlan } from "@/lib/import/plan";
-import { LETTERBOXD_DEMO_CSV, matchLetterboxdRows, parseLetterboxdCsv, type MatchBatch } from "@/lib/import/letterboxd";
+import { GOODREADS_DEMO_CSV, matchGoodreadsRows, parseGoodreadsCsv } from "@/lib/import/goodreads";
+import { LETTERBOXD_DEMO_CSV, matchLetterboxdRows, parseLetterboxdCsv } from "@/lib/import/letterboxd";
+import type { MatchBatch, MatchType } from "@/lib/import/match";
 import { useAuth } from "./AuthProvider";
 
 type Answer = { entries?: ImportEntry[]; unmatched?: string[]; demo?: boolean; error?: string; missingKeys?: string[] };
@@ -44,40 +46,62 @@ function fromUrl(buildUrl: (text: string, demo: boolean) => string): Loader {
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** Asks our server to find up to 20 films on TMDB. Too many at once (429)? Wait and try again, 3 times. */
-const matchOnServer: MatchBatch = async (films) => {
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const response = await fetch("/api/import/letterboxd", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ films }),
-    });
-    if (response.status === 429) {
-      await wait(20_000);
-      continue;
+/** Asks our server to find up to 20 titles. Too many at once (429)? Wait and try again, 3 times. */
+function matchOnServer(type: MatchType): MatchBatch {
+  return async (items) => {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const response = await fetch("/api/import/match", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ type, items }),
+      });
+      if (response.status === 429) {
+        await wait(20_000);
+        continue;
+      }
+      const answer = (await response.json()) as { matches?: (ImportEntry["media"] | null)[]; error?: string };
+      if (!response.ok || !answer.matches) throw new Error(answer.error ?? "Couldn't match the titles.");
+      return answer.matches;
     }
-    const answer = (await response.json()) as { matches?: (ImportEntry["media"] | null)[]; error?: string };
-    if (!response.ok || !answer.matches) throw new Error(answer.error ?? "Couldn't match the films.");
-    return answer.matches;
-  }
-  throw new Error("The server is busy. Wait a minute and try again.");
-};
+    throw new Error("The server is busy. Wait a minute and try again.");
+  };
+}
 
-/** For Letterboxd: read the CSV here, then match the films in batches. */
-const fromLetterboxdFile: Loader = async ({ file, demo }, report) => {
-  const text = demo ? LETTERBOXD_DEMO_CSV : await file!.text();
-  const rows = parseLetterboxdCsv(text, demo ? "diary.csv" : file!.name);
-  if (!rows) return { error: "That isn't a Letterboxd file. Pick diary.csv, ratings.csv, watched.csv or watchlist.csv from the export." };
-  if (rows.length === 0) return { error: "That file has no films in it." };
-  try {
-    const { entries, unmatched } = await matchLetterboxdRows(rows, matchOnServer, (done, total) =>
-      report(`Finding films on TMDB: ${done} of ${total}...`),
-    );
-    return { entries, unmatched, demo };
-  } catch (err) {
-    return { error: err instanceof Error ? err.message : "Couldn't match the films." };
-  }
-};
+type FileMatch = (text: string, fileName: string, report: (done: number, total: number) => void) => Promise<Answer> | null;
+
+/** For a file import: read the CSV here (or the demo), then match it in batches. */
+function fromFile(demoCsv: string, demoName: string, match: FileMatch, notAFile: string): Loader {
+  return async ({ file, demo }, report) => {
+    const text = demo ? demoCsv : await file!.text();
+    try {
+      const answer = match(text, demo ? demoName : file!.name, (done, total) => report(`Finding titles: ${done} of ${total}...`));
+      if (!answer) return { error: notAFile };
+      return { ...(await answer), demo };
+    } catch (err) {
+      return { error: err instanceof Error ? err.message : "Couldn't match the titles." };
+    }
+  };
+}
+
+const fromLetterboxdFile = fromFile(
+  LETTERBOXD_DEMO_CSV,
+  "diary.csv",
+  (text, name, report) => {
+    const rows = parseLetterboxdCsv(text, name);
+    return rows && matchLetterboxdRows(rows, matchOnServer("movie"), report);
+  },
+  "That isn't a Letterboxd file. Pick diary.csv, ratings.csv, watched.csv or watchlist.csv from the export.",
+);
+
+const fromGoodreadsFile = fromFile(
+  GOODREADS_DEMO_CSV,
+  "goodreads_library_export.csv",
+  (text, _name, report) => {
+    const rows = parseGoodreadsCsv(text);
+    return rows && matchGoodreadsRows(rows, matchOnServer("book"), report);
+  },
+  "That isn't a Goodreads export. Pick goodreads_library_export.csv.",
+);
 
 function ImportPanel({
   id,
@@ -366,6 +390,24 @@ export function ImportView() {
         placeholder=""
         fileAccept=".csv,text/csv"
         load={fromLetterboxdFile}
+      />
+
+      <ImportPanel
+        id="goodreads"
+        title="Goodreads (books)"
+        intro={
+          <>
+            <p>
+              On Goodreads: My Books › Import and export › Export Library, then download <code>goodreads_library_export.csv</code>.
+              Read, Currently reading and Want to read keep their shelf.
+            </p>
+            <p>The file stays on your device. Only titles, authors and years are sent, to find each book on Open Library.</p>
+          </>
+        }
+        label="Goodreads CSV file"
+        placeholder=""
+        fileAccept=".csv,text/csv"
+        load={fromGoodreadsFile}
       />
     </div>
   );

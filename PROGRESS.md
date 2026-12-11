@@ -62,6 +62,11 @@ Best next thing for me to do: create one Supabase project and run the media-log 
   Only names and years go to POST /api/import/letterboxd, 20 at a time, which finds each film on TMDB (own rate limit, 30 a minute).
   A film is matched only on the same title and a year within one; anything else is listed as "couldn't be matched" instead of guessed.
   Concept worth understanding: a CSV reader has to handle quotes, because "Crouching Tiger, Hidden Dragon" has a comma inside the name.
+- [x] Extra (marathon, Dec 11): Goodreads import (fourth panel on /import), and one shared match route.
+  Pick goodreads_library_export.csv; Read, Currently reading and Want to read keep their shelf, whole stars become our stars.
+  Books are matched on Open Library by main title (series like "(Dune, #1)" and subtitles left out) plus the author's last name.
+  Letterboxd and Goodreads now share lib/import/csv.ts, lib/import/match.ts and POST /api/import/match (the Letterboxd-only route is gone).
+  Concept worth understanding: a generic function (matchInBatches<Row>) that works for any kind of row, given small functions that say how to read it.
 
 ## 4. wellbeing-app
 - [x] Stage 1: Skeleton + accounts + PWA

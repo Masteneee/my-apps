@@ -1,18 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { MediaResult } from "../media/types";
-import { cleanMatchRequest, letterboxdEntry, matchLetterboxdRows, parseCsv, parseLetterboxdCsv, pickLetterboxdMatch } from "./letterboxd";
-
-describe("parseCsv", () => {
-  it("handles quotes, commas and line breaks inside a cell", () => {
-    const text = '﻿Name,Year\r\n"Crouching Tiger, Hidden Dragon",2000\n"Say ""Hi""",1999\n"Two\nlines",2001\n';
-    expect(parseCsv(text)).toEqual([
-      ["Name", "Year"],
-      ["Crouching Tiger, Hidden Dragon", "2000"],
-      ['Say "Hi"', "1999"],
-      ["Two\nlines", "2001"],
-    ]);
-  });
-});
+import { letterboxdEntry, matchLetterboxdRows, parseLetterboxdCsv, pickLetterboxdMatch } from "./letterboxd";
 
 describe("parseLetterboxdCsv", () => {
   it("reads diary.csv: rating, watched date and rewatch", () => {
@@ -46,19 +34,11 @@ describe("pickLetterboxdMatch", () => {
   });
 });
 
-describe("letterboxdEntry and cleanMatchRequest", () => {
+describe("letterboxdEntry", () => {
   it("makes a completed or planned entry", () => {
     const row = { name: "Heat", year: 1995, rating: 5, watchedDate: "2026-02-02", rewatch: false, planned: false };
     expect(letterboxdEntry(row, movie("Heat", 1995))).toMatchObject({ status: "completed", rating: 5, finishedAt: "2026-02-02" });
     expect(letterboxdEntry({ ...row, planned: true }, movie("Heat", 1995)).status).toBe("planned");
-  });
-
-  it("only accepts a short list of names and years", () => {
-    expect(cleanMatchRequest({ films: [{ name: "Heat", year: 1995 }, { name: "Up", year: null }] })).toHaveLength(2);
-    expect(cleanMatchRequest({ films: [] })).toBeNull();
-    expect(cleanMatchRequest({ films: Array.from({ length: 21 }, () => ({ name: "A", year: null })) })).toBeNull();
-    expect(cleanMatchRequest({ films: [{ name: "Heat", year: "1995" }] })).toBeNull();
-    expect(cleanMatchRequest("nope")).toBeNull();
   });
 });
 

@@ -82,7 +82,7 @@ export const ROUTE_LIMITS = {
   details: 60,
   news: 20,
   import: 5,
-  letterboxd: 30, // one call = up to 20 film searches; a big diary needs a few minutes
+  match: 30, // file imports: one call = up to 20 searches, so a big list takes a few minutes
   cache: 30, // saving a title the first time anyone logs it
 } as const;
 
