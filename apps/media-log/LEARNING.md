@@ -1531,3 +1531,47 @@ last net if even the nav bar crashes, so it brings its own `<html>`.
 ### Practice exercise
 `ImportView` and the onboarding page still show a plain "Loading..." line. Replace one of them with a skeleton from
 `components/Skeleton.tsx` that looks like the real page, then open it with DevTools > Network > Slow 4G to see it.
+
+
+## Look pass 2: its own colours, a marquee font, posters that glow (2026-12-11)
+
+The app used the same grey-and-blue look as thousands of starter projects. Now it has an idea behind it: a cinema room.
+Red velvet seats, ivory screen light, and titles in a tall condensed font like a theatre marquee.
+
+### New concepts
+
+**Colour tokens.** Every colour lives once, as a CSS variable in `app/globals.css` (`--color-accent`, `--color-ink`...).
+Components only use the names (`bg-accent`, `text-muted`), so changing the whole look means editing one block. Dark mode
+is the same names with other values. Each text colour was checked for contrast (at least 4.5 to 1 against its
+background, the WCAG "AA" level), so the new look is still easy to read.
+
+**Errors are orange, not red.** The main button is velvet red, so a red error message would look like a button. Errors
+use a burnt orange instead.
+
+**`next/font`.** `layout.tsx` loads Big Shoulders from Google Fonts at build time and serves it from your own site, so
+visitors never wait on Google. It sets a CSS variable (`--font-marquee`) that `--font-display` uses.
+
+**`@layer base`.** The rule that gives every `h1` and `h2` the marquee font sits inside `@layer base`. Tailwind's utility
+classes live in a later layer, so a class like `font-sans` on one heading still wins. Plain CSS outside a layer would beat
+every utility, which is a common surprise.
+
+**Reading a picture's colour.** `Poster.tsx` draws the cover into a tiny 16 by 16 canvas and reads the pixels with
+`getImageData`. `lib/media/tint.ts` picks the most colourful one, skipping near-black and near-white. Browsers only allow
+this for pictures from your own site (here, the covers served through `/_next/image`); a picture from another site
+"taints" the canvas and reading it throws an error, which the `try/catch` ignores.
+
+**`color-mix()`.** The glow behind the poster is `color-mix(in srgb, var(--tint) 34%, transparent)`: the poster's colour
+at about a third strength, fading out in a soft oval. It fades in over 600 ms, and not at all if the phone asks to
+reduce motion.
+
+### Files changed
+
+- `app/globals.css`: the velvet palette (light and dark), the display font rule, `.poster-glow`.
+- `app/layout.tsx`: loads Big Shoulders. `app/icon.svg`: velvet tab icon.
+- `components/NavBar.tsx`: the logo uses the marquee font.
+- `lib/media/tint.ts` and its test, `components/Poster.tsx`, `components/MediaItemView.tsx`: the poster glow.
+
+### Practice exercise
+In `lib/media/tint.ts`, the glow skips pixels darker than 28. Change it to 80, run `npx vitest run lib/media/tint`, and
+read which test fails and why. Then put it back. Bonus: in `globals.css`, change `34%` to `60%` and look at a title page.
+Is it nicer or too loud?

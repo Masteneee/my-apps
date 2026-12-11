@@ -1,12 +1,13 @@
 /* Loads Tailwind. Every class like "bg-page" or "px-4" comes from here. */
 @import "tailwindcss";
 
-/* Media Log's own palette: "matinee" by day, "cinema" by night.
+/* Media Log's own palette: "velvet". Like a cinema: red velvet seats, a dark
+   red room, and the ivory light of the screen. By day the page is near-white
+   with velvet-red buttons; by night it's the room with the lights down.
    Until December 2026 every app wore the same navy theme from design/theme.css.
-   A media log, a gym tracker and a mood journal shouldn't look like siblings, so
-   this app now has its own look: warm ticket-paper and black ink in light mode,
-   a dark room with marquee-amber lights in dark mode. Posters are the colour;
-   the page stays warm and quiet around them.
+   A media log, a gym tracker and a mood journal shouldn't look like siblings,
+   so this app now has its own colours. Posters bring the bright colour; the
+   page stays quiet around them.
    Each colour is a CSS variable; the dark block below swaps the values when the
    phone or computer is in dark mode. The @theme block turns them into Tailwind
    classes: --color-page becomes bg-page / text-page / border-page, and so on.
@@ -15,41 +16,42 @@
    (4.5 to 1) on the page and on cards. */
 :root {
   color-scheme: light dark; /* the browser draws scrollbars and form fields to match */
-  --page: #f6f2ea; /* ticket paper */
-  --card: #fffcf6;
-  --raised: #ede6d9; /* inputs, chips and hover states */
-  --line: #e3dacb; /* thin borders and dividers */
-  --line-strong: #cbbea8; /* input and button borders */
-  --ink: #1d1915; /* warm black ink: main text */
-  --muted: #665c51; /* secondary text */
-  --faint: #998d7e; /* decorations only, not text you need to read */
-  --accent: #c2410c; /* burnt orange, like an old cinema seat: buttons, links */
-  --accent-hover: #9a3412;
-  --accent-ink: #fffaf3; /* text ON an accent button */
-  --accent-soft: #f8e3d3;
-  /* Colours that mean something. warn is also the colour of the rating stars. */
-  --danger: #be123c;
-  --warn: #9a5b05;
+  --page: #fbf9f8;
+  --card: #ffffff;
+  --raised: #f2eceb; /* inputs, chips and hover states */
+  --line: #e8dfdd; /* thin borders and dividers */
+  --line-strong: #d3c4c1; /* input and button borders */
+  --ink: #1f1114; /* almost black, with a drop of red: main text */
+  --muted: #6b5458; /* secondary text */
+  --faint: #a08a8d; /* decorations only, not text you need to read */
+  --accent: #a8172f; /* velvet red: buttons, links, selected things */
+  --accent-hover: #85101f;
+  --accent-ink: #ffffff; /* text ON an accent button */
+  --accent-soft: #f8e1e4;
+  /* Colours that mean something. Errors are orange, not red, so they never
+     look like a normal red button. warn is also the gold of the rating stars. */
+  --danger: #b4400b;
+  --warn: #946200;
   --ok: #25703f;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --page: #0e0c0b; /* the room when the lights go down */
-    --card: #181513;
-    --raised: #231f1b;
-    --line: #2b2622;
-    --line-strong: #40392f;
-    --ink: #f4efe7;
-    --muted: #b2a798;
-    --faint: #7b7166;
-    /* Marquee amber: the bulbs around a cinema sign. Dark text on it. */
-    --accent: #f5a524;
-    --accent-hover: #f8bd55;
-    --accent-ink: #1c1306;
-    --accent-soft: #2c210f;
-    --danger: #fb7185;
-    --warn: #f8c04a;
+    --page: #140a0c; /* the room with the lights down */
+    --card: #1e1013;
+    --raised: #2a171b;
+    --line: #331d21;
+    --line-strong: #4a2b31;
+    --ink: #f6ede8; /* the ivory light of the screen */
+    --muted: #c3aca7;
+    --faint: #7d6266;
+    /* Velvet red is too dark to read on the dark room, so it lights up. */
+    --accent: #f2536a;
+    --accent-hover: #f67a8c;
+    --accent-ink: #1a0508;
+    --accent-soft: #3a1520;
+    --danger: #fdba74;
+    --warn: #e8c25a;
     --ok: #6fd39a;
   }
 }
@@ -100,7 +102,7 @@ body {
    utility classes, so ONE rule here restyles every card at once.
    A pressed card (aria-pressed) keeps its accent outline: that one means something. */
 :root {
-  --shadow-soft: 0 1px 2px rgb(60 40 20 / 0.06), 0 8px 24px rgb(60 40 20 / 0.07); /* warm brown, not grey */
+  --shadow-soft: 0 1px 2px rgb(70 20 30 / 0.05), 0 8px 24px rgb(70 20 30 / 0.07); /* a hint of red, not grey */
 }
 @media (prefers-color-scheme: dark) {
   :root {
