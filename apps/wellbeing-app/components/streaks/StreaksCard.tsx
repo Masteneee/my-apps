@@ -9,6 +9,7 @@ import { formatMood, weeklyMoods } from "@/lib/insights";
 import { streakHint } from "@/lib/streaks";
 import { card, link } from "../ui";
 import { useStreakData } from "./useStreakData";
+import { SkeletonLines } from "@/components/Skeleton";
 
 export function StreaksCard() {
   // The home page only shows this card once you're signed in, so load right away.
@@ -18,7 +19,7 @@ export function StreaksCard() {
     <section className={card}>
       <h2 className="font-semibold">Streaks</h2>
 
-      {!loaded && <p className="mt-1 text-sm text-muted">Loading...</p>}
+      {!loaded && <SkeletonLines />}
       {loaded?.error && <p className="mt-1 text-sm text-muted">{loaded.error}</p>}
 
       {loaded?.data && (

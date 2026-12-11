@@ -10,16 +10,18 @@ import { buildCalendarGrid, HABIT_DONE_LEVEL, habitLevels, moodLevels, shortDate
 import { addDays } from "@/lib/checkin/date";
 import { moodFor } from "@/lib/checkin/steps";
 import { FREEZE_EVERY_DAYS, streakHint, type Streak } from "@/lib/streaks";
-import { buttonSecondary, card, link } from "../ui";
+import { buttonSecondary, card } from "../ui";
 import { useRequireAccount } from "../useRequireAccount";
 import { CalendarHeatmap, HeatmapLegend } from "./CalendarHeatmap";
 import { useStreakData, type StreakData } from "./useStreakData";
+import { SkeletonPage } from "@/components/Skeleton";
+import { EmptyNote } from "@/components/EmptyNote";
 
 export function StreaksView() {
   const { ready } = useRequireAccount();
   const { loaded, retry } = useStreakData(ready);
 
-  if (!ready || !loaded) return <p className="text-muted">Loading...</p>;
+  if (!ready || !loaded) return <SkeletonPage />;
 
   if (loaded.error !== null) {
     return (
@@ -61,13 +63,9 @@ function Streaks({ data }: { data: StreakData }) {
           Habit streaks
         </h2>
         {summary.habits.length === 0 ? (
-          <p className="mt-1 text-sm text-muted">
-            No habits yet.{" "}
-            <Link href="/habits" className={link}>
-              Add one
-            </Link>
-            .
-          </p>
+          <EmptyNote picture="sprout" action={{ href: "/habits", label: "Add a habit" }}>
+            No habits yet. Each one you add gets its own streak here.
+          </EmptyNote>
         ) : (
           <ul className="mt-2 divide-y divide-line">
             {summary.habits.map(({ habit, streak }) => (

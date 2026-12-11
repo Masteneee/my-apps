@@ -760,3 +760,32 @@ tab icon (`app/icon.svg`), `app/manifest.ts` and the `themeColor` in `layout.tsx
 ### Practice exercise
 In `lib/home/sky.ts`, change `SUNRISE` to 7 and `SUNSET` to 17 (a December day in Montreal). Run
 `npx vitest run lib/home` and see which test needs to change, and why.
+
+
+## Look pass: loading shapes, error pages, friendly empty cards (2026-12-11)
+
+### New concepts
+
+**Skeletons.** `components/Skeleton.tsx` draws soft card shapes while a page loads (`SkeletonPage`) and two short lines
+inside a card (`SkeletonLines`), instead of a "Loading..." sentence. They pulse gently, and stop pulsing if the phone
+asks for less motion (`motion-reduce:animate-none`).
+
+**`loading.tsx`, `error.tsx`, `global-error.tsx`.** Next.js shows `loading.tsx` the moment you tap a link. `error.tsx`
+replaces a page that crashed, with **Try again** (the function is called `retry()` in this version of Next.js).
+`global-error.tsx` is the last net if even the top bar crashes, so it brings its own `<html>` and writes its colours
+inline. `not-found.tsx` now says what happened in plain words.
+
+**Empty notes.** `components/EmptyNote.tsx`: a small drawing (a sprout for habits, two cups for friends), one line on
+what will appear, and the link to start. Used in Streaks, Insights, Friends and the check-in.
+
+**Press effect.** The shared button styles in `components/ui.ts` got `motion-safe:active:scale-[0.98]`: buttons sink a
+little while pressed. `motion-safe:` means "only if the phone hasn't asked for less motion".
+
+### Files changed
+
+- New: `components/Skeleton.tsx`, `components/EmptyNote.tsx`, `app/loading.tsx`, `app/error.tsx`, `app/global-error.tsx`.
+- `app/not-found.tsx`, `components/ui.ts`, and 11 components that showed "Loading..." or "No habits yet."
+
+### Practice exercise
+The habits page shows nothing special when you have no habits at all. Add an `EmptyNote` with the sprout there, saying
+what a habit is for.

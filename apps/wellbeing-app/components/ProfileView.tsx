@@ -13,6 +13,7 @@ import { DeleteAccountCard } from "./DeleteAccountCard";
 import { ExportCard } from "./ExportCard";
 import { InstallHint } from "./InstallHint";
 import { buttonSecondary, card, link } from "./ui";
+import { SkeletonPage } from "@/components/Skeleton";
 
 export function ProfileView() {
   const router = useRouter();
@@ -30,7 +31,7 @@ export function ProfileView() {
   }
 
   if (status !== "signed-in" || profileLoading || needsUsername || !user) {
-    return <p className="text-muted">Loading...</p>;
+    return <SkeletonPage />;
   }
 
   return (

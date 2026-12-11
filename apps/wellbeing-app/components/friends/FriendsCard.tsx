@@ -8,6 +8,7 @@ import { friendName, nudges, nudgeText } from "@/lib/friends/shared-streaks";
 import { useAuth } from "../AuthProvider";
 import { card, link } from "../ui";
 import { useFriendsData } from "./useFriendsData";
+import { SkeletonLines } from "@/components/Skeleton";
 
 export function FriendsCard() {
   const { user } = useAuth();
@@ -24,7 +25,7 @@ export function FriendsCard() {
     <section className={card}>
       <h2 className="font-semibold">Friends</h2>
 
-      {!loaded && <p className="mt-1 text-sm text-muted">Loading...</p>}
+      {!loaded && <SkeletonLines />}
       {/* Offline in Supabase mode, or the Stage 4 SQL isn't run yet: stay quiet, just offer the link. */}
       {loaded?.error && <p className="mt-1 text-sm text-muted">Shared streaks load when you&apos;re online.</p>}
 

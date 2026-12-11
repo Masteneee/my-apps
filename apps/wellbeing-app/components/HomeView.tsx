@@ -16,6 +16,7 @@ import { SkyWindow } from "./SkyWindow";
 import { StreaksCard } from "./streaks/StreaksCard";
 import { TodayCheckinCard } from "./TodayCheckinCard";
 import { buttonPrimary, buttonSecondary, card } from "./ui";
+import { SkeletonPage } from "@/components/Skeleton";
 
 // What the daily check-in covers. Shown on the welcome screen.
 const CHECKIN_PARTS = ["Mood", "Screen time", "3 gratitudes", "A short journal", "Your habits"];
@@ -31,7 +32,7 @@ export function HomeView() {
   }, [needsUsername, router]);
 
   if (status === "loading" || profileLoading || needsUsername) {
-    return <p className="text-muted">Loading...</p>;
+    return <SkeletonPage />;
   }
 
   if (status === "signed-out") return <Welcome />;

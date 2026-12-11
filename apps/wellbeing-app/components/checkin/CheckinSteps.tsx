@@ -8,6 +8,7 @@ import { addMinutes, formatMinutes, MOOD_TAGS, MOODS } from "@/lib/checkin/steps
 import { GRATITUDE_MAX, habitValueMax, JOURNAL_MAX, MOOD_TAGS_MAX } from "@/lib/checkin/validation";
 import type { Habit } from "@/lib/checkin";
 import { buttonSecondary, card, input, link } from "../ui";
+import { EmptyNote } from "@/components/EmptyNote";
 
 // A round "chip" button that shows if it's picked (aria-pressed tells screen readers too).
 const chip =
@@ -201,7 +202,7 @@ export function HabitsStep({
   if (habits.length === 0) {
     return (
       <div className={card}>
-        <p>No habits yet.</p>
+        <EmptyNote picture="sprout">No habits yet. Add one, and it shows up here in every check-in.</EmptyNote>
         <Link href="/habits" className={`mt-4 ${buttonSecondary}`}>
           Add habits
         </Link>

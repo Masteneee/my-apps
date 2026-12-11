@@ -13,12 +13,14 @@ import { useRequireAccount } from "../useRequireAccount";
 import { SharedStreaksSection } from "./SharedStreaksSection";
 import { smallButton, useAction } from "./useAction";
 import { useFriendsData, type FriendsData } from "./useFriendsData";
+import { SkeletonPage } from "@/components/Skeleton";
+import { EmptyNote } from "@/components/EmptyNote";
 
 export function FriendsView() {
   const { ready, user } = useRequireAccount();
   const { loaded, reload } = useFriendsData(ready && user ? user.id : null);
 
-  if (!ready || !loaded) return <p className="text-muted">Loading...</p>;
+  if (!ready || !loaded) return <SkeletonPage />;
 
   if (loaded.error !== null) {
     return (
@@ -179,7 +181,7 @@ function FriendList({ friends, outgoing, reload }: { friends: FriendshipView[]; 
         Your friends
       </h2>
       {friends.length === 0 && outgoing.length === 0 && (
-        <p className="mt-1 text-sm text-muted">No friends yet.</p>
+        <EmptyNote picture="cups">No friends yet. Add someone by their username above to share a streak.</EmptyNote>
       )}
       <ul className="mt-2 divide-y divide-line">
         {friends.map((f) => (

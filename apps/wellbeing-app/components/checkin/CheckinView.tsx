@@ -8,6 +8,7 @@ import { todayKey } from "@/lib/checkin/date";
 import { buttonSecondary, card } from "../ui";
 import { useRequireAccount } from "../useRequireAccount";
 import { CheckinFlow } from "./CheckinFlow";
+import { SkeletonPage } from "@/components/Skeleton";
 
 type Day = { date: string; checkin: Checkin | null; entries: HabitEntry[]; habits: Habit[] };
 type Loaded = { day: Day; error: null } | { day: null; error: string };
@@ -42,7 +43,7 @@ export function CheckinView() {
     };
   }, [ready, attempt]);
 
-  if (!ready || !loaded) return <p className="text-muted">Loading...</p>;
+  if (!ready || !loaded) return <SkeletonPage />;
 
   if (loaded.error !== null) {
     return (

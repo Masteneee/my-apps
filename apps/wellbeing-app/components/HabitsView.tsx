@@ -9,6 +9,7 @@ import { getCheckinStore, type Habit, type HabitType } from "@/lib/checkin";
 import { HABIT_NAME_MAX, habitValueMax } from "@/lib/checkin/validation";
 import { buttonPrimary, buttonSecondary, card, input, label, link } from "./ui";
 import { useRequireAccount } from "./useRequireAccount";
+import { SkeletonPage } from "@/components/Skeleton";
 
 const TYPES: { type: HabitType; title: string; example: string }[] = [
   { type: "checkbox", title: "Yes / no", example: "Stretch, take my meds" },
@@ -84,7 +85,7 @@ export function HabitsView() {
     }
   }
 
-  if (!ready || (habits === null && !error)) return <p className="text-muted">Loading...</p>;
+  if (!ready || (habits === null && !error)) return <SkeletonPage />;
 
   const active = (habits ?? []).filter((h) => !h.is_archived);
   const archived = (habits ?? []).filter((h) => h.is_archived);

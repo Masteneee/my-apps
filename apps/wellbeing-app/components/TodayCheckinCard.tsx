@@ -9,6 +9,7 @@ import { todayKey } from "@/lib/checkin/date";
 import { fieldsOf } from "@/lib/checkin/merge";
 import { answeredCount, moodFor, STEPS } from "@/lib/checkin/steps";
 import { buttonPrimary, buttonSecondary, card } from "./ui";
+import { SkeletonLines } from "@/components/Skeleton";
 
 type Summary = { started: boolean; answered: number; moodValue: number | null; waiting: number };
 
@@ -48,7 +49,7 @@ export function TodayCheckinCard() {
     <section className={card}>
       <h2 className="font-semibold">Today&apos;s check-in</h2>
 
-      {!summary && !failed && <p className="mt-1 text-sm text-muted">Loading...</p>}
+      {!summary && !failed && <SkeletonLines />}
       {(failed || (summary && !summary.started)) && (
         <p className="mt-1 text-sm text-muted">
           About 5 minutes. Skip anything.

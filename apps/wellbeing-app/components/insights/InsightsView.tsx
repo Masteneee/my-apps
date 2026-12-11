@@ -24,14 +24,16 @@ import {
   type WeeklySummary,
 } from "@/lib/insights";
 import { useStreakData, type StreakData } from "../streaks/useStreakData";
-import { buttonSecondary, card, link } from "../ui";
+import { buttonSecondary, card } from "../ui";
 import { useRequireAccount } from "../useRequireAccount";
+import { SkeletonPage } from "@/components/Skeleton";
+import { EmptyNote } from "@/components/EmptyNote";
 
 export function InsightsView() {
   const { ready } = useRequireAccount();
   const { loaded, retry } = useStreakData(ready);
 
-  if (!ready || !loaded) return <p className="text-muted">Loading...</p>;
+  if (!ready || !loaded) return <SkeletonPage />;
 
   if (loaded.error !== null) {
     return (
@@ -180,12 +182,9 @@ function HabitsAndMood({ summary }: { summary: WeeklySummary }) {
       </p>
 
       {habits.length === 0 && (
-        <p className="mt-3 text-sm text-muted">
-          No habits yet.{" "}
-          <Link href="/habits" className={link}>
-            Add one
-          </Link>
-        </p>
+        <EmptyNote picture="sprout" action={{ href: "/habits", label: "Add a habit" }}>
+          No habits yet. After a few check-ins, this shows how each one goes with your mood.
+        </EmptyNote>
       )}
 
       {withData.length > 0 && (
