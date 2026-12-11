@@ -1,28 +1,41 @@
-/* Calm and positive: no red, no warnings. The colours come from
-   design/theme.css at the root of the repo: the same navy-ink palette every app
-   uses. Light mode = white + navy, dark mode = black + navy. */
+/* Its own look (2026-12-11): "the remote". Soft grey plastic, a little dark
+   display for the numbers, and one tangerine colour: the pause button on an
+   old TV remote. Calm, not a warning: no red anywhere.
+   Every text colour was checked for contrast (WCAG AA). */
 :root {
   color-scheme: light dark; /* the browser draws its own parts to match */
-  --page: #ffffff;
-  --accent: #1f2f4a;       /* navy ink: the switch and the "on" badge */
-  --accent-soft: #e8edf5;
-  --text: #1f2f4a;
-  --muted: #55627a;
-  --line: #dde2ea;
-  --switch-off: #c3cbd8;
+  --page: #eeece7;         /* remote plastic */
+  --card: #f8f7f4;
+  --accent: #b83f0b;       /* tangerine: switches that are on */
+  --accent-ink: #ffffff;   /* text on top of the accent */
+  --accent-soft: #fbe3d3;
+  --text: #22211f;
+  --muted: #5c5952;
+  --line: #d6d2ca;
+  --switch-off: #938d81;
+  --screen: #23261f;       /* the little display */
+  --screen-digits: #ffb35c;
+  --screen-label: #c9c3b4;
+  --green: #1f5f3c;        /* focus mode note */
+  --green-soft: #dcefe2;
+  --mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
 }
 
 /* The computer is set to dark mode: same names, darker values. */
 @media (prefers-color-scheme: dark) {
   :root {
-    --page: #0b0c0f;
-    /* Navy ink is too dark to see on black, so it flips to light navy. */
-    --accent: #a9bee0;
-    --accent-soft: #1a2540;
-    --text: #f2f4f8;
-    --muted: #a3adbf;
-    --line: #222b3b;
-    --switch-off: #34405a;
+    --page: #161514;
+    --card: #201f1d;
+    --accent: #ff8a4c;     /* brighter, so it still stands out on black */
+    --accent-ink: #2a1206;
+    --accent-soft: #3a2416;
+    --text: #f1efea;
+    --muted: #aaa59c;
+    --line: #34322e;
+    --switch-off: #736f66;
+    --screen: #0d0e0b;
+    --green: #9fe0b5;
+    --green-soft: #17301f;
   }
 }
 
@@ -171,4 +184,79 @@ h2 {
   background: var(--green-soft);
   color: var(--green);
   font-size: 13px;
+}
+
+/* ---------- "The remote" (2026-12-11) ----------
+   Written after the older rules on purpose: when two rules match the same
+   thing with the same strength, the LATER one wins. */
+
+h1 {
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+/* Both numbers sit in one dark "display", like the screen on a remote.
+   inset box-shadow = a shadow drawn INSIDE the box, so it looks sunk in. */
+.stats {
+  background: var(--screen);
+  border-radius: 10px;
+  padding: 4px;
+  gap: 0;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+
+.stat {
+  background: transparent;
+  padding: 8px 12px;
+}
+
+.stat + .stat {
+  border-left: 1px dashed rgba(255, 255, 255, 0.15);
+}
+
+.stat-number {
+  font-family: var(--mono);
+  font-size: 24px;
+  color: var(--screen-digits);
+  /* A faint glow, like the light of an old display. */
+  text-shadow: 0 0 6px rgba(255, 179, 92, 0.35);
+}
+
+.stat-label {
+  color: var(--screen-label);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-size: 10px;
+}
+
+/* The list of sites becomes one panel of buttons. */
+#site-list {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 0 12px;
+}
+
+/* Switches: rounder knob with a small shadow, like a rubber button. */
+.switch::before {
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+
+/* A button you press should look pressed: it sinks a little. */
+.switch:active::before {
+  width: 18px;
+}
+
+/* The popup "turns on": the display fades in. Only if the person hasn't
+   asked their computer for less motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .stats {
+    animation: screen-on 0.35s ease-out;
+  }
+  @keyframes screen-on {
+    from { opacity: 0.2; filter: brightness(2); }
+    to   { opacity: 1;   filter: none; }
+  }
 }

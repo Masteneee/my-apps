@@ -4,8 +4,9 @@
 // uses those. No library needed: Node's built-in `zlib` compresses the pixels,
 // and we write the few bytes of the PNG format by hand.
 //
-// Design: a navy rounded square, a white upright "phone video" frame (the
-// shape of a short video), and two navy pause bars inside it. The idea is
+// Design (2026-12-11, "the remote"): a tangerine rounded square, a cream
+// upright "phone video" frame (the shape of a short video), and two charcoal
+// pause bars inside it, like the pause button on a TV remote. The idea is
 // "short videos on pause", a calm message rather than a red "forbidden" sign.
 
 const fs = require('fs');
@@ -13,8 +14,11 @@ const path = require('path');
 const zlib = require('zlib');
 
 const SIZES = [16, 32, 48, 128];
-const NAVY = [31, 47, 74]; // #1f2f4a, navy ink: the same colour as the popup (design/theme.css)
-const WHITE = [255, 255, 255];
+// Brighter than the popup's text tangerine: an icon has to stand out on both
+// light and dark browser toolbars.
+const TANGERINE = [232, 100, 31]; // #e8641f
+const CREAM = [248, 247, 244];    // #f8f7f4, the popup's card colour
+const CHARCOAL = [34, 33, 31];    // #22211f, the popup's text colour
 
 // Distance from point (x, y) to a rounded rectangle: negative inside, positive
 // outside. Coordinates go from 0 to 1, so one function works for every size.
@@ -30,10 +34,10 @@ function roundedRectDistance(x, y, centerX, centerY, halfWidth, halfHeight, radi
 function colorAt(x, y) {
   if (roundedRectDistance(x, y, 0.5, 0.5, 0.5, 0.5, 0.22) > 0) return null; // corner: see-through
   const insidePhone = roundedRectDistance(x, y, 0.5, 0.5, 0.21, 0.34, 0.07) <= 0;
-  if (!insidePhone) return NAVY;
+  if (!insidePhone) return TANGERINE;
   const insideLeftBar = roundedRectDistance(x, y, 0.43, 0.5, 0.035, 0.12, 0.02) <= 0;
   const insideRightBar = roundedRectDistance(x, y, 0.57, 0.5, 0.035, 0.12, 0.02) <= 0;
-  return insideLeftBar || insideRightBar ? NAVY : WHITE;
+  return insideLeftBar || insideRightBar ? CHARCOAL : CREAM;
 }
 
 // Each pixel averages 4x4 points inside it ("supersampling"), so edges are

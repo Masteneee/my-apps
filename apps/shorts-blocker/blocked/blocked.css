@@ -1,19 +1,27 @@
-/* Calm, friendly page: no red, no warning signs.
-   Colours: the navy-ink palette from design/theme.css (shared by every app). */
+/* "The remote" (2026-12-11), same colours as the popup: soft grey plastic and
+   one tangerine colour. The big pause sign says "paused", not "forbidden",
+   so there's still no red and no warning signs.
+   Every text colour was checked for contrast (WCAG AA). */
 :root {
   color-scheme: light dark;
-  --page: #ffffff;
-  --text: #1f2f4a;   /* navy ink */
-  --title: #1f2f4a;
-  --muted: #55627a;
+  --page: #eeece7;
+  --card: #f8f7f4;
+  --text: #22211f;
+  --title: #22211f;
+  --muted: #5c5952;
+  --line: #d6d2ca;
+  --accent: #b83f0b;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --page: #0b0c0f; /* near-black */
-    --text: #f2f4f8;
-    --title: #a9bee0; /* light navy: navy ink is too dark to read on black */
-    --muted: #a3adbf;
+    --page: #161514;
+    --card: #201f1d;
+    --text: #f1efea;
+    --title: #f1efea;
+    --muted: #aaa59c;
+    --line: #34322e;
+    --accent: #ff8a4c;
   }
 }
 
@@ -33,17 +41,55 @@ main {
   padding: 32px;
 }
 
+/* The pause sign: two rounded bars drawn with ONE element.
+   The gradient paints accent, then a see-through gap, then accent again.
+   content: "" / "" means "no text for screen readers": it's decoration. */
+main::before {
+  content: "" / "";
+  display: block;
+  width: 56px;
+  height: 64px;
+  margin-bottom: 20px;
+  border-radius: 8px;
+  background: linear-gradient(90deg,
+    var(--accent) 0 36%, transparent 36% 64%, var(--accent) 64% 100%);
+}
+
 h1 {
-  font-size: 28px;
+  font-size: 30px;
   margin: 0 0 12px;
   color: var(--title);
 }
 
+/* The ideas as small cards you could pick one from. */
+ul {
+  list-style: none;
+  padding: 0;
+  margin: 16px 0;
+  display: grid;
+  gap: 8px;
+}
+
 li {
-  margin-bottom: 6px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--accent);
+  border-radius: 8px;
+  padding: 10px 12px;
 }
 
 .hint {
   font-size: 14px;
   color: var(--muted);
+}
+
+/* The pause sign breathes slowly, like a paused video's play light.
+   Only when the person hasn't asked for less motion. */
+@media (prefers-reduced-motion: no-preference) {
+  main::before {
+    animation: breathe 3s ease-in-out infinite;
+  }
+  @keyframes breathe {
+    50% { opacity: 0.55; }
+  }
 }

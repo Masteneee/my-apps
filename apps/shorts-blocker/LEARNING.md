@@ -298,3 +298,21 @@ All the apps now share one palette: white + navy ink in light mode, black + navy
 ### Try it yourself
 
 Open the popup with your computer in dark mode, then light mode. Find the one line in `popup.css` that decides the switch colour when it is on.
+
+## Its own look: "the remote" (2026-12-11)
+
+**Why:** every app used the same navy theme, so they all looked like one template. The blocker now looks like what it does: the pause button on an old TV remote. (The "Navy-ink theme" section above is now history.)
+
+**What changed**
+- `popup/popup.css`: soft grey plastic, one tangerine colour for switches that are on, and the two numbers inside a little dark "display" with amber digits in a monospace font.
+- `blocked/blocked.css`: the same colours, a big pause sign drawn with one CSS gradient, and the ideas shown as small cards.
+- `scripts/make-icons.js`: tangerine icon with charcoal pause bars. Run `node scripts/make-icons.js` to redraw the PNGs.
+- Fixed a small bug: the focus-mode note used `--green` and `--green-soft`, which were never defined, so it showed with no colour. They exist now.
+
+**New ideas**
+- **inset box-shadow** draws the shadow inside the box, so the display looks sunk into the plastic.
+- **One element, two bars:** `linear-gradient(90deg, accent 0 36%, transparent 36% 64%, accent 64% 100%)` paints colour, a gap, then colour again. Hard stops (two positions per colour) make sharp edges instead of a fade.
+- **`content: "" / ""`**: the part after the slash is the text a screen reader says. Empty means "this is decoration, skip it".
+- **Contrast:** every text colour was checked against its background (WCAG AA, at least 4.5 to 1). The switch's "off" grey is at least 3 to 1, the rule for parts of the page that aren't text.
+
+**Exercise:** the pause sign on the blocked page "breathes" (fades in and out). Find the rule that stops it when the computer asks for less motion, and try turning on "Reduce motion" in your computer's settings to see it stop.
