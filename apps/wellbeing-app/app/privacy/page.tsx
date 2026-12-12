@@ -4,7 +4,7 @@ import { card, link } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Privacy" };
 
-// The privacy note, in plain language (Stage 5). Same content as PRIVACY.md at
+// The privacy note, in plain language. Same content as PRIVACY.md at
 // the root of the app folder: if you change one, change the other.
 // A plain server page (no "use client"): it's the same text for everyone, so
 // Next.js builds it once, and the service worker saves it for offline use.

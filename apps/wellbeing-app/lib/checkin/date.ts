@@ -80,7 +80,7 @@ export function formatDateKey(key: string, locale = "en-CA"): string {
 }
 
 // ---------------------------------------------------------------------------
-// Counting days between date keys (Stage 3: streaks and calendars)
+// Counting days between date keys (for streaks and calendars)
 // ---------------------------------------------------------------------------
 //
 // Why not just add 24 hours? Because in Toronto two days a year are NOT 24

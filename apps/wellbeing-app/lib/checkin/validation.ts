@@ -140,7 +140,7 @@ export function validateEntryValue(habit: Pick<Habit, "type">, value: number | n
 }
 
 /**
- * A range of days for streaks and calendars (Stage 3): two real date keys,
+ * A range of days for streaks and calendars: two real date keys,
  * `from` not after `to`. Both stores check this before asking for data.
  */
 export function validateDateRange(from: string, to: string): Result<{ from: string; to: string }> {

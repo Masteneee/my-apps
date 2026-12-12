@@ -1,5 +1,5 @@
 // The shapes of data and the "contract" every auth backend must follow.
-// Copied from apps/media-log (Stage 1) and trimmed to what this app needs.
+// Copied from apps/media-log and trimmed to what this app needs.
 //
 // Why an interface? The rest of the app only talks to `AuthService`. It never
 // imports Supabase directly. That lets us swap in a fake (mock) backend when no
@@ -14,7 +14,7 @@ export type AuthUser = {
 /** One row of the `profiles` table (see supabase/migrations/). */
 export type Profile = {
   id: string; // same as the AuthUser id: one profile per account
-  username: string; // always lowercase; friends will find you by it (Stage 4)
+  username: string; // always lowercase; friends find you by it
   display_name: string | null;
   avatar_url: string | null;
   bio: string | null;

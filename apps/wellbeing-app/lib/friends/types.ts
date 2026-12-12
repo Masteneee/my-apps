@@ -1,4 +1,4 @@
-// Stage 4: the shapes of friend and shared-streak data, and the "contract"
+// The shapes of friend and shared-streak data, and the "contract"
 // (interface) every friends store must follow. Same idea as
 // lib/checkin/types.ts: pages only talk to `FriendsStore`, so the demo store
 // (localStorage) and the Supabase store can be swapped without them knowing.
@@ -108,7 +108,7 @@ export interface FriendsStore {
    * The days each of the two people completed their habit in this shared
    * streak, between `from` and `to` (both included). Only for ACTIVE shared
    * streaks I'm part of. In Supabase this is the security-definer function
-   * `shared_streak_days` (see the Stage 4 migration).
+   * `shared_streak_days` (see the friends migration).
    */
   listSharedStreakDays(streakId: string, from: string, to: string): Promise<SharedDay[]>;
 }

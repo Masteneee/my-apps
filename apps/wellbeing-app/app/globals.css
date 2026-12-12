@@ -81,7 +81,7 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
-/* Stage 3: the breathing circle (components/BreatheView.tsx). The screen sets
+/* The breathing circle (components/BreatheView.tsx). The screen sets
    two variables: the size to reach (--breath-scale) and how long to take
    (--breath-duration, the length of the phase). The browser animates it. */
 .breath-circle {
@@ -166,7 +166,7 @@ body {
   rotate: -20deg;
 }
 
-/* Year in pixels (2026-12-11): the card looks like a cross-stitch sampler,
+/* Year in pixels: the card looks like a cross-stitch sampler,
    with a row of running stitches just inside its edge (a dashed outline
    pulled in by 6px). Decoration only: it carries no meaning. */
 .sampler {

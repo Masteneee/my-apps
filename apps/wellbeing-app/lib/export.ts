@@ -1,4 +1,4 @@
-// "EXPORT MY DATA" (Stage 5): builds the JSON and CSV files. Pure functions
+// "EXPORT MY DATA": builds the JSON and CSV files. Pure functions
 // (no database, no browser), tested in export.test.ts. The page that asks the
 // store for your data and starts the download is components/ExportCard.tsx.
 //

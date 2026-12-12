@@ -178,7 +178,7 @@ export function createMockCheckinStore({
       return entry;
     },
 
-    // Stage 3: ranges of days (streaks and calendars).
+    // Ranges of days (streaks and calendars).
     async listCheckinDays(from, to) {
       const userId = await requireUser();
       const range = requireRange(from, to);
@@ -196,7 +196,7 @@ export function createMockCheckinStore({
         .sort((a, b) => a.date.localeCompare(b.date) || a.habit_id.localeCompare(b.habit_id));
     },
 
-    // Stage 5: whole check-ins, for "Export my data". Still only YOUR rows.
+    // Whole check-ins, for "Export my data". Still only YOUR rows.
     async listCheckins(from, to) {
       const userId = await requireUser();
       const range = requireRange(from, to);

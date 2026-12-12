@@ -1,5 +1,5 @@
 "use client";
-// Your own profile: name, username, email, your data (export, Stage 5), how
+// Your own profile: name, username, email, your data (export), how
 // to install the app, log out.
 
 import Link from "next/link";

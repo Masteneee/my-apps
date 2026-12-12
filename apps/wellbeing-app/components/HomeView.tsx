@@ -2,9 +2,9 @@
 // The home page. What it shows depends on who is looking:
 // - signed out       -> a short welcome with "Create an account" / "Log in"
 // - no username yet  -> sent to /onboarding
-// - signed in        -> "Today": the check-in card (Stage 2), the streaks card (Stage 3)
-//                       and the friends card with the "your turn" nudge (Stage 4).
-//                       The streaks card links to the weekly insights (Stage 5).
+// - signed in        -> "Today": the check-in card, the streaks card (which
+//                       links to the weekly insights) and the friends card
+//                       with the "your turn" nudge.
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";

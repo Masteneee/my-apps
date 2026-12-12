@@ -1,7 +1,7 @@
 // The REAL friends store, used when the Supabase keys are set. Same
 // `FriendsStore` contract as the demo store (./mock.ts).
 //
-// The database decides who may see and change what (RLS in the Stage 4
+// The database decides who may see and change what (RLS in the friends
 // migration). The checks here are only for quick, friendly messages.
 // Friends' habit days come ONLY from the shared_streak_days function, which
 // returns (who, which day) and nothing else.

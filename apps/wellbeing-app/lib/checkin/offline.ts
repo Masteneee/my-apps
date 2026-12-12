@@ -35,7 +35,7 @@ export const PENDING_SYNC_PREFIX = "wellbeing-app:pending-sync:";
 /** Shown on the streaks page when it can't reach Supabase. */
 export const RANGE_OFFLINE_MESSAGE = "You're offline. Streaks and calendars will load when you're back online.";
 
-/** Stage 5: shown when "Export my data" can't reach Supabase. */
+/** Shown when "Export my data" can't reach Supabase. */
 export const EXPORT_OFFLINE_MESSAGE =
   "You're offline. The export needs the internet so it can include all your days. Try again once you're back online.";
 
@@ -82,7 +82,7 @@ export function overlayEntries(
 }
 
 /**
- * Stage 3, for calendars: the check-in days from the server, plus the days
+ * For calendars: the check-in days from the server, plus the days
  * that only exist on this device so far (a check-in saved offline and not
  * sent yet). A waiting mood replaces the server's. Pure, tested in offline.test.ts.
  */
@@ -329,7 +329,7 @@ export function createOfflineAwareStore({
       }
     },
 
-    // Stage 3: ranges, for streaks and calendars. These need the server: this
+    // Ranges, for streaks and calendars. These need the server: this
     // device only keeps the changes waiting to sync, not your whole history,
     // so offline they say so instead of showing streaks that look broken.
     async listCheckinDays(from, to) {
@@ -357,7 +357,7 @@ export function createOfflineAwareStore({
       }
     },
 
-    // Stage 5: whole check-ins, for the export. Like the ranges above it needs
+    // Whole check-ins, for the export. Like the ranges above it needs
     // the server (this device doesn't keep your history). Waiting changes are
     // sent first; if one still couldn't go, it's applied on top, so the file
     // has what you see in the app.

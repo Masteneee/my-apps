@@ -29,7 +29,7 @@ const emptyDatabase = (): MockDatabase => ({ users: [], profiles: [], currentUse
 
 /**
  * An in-memory stand-in for localStorage (used in tests and on the server).
- * Stage 2: also has removeItem, which the offline queue (lib/checkin/offline.ts) uses.
+ * Also has removeItem, which the offline queue (lib/checkin/offline.ts) uses.
  */
 export function createMemoryStorage(): Pick<Storage, "getItem" | "setItem" | "removeItem"> {
   const data = new Map<string, string>();

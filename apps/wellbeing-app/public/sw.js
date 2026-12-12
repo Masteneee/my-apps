@@ -33,11 +33,6 @@ const STATIC_CACHE = `${CACHE_PREFIX}static-${CACHE_VERSION}`;
 
 // The "app shell": pages saved in advance, when the service worker installs,
 // so they open offline even if you never visited them.
-// Stage 2: "/checkin" (the daily check-in) and "/habits" (add/archive habits).
-// Stage 3: "/streaks" (streaks + calendars) and "/breathe" (breathing exercise).
-// Stage 4: "/friends" (friends + shared streaks).
-// Stage 5: "/insights" (weekly summary) and "/privacy" (the privacy note).
-// 2026-12-11: "/insights/year" (year in pixels).
 // They are page SHELLS, the same for everyone: your answers are never in here.
 const APP_SHELL = [
   "/",

@@ -1,6 +1,6 @@
 import type { NextConfig } from "next";
 
-// Security headers sent with every page (added 2026-12-04, security check).
+// Security headers sent with every page.
 // Each one closes a door attackers commonly use:
 // - X-Frame-Options + frame-ancestors: nobody can show our pages inside an
 //   invisible frame on their site to trick clicks ("clickjacking").

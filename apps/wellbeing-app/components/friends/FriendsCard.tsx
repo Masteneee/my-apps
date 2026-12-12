@@ -26,7 +26,7 @@ export function FriendsCard() {
       <h2 className="font-semibold">Friends</h2>
 
       {!loaded && <SkeletonLines />}
-      {/* Offline in Supabase mode, or the Stage 4 SQL isn't run yet: stay quiet, just offer the link. */}
+      {/* Offline in Supabase mode, or the friends SQL isn't run yet: stay quiet, just offer the link. */}
       {loaded?.error && <p className="mt-1 text-sm text-muted">Shared streaks load when you&apos;re online.</p>}
 
       {myTurn.length > 0 && (

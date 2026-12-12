@@ -6,7 +6,7 @@
 // both did it (the "intersection" of your days and theirs) and hand them to
 // the same, already tested computeStreak() from lib/streaks.ts.
 //
-// FREEZES on a shared streak (decided in Stage 4):
+// FREEZES on a shared streak:
 // - A day where only one of you (or neither) did it counts as "missed" for the
 //   pair. The normal freeze rules then apply to the pair's days: ONE missed
 //   day between two both-done days is frozen, at most one freeze per 7 days,

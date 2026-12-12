@@ -1,7 +1,7 @@
 "use client";
 // The "Streaks" card on the home page: your check-in streak and your best
 // three habit streaks, with a link to the full page (/streaks).
-// Stage 5: also this week's average mood, with a link to the weekly insights
+// Also this week's average mood, with a link to the weekly insights
 // (/insights). Same data, so no second load.
 
 import Link from "next/link";

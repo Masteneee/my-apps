@@ -1,7 +1,7 @@
 "use client";
 // The /habits page: add a habit (checkbox, number or minutes), archive one,
 // or bring an archived one back. Archiving hides a habit from the check-in
-// but keeps its history (Stage 3's streaks and calendar will use it).
+// but keeps its history for the streaks and calendars.
 
 import Link from "next/link";
 import { useEffect, useState } from "react";

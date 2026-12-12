@@ -62,8 +62,8 @@ export type HabitEntry = {
 };
 
 /**
- * One day with a check-in, for the mood calendar and the check-in streak
- * (Stage 3). Only the day and the mood: loading a whole season of check-ins
+ * One day with a check-in, for the mood calendar and the check-in streak.
+ * Only the day and the mood: loading a whole season of check-ins
  * should never pull your journal and gratitude texts along with it.
  */
 export type CheckinDay = { date: string; mood: number | null };
@@ -98,14 +98,14 @@ export interface CheckinStore {
   /** Saves one habit's value for a day. null (or 0) removes it = "not done". */
   saveHabitEntry(habit: Pick<Habit, "id" | "type">, date: string, value: number | null): Promise<HabitEntry | null>;
 
-  // Stage 3: ranges of days, for streaks and calendars. `from` and `to` are
+  // Ranges of days, for streaks and calendars. `from` and `to` are
   // date keys and both are included. Results are oldest first.
   /** The days you have a check-in, with just the mood (never the journal). */
   listCheckinDays(from: string, to: string): Promise<CheckinDay[]>;
   /** All your habit entries in that range, for every habit (archived ones too). */
   listHabitEntries(from: string, to: string): Promise<HabitEntry[]>;
 
-  // Stage 5: "Export my data". The ONLY method that returns whole check-ins
+  // "Export my data". The ONLY method that returns whole check-ins
   // (journal and gratitude included) for a range of days. Use it for the export
   // and nothing else: screens that only need moods use listCheckinDays.
   /** Your full check-ins in that range, oldest first (journal included: it's yours). */

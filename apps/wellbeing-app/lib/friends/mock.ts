@@ -1,7 +1,7 @@
 // The DEMO friends store: friendships and shared streaks in the browser's
 // localStorage. Same `FriendsStore` contract as the real one (./supabase.ts).
 //
-// It mirrors the database rules on purpose (see the Stage 4 migration), so
+// It mirrors the database rules on purpose (see the friends migration), so
 // demo mode behaves like the real thing:
 // - you only see friendships and shared streaks you're part of (like RLS)
 // - only the person who was asked can accept; one friendship per pair

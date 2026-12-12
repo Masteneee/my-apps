@@ -18,7 +18,7 @@ const CHECKIN_COLUMNS =
   "id, user_id, date, mood, mood_tags, screen_time_minutes, gratitude, journal_text, created_at, updated_at";
 const HABIT_COLUMNS = "id, user_id, name, icon, type, target, is_archived, created_at";
 const ENTRY_COLUMNS = "habit_id, user_id, date, value";
-// Stage 3: for calendars and streaks we only ever need the day and the mood.
+// For calendars and streaks we only ever need the day and the mood.
 // Asking for these two columns means your journal never travels for a calendar.
 const CHECKIN_DAY_COLUMNS = "date, mood";
 
@@ -211,7 +211,7 @@ export function createSupabaseCheckinStore(supabase: SupabaseClient): CheckinSto
       return result.data as HabitEntry;
     },
 
-    // Stage 3: ranges of days. Both use the indexes from the Stage 2 migration
+    // Ranges of days. Both use the indexes from the check-in migration
     // (unique (user_id, date) on checkins, habit_entries_user_date), so no new
     // migration is needed.
     async listCheckinDays(from, to) {
@@ -248,7 +248,7 @@ export function createSupabaseCheckinStore(supabase: SupabaseClient): CheckinSto
       );
     },
 
-    // Stage 5: whole check-ins, for "Export my data". RLS only ever returns
+    // Whole check-ins, for "Export my data". RLS only ever returns
     // your own rows ("Owner can read their checkins"), so even a bug here
     // couldn't export someone else's journal.
     async listCheckins(from, to) {

@@ -1,4 +1,4 @@
-// INSIGHTS (Stage 5): the weekly summary. Pure functions (no database, no
+// INSIGHTS: the weekly summary. Pure functions (no database, no
 // clock, no browser), tested in insights.test.ts.
 //
 // Two questions, answered with plain averages you could check by hand:
