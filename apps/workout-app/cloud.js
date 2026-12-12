@@ -170,10 +170,9 @@ function makeCloud(config, fetchFn, nowFn) {
     return call('/auth/v1/logout', { method: 'POST', token: accessToken });
   }
 
-  // Deletes your login and, through "on delete cascade", every row that
-  // belongs to it. It calls a database function (an "RPC") because a normal
-  // user can't touch the login table: see the delete_my_account migration.
-  // The function only ever deletes the person whose token sent the request.
+  // Deletes your login and, through "on delete cascade", all your rows. It's
+  // a database function (an "RPC") because a normal user can't touch the
+  // login table: see the delete_my_account migration.
   async function deleteAccount(accessToken) {
     return call('/rest/v1/rpc/delete_my_account', { method: 'POST', token: accessToken, body: {} });
   }

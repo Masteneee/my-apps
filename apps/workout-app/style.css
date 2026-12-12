@@ -2,9 +2,8 @@
    screen; the @media rule at the bottom adds space on bigger screens. */
 
 /* ---------- Colours: "plate room" ----------
-   Rep Book used to share the navy theme with every app. Now it has its own
-   look, taken from a weight room: chalk-white walls, black iron, and the
-   yellow of a 15 kg bumper plate. Light mode = chalk + iron black buttons.
+   Taken from a weight room: chalk-white walls, black iron, and the yellow
+   of a 15 kg bumper plate. Light mode = chalk + iron black buttons.
    Dark mode = the rubber floor, with yellow buttons.
    Yellow (--plate) is too light to read as text on white, so in light mode
    it's only used for stripes and dots, never for words.

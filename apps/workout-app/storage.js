@@ -207,12 +207,9 @@ async function logOut(force) {
   return { ok: true };
 }
 
-// Deletes the account for good, then forgets everything about it on this
-// device. Nothing is sent first: the online copy is about to be deleted, so
-// there's no point. If the request fails (offline, login ran out), nothing
-// is deleted anywhere and you stay logged in, so you can try again.
-// The data you kept while logged OUT on this device is not part of the
-// account, so it stays.
+// Deletes the account for good, then forgets it on this device. If the
+// request fails, nothing is deleted and you stay logged in to try again.
+// Data kept while logged OUT isn't part of the account, so it stays.
 async function deleteAccount() {
   const session = await freshSession();
   if (!session) return { ok: false, message: 'Your login ran out. Log in again, then try again.' };

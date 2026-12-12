@@ -930,13 +930,9 @@ function showFirstSteps(steps, hidden) {
 }
 
 // ---------- Personal records ----------
-// When you finish a workout, Rep Book checks every exercise against all your
-// earlier workouts and celebrates a new best. Two kinds:
-// - "weight": the heaviest ticked set you've ever done for that exercise.
-// - "strength": your strongest set, even at a lighter weight. 60 kg × 10 is
-//   stronger than 65 kg × 3. To compare them we estimate how much you could
-//   lift ONCE (the Epley formula: weight × (1 + reps / 30)). It's an estimate,
-//   so we only use it for sets of 1 to 12 reps, where it's close enough.
+// Two kinds of record: "weight" (the heaviest set ever) and "strength" (60 kg
+// × 10 beats 65 kg × 3). Strength uses an estimated one-rep max, the Epley
+// formula weight × (1 + reps / 30), which is only close enough up to 12 reps.
 // The first time you do an exercise is not a record: there's nothing to beat.
 
 const RECORD_MAX_REPS = 12;
@@ -1094,15 +1090,10 @@ function shareCardData(workout, earlier, unit) {
 }
 
 // ---------- Road to a goal lift ----------
-// "When could I bench 100 kg?" We take your strongest set from each workout
-// day (as an estimated one-rep max, the Epley formula from the records
-// section), draw the straight line that fits them best over the last
-// GOAL_WINDOW_DAYS days, and see where that line crosses your goal.
-// The straight line is called a "least squares" fit: the line that keeps the
-// total of the squared misses as small as possible.
-// Honest limits: beginners rarely climb in a straight line forever, so we
-// only guess a date when there's enough data and the line goes up, and we
-// say "more than a year" instead of a date that far away.
+// "When could I bench 100 kg?" Take the best estimated max of each workout
+// day, fit a straight line through them ("least squares": the line with the
+// smallest total of squared misses) and see where it crosses the goal.
+// Progress isn't a straight line forever, so we only guess with enough data.
 
 const GOAL_WINDOW_DAYS = 56; // about 8 weeks
 const GOAL_MIN_DAYS = 3; // workout days needed for a guess
@@ -1171,10 +1162,8 @@ function goalProjection(workouts, exerciseId, goalKg, todayString) {
     bottom += (x - meanX) * (x - meanX);
   });
   const slope = top / bottom; // kg per day
-  // Under 0.05 kg a week the card would round it to "0 kg a week" next to a
-  // date, which makes no sense, so that counts as flat too.
-  // days = how far back your data goes (at most 8 weeks), so the card can say
-  // "over the last 3 weeks" instead of always "8 weeks".
+  // Under 0.05 kg a week the card would say "0 kg a week", so that's flat too.
+  // days = how far back the data goes, for "over the last 3 weeks".
   if (!(slope * 7 >= 0.05)) return { status: 'flat', bestKg, days: daysBefore(recent[0].date, todayString) };
 
   // The line's value today, then how many days until it reaches the goal.
