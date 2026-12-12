@@ -1,0 +1,2 @@
+# The built site is made fresh by build.mjs; never commit it.
+_site/
