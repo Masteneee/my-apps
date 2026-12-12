@@ -909,7 +909,9 @@ function renderGoals() {
 // Two copies of the same path: a faint outline, and a filled copy that is
 // "clipped" (cut) to a box rising from the bottom. The box's height is the
 // progress, so the drawing looks like it's filling with copper.
-const SVG_NS = 'http://www.w3.org/2000/svg';
+// SVG_NS comes from charts.js, which index.html loads before this file. Plain
+// <script> files share one global space, so declaring it a second time here
+// was a SyntaxError that stopped all of app.js (fixed Dec 11).
 function makeGoalPicture(goal, percent) {
   const picture = GOAL_PICTURES[goalPictureFor(goal)];
   const height = goalFillHeight(percent);
