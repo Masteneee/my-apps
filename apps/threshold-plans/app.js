@@ -68,6 +68,27 @@ function toIso(value) {
   return value ? new Date(value).toISOString() : '';
 }
 
+// Two digits, so 7 becomes "07".
+function pad(n) {
+  return String(n).padStart(2, '0');
+}
+
+// datetime-local wants "YYYY-MM-DDTHH:MM" in LOCAL time. toISOString() would give
+// UTC (off by the time zone), so we build the text from the Date's local getters.
+function localInputValue(day, hour) {
+  return `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}T${pad(hour)}:00`;
+}
+
+// Prefill empty time boxes so trying the prototype is quick: starts at 19:00,
+// answers close at 17:00. Already past 17:00? Then tomorrow at the same times.
+// Boxes the user already filled are left alone.
+function fillDefaultTimes() {
+  const day = new Date(now()); // the page's clock, so "Pretend it's later" counts
+  if (day.getHours() >= 17) day.setDate(day.getDate() + 1); // setDate rolls over to next month too
+  if (!$('starts').value) $('starts').value = localInputValue(day, 19);
+  if (!$('closes').value) $('closes').value = localInputValue(day, 17);
+}
+
 function showError(message) {
   $('error').textContent = message;
 }
@@ -90,6 +111,7 @@ function render() {
 
   const isHost = state.me === HOST_ID;
   $('create').hidden = !(state.plan === null && isHost);
+  if (!$('create').hidden) fillDefaultTimes();
   $('no-plan').hidden = !(state.plan === null && !isHost);
   $('ticket').hidden = state.plan === null;
   if (state.plan) drawTicket(viewFor(state.plan, state.me, now()));

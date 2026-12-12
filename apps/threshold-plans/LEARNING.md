@@ -67,3 +67,4 @@ Think of each person as a phone that only ever receives its own view: if a name 
 - **The switcher labels Sam as host.** It's a demo control, not part of anyone's screen; the ticket itself only says "hosting" to Sam.
 - **The button for your current answer is hidden** (you see "Not this time" after saying yes), so you can change your mind but not repeat yourself. The host gets only "Cancel plan".
 - **Pretend time is saved too**, and "Real time" resets it.
+- **The time boxes come prefilled** (starts 19:00, answers close 17:00, today or tomorrow if the page's clock is past 17:00), built from local getters since `toISOString()` is UTC; a box you already typed in is never overwritten.
