@@ -1,4 +1,4 @@
-// The three explanation levels (PLAN.md 5.7). Rules from Mastene:
+// The three explanation levels. The rules:
 // - never named with grades, percentiles or words about the student;
 // - "Je n'ai pas compris" opens the next, more detailed version, with no
 //   comment and no penalty;
@@ -40,7 +40,7 @@ export function levelKey(subject: string): string {
   return `study-tools:explain-level:${subject}`;
 }
 
-// ---------- Cards (PLAN 5.7): some versions may be missing ----------
+// ---------- Cards: some versions may be missing ----------
 // On your own cards you might write only one or two versions. These helpers
 // only ever offer the versions that exist.
 

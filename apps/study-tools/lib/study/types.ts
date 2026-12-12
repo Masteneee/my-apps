@@ -3,7 +3,7 @@
 // store (this browser) or the Supabase store answers.
 //
 // Nested data: a course holds decks, a deck holds cards, and each review
-// remembers how a card went (Stage 2 uses those reviews for spaced repetition).
+// remembers how a card went (sm2.ts uses those reviews for spaced repetition).
 
 import type { Level } from "../practice/types";
 
@@ -11,7 +11,7 @@ export type Course = {
   id: string;
   name: string; // "Calcul intégral"
   code: string; // "201-NYB-05", can be ""
-  examDates: string[]; // "2026-12-18" (used by the exam mode in Stage 2)
+  examDates: string[]; // "2026-12-18" (used by the exam mode in sm2.ts)
   createdAt: string;
 };
 
@@ -25,7 +25,7 @@ export type Deck = {
 export type DeckWithCount = Deck & { cardCount: number };
 
 /**
- * PLAN 5.7: a card's optional explanation, in up to three versions, from the
+ * A card's optional explanation, in up to three versions, from the
  * shortest to the most detailed. "" = not written. Same levels as the
  * exercise solutions (lib/practice/levels.ts).
  */
@@ -50,7 +50,7 @@ export type Review = {
   cardId: string;
   grade: Grade;
   reviewedAt: string;
-  // What SM-2 decided after this answer (Stage 2). Kept for curiosity and
+  // What SM-2 decided after this answer. Kept for curiosity and
   // debugging; the schedule itself is always recomputed from the grades.
   intervalDays?: number | null;
   ease?: number | null;
@@ -69,7 +69,7 @@ export interface StudyStore {
   getCourse(id: string): Promise<Course | null>;
   createCourse(input: CourseInput): Promise<Course>;
   updateCourse(id: string, input: CourseInput): Promise<Course>;
-  /** Stage 2: up to 20 exam dates, "YYYY-MM-DD". */
+  /** Up to 20 exam dates, "YYYY-MM-DD". */
   setExamDates(id: string, dates: string[]): Promise<Course>;
   /** Also deletes its decks, cards and reviews. */
   deleteCourse(id: string): Promise<void>;
@@ -82,21 +82,21 @@ export interface StudyStore {
 
   listCards(deckId: string): Promise<Card[]>;
   createCard(deckId: string, input: CardInput): Promise<Card>;
-  /** Stage 2 import: adds many cards at once, returns how many were added. */
+  /** CSV import: adds many cards at once, returns how many were added. */
   createCards(deckId: string, inputs: CardInput[]): Promise<number>;
   updateCard(id: string, input: CardInput): Promise<Card>;
   deleteCard(id: string): Promise<void>;
 
   recordReview(cardId: string, grade: Grade, schedule?: { intervalDays: number; ease: number }): Promise<void>;
-  /** Every answer ever given to the cards of this deck (Stage 2 scheduling). */
+  /** Every answer ever given to the cards of this deck (for scheduling). */
   listReviews(deckId: string): Promise<Review[]>;
 
-  /** Stage 3: a finished focus session (the timer). */
-  /** PLAN 5.5: weekly study slots, Monday first. At most 30. */
+  /** Weekly study slots, Monday first. At most 30. */
   listSlots(): Promise<StudySlot[]>;
   createSlot(input: StudySlotInput): Promise<StudySlot>;
   deleteSlot(id: string): Promise<void>;
 
+  /** A finished focus session (the timer). */
   recordFocusSession(input: FocusSessionInput): Promise<void>;
   /** Sessions that started on or after `sinceIso`, newest first. */
   listFocusSessions(sinceIso: string): Promise<FocusSession[]>;

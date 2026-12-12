@@ -1,4 +1,4 @@
-// PLAN 5.6: the study slots as an .ics file, the calendar format every app
+// The study slots as an .ics file, the calendar format every app
 // understands (Google Calendar, Apple Calendar, Outlook). No account and no
 // connection to your calendar: you download one file and open it.
 //

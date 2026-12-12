@@ -6,7 +6,7 @@ const NOW = Date.UTC(2026, 11, 10, 1, 34, 0);
 const tuesday: StudySlot = { id: "s1", courseId: "c1", weekday: 2, start: "16:00", minutes: 45, place: "Bibliothèque, 2e étage" };
 const names = (id: string | null) => (id === "c1" ? "Chimie" : null);
 
-describe("study slots as a calendar file (5.6)", () => {
+describe("study slots as a calendar file", () => {
   it("escapes commas, semicolons, backslashes and line breaks", () => {
     expect(escapeText("a, b; c\\d\ne")).toBe("a\\, b\\; c\\\\d\\ne");
   });

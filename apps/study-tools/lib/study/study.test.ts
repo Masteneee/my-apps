@@ -142,7 +142,7 @@ describe("review session", () => {
   });
 });
 
-describe("answer before you flip (5.1)", () => {
+describe("answer before you flip", () => {
   it("spots a typed answer that is the card's answer, ignoring accents, case and punctuation", () => {
     expect(sameAnswer("Électron", "électron")).toBe(true);
     expect(sameAnswer("  la mitochondrie. ", "**La mitochondrie**")).toBe(true);
@@ -153,7 +153,7 @@ describe("answer before you flip (5.1)", () => {
   });
 });
 
-describe("mixed review (5.4)", () => {
+describe("mixed review", () => {
   it("shuffles the decks' due cards together, then their new cards", () => {
     const plans = [
       { dueIds: ["a1", "a2", "a3"], newIds: ["aN"] },

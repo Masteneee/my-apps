@@ -1,4 +1,4 @@
-// Spaced repetition with SM-2 (Stage 2). Pure functions only: no dates from
+// Spaced repetition with SM-2. Pure functions only: no dates from
 // the clock, no storage. Everything takes "today" as a "YYYY-MM-DD" string,
 // so the tests can travel in time. LEARNING.md walks through it step by step.
 //
@@ -79,7 +79,7 @@ export function nextExam(examDates: string[], today: string): string | null {
 
 /**
  * When the card should come back. Normally last review + wait.
- * With an exam coming (PLAN 5.2, exam-aware spacing): never wait more than
+ * With an exam coming (exam-aware spacing): never wait more than
  * HALF the days left before the eve of the exam. So the gaps shrink as the
  * exam gets close (for example 5, 2, 1, 1 days) and every card is seen a few
  * times in the last days, not only once. Never the same day you just

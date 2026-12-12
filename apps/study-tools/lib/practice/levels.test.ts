@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { availableLevels, moreDetailIn, pickLevel } from "./levels";
 
-describe("explanation levels on cards (5.7)", () => {
+describe("explanation levels on cards", () => {
   it("only offers the versions that were written", () => {
     expect(availableLevels({ rapide: "", standard: "  ", detaille: "Étape 1..." })).toEqual(["detaille"]);
     expect(availableLevels({ rapide: "a", standard: "b", detaille: "c" })).toEqual(["rapide", "standard", "detaille"]);

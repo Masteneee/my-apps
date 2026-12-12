@@ -34,7 +34,7 @@ export function checkCard(input: CardInput): Checked<Required<CardInput> & { exp
   if (front.length > LIMITS.cardSide || back.length > LIMITS.cardSide) {
     return { ok: false, error: `Chaque côté doit faire au plus ${LIMITS.cardSide} caractères.` };
   }
-  // 5.7: the three optional explanations, trimmed, same size limit.
+  // The three optional explanations, trimmed, same size limit.
   const explain = { ...NO_EXPLANATIONS };
   for (const level of LEVELS) {
     const text = (input.explain?.[level] ?? "").trim();
@@ -58,7 +58,7 @@ export function checkExamDates(dates: string[]): Checked<string[]> {
   return { ok: true, value: clean };
 }
 
-/** Stage 3: a focus session before saving (same limits as the database). */
+/** A focus session before saving (same limits as the database). */
 export function checkFocusSession(input: FocusSessionInput, nowMs: number = Date.now()): Checked<FocusSessionInput> {
   if (!Number.isInteger(input.minutes) || input.minutes < 1 || input.minutes > MAX_SESSION_MINUTES) {
     return { ok: false, error: `Une séance dure de 1 à ${MAX_SESSION_MINUTES} minutes.` };
@@ -68,7 +68,7 @@ export function checkFocusSession(input: FocusSessionInput, nowMs: number = Date
   return { ok: true, value: { courseId: input.courseId, startedAt: new Date(started).toISOString(), minutes: input.minutes, completed: input.completed === true } };
 }
 
-// ---------- Study slots (PLAN 5.5) ----------
+// ---------- Study slots ----------
 
 /** Same rules as the database (migration 20261205100000_study_slots.sql). */
 export function checkSlot(input: StudySlotInput): Checked<StudySlotInput> {

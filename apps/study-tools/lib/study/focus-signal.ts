@@ -1,4 +1,4 @@
-// Stage 3: how Révise tells the Short-Form Blocker extension that a focus
+// How Révise tells the Short-Form Blocker extension that a focus
 // session is running. A web page can't talk to an extension directly, but an
 // extension's "content script" runs inside the page and can listen.
 //

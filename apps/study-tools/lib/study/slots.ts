@@ -1,4 +1,4 @@
-// PLAN 5.5: study slots. "Tuesday 4 PM, at the library" is a plan; "I'll
+// Study slots. "Tuesday 4 PM, at the library" is a plan; "I'll
 // study this week" is a wish. Deciding WHEN and WHERE in advance makes
 // starting much more likely (psychologists call it an "implementation
 // intention"). A slot repeats every week.

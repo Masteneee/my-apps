@@ -1,5 +1,5 @@
-// Import cards from a CSV file or an Anki "Notes in Plain Text" export
-// (Stage 2). Pure: text in, cards out. The file never runs as code: every
+// Import cards from a CSV file or an Anki "Notes in Plain Text" export.
+// Pure: text in, cards out. The file never runs as code: every
 // field ends up as plain card text, shown through RichText like any card.
 
 import type { CardInput } from "./types";

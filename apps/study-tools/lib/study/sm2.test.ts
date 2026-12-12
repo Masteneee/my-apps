@@ -1,4 +1,4 @@
-// Stage 2 tests: SM-2, exam mode, the daily plan, CSV import, and the new
+// Tests for SM-2, exam mode, the daily plan, CSV import, and the new
 // store methods. Dates are fixed strings, so the tests never depend on today.
 import { describe, expect, it } from "vitest";
 import { cleanAnkiHtml, detectDelimiter, parseCardsCsv, parseRows } from "./csv";
@@ -69,7 +69,7 @@ describe("exam mode", () => {
     expect(nextExam(["2026-11-01"], "2026-12-04")).toBeNull();
   });
 
-  it("with an exam coming, never waits more than half the days left before the eve (5.2)", () => {
+  it("with an exam coming, never waits more than half the days left before the eve", () => {
     expect(dueDate(learned, null)).toBe("2026-12-23");
     // Reviewed Dec 8, eve of the exam Dec 17: 9 days left, half = 5 (rounded up).
     expect(dueDate(learned, "2026-12-18")).toBe("2026-12-13");
@@ -162,7 +162,7 @@ describe("CSV / Anki import", () => {
   });
 });
 
-describe("Stage 2 store methods (demo store)", () => {
+describe("exam dates, import and reviews in the demo store", () => {
   let n = 0;
   const store = createMockStudyStore(createMemoryStorage(), "u1", () => `id${(n += 1)}`, () => "2026-12-04T12:00:00.000Z");
 

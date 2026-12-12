@@ -1,6 +1,6 @@
-// Practice generators (Stage 4): every exercise is made from random numbers,
+// Practice generators: every exercise is made from random numbers,
 // so you never run out of practice. Solutions come in three explanation
-// levels (PLAN.md 5.7, Mastene's idea).
+// levels (see levels.ts).
 
 /**
  * How detailed an explanation is. It describes the EXPLANATION, never the

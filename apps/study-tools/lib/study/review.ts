@@ -1,7 +1,7 @@
-// A review session, as pure functions (tested in review.test.ts).
-// Stage 1 rule: go through every card once; a card marked "À revoir" (1)
-// comes back at the end of the line, so you see it again before finishing.
-// Stage 2 replaces "every card" with "the cards due today" (SM-2).
+// A review session, as pure functions (tested in study.test.ts).
+// Go through the queue once; a card marked "À revoir" (1) comes back at the
+// end of the line, so you see it again before finishing. Which cards go in
+// the queue (due today, or all of them) is decided by sm2.ts.
 
 import type { Grade } from "./types";
 
@@ -56,7 +56,7 @@ export function keyAction(key: string, flipped: boolean): KeyAction {
   return null;
 }
 
-// ---------- PLAN 5.1: answer before you flip ----------
+// ---------- Answer before you flip ----------
 // Trying to remember BEFORE seeing the answer is what makes flashcards work
 // (the "testing effect"). Typing is optional: "J'ai ma réponse" is enough.
 // You still grade yourself; this only gives a friendly hint when what you
@@ -78,7 +78,7 @@ export function sameAnswer(typed: string, back: string): boolean {
   return a !== "" && a === normalizeAnswer(back);
 }
 
-// ---------- PLAN 5.4: mixed review ----------
+// ---------- Mixed review ----------
 
 /**
  * Today's queue for one or several decks: every deck's due cards shuffled

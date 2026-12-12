@@ -27,7 +27,7 @@ const toCard = (r: CardRow): Card => ({
   createdAt: r.created_at,
   updatedAt: r.updated_at,
 });
-/** A checked card as database columns (5.7: the three explanations get their own column each). */
+/** A checked card as database columns (the three explanations get their own column each). */
 const cardColumns = (c: { front: string; back: string; explain: Explanations }) => ({
   front: c.front,
   back: c.back,

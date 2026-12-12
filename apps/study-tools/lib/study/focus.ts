@@ -1,4 +1,4 @@
-// The focus timer (Stage 3). Pure functions only: the time "now" is always
+// The focus timer. Pure functions only: the time "now" is always
 // passed in (in milliseconds), so the tests can jump 25 minutes in one line.
 //
 // Two ways to start:

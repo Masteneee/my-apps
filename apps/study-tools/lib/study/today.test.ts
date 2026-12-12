@@ -10,7 +10,7 @@ const deck = (deckName: string, courseName: string, exam: string | null, due: nu
   fresh,
 });
 
-describe("today's plan across courses (5.3)", () => {
+describe("today's plan across courses", () => {
   it("puts the soonest exam first, decks without an exam last", () => {
     const plan = planToday([deck("Atomes", "Chimie", null, 5, 0), deck("Intégrales", "Calcul", "2026-12-18", 3, 0), deck("Kant", "Philo", "2026-12-10", 1, 0)]);
     expect(plan.items.map((d) => d.deckName)).toEqual(["Kant", "Intégrales", "Atomes"]);

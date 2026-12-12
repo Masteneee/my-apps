@@ -1,4 +1,4 @@
-// PLAN 5.3: today's plan across every course, on the home screen.
+// Today's plan across every course, on the home screen.
 // Each deck already knows what's due (planDeck in sm2.ts). This file puts
 // all decks together: the course with the soonest exam first, and a daily
 // cap so a big import never turns into a wall of 300 cards.

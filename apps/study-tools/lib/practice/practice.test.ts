@@ -124,7 +124,7 @@ describe("explanation levels", () => {
     expect(cleanLevel(null)).toBe("standard");
   });
 
-  it("names and hints describe the explanation, never the student (Mastene's rule)", () => {
+  it("names and hints describe the explanation, never the student", () => {
     const words = [...LEVELS.map((l) => LEVEL_LABELS[l]), ...LEVELS.map((l) => LEVEL_HINTS[l])].join(" ").toLowerCase();
     for (const banned of ["faible", "fort", "moyen", "percentile", "%", "niveau", "élève", "débutant", "avancé", "lent"]) {
       expect(words).not.toContain(banned);

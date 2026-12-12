@@ -14,7 +14,7 @@ const slot = (weekday: number, start: string, extra: Partial<StudySlot> = {}): S
   ...extra,
 });
 
-describe("study slots (5.5)", () => {
+describe("study slots", () => {
   it("knows the day of the week, Monday = 1, Sunday = 7", () => {
     expect(weekdayOf("2026-12-07")).toBe(1); // Monday
     expect(weekdayOf("2026-12-08")).toBe(2);

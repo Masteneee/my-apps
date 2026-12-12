@@ -1,5 +1,5 @@
 // ONE Supabase client for the whole browser app, shared by the auth backend
-// (lib/auth/supabase.ts) and, from Stage 2, the check-in store.
+// (lib/auth/supabase.ts) and the study store (lib/study/supabase.ts).
 //
 // Why share it? The login session lives inside the client. If another store
 // made its own client, Supabase would warn about "multiple GoTrueClient
