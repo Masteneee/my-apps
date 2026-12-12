@@ -995,3 +995,26 @@ Change `GOAL_WINDOW_DAYS` to 28 and run the tests. Which one changes and why? Th
 **How to test:** `node tests.js` (133 pass). Open `index.html`, go to Learn: the card is at the top. To see tomorrow's card, change your computer's date, or in the console run `cardForDay(READING_CARDS, '2026-12-12')`.
 
 **Exercise:** add a "Next card" button that shows the following card without changing the day (hint: keep an offset number and pass a moved date, or index the list yourself).
+
+## Share a routine by link (extra, 2026-12-11)
+
+**What it does:** each routine has a "Copy link" button. The link has the whole routine packed inside it, after `#routine=`. A friend opens it, sees "Push day: 4 exercises. Add to my routines?", and taps Add. It works with accounts off, because no server is involved.
+
+**Concepts**
+- **The hash never reaches a server.** In `https://site/index.html#routine=eyJu...`, the part after `#` is the "hash". The browser keeps it to itself: it asks the server only for `index.html`. So the routine travels from your phone to your friend's phone inside the link, and GitHub Pages never sees it.
+- **base64url.** A link can't hold any character: spaces, `{`, `"` and accents get mangled. So we turn the routine into JSON text, then into UTF-8 bytes (`TextEncoder`, so "é" and "ç" become 2 bytes each), then into base64: only letters, digits and two symbols. "url" means we swap `+` and `/` (they mean things in a URL) for `-` and `_`, and drop the `=` padding. Decoding does the same steps backwards.
+- **Never trust what comes in.** Anyone can edit a link. So `routineFromHash` caps the length (8000 characters), catches broken base64 or JSON with `try/catch`, and runs the SAME `isValidRoutine` and `routineProblem` checks as a saved or imported routine. If anything fails, you get a calm sentence and nothing is saved.
+- **Only the plan travels.** `routineToLink` reuses `publicRoutine` (from task 5.1): name, exercises, sets and reps. No ids, dates, history or weights. Routines have no notes field, so there are no notes to send.
+- **`history.replaceState`** changes the address bar without reloading, so after Add or Dismiss the `#routine=...` is gone and a reload doesn't ask again.
+
+**The key line:**
+```js
+return pageUrl + LINK_PREFIX + toBase64Url(JSON.stringify(publicRoutine(routine)));
+```
+Read it from the inside out: keep only the plan, turn it into text, make the text link-safe, glue it after the page address.
+
+**Files changed:** `logic.js` (`toBase64Url`, `routineToLink`, `routineFromHash`, `freeName`, `routineFromLink`), `tests.js` (6 tests: 133 → 139), `index.html` (the Add/Dismiss card and the fallback link box), `app.js` ("Copy link" button, `copyRoutineLink`, `checkRoutineLink`, `forgetRoutineLink`).
+
+**How to test:** `node tests.js`. Open `index.html`, copy a starter split, press "Copy link" on a routine, paste the link in a private window: the card appears, Add puts the routine in your list, and the `#routine=` part disappears from the address bar.
+
+**Exercise:** paste a link, then change one letter in the middle of the code and open it. What message do you get, and which line of `routineFromHash` caught it? (Hint: try a few letters; some break the base64, some the JSON, some only the shape check.)

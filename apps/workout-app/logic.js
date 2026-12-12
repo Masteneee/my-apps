@@ -436,6 +436,84 @@ function mergeById(current, incoming) {
   return { list: current.concat(added), added: added.length };
 }
 
+// ---------- Share a routine by link (extra, marathon Dec 11) ----------
+// The whole routine travels inside the link, after "#routine=". No server
+// is needed: the part after "#" (the "hash") stays in the browser and is
+// never sent to any website.
+
+const LINK_PREFIX = '#routine=';
+const LINK_MAX_LENGTH = 8000; // a real routine is far shorter; this stops giant junk links
+
+// Text -> UTF-8 bytes -> base64url. btoa only understands bytes, so we turn
+// the text into UTF-8 first; that's how "é" and "ç" survive. base64url is
+// base64 with "-" and "_" instead of "+" and "/" (which mean other things in
+// a URL), and without the "=" padding at the end.
+function toBase64Url(text) {
+  const bytes = new TextEncoder().encode(text);
+  let binary = '';
+  bytes.forEach((byte) => { binary += String.fromCharCode(byte); });
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+// The reverse. Throws on junk; routineFromHash catches it.
+// fatal: true makes broken UTF-8 an error instead of "?" characters.
+function fromBase64Url(code) {
+  const binary = atob(code.replace(/-/g, '+').replace(/_/g, '/'));
+  const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+  return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+}
+
+// Builds the link. publicRoutine (task 5.1) keeps only the plan: name and
+// exercises with their sets and reps. No ids, dates, history or weights.
+function routineToLink(routine, baseUrl) {
+  const pageUrl = String(baseUrl).split('#')[0]; // drop any old hash
+  return pageUrl + LINK_PREFIX + toBase64Url(JSON.stringify(publicRoutine(routine)));
+}
+
+// Reads a hash like "#routine=eyJuYW1l...". Never throws. Returns:
+//   null            when the hash has no shared routine (a normal visit)
+//   { routine }     a clean routine (no id yet) when the link is good
+//   { error }       a calm sentence when the link is broken or tampered with
+function routineFromHash(hash) {
+  const text = String(hash || '');
+  if (!text.startsWith(LINK_PREFIX)) return null;
+  const broken = { error: 'That routine link looks broken or incomplete. Nothing was added.' };
+  if (text.length > LINK_MAX_LENGTH) return { error: 'That routine link is too long. Nothing was added.' };
+  let data;
+  try {
+    data = JSON.parse(fromBase64Url(text.slice(LINK_PREFIX.length)));
+  } catch (error) {
+    return broken;
+  }
+  // The SAME checks as a saved or imported routine. isValidRoutine wants an
+  // id, so we lend it a pretend one just for the check.
+  const candidate = { ...data, id: 'from-link' };
+  if (!isValidRoutine(candidate) || routineProblem(candidate) !== '') return broken;
+  return { routine: publicRoutine(candidate) };
+}
+
+// "Push day" -> "Push day (2)" if you already have a "Push day", then (3)...
+function freeName(name, routines) {
+  const taken = new Set(routines.map((r) => r.name));
+  if (!taken.has(name)) return name;
+  let n = 2;
+  while (taken.has(name + ' (' + n + ')')) n += 1;
+  const suffix = ' (' + n + ')';
+  return name.slice(0, LIMITS.nameLength - suffix.length) + suffix;
+}
+
+// The shared routine becomes one of YOUR routines: a fresh id, today's
+// date, and a name that doesn't clash with yours.
+function routineFromLink(shared, routines, newId, nowIso) {
+  return {
+    id: newId,
+    name: freeName(shared.name, routines),
+    createdAt: nowIso,
+    forkedFrom: null,
+    exercises: deepCopy(shared.exercises),
+  };
+}
+
 // ---------- Starter splits (task 3.1) ----------
 
 // Turns one day of a split into a normal routine. The split stores short
@@ -1184,6 +1262,12 @@ if (typeof module !== 'undefined') {
     makeBackup,
     readBackup,
     mergeById,
+    LINK_MAX_LENGTH,
+    toBase64Url,
+    routineToLink,
+    routineFromHash,
+    freeName,
+    routineFromLink,
     splitDayToRoutine,
     copySplit,
     wordCount,

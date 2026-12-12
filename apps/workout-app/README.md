@@ -40,3 +40,6 @@ tested on a real database. Accounts stay off until `config.js` is filled in
 account and after confirming you're 18 or older, you can share a routine,
 browse (Top or New), upvote, comment, save a copy, see its forks and report
 anything; admins hide what breaks the rules.
+
+Share without an account: "Copy link" on a routine copies a link with the
+routine packed inside it. A friend opens it and taps Add. No server involved.

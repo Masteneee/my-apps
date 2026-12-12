@@ -75,6 +75,9 @@ How to start a session: "Read CLAUDE.md and PLAN.md. Do the next unchecked task 
   "forked from X" and "12 forks", with a link to the forks.
 - [x] **5.5 Moderation.** Report button, and an admin view for me to hide posts.
   Community is 18+ at first; explain why in LEARNING.md.
+- [x] **Extra (marathon, Dec 11): share a routine by link.** A "Copy link" button on
+  each routine packs it into the link (`#routine=...`), so a friend opens it and adds
+  it in one tap. No account or server needed. See LEARNING.md.
 
 ## Phase 6: The must-haves (approved 2026-12-04)
 

@@ -319,6 +319,70 @@ test('mergeById adds only new ids, so importing twice changes nothing', () => {
   assert.strictEqual(logic.mergeById(first.list, [{ id: 'a' }, { id: 'b' }]).added, 0);
 });
 
+// ---------- Extra: share a routine by link ----------
+const BASE = 'https://example.com/workout-app/index.html';
+
+// The part after "#routine=", as an object, so tests can look inside.
+function linkContents(link) {
+  const code = link.split('#routine=')[1];
+  return JSON.parse(Buffer.from(code, 'base64url').toString('utf8'));
+}
+
+test('a routine link round-trips: same name, exercises, sets and reps', () => {
+  const link = logic.routineToLink(sampleRoutine(), BASE + '#old-hash');
+  assert.ok(link.startsWith(BASE + '#routine='));
+  const result = logic.routineFromHash('#' + link.split('#')[1]);
+  assert.strictEqual(result.routine.name, 'Push day');
+  assert.deepStrictEqual(result.routine.exercises, sampleRoutine().exercises);
+});
+
+test('accents survive the link, and it only uses URL-safe characters', () => {
+  const routine = { ...sampleRoutine(), name: 'Épaules et façade' };
+  const link = logic.routineToLink(routine, BASE);
+  assert.match(link.split('#routine=')[1], /^[A-Za-z0-9_-]+$/);
+  assert.strictEqual(logic.routineFromHash('#' + link.split('#')[1]).routine.name, 'Épaules et façade');
+});
+
+test('no personal fields leak into the link', () => {
+  const routine = { ...sampleRoutine(), forkedFrom: { id: 'secret-id', name: 'x' }, ownerEmail: 'me@example.com' };
+  routine.exercises[0].sets[0].weightKg = 80; // a weight should never travel
+  const inside = linkContents(logic.routineToLink(routine, BASE));
+  assert.deepStrictEqual(Object.keys(inside), ['name', 'exercises']);
+  assert.deepStrictEqual(inside.exercises[0].sets[0], { reps: 8 });
+  const text = JSON.stringify(inside);
+  ['r1', '2026-12-01', 'secret-id', 'me@example.com', 'weightKg'].forEach((word) => {
+    assert.ok(!text.includes(word), word + ' leaked into the link');
+  });
+});
+
+test('routineFromHash: no hash is a normal visit, junk and huge links are calm errors', () => {
+  assert.strictEqual(logic.routineFromHash(''), null);
+  assert.strictEqual(logic.routineFromHash('#log'), null);
+  assert.ok(logic.routineFromHash('#routine=%%%not-base64').error);
+  assert.ok(logic.routineFromHash('#routine=').error);
+  assert.ok(logic.routineFromHash('#routine=' + logic.toBase64Url('{oops')).error);
+  const huge = '#routine=' + 'A'.repeat(logic.LINK_MAX_LENGTH);
+  assert.match(logic.routineFromHash(huge).error, /too long/);
+});
+
+test('a link that is valid JSON but not a routine shape is refused', () => {
+  const tamper = (value) => logic.routineFromHash('#routine=' + logic.toBase64Url(JSON.stringify(value)));
+  assert.ok(tamper(null).error);
+  assert.ok(tamper({ name: 'No exercises', exercises: [] }).error);
+  assert.ok(tamper({ name: 'Bad sets', exercises: [{ name: 'X', exerciseId: 'x', restSec: 60, sets: [{ reps: 'lots' }] }] }).error);
+  assert.ok(tamper({ name: '', exercises: sampleRoutine().exercises }).error);
+});
+
+test('adding a shared routine gives a fresh id and a free name', () => {
+  const shared = logic.routineFromHash('#' + logic.routineToLink(sampleRoutine(), BASE).split('#')[1]).routine;
+  const mine = [sampleRoutine(), { ...sampleRoutine(), id: 'r2', name: 'Push day (2)' }];
+  const added = logic.routineFromLink(shared, mine, 'r9', 'now');
+  assert.strictEqual(added.id, 'r9');
+  assert.strictEqual(added.name, 'Push day (3)');
+  assert.ok(logic.isValidRoutine(added));
+  assert.strictEqual(logic.freeName('Legs', mine), 'Legs');
+});
+
 // ---------- 3.1 Starter splits ----------
 test('there are 4 starter splits, and every exercise in them exists', () => {
   assert.strictEqual(STARTER_SPLITS.length, 4);
