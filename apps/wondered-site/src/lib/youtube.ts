@@ -17,9 +17,31 @@ export function youTubeEmbedUrl(id: string, start?: number): string {
   return `https://www.youtube-nocookie.com/embed/${id}?autoplay=1${from}`;
 }
 
-// 95 -> "1:35", for the "jump to the answer" button.
+// 95 -> "1:35" and 3750 -> "1:02:30", like YouTube shows times, for the "jump to the answer" button.
 export function clockTime(seconds: number): string {
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  const secs = String(seconds % 60).padStart(2, '0');
+  if (hours === 0) return `${minutes}:${secs}`;
+  // With hours in front, minutes need two digits too: "1:02:30", not "1:2:30".
+  return `${hours}:${String(minutes).padStart(2, '0')}:${secs}`;
+}
+
+// answer_at can be written as seconds (65) or the way YouTube shows it ("1:05", "1:02:30").
+// This turns either one into seconds, or returns null when it isn't a real time.
+// The pattern reads: an optional "hours:" part, then "minutes:", then exactly two digits of seconds.
+const CLOCK = /^(?:(\d+):)?(\d+):(\d{2})$/;
+
+export function answerAtSeconds(value: number | string): number | null {
+  if (typeof value === 'number') return Number.isInteger(value) && value >= 0 ? value : null;
+  const match = CLOCK.exec(value);
+  if (!match) return null; // "abc", "", "-1:05", "65" as text...
+  const hours = Number(match[1] ?? 0); // ?? 0: no hours part written means 0 hours
+  const minutes = Number(match[2]);
+  const secs = Number(match[3]);
+  if (secs > 59) return null; // "1:75" is not a real time
+  if (match[1] !== undefined && minutes > 59) return null; // after an hour, minutes stop at 59 too
+  return hours * 3600 + minutes * 60 + secs;
 }
 
 // A normal link for people who'd rather watch on YouTube itself.

@@ -2,7 +2,7 @@ import { defineCollection } from 'astro:content';
 import { glob } from 'astro/loaders';
 import { z } from 'astro/zod';
 import { CATEGORIES } from './lib/categories';
-import { isValidYouTubeId } from './lib/youtube';
+import { answerAtSeconds, isValidYouTubeId } from './lib/youtube';
 import { quizProblem } from './lib/quiz';
 
 // One collection = one folder of similar content.
@@ -22,8 +22,20 @@ const questions = defineCollection({
       .string()
       .refine((id) => id === '' || isValidYouTubeId(id), 'youtube_id must be empty or an 11 character YouTube ID (the part after v= in the URL)')
       .optional(),
-    // Optional: the second where the video gets to the answer, for a "jump to the answer" link.
-    answer_at: z.number().int().min(0).optional(),
+    // Optional: where the video gets to the answer, for a "jump to the answer" link.
+    // Write it as seconds (65) or as YouTube shows it ("1:05", "1:02:30"); either way the
+    // page receives plain seconds. transform = "check it, then turn it into something else".
+    answer_at: z
+      .union([z.number(), z.string()])
+      .transform((value, ctx) => {
+        const seconds = answerAtSeconds(value);
+        if (seconds === null) {
+          ctx.addIssue({ code: 'custom', message: `answer_at "${value}" is not a time: use seconds (65) or "m:ss" / "h:mm:ss" like "1:05" (seconds 00-59)` });
+          return z.NEVER; // tells zod "this value failed", so the build stops with the message above
+        }
+        return seconds;
+      })
+      .optional(),
     // Optional one-question quiz at the end (see src/lib/quiz.ts).
     quiz: z
       .object({ question: z.string().min(1), choices: z.array(z.string().min(1)), answer: z.number(), why: z.string().min(1) })
