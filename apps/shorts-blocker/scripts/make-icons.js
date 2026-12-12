@@ -4,7 +4,7 @@
 // uses those. No library needed: Node's built-in `zlib` compresses the pixels,
 // and we write the few bytes of the PNG format by hand.
 //
-// Design (2026-12-11, "the remote"): a tangerine rounded square, a cream
+// Design ("the remote"): a tangerine rounded square, a cream
 // upright "phone video" frame (the shape of a short video), and two charcoal
 // pause bars inside it, like the pause button on a TV remote. The idea is
 // "short videos on pause", a calm message rather than a red "forbidden" sign.

@@ -259,7 +259,7 @@
       }
     }
 
-    // Same "one check per frame" throttle as Stage 1, now shared by all sites.
+    // At most one check per animation frame, however often the page changes.
     let checkScheduled = false;
     function scheduleCheck() {
       if (!enabled || checkScheduled) return;

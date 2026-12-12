@@ -1,4 +1,4 @@
-// How strict the blocker is (2026-12-11). Pure logic, tested in tests/mode.test.js.
+// How strict the blocker is. Pure logic, tested in tests/mode.test.js.
 //
 // Three choices, saved in chrome.storage.sync under MODE_KEY:
 //   strict   - short-video pages are blocked, like before

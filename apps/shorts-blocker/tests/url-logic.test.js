@@ -67,7 +67,7 @@ describe('shortsToWatchUrl', () => {
   });
 });
 
-// --- Stage 2: other sites ---------------------------------------------------
+// --- Other sites -------------------------------------------------------------
 
 const {
   getInstagramReelCode,
@@ -148,7 +148,7 @@ describe('isSnapchatSpotlightUrl', () => {
   });
 });
 
-// --- Stage 3: edge cases that weren't covered yet ----------------------------
+// --- Edge cases --------------------------------------------------------------
 
 describe('redirect edge cases', () => {
   it('redirects a relative Shorts link to the desktop site', () => {

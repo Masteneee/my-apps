@@ -1,4 +1,4 @@
-// The cooldown (2026-12-11): a 60-second wait before blocking can be
+// The cooldown: a 60-second wait before blocking can be
 // switched off. Pure logic, tested in tests/cooldown.test.js.
 //
 // Why: when you're tempted, one click on a switch is too easy. Making you
