@@ -11,4 +11,13 @@ describe("parseCsv", () => {
       ["Two\nlines", "2001"],
     ]);
   });
+
+  it("keeps a stray quote in the middle of a cell instead of eating the rest of the file", () => {
+    const text = 'Name,Year\nThe 12" Single,2001\nArrival,2016\n';
+    expect(parseCsv(text)).toEqual([
+      ["Name", "Year"],
+      ['The 12" Single', "2001"],
+      ["Arrival", "2016"],
+    ]);
+  });
 });

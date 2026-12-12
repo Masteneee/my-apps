@@ -20,8 +20,12 @@ export function parseCsv(text: string): string[][] {
         i++;
       } else if (char === '"') quoted = false;
       else cell += char;
-    } else if (char === '"') quoted = true;
-    else if (char === ",") {
+    } else if (char === '"' && cell === "") {
+      // A quote only starts a "quoted cell" as the cell's first character. In the
+      // middle (The 12" Single) it is just a character; otherwise one stray quote
+      // would swallow every row after it into a single cell.
+      quoted = true;
+    } else if (char === ",") {
       row.push(cell);
       cell = "";
     } else if (char === "\n" || char === "\r") {

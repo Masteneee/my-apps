@@ -25,6 +25,13 @@ describe("pickGoodreadsMatch", () => {
     expect(pickGoodreadsMatch({ name: "Dune", year: 1999, author: "Frank Herbert" }, results)?.year).toBeNull();
     expect(pickGoodreadsMatch({ name: "Dune", year: 1965, author: "Isaac Asimov" }, results)).toBeNull();
   });
+
+  it("ignores a Jr. or III at the end of the author's name", () => {
+    // Goodreads writes "Kurt Vonnegut Jr.", Open Library just "Kurt Vonnegut".
+    const results = [book("Slaughterhouse-Five", 1969, "Kurt Vonnegut")];
+    expect(pickGoodreadsMatch({ name: "Slaughterhouse-Five", year: 1969, author: "Kurt Vonnegut Jr." }, results)?.year).toBe(1969);
+    expect(pickGoodreadsMatch({ name: "Slaughterhouse-Five", year: 1969, author: "Kurt Vonnegut III" }, results)?.year).toBe(1969);
+  });
 });
 
 describe("matchGoodreadsRows", () => {

@@ -56,7 +56,11 @@ function matchOnServer(type: MatchType): MatchBatch {
         body: JSON.stringify({ type, items }),
       });
       if (response.status === 429) {
-        await wait(20_000);
+        // The server says how many seconds until a call is allowed again (Retry-After).
+        // A fixed 20 s guess could retry too early all 3 times (when the first 30
+        // calls were fast) and throw away the whole import.
+        const seconds = Number(response.headers.get("Retry-After")) || 20;
+        await wait(seconds * 1000);
         continue;
       }
       const answer = (await response.json()) as { matches?: (ImportEntry["media"] | null)[]; error?: string };
@@ -72,7 +76,13 @@ type FileMatch = (text: string, fileName: string, report: (done: number, total: 
 /** For a file import: read the CSV here (or the demo), then match it in batches. */
 function fromFile(demoCsv: string, demoName: string, match: FileMatch, notAFile: string): Loader {
   return async ({ file, demo }, report) => {
-    const text = demo ? demoCsv : await file!.text();
+    let text: string;
+    try {
+      text = demo ? demoCsv : await file!.text();
+    } catch {
+      // Reading the file on this computer failed (moved, deleted, no permission), so the server was never called.
+      return { error: "Couldn't read that file. Pick it again and retry." };
+    }
     try {
       const answer = match(text, demo ? demoName : file!.name, (done, total) => report(`Finding titles: ${done} of ${total}...`));
       if (!answer) return { error: notAFile };
@@ -244,8 +254,9 @@ function ImportPanel({
               <details className="mt-2 text-muted">
                 <summary className="cursor-pointer">{stage.failed.length} couldn&apos;t be added</summary>
                 <ul className="mt-1 list-disc pl-5">
-                  {stage.failed.map((f) => (
-                    <li key={f.title}>
+                  {/* Two rows can share a title (a rewatch, two films called "Dune"), so the position keeps each key unique. */}
+                  {stage.failed.map((f, i) => (
+                    <li key={`${i}-${f.title}`}>
                       {f.title}: {f.reason}
                     </li>
                   ))}

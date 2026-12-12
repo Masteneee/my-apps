@@ -70,6 +70,9 @@ export function mainTitle(title: string): string {
   return normalizeText(title.replace(/\s*\([^)]*#[^)]*\)\s*$/, "").split(":")[0]);
 }
 
+/** Endings of a name that are not the family name. */
+const NAME_SUFFIXES = new Set(["jr", "sr", "ii", "iii", "iv"]);
+
 /**
  * The best Open Library book for a row, or null: same main title, and the
  * author's last name among the book's authors. A year that matches wins a tie
@@ -77,7 +80,8 @@ export function mainTitle(title: string): string {
  */
 export function pickGoodreadsMatch(query: MatchQuery, results: readonly MediaResult[]): MediaResult | null {
   const wanted = mainTitle(query.name);
-  const lastName = normalizeText(query.author).split(" ").pop() ?? "";
+  // "Kurt Vonnegut Jr." -> "vonnegut", not "jr": catalogs often leave the Jr./III out.
+  const lastName = normalizeText(query.author).split(" ").filter((word) => !NAME_SUFFIXES.has(word)).pop() ?? "";
   const books = results.filter(
     (r) =>
       r.type === "book" &&
