@@ -88,14 +88,9 @@ h2 {
   font-size: 1.15rem;
 }
 
-.tagline,
 .muted {
   color: var(--muted);
   font-weight: normal;
-}
-
-.tagline {
-  margin: 4px 0 16px;
 }
 
 .small {
@@ -322,33 +317,6 @@ ul {
   color: var(--muted);
 }
 
-/* Category totals: a 2-column grid. Name on the left, amount on the right,
-   and the bar on its own row below, spanning both columns. */
-.category-row {
-  display: grid;
-  grid-template-columns: 1fr auto; /* 1fr = all leftover space, auto = just enough */
-  padding: 8px 0;
-  border-bottom: 1px solid var(--border);
-}
-
-.category-row:last-child {
-  border-bottom: 0;
-}
-
-.category-amount {
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-.category-bar {
-  grid-column: 1 / -1;      /* the whole row */
-  height: 6px;
-  margin-top: 6px;
-  border-radius: 3px;
-  background: var(--bar);
-  min-width: 4px;           /* even a tiny share stays visible */
-}
-
 /* Each entry is one big button: icon | category + note | amount + date */
 .entry {
   display: flex;
@@ -427,16 +395,12 @@ ul {
 }
 
 /* ---------- Chart ----------
-   Chart.js needs a box with a fixed height and position: relative, and the
-   canvas alone inside it, to size itself correctly (see LEARNING.md, "Category chart"). */
+   The box each SVG chart is drawn into (charts.js). The "Charts" section
+   further down changes its height and margin. */
 .chart-box {
   position: relative;
   height: 220px;
   margin-bottom: 12px;
-}
-
-.chart-offline {
-  margin: 0 0 8px;
 }
 
 /* ---------- Month switcher and comparison ---------- */
@@ -725,10 +689,6 @@ select:focus {
 /* The split rows use the budget row look; the last one needs no line under it. */
 .split-box .budget-row:last-child {
   border-bottom: 0;
-}
-
-.budget-title {
-  margin-bottom: 8px;
 }
 
 /* ---------- Rollover ---------- */
@@ -1170,7 +1130,6 @@ h2 { font-size: 0.85rem; font-weight: 700; }
 .safe-value,
 .summary-value,
 .entry-amount,
-.category-amount,
 .goal-amounts,
 .compare-total,
 .compare-diff,
@@ -1183,7 +1142,7 @@ h2 { font-size: 0.85rem; font-weight: 700; }
 .safe-value { letter-spacing: -0.04em; }
 
 /* Lines inside cards are dashed, like the rules printed on a receipt. */
-.budget-row, .goal, .compare-row, .entry, .category-row {
+.budget-row, .goal, .compare-row, .entry {
   border-bottom-style: dashed;
 }
 .summary {
