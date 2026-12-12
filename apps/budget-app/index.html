@@ -61,6 +61,16 @@
       <p id="left-note" class="gentle-note" hidden></p>
     </section>
 
+    <!-- Extra (Dec 11): only shows when this month's "Left" is above zero. -->
+    <section id="leftover-card" class="card" aria-labelledby="leftover-title" hidden>
+      <h2 id="leftover-title">What if you set <span id="leftover-amount"></span> aside every month?</h2>
+      <table class="whatif-table">
+        <thead><tr><th scope="col">After</th><th scope="col">You put in</th><th scope="col">At 3% a year</th><th scope="col">At 6% a year</th></tr></thead>
+        <tbody id="leftover-rows"></tbody>
+      </table>
+      <p class="muted small">Examples, not predictions, in CAD. Real years go up and down (some drop 30%+), and past results don't predict the future.</p>
+    </section>
+
     <!-- First steps (2026-12-11): app.js fills it, and hides it when all
          three are done or after Hide. -->
     <section id="first-steps" class="card first-steps" aria-labelledby="first-steps-title" hidden>

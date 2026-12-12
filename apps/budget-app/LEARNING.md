@@ -1739,3 +1739,55 @@ Savings goals now have a little drawing that fills up as you save.
 ### Try it yourself
 
 Add a "concert" picture (a music note, for example) to `GOAL_PICTURES` and the words "concert" and "show" to `GOAL_PICTURE_WORDS`. Add a test line for it first.
+
+## Leftover growth card (extra, marathon, Dec 11)
+
+### What we built
+
+When this month's "Left" is above zero, a small card under the totals asks "What if you set $250.00 aside every month?". It shows what putting that same amount aside at the end of every month could add up to after 1, 5, 10 and 20 years, at the same two example rates as task 4.4 (3% and 6%), next to "You put in", the plain total with no growth. The gap between the two is the growth. When "Left" is zero or below, the card simply isn't there: no message, no lecture. Like task 4.4, the numbers are examples, not predictions.
+
+### Concept: compound growth month by month
+
+Task 4.4 grew ONE amount once a year. Here new money arrives every month, and each month's money starts growing from the day it goes in. So the app walks through the months one by one:
+
+```js
+for (let month = 1; month <= years * 12; month += 1) {
+  balance = balance * (1 + monthlyRate) + monthlyCents;
+}
+```
+
+Each turn: what's already there grows by one month, then this month's amount is added (at the END of the month, so it doesn't grow yet that month).
+
+**Which monthly rate?** 6% a year is NOT 0.5% a month: twelve months at 0.5% give 6.17%, a bit too much. The honest monthly rate is `(1 + r)^(1/12) - 1`: twelve months at that rate give exactly `1 + r`. For 12% a year that's 0.949% a month, not 1%.
+
+**The loop vs the formula.** Maths has a shortcut that gives the same answer in one line, the future value of regular deposits:
+
+FV = P × ((1 + i)^n − 1) / i
+
+where P is the amount each month, i the monthly rate and n the number of months. We use the loop because you can follow it month by month (add a `console.log(balance)` inside and watch it grow). The formula is just the loop added up in advance.
+
+**Rounding once.** `balance` keeps all its decimals until the end, then `Math.round` turns it into whole cents. Rounding every month would add 240 tiny errors over 20 years.
+
+### Checked by hand
+
+$100 a month at 12% a year for 1 year:
+
+i = 1.12^(1/12) − 1 = 0.0094888
+
+FV = 100 × (1.12 − 1) / 0.0094888
+
+FV = 100 × 12.6465 = $1,264.65 (you put in $1,200, so $64.65 is growth)
+
+That's the test `monthlyGrowth(10000, 12, 1) === 126465`.
+
+### Files changed
+
+- `logic.js`: `monthlyGrowth` and `leftoverRows`, right after task 4.4.
+- `tests.js`: 5 new tests (0% equals the plain sum, the hand-checked case, rounding, bad input, the rows).
+- `index.html`: the `leftover-card` section under the month totals.
+- `app.js`: `renderLeftoverCard`, called at the end of `renderSummary`.
+
+### Try it yourself
+
+Change the loop so the money goes in at the START of each month (add it first, then grow). Will $100 a month at 12% for 1 year come out a little more or a little less than $1,264.65? Guess, then check with a test.
+

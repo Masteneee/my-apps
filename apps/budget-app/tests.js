@@ -1215,6 +1215,43 @@ test('projectGrowth compounds once a year', () => {
   assert.strictEqual(rows[0].values.length, 2);
 });
 
+test('monthlyGrowth at 0% is just the plain sum', () => {
+  assert.strictEqual(logic.monthlyGrowth(10000, 0, 1), 120000);
+  assert.strictEqual(logic.monthlyGrowth(2550, 0, 5), 153000);
+});
+
+test('monthlyGrowth: $100 a month at 12% a year for 1 year is $1,264.65', () => {
+  // By hand: monthly rate i = 1.12^(1/12) - 1 = 0.0094888
+  // FV = 100 x ((1 + i)^12 - 1) / i = 100 x 0.12 / 0.0094888 = 1264.65
+  assert.strictEqual(logic.monthlyGrowth(10000, 12, 1), 126465);
+});
+
+test('monthlyGrowth rounds to whole cents only at the end', () => {
+  // 1 cent a month at 6%: 12.03... cents, rounded once to 12.
+  assert.strictEqual(logic.monthlyGrowth(1, 6, 1), 12);
+  assert.ok(Number.isInteger(logic.monthlyGrowth(333, 3, 1)));
+  assert.strictEqual(logic.monthlyGrowth(333, 3, 1), 4051);
+});
+
+test('monthlyGrowth and leftoverRows give 0 or nothing for bad input', () => {
+  assert.strictEqual(logic.monthlyGrowth(-500, 6, 1), 0);
+  assert.strictEqual(logic.monthlyGrowth(NaN, 6, 1), 0);
+  assert.strictEqual(logic.monthlyGrowth(10000, NaN, 1), 0);
+  assert.strictEqual(logic.monthlyGrowth(10000, 6, -1), 0);
+  assert.deepStrictEqual(logic.leftoverRows(0), []);
+  assert.deepStrictEqual(logic.leftoverRows(-2500), []);
+  assert.deepStrictEqual(logic.leftoverRows(NaN), []);
+});
+
+test('leftoverRows shows the plain total next to the two example rates', () => {
+  const rows = logic.leftoverRows(25000);
+  assert.deepStrictEqual(rows.map((r) => r.years), [1, 5, 10, 20]);
+  assert.strictEqual(rows[0].putInCents, 300000);
+  assert.strictEqual(rows[3].putInCents, 6000000);
+  assert.deepStrictEqual(rows[0].values, [logic.monthlyGrowth(25000, 3, 1), logic.monthlyGrowth(25000, 6, 1)]);
+  assert.ok(rows[3].values[1] > rows[3].values[0] && rows[3].values[0] > rows[3].putInCents);
+});
+
 test('money from a goal counts as money put in, not as a gain', () => {
   let wallet = logic.addPracticeMoney(logic.newPortfolio(), { id: 'd1', cents: 50000, label: 'Bike', at: '2026-12-04' });
   assert.strictEqual(wallet.cashCents, 150000);

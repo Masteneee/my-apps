@@ -40,6 +40,7 @@ It prints `All tests passed (N tests)`. GitHub Actions runs the same command on 
 19. Live prices: paste your free Finnhub key in **Live prices**, **Save key** (the box empties). Look up `TSLA`: a live price with the time. A made-up ticker like `ZZZZQ` says no price was found. Export a backup and search the file for your key: it isn't there.
 20. Lessons: open each of the 6 cards.
 21. Savings link: make a goal "New bike" for $300, press **Practice investing this amount**. The Practice tab opens with a table ($401.47 after 5 years at 6%). **Add it to my practice wallet**: cash goes from $1,000.00 to $1,300.00.
+22. Leftover growth: this month, add $500 in and $250 out. Under the totals a card asks "What if you set $250.00 aside every month?": after 1 year you put in $3,000.00, $3,041.03 at 3%, $3,081.63 at 6%. Add another $350 out: "Left" goes below zero and the card disappears.
 
 ## Files
 
