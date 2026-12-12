@@ -1,0 +1,133 @@
+// logic.js: the rules of Threshold plans, as pure functions.
+// "Pure" means a function only looks at what you give it and returns a result:
+// no page, no storage, no network, no clock. That's why the same file will work
+// with whatever server we pick later, and why the tests can be exact.
+//
+// A plan is a plain object:
+// { id, hostId, title, startsAt, threshold, closesAt,
+//   answers: { personId: 'yes' or 'no' },   // the host starts as 'yes'
+//   onAt: null or the time the threshold was reached,
+//   cancelledAt: null or the time the host cancelled }
+// Times are ISO strings like '2026-12-12T20:00:00.000Z'. Functions that care
+// about the time take `now` as an argument instead of reading the clock, so a
+// test can say "pretend it's 9pm" and always get the same answer.
+
+const MIN_THRESHOLD = 2; // a plan for 1 person is just a plan, no need to ask
+const MAX_THRESHOLD = 50;
+
+// Turns an ISO string into milliseconds, so we compare real moments in time
+// (two strings with different time zones could sort wrongly as text).
+function toTime(iso) {
+  return Date.parse(iso);
+}
+
+function isFilledString(value) {
+  return typeof value === 'string' && value.trim() !== '';
+}
+
+// The ids of everyone whose answer is 'yes'. Object.keys gives the ids in the
+// order they first answered, so the host comes first.
+function yesIds(plan) {
+  return Object.keys(plan.answers).filter((id) => plan.answers[id] === 'yes');
+}
+
+function createPlan({ id, hostId, title, startsAt, threshold, closesAt }) {
+  // We check everything here because this data comes from a person typing.
+  // "throw" stops the function and hands the error to whoever called it.
+  if (!isFilledString(id)) throw new Error('The plan needs an id.');
+  if (!isFilledString(hostId)) throw new Error('The plan needs a host id.');
+  if (!isFilledString(title)) throw new Error('Give the plan a title.');
+  if (!Number.isInteger(threshold) || threshold < MIN_THRESHOLD || threshold > MAX_THRESHOLD) {
+    throw new Error('The number of people needed must be a whole number from 2 to 50.');
+  }
+  if (Number.isNaN(toTime(startsAt))) throw new Error('The start time is not a valid date.');
+  if (Number.isNaN(toTime(closesAt))) throw new Error('The closing time is not a valid date.');
+  if (toTime(closesAt) > toTime(startsAt)) {
+    throw new Error('Answers must close before (or when) the plan starts.');
+  }
+  return {
+    id,
+    hostId,
+    title: title.trim(),
+    startsAt,
+    threshold,
+    closesAt,
+    answers: { [hostId]: 'yes' }, // [hostId] means "use the value of hostId as the key"
+    onAt: null,
+    cancelledAt: null,
+  };
+}
+
+// The order of the checks matters: cancelled beats everything, and once a plan
+// is on it stays on, even after answers close or someone drops out.
+function status(plan, now) {
+  if (plan.cancelledAt) return 'cancelled';
+  if (plan.onAt) return 'on';
+  if (toTime(now) > toTime(plan.closesAt)) return 'expired';
+  return 'open';
+}
+
+function respond(plan, personId, answer, now) {
+  if (!isFilledString(personId)) throw new Error('Who is answering? The person id is empty.');
+  if (answer !== 'yes' && answer !== 'no') throw new Error('The answer must be "yes" or "no".');
+  if (plan.cancelledAt) throw new Error('This plan was cancelled.');
+  if (toTime(now) > toTime(plan.closesAt)) throw new Error('Answers are closed for this plan.');
+  if (personId === plan.hostId && answer === 'no') {
+    throw new Error('The host cannot say no to their own plan. Cancel it instead.');
+  }
+
+  // "..." (spread) copies every property into a NEW object, then we overwrite
+  // one. The old plan is left untouched, so nothing else holding it gets surprised.
+  const answers = { ...plan.answers, [personId]: answer };
+  let onAt = plan.onAt;
+  if (!onAt && yesIds({ answers }).length >= plan.threshold) {
+    onAt = now; // remember the moment it happened, so "on" can never be undone
+  }
+  return { ...plan, answers, onAt };
+}
+
+function cancel(plan, hostId, now) {
+  if (hostId !== plan.hostId) throw new Error('Only the host can cancel this plan.');
+  const current = status(plan, now);
+  if (current === 'cancelled') throw new Error('This plan is already cancelled.');
+  if (current === 'expired') throw new Error('This plan already expired.');
+  return { ...plan, cancelledAt: now };
+}
+
+// What ONE person is allowed to see. The secret rules live here, not in the
+// page: the server will send each phone only this object, so names that are
+// not in it can't leak, even if someone pokes around in their browser.
+function viewFor(plan, viewerId, now) {
+  const current = status(plan, now);
+  const view = {
+    status: current,
+    title: plan.title,
+    startsAt: plan.startsAt,
+    closesAt: plan.closesAt,
+    threshold: plan.threshold,
+    yesCount: yesIds(plan).length, // a number only, never names
+    myAnswer: plan.answers[viewerId] || null, // null means "hasn't answered"
+    isHost: viewerId === plan.hostId,
+  };
+  if (view.isHost) view.hostId = plan.hostId;
+  // The guest list (host included) only appears once the plan is on, and only
+  // for people who said yes: you see who's going by being one of them.
+  if (current === 'on' && view.myAnswer === 'yes') {
+    view.hostId = plan.hostId;
+    view.guests = yesIds(plan);
+  }
+  return view;
+}
+
+// Compares the plan before and after a respond() call. Only the moment it
+// flips from open to on sends notifications, so nobody gets pinged twice.
+function whoToNotify(before, after, now) {
+  if (status(before, now) === 'open' && status(after, now) === 'on') return yesIds(after);
+  return [];
+}
+
+// In Node (the tests), "module" exists and we export the functions.
+// In the browser it doesn't, and the functions are simply global.
+if (typeof module !== 'undefined') {
+  module.exports = { MIN_THRESHOLD, MAX_THRESHOLD, createPlan, respond, cancel, status, viewFor, whoToNotify };
+}

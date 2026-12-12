@@ -1,0 +1,213 @@
+// tests.js: checks the rules in logic.js. Run it with: node tests.js
+// Node's built-in "assert" throws an error when something isn't what we expected.
+const assert = require('assert');
+const { createPlan, respond, cancel, status, viewFor, whoToNotify } = require('./logic.js');
+
+let passed = 0;
+let failed = 0;
+
+// A tiny test runner: a name plus a function. If the function throws, the
+// test failed. We keep going so we see every failure at once.
+function test(name, fn) {
+  try {
+    fn();
+    passed += 1;
+  } catch (error) {
+    failed += 1;
+    console.log('FAIL: ' + name);
+    console.log('   ' + error.message.split('\n').join('\n   '));
+  }
+}
+
+// Fixed times, so every test sees the same "now".
+const BEFORE_CLOSE = '2026-12-12T18:00:00.000Z';
+const CLOSES = '2026-12-12T19:00:00.000Z';
+const AFTER_CLOSE = '2026-12-12T19:30:00.000Z';
+const STARTS = '2026-12-12T20:00:00.000Z';
+
+// A plan that needs 3 yeses, hosted by "host". The host already counts as 1.
+function samplePlan(overrides) {
+  return createPlan({
+    id: 'p1', hostId: 'host', title: 'Bowling tonight',
+    startsAt: STARTS, closesAt: CLOSES, threshold: 3, ...overrides,
+  });
+}
+
+// Every id that appears anywhere in a view, turned into one string to search.
+function viewText(view) {
+  return JSON.stringify(view);
+}
+
+// ---------- createPlan ----------
+test('a new plan is open and the host counts as a yes', () => {
+  const plan = samplePlan();
+  assert.strictEqual(status(plan, BEFORE_CLOSE), 'open');
+  assert.deepStrictEqual(plan.answers, { host: 'yes' });
+  assert.strictEqual(viewFor(plan, 'host', BEFORE_CLOSE).yesCount, 1);
+});
+
+test('the title is trimmed', () => {
+  assert.strictEqual(samplePlan({ title: '  Pizza  ' }).title, 'Pizza');
+});
+
+test('bad inputs throw a clear error', () => {
+  assert.throws(() => samplePlan({ title: '   ' }), /title/);
+  assert.throws(() => samplePlan({ id: '' }), /id/);
+  assert.throws(() => samplePlan({ hostId: '' }), /host id/);
+  assert.throws(() => samplePlan({ threshold: 1 }), /2 to 50/);
+  assert.throws(() => samplePlan({ threshold: 51 }), /2 to 50/);
+  assert.throws(() => samplePlan({ threshold: 2.5 }), /2 to 50/);
+  assert.throws(() => samplePlan({ threshold: '3' }), /2 to 50/);
+  assert.throws(() => samplePlan({ startsAt: 'tomorrow' }), /start time/);
+  assert.throws(() => samplePlan({ closesAt: 'soon' }), /closing time/);
+  assert.throws(() => samplePlan({ closesAt: '2026-12-12T21:00:00.000Z' }), /close before/);
+});
+
+test('threshold edges 2 and 50 are allowed, and closing exactly at the start is allowed', () => {
+  assert.strictEqual(samplePlan({ threshold: 2 }).threshold, 2);
+  assert.strictEqual(samplePlan({ threshold: 50 }).threshold, 50);
+  assert.strictEqual(samplePlan({ closesAt: STARTS }).closesAt, STARTS);
+});
+
+// ---------- respond and status ----------
+test('one below the threshold stays open, reaching it exactly turns it on', () => {
+  const two = respond(samplePlan(), 'ana', 'yes', BEFORE_CLOSE);
+  assert.strictEqual(status(two, BEFORE_CLOSE), 'open');
+  const three = respond(two, 'bob', 'yes', BEFORE_CLOSE);
+  assert.strictEqual(status(three, BEFORE_CLOSE), 'on');
+  assert.strictEqual(three.onAt, BEFORE_CLOSE);
+});
+
+test('a "no" does not count toward the threshold', () => {
+  let plan = respond(samplePlan(), 'ana', 'yes', BEFORE_CLOSE);
+  plan = respond(plan, 'bob', 'no', BEFORE_CLOSE);
+  assert.strictEqual(status(plan, BEFORE_CLOSE), 'open');
+});
+
+test('people can change their answer while the plan is open', () => {
+  let plan = respond(samplePlan(), 'ana', 'no', BEFORE_CLOSE);
+  plan = respond(plan, 'ana', 'yes', BEFORE_CLOSE);
+  assert.strictEqual(plan.answers.ana, 'yes');
+  plan = respond(plan, 'ana', 'no', BEFORE_CLOSE);
+  assert.strictEqual(viewFor(plan, 'ana', BEFORE_CLOSE).yesCount, 1);
+});
+
+test('respond never changes the plan it was given', () => {
+  const plan = samplePlan();
+  const snapshot = JSON.stringify(plan);
+  const next = respond(plan, 'ana', 'yes', BEFORE_CLOSE);
+  assert.strictEqual(JSON.stringify(plan), snapshot);
+  assert.notStrictEqual(next, plan);
+  cancel(plan, 'host', BEFORE_CLOSE);
+  assert.strictEqual(JSON.stringify(plan), snapshot);
+});
+
+test('bad answers and empty ids throw', () => {
+  assert.throws(() => respond(samplePlan(), 'ana', 'maybe', BEFORE_CLOSE), /"yes" or "no"/);
+  assert.throws(() => respond(samplePlan(), '', 'yes', BEFORE_CLOSE), /person id/);
+});
+
+test('the host cannot say no to their own plan', () => {
+  assert.throws(() => respond(samplePlan(), 'host', 'no', BEFORE_CLOSE), /Cancel it instead/);
+});
+
+test('answering after closesAt throws, answering exactly at closesAt works', () => {
+  assert.throws(() => respond(samplePlan(), 'ana', 'yes', AFTER_CLOSE), /closed/);
+  assert.strictEqual(respond(samplePlan(), 'ana', 'yes', CLOSES).answers.ana, 'yes');
+});
+
+test('an open plan whose closesAt passed is expired', () => {
+  assert.strictEqual(status(samplePlan(), CLOSES), 'open');
+  assert.strictEqual(status(samplePlan(), AFTER_CLOSE), 'expired');
+});
+
+test('once on, a plan stays on after someone drops out and after answers close', () => {
+  let plan = respond(samplePlan(), 'ana', 'yes', BEFORE_CLOSE);
+  plan = respond(plan, 'bob', 'yes', BEFORE_CLOSE);
+  plan = respond(plan, 'bob', 'no', BEFORE_CLOSE);
+  assert.strictEqual(status(plan, BEFORE_CLOSE), 'on');
+  assert.strictEqual(status(plan, AFTER_CLOSE), 'on');
+  assert.deepStrictEqual(viewFor(plan, 'ana', BEFORE_CLOSE).guests, ['host', 'ana']);
+});
+
+// ---------- cancel ----------
+test('the host can cancel; others cannot; a cancelled plan takes no answers', () => {
+  assert.throws(() => cancel(samplePlan(), 'ana', BEFORE_CLOSE), /Only the host/);
+  const plan = cancel(samplePlan(), 'host', BEFORE_CLOSE);
+  assert.strictEqual(status(plan, BEFORE_CLOSE), 'cancelled');
+  assert.throws(() => respond(plan, 'ana', 'yes', BEFORE_CLOSE), /cancelled/);
+  assert.throws(() => cancel(plan, 'host', BEFORE_CLOSE), /already cancelled/);
+});
+
+test('the host can cancel a plan that is on, but not one that expired', () => {
+  let plan = respond(samplePlan({ threshold: 2 }), 'ana', 'yes', BEFORE_CLOSE);
+  assert.strictEqual(status(cancel(plan, 'host', BEFORE_CLOSE), BEFORE_CLOSE), 'cancelled');
+  assert.throws(() => cancel(samplePlan(), 'host', AFTER_CLOSE), /expired/);
+});
+
+// ---------- viewFor (privacy) ----------
+test('an open plan shows a count only, never other ids, and hides the host from guests', () => {
+  let plan = respond(samplePlan(), 'ana', 'yes', BEFORE_CLOSE);
+  plan = respond(plan, 'bob', 'no', BEFORE_CLOSE);
+  const anaView = viewFor(plan, 'ana', BEFORE_CLOSE);
+  assert.strictEqual(anaView.yesCount, 2);
+  assert.strictEqual(anaView.myAnswer, 'yes');
+  assert.strictEqual(anaView.isHost, false);
+  assert.strictEqual(anaView.guests, undefined);
+  assert.ok(!viewText(anaView).includes('host"'), 'the host id leaked');
+  assert.ok(!viewText(anaView).includes('bob'), 'another person leaked');
+  const strangerView = viewFor(plan, 'zoe', BEFORE_CLOSE);
+  assert.strictEqual(strangerView.myAnswer, null);
+  assert.ok(!/host"|ana|bob/.test(viewText(strangerView)), 'an id leaked to a stranger');
+});
+
+test('the host sees that they are the host, but still no names while open', () => {
+  const plan = respond(samplePlan(), 'ana', 'yes', BEFORE_CLOSE);
+  const view = viewFor(plan, 'host', BEFORE_CLOSE);
+  assert.strictEqual(view.isHost, true);
+  assert.strictEqual(view.hostId, 'host');
+  assert.ok(!viewText(view).includes('ana'), 'a guest leaked to the host');
+});
+
+test('when on, yes people see the full guest list with the host; others do not', () => {
+  let plan = respond(samplePlan(), 'bob', 'no', BEFORE_CLOSE);
+  plan = respond(plan, 'ana', 'yes', BEFORE_CLOSE);
+  plan = respond(plan, 'cy', 'yes', BEFORE_CLOSE);
+  const anaView = viewFor(plan, 'ana', BEFORE_CLOSE);
+  assert.deepStrictEqual(anaView.guests, ['host', 'ana', 'cy']);
+  assert.strictEqual(anaView.hostId, 'host');
+  assert.deepStrictEqual(viewFor(plan, 'host', BEFORE_CLOSE).guests, ['host', 'ana', 'cy']);
+  const bobView = viewFor(plan, 'bob', BEFORE_CLOSE);
+  assert.strictEqual(bobView.status, 'on');
+  assert.ok(!/host"|ana|cy/.test(viewText(bobView)), 'a guest leaked to someone who said no');
+});
+
+test('an expired or cancelled plan reveals nobody', () => {
+  const plan = respond(samplePlan(), 'ana', 'yes', BEFORE_CLOSE);
+  const expired = viewFor(plan, 'ana', AFTER_CLOSE);
+  assert.strictEqual(expired.status, 'expired');
+  assert.ok(!/host"|guests/.test(viewText(expired)), 'expired plan leaked');
+  const cancelled = viewFor(cancel(plan, 'host', BEFORE_CLOSE), 'ana', BEFORE_CLOSE);
+  assert.strictEqual(cancelled.status, 'cancelled');
+  assert.ok(!/host"|guests/.test(viewText(cancelled)), 'cancelled plan leaked');
+});
+
+// ---------- whoToNotify ----------
+test('everyone who said yes is notified when the plan flips to on', () => {
+  let before = respond(samplePlan(), 'ana', 'yes', BEFORE_CLOSE);
+  before = respond(before, 'bob', 'no', BEFORE_CLOSE);
+  const after = respond(before, 'cy', 'yes', BEFORE_CLOSE);
+  assert.deepStrictEqual(whoToNotify(before, after, BEFORE_CLOSE), ['host', 'ana', 'cy']);
+});
+
+test('no notifications when the plan stays open or was already on', () => {
+  const plan = samplePlan();
+  const two = respond(plan, 'ana', 'yes', BEFORE_CLOSE);
+  assert.deepStrictEqual(whoToNotify(plan, two, BEFORE_CLOSE), []);
+  const on = respond(two, 'cy', 'yes', BEFORE_CLOSE);
+  const four = respond(on, 'dee', 'yes', BEFORE_CLOSE);
+  assert.deepStrictEqual(whoToNotify(on, four, BEFORE_CLOSE), []);
+});
+
+console.log(passed + ' passed, ' + failed + ' failed');
+if (failed > 0) process.exit(1); // a non-zero exit code tells other tools the tests failed

@@ -1,0 +1,48 @@
+# LEARNING.md: Threshold Plans
+
+My study notes. One section per stage from PLAN.md, newest at the bottom.
+
+---
+
+## Stage 1 (Dec 11)
+
+**What was built.** `logic.js` holds every rule of the app as pure functions: make a plan,
+answer yes or no, cancel, ask what state a plan is in, decide what one person may see, and
+decide who to notify. Nothing is saved and nothing is drawn on a page yet. `tests.js` checks
+all of it (21 tests, run `node tests.js`). Each function returns a new plan instead of
+changing the old one, so you can always compare "before" and "after".
+
+**The concept worth understanding: secrets live in the view function, not on the screen.**
+The full plan object knows everyone's answer. If the server sent that whole object to every
+phone and the page simply "didn't show" the names, anyone could open the browser's developer
+tools and read them. So `viewFor(plan, viewerId, now)` builds a smaller object with only what
+that person is allowed to know, and later the server will send each phone only that. A name
+that never leaves the server can't leak. The tests check this by turning the view into text
+and making sure no other person's id appears in it.
+
+**Other new ideas used here.**
+- *Pure function:* only uses its inputs and returns a result; no clock, page or storage.
+  That's why `now` is always passed in: a test can say "pretend it's 18:00" and get the same answer every time.
+- *Spread (`{ ...plan, onAt }`):* copies every property into a new object, then overrides some.
+  This is how we "change" a plan without touching the original.
+- *`throw new Error('...')`:* stops the function and hands a clear message to whoever called it
+  (later, the page will show that message to the person).
+
+**Try it yourself.** Add a test: a plan with threshold 2, one friend says yes, then says no.
+What does `status` say, and why? (Check against the "stays on" decision below.)
+
+### Decisions
+- **Time comparisons use real moments** (`Date.parse`), not text, so time zones can't mix up the order.
+- **Answers close after `closesAt`:** answering exactly at `closesAt` still works; one millisecond later it throws. Same moment a plan becomes "expired".
+- **Dropping out after the plan is on is allowed (until `closesAt`), and the plan stays on.** The moment it turned on is saved in `onAt`, so it can't flip back.
+- **New people can still say yes after the plan is on** (until `closesAt`), and then they see the guest list. They are not "notified" because the plan didn't flip at that moment.
+- **Only people who said yes see the guest list once it's on.** Someone who said no or never answered sees that it's on and how many are going, but no names. Saying yes shows them the list.
+- **The yes count is shown in every state** (open, on, expired, cancelled), because a number never says who.
+- **The host's id is in the view only for the host** (as `hostId`, plus `isHost: true`), and for everyone on the guest list once it's on.
+- **`myAnswer` is `null`** for someone who hasn't answered yet.
+- **The host can cancel while the plan is open or on**, but not after it expired or if it's already cancelled. A cancelled plan takes no more answers.
+- **The host saying "yes" again is allowed** (it changes nothing); only "no" throws.
+- **Threshold counts the host:** threshold 3 means the host plus 2 friends. Allowed values: whole numbers 2 to 50.
+- **The title is trimmed** of spaces at both ends; there is no maximum length yet.
+- **`createPlan` doesn't check that the times are in the future**, because it isn't given `now`. The page (stage 2) or server (stage 3) should check that.
+- **The guest list is in the order people first said yes**, host first. Changing your answer keeps your original spot.
