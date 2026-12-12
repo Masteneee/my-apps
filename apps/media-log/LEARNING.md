@@ -1810,6 +1810,28 @@ A new page, /u/<name>/tiers, puts rated titles in S, A, B, C and D rows.
 
 Change `tierFromRating` so 4.5★ counts as S. Which test breaks? Update it, then decide which rule you prefer.
 
+## Download my log (2026-12-11)
+
+Settings has a "Download my log" button: everything you logged, as one CSV file you can open in a spreadsheet or keep as a backup. The imports bring your history in; this takes it out again, so nobody is stuck here.
+
+### New concepts
+
+**Writing CSV is the mirror of reading it.** A cell with a comma, a quote or a line break goes inside "double quotes", and a quote inside becomes `""`. The test sends a tricky log through `logsToCsv` and then through our own reader, `parseCsv`, and checks every cell comes back the same. Testing a writer with its reader is called a round trip.
+
+**Formula injection.** Excel runs any cell that starts with `=` (or `+`, `-`, `@`) as a formula. Titles come from outside sites, so `csvCell` puts a `'` in front of those, which turns them into plain text.
+
+**Paging.** Supabase sends at most 1000 rows per request, and it doesn't warn you: `.limit(5000)` still gives 1000. So `readAllPages` in `lib/media/supabase.ts` asks for rows 0 to 999, then 1000 to 1999, and stops at the first short page. `getLogsForUser`, `getLogsForItem` (a title page's average) and `listRatings` (everyone's ratings, for the home picks) all use it. Ordering by `id` as well as `created_at` keeps the order the same between requests, so no row is skipped or repeated. Likes are looked up 200 review ids at a time (`LIKE_ID_CHUNK`), because the ids travel inside the request's address, and an address can't hold thousands of them.
+
+### Files changed
+
+- `lib/export/log-csv.ts` + `log-csv.test.ts`: the cells, the file, the file name.
+- `components/SettingsView.tsx`: the new section and the download (a Blob and a hidden `<a download>` link).
+- `lib/media/supabase.ts` + `supabase-paging.test.ts`: `readAllPages`, used by your logs and everyone's ratings; the test uses a tiny fake client.
+
+### Try it yourself
+
+Add a "Tags" column with the media's genres joined by "; ". Write the test first: which existing test also has to change, and why?
+
 ## Letterboxd import (2026-12-11)
 
 **What it does:** the Import page has a third panel. You pick a CSV file from Letterboxd's data export, preview what's new, and import it like AniList or Steam.

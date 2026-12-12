@@ -25,6 +25,8 @@ mostly log movies, series and books, so niche media reaches people who only use 
 - **Social:** follow people, a feed of what they logged, likes on reviews, public or private **lists** with
   drag-to-reorder (and keyboard buttons).
 - **Stats:** count per type, rating distribution, top genres, a yearly recap.
+- **Download my log:** Settings saves everything you logged as one CSV file (titles, ratings, dates, progress,
+  reviews) for a spreadsheet or a backup.
 - **Home screen:** once you're logged in, "/" becomes your own page: **New from friends** (posters of what the people
   you follow watched, read and played lately, with their stars) and **Picked for you**, one row per type (movies,
   series, anime, manga, books, games), each pick saying why ("Aiko rated it 5★", "Like Interstellar: Sci-Fi",
