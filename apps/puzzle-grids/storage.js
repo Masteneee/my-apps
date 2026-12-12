@@ -18,6 +18,7 @@ function loadSaved() {
       direction: raw.direction === 'down' ? 'down' : 'across',
       showNumbers: raw.showNumbers !== false, // on unless it was turned off
       mirror: raw.mirror === true, // off unless it was turned on
+      clues: cleanClues(raw.clues),
     };
   } catch (error) {
     return null; // broken JSON or storage blocked: start fresh
@@ -27,7 +28,7 @@ function loadSaved() {
 // Saves the grid and settings. Returns false if the browser refused.
 function save(state) {
   try {
-    const data = { grid: state.grid, direction: state.direction, showNumbers: state.showNumbers, mirror: state.mirror };
+    const data = { grid: state.grid, direction: state.direction, showNumbers: state.showNumbers, mirror: state.mirror, clues: state.clues };
     localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
     return true;
   } catch (error) {

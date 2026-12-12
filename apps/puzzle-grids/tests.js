@@ -307,6 +307,39 @@ test('cleanShelf drops broken entries and keeps good ones', () => {
   assert.deepStrictEqual(logic.cleanShelf('nope'), []);
 });
 
+// ---------- clue list ----------
+
+test('wordStarts lists across and down words with number, start box and length', () => {
+  const grid = gridFrom([
+    '..#',
+    '...',
+    '#..',
+  ]);
+  // Numbers: (0,0)=1, (0,1)=2, (1,0)=3, (1,2)=4, (2,1)=5
+  const words = logic.wordStarts(grid);
+  assert.deepStrictEqual(words.across, [
+    { number: 1, index: 0, length: 2 },
+    { number: 3, index: 3, length: 3 },
+    { number: 5, index: 7, length: 2 },
+  ]);
+  assert.deepStrictEqual(words.down, [
+    { number: 1, index: 0, length: 2 },
+    { number: 2, index: 1, length: 3 },
+    { number: 4, index: 5, length: 2 },
+  ]);
+});
+
+test('cleanClues keeps good clues, cuts long ones, drops the rest', () => {
+  const clean = logic.cleanClues({
+    across: { 0: 'Feline pet', 3: '   ', abc: 'bad key', 7: 42 },
+    down: { 1: 'x'.repeat(200) },
+    sideways: { 0: 'nope' },
+  });
+  assert.deepStrictEqual(clean.across, { 0: 'Feline pet' });
+  assert.strictEqual(clean.down[1].length, logic.CLUE_LIMIT);
+  assert.deepStrictEqual(logic.cleanClues('nope'), { across: {}, down: {} });
+});
+
 // ---------- share links ----------
 
 test('encodeGrid packs a grid into the documented format', () => {

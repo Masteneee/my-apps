@@ -137,6 +137,46 @@ function clueNumbers(grid) {
   return numbers;
 }
 
+// The words of the grid, for the clue list: every across and every down word
+// of 2 boxes or more, with its clue number, the box it starts in and its length.
+// Clues are kept by START BOX, not by number, because numbers shift when a
+// block is added earlier in the grid, and a clue must stay with its word.
+function wordStarts(grid) {
+  const numbers = clueNumbers(grid);
+  const words = { across: [], down: [] };
+  for (let row = 0; row < grid.rows; row += 1) {
+    for (let col = 0; col < grid.cols; col += 1) {
+      const i = indexOf(grid, row, col);
+      if (numbers[i] === 0) continue;
+      if (isWall(grid, row, col - 1) && !isWall(grid, row, col + 1)) {
+        words.across.push({ number: numbers[i], index: i, length: wordCells(grid, row, col, 'across').length });
+      }
+      if (isWall(grid, row - 1, col) && !isWall(grid, row + 1, col)) {
+        words.down.push({ number: numbers[i], index: i, length: wordCells(grid, row, col, 'down').length });
+      }
+    }
+  }
+  return words;
+}
+
+// Checks clues from storage: { across: { "0": "Feline pet" }, down: {...} }.
+// Keys must be whole numbers (a start box), texts are cut to 120 characters.
+const CLUE_LIMIT = 120;
+function cleanClues(raw) {
+  const clean = { across: {}, down: {} };
+  if (!raw || typeof raw !== 'object') return clean;
+  ['across', 'down'].forEach((direction) => {
+    const list = raw[direction];
+    if (!list || typeof list !== 'object') return;
+    Object.keys(list).forEach((key) => {
+      if (!/^[0-9]{1,3}$/.test(key) || typeof list[key] !== 'string') return;
+      const text = list[key].slice(0, CLUE_LIMIT);
+      if (text.trim() !== '') clean[direction][key] = text;
+    });
+  });
+  return clean;
+}
+
 // Where the cursor goes after typing: one step across or down. If that step
 // leaves the grid or lands on a block, it stays put, like in a newspaper app.
 function nextCell(grid, row, col, direction) {
@@ -355,5 +395,6 @@ if (typeof module !== 'undefined') {
     typeInto, wordCells, HISTORY_LIMIT, emptyHistory, record, undo, redo,
     encodeGrid, decodeGrid, isBlankGrid, mirrorOf, toggleBlockMirrored,
     SHELF_LIMIT, cleanName, addToShelf, removeFromShelf, cleanShelf,
+    wordStarts, cleanClues, CLUE_LIMIT,
   };
 }

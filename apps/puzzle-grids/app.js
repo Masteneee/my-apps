@@ -10,6 +10,7 @@ const state = {
   direction: saved ? saved.direction : 'across',
   showNumbers: saved ? saved.showNumbers : true,
   mirror: saved ? saved.mirror : false, // "Mirror blocks": a block also places its twin
+  clues: saved ? saved.clues : { across: {}, down: {} }, // kept by start box, see wordStarts
 };
 
 const board = document.getElementById('board');
@@ -84,10 +85,53 @@ function render() {
   undoButton.disabled = undoHistory.past.length === 0;
   redoButton.disabled = undoHistory.future.length === 0;
 
+  renderClues();
+
   // Ring the swatch that matches the selected box's colour.
   const selectedColor = grid.cells[selected].color;
   swatches.forEach((swatch) => {
     swatch.setAttribute('aria-pressed', swatch.dataset.color === selectedColor ? 'true' : 'false');
+  });
+}
+
+// ---------- clue list ----------
+
+// The clue boxes are only rebuilt when the WORDS change (a block added, a new
+// grid), not on every letter: rebuilding would throw away the text box you're
+// typing a clue in. "cluesShape" remembers which words the list was built for.
+let cluesShape = '';
+
+function renderClues() {
+  const words = wordStarts(state.grid);
+  const shape = JSON.stringify(words);
+  if (shape === cluesShape) return;
+  cluesShape = shape;
+  fillClueList(document.getElementById('clues-across'), words.across, 'across');
+  fillClueList(document.getElementById('clues-down'), words.down, 'down');
+}
+
+function fillClueList(list, words, direction) {
+  list.replaceChildren();
+  words.forEach((word) => {
+    const item = document.createElement('li');
+    const label = document.createElement('label');
+    label.className = 'clue-number';
+    label.textContent = word.number;
+    const box = document.createElement('input');
+    box.type = 'text';
+    box.className = 'clue-text';
+    box.maxLength = CLUE_LIMIT;
+    box.id = 'clue-' + direction + '-' + word.index;
+    label.htmlFor = box.id;
+    box.placeholder = word.length + ' letters';
+    box.value = state.clues[direction][word.index] || '';
+    box.addEventListener('input', () => {
+      if (box.value.trim() === '') delete state.clues[direction][word.index];
+      else state.clues[direction][word.index] = box.value;
+      save(state);
+    });
+    item.append(label, box);
+    list.appendChild(item);
   });
 }
 
@@ -230,6 +274,7 @@ typing.addEventListener('keydown', (event) => {
 // after pressing a button like Start over (which keeps the focus).
 document.addEventListener('keydown', (event) => {
   if (!(event.ctrlKey || event.metaKey) || typeof event.key !== 'string') return;
+  if (event.target.classList && event.target.classList.contains('clue-text')) return; // the clue box's own undo
   const key = event.key.toLowerCase();
   if (key === 'z' && !event.shiftKey) {
     event.preventDefault();
@@ -409,6 +454,7 @@ document.getElementById('new').addEventListener('click', () => {
   state.col = 0;
   state.direction = 'across';
   hasTapped = false; // so tapping the top-left box to begin doesn't flip to down
+  state.clues = { across: {}, down: {} }; // new grid, new clues
   commit(createGrid(rows, cols));
 });
 

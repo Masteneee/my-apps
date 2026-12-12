@@ -185,3 +185,32 @@ could have similar names but must never be confused when you press Delete.
 ### Try it yourself
 Add the date to each saved grid: store `saved: new Date().toISOString().slice(0, 10)`
 in `addToShelf`, keep it in `cleanShelf`, and show it next to the size.
+
+## Task 3.4 (2026-12-11): the clue list
+
+### Concept
+**Keep data by something that doesn't move.** Clue numbers change when you
+add a block earlier in the grid: 7 can become 6. If clues were saved under
+their number, they would jump to the wrong word. So each clue is saved under
+the box where its word STARTS (`wordStarts` in logic.js gives each word's
+number, start box and length), and the number shown next to it is worked out
+fresh every time.
+
+**Don't rebuild what someone is typing in.** The page redraws the grid on
+every key, but if it rebuilt the clue boxes too, the one you're typing in
+would vanish mid-word. `renderClues` remembers which words the list was built
+for and only rebuilds it when the words change (a block added, a new grid).
+
+### Files
+- `logic.js`: `wordStarts`, `cleanClues` (2 new tests, 41 in all).
+- `app.js`: `renderClues`, `fillClueList`; Ctrl+Z inside a clue box undoes the clue text, not the grid; Start over clears the clues.
+- `storage.js`: clues are saved with the grid.
+- `index.html`, `style.css`: the Clues section under the tools, and Across / Down side by side on paper.
+
+### Decisions
+- Clues are not in share links yet: that needs a version 2 link format (the `1.` at the start of every link is there for exactly this).
+- A clue whose word disappears (its start box became a block) stays saved but hidden; it comes back if the word does.
+
+### Try it yourself
+Show each clue's answer length in brackets after the clue when printing,
+like a newspaper does: "Feline pet (3)". The length is already in `wordStarts`.

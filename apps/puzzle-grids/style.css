@@ -286,6 +286,56 @@ input:focus-visible {
   align-items: center;
 }
 
+/* ---------- clue list ---------- */
+
+.clues { margin-top: 1rem; }
+
+.clues-title,
+.clues h3 {
+  margin: 0 0 0.3rem;
+  font-family: var(--serif);
+}
+.clues-title { font-size: 1.35rem; }
+.clues h3 { font-size: 1rem; text-transform: uppercase; letter-spacing: 0.08em; }
+
+/* Across and Down side by side when there's room, one under the other on a phone. */
+.clue-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 0.8rem 1.2rem;
+}
+
+.clue-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.clue-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.clue-number {
+  min-width: 1.8rem;
+  font-weight: 700;
+  text-align: right;
+}
+
+.clue-text {
+  flex: 1;
+  min-height: var(--tap);
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--serif);
+  font-size: 1rem; /* 16px, so an iPhone doesn't zoom in */
+}
+
+.clue-text::placeholder { color: var(--muted); font-style: italic; }
+
 /* ---------- my grids ---------- */
 
 .shelf {
@@ -371,6 +421,11 @@ input:focus-visible {
     -webkit-print-color-adjust: exact;
   }
   .cell.in-word { background-image: none; }
+  .clues { break-inside: avoid; margin-top: 0.8cm; }
+  .clue-columns { grid-template-columns: 1fr 1fr; }
+  .clue-list li { border-bottom: 0; }
+  .clue-text { min-height: 0; color: #000; }
+  .clue-text::placeholder { color: transparent; } /* no "3 letters" hints on paper */
   /* Both rules, because the block version on screen is more specific. */
   .cell.is-selected,
   .cell.is-block.is-selected { box-shadow: none; }
