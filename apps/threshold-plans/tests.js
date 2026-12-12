@@ -209,5 +209,12 @@ test('no notifications when the plan stays open or was already on', () => {
   assert.deepStrictEqual(whoToNotify(on, four, BEFORE_CLOSE), []);
 });
 
+test('a person id like "constructor" is just an id, not a built-in', () => {
+  // Every plain object has hidden built-in names such as "constructor".
+  // Someone who never answered must still get null, not a built-in function.
+  const plan = samplePlan();
+  assert.strictEqual(viewFor(plan, 'constructor', BEFORE_CLOSE).myAnswer, null);
+});
+
 console.log(passed + ' passed, ' + failed + ' failed');
 if (failed > 0) process.exit(1); // a non-zero exit code tells other tools the tests failed

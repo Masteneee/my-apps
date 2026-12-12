@@ -106,7 +106,9 @@ function viewFor(plan, viewerId, now) {
     closesAt: plan.closesAt,
     threshold: plan.threshold,
     yesCount: yesIds(plan).length, // a number only, never names
-    myAnswer: plan.answers[viewerId] || null, // null means "hasn't answered"
+    // null means "hasn't answered". Object.hasOwn skips built-in names like
+    // "constructor" that every object has, so only real answers count.
+    myAnswer: Object.hasOwn(plan.answers, viewerId) ? plan.answers[viewerId] : null,
     isHost: viewerId === plan.hostId,
   };
   if (view.isHost) view.hostId = plan.hostId;
