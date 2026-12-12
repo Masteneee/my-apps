@@ -1229,7 +1229,7 @@ $('active-exercises').addEventListener('click', (event) => {
   renderActive();
 });
 
-// ---------- Start ----------
+// ---------- Redraw the whole Log tab ----------
 
 function renderLog() {
   renderFirstSteps(); // a finished workout can tick a step
@@ -1390,7 +1390,6 @@ $('logout-anyway').addEventListener('click', () => doLogOut(true));
 // On page load: if logged in, fetch the latest from the account (another
 // device may have changed things). If that fails, the saved copy is shown.
 if (loadSession()) syncAndShow().then(renderAccount);
-
 
 // ---------- Community ----------
 // The posts are other people's: they're only kept in memory while the page
@@ -1895,7 +1894,6 @@ $('community-refresh').addEventListener('click', refreshCommunity);
 // Opening the tab always shows the latest posts.
 $('tab-community').addEventListener('click', refreshCommunity);
 
-
 // ---------- Card of the day ----------
 // One card from data/reading-cards.js, the same all day (logic.js cardForDay).
 // textContent, not innerHTML: card text is shown as text, never run as code.
@@ -1913,6 +1911,8 @@ function renderDailyCard() {
 }
 // Opening the tab picks the card again, so a page left open overnight shows the new day's card.
 $('tab-learn').addEventListener('click', renderDailyCard);
+
+// ---------- Start ----------
 
 renderDailyCard();
 renderRoutines();
