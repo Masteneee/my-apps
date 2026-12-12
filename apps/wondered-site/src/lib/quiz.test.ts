@@ -22,3 +22,10 @@ describe('quizFeedback', () => {
     expect(quizFeedback(quiz, 0)).toEqual({ right: false, text: 'Not quite: it\'s "9%". Because.' });
   });
 });
+
+describe('quizProblem blank choices', () => {
+  it('rejects a choice that is only spaces (it would show as an empty button)', () => {
+    const quiz = { question: 'Q?', choices: ['Yes', '   '], answer: 0, why: 'Because.' };
+    expect(quizProblem(quiz)).not.toBeNull();
+  });
+});

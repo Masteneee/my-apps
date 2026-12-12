@@ -23,6 +23,8 @@ export function quizProblem(quiz: Quiz): string | null {
   if (!Number.isInteger(quiz.answer) || quiz.answer < 0 || quiz.answer >= quiz.choices.length) {
     return `answer must be the position of a choice, from 0 to ${quiz.choices.length - 1}.`;
   }
+  // The schema's min(1) lets "   " through (spaces are characters), so check the trimmed text.
+  if (quiz.choices.some((c) => c.trim() === '')) return 'A choice is empty.';
   const seen = new Set(quiz.choices.map((c) => c.trim().toLowerCase()));
   if (seen.size !== quiz.choices.length) return 'Two choices are the same.';
   return null;
