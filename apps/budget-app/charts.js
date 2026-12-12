@@ -66,7 +66,7 @@ function drawDonut(box, arcs, bigText, smallText, label) {
 }
 
 // ---------- 2. Bars: the last six months ----------
-// Two bars per month: money in (pale) and money out (navy).
+// Two bars per month: money in (pale green) and money out (the accent colour).
 function drawTrend(box, months, label) {
   const width = 320;
   const height = 150;

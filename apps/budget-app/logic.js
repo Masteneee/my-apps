@@ -263,9 +263,7 @@ function chartDescription(rows) {
 }
 
 // ---------- Data for the hand-drawn SVG charts ----------
-// The charts used to come from Chart.js on a CDN. They're now drawn by
-// charts.js with plain SVG, so they work offline and need no library.
-// These functions only prepare the numbers; charts.js turns them into shapes.
+// These only prepare the numbers; charts.js turns them into shapes.
 
 // Where each donut slice starts and ends, as fractions of the full circle
 // (0 = top, 1 = all the way round). Rows come from totalsByCategory.
@@ -544,11 +542,8 @@ function cleanBills(raw) {
 }
 
 // ---------- Subscription price watcher ----------
-// Netflix, Spotify, phone plans: prices go up quietly. A bill keeps the amount
-// you typed, and your entries (typed or imported from the bank) show what was
-// really paid. When the newest payment that matches a bill is HIGHER than the
-// bill, we say so, and you can update the bill in one tap.
-// Nothing new is stored except which payments you said "not a price change" to.
+// Subscriptions go up quietly. When the newest payment that matches a bill is
+// HIGHER than the bill, we say so, and you can update the bill in one tap.
 
 // "Spotify P2B3 Stockholm" -> " spotify p2b3 stockholm " (no accents, no
 // punctuation, spaces around) so we can look for whole words.
@@ -1865,11 +1860,8 @@ function leftoverRows(monthlyCents) {
 
 // ---------- Punch card ----------
 // Eight small habits, punched like a loyalty card at a café. Nothing is
-// saved: each punch is worked out again from your entries, goals and budgets
-// every time, so it can't get out of step with what's really there.
-// "Finished months" are months before this one: a month still going can't
-// be judged yet. Budgets have no history (the same limits apply to every
-// month), so "under budget" uses today's limits.
+// saved: each punch is worked out again from your data every time.
+// Budgets have no history, so "under budget" uses today's limits.
 
 const STREAK_DAYS = 7;
 
@@ -1887,7 +1879,7 @@ function longestEntryStreak(entries) {
   return best;
 }
 
-// The finished months that have at least one expense, oldest first.
+// The finished months (before this one) that have at least one expense, oldest first.
 function finishedMonthsWithSpending(entries, todayIsoDate) {
   const todayKey = monthKey(todayIsoDate);
   const keys = new Set();
