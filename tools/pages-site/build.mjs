@@ -184,8 +184,8 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-// After one answer that took over 3 seconds, use saved copies right away for
-// the next 10 seconds, so a weak signal costs 3 seconds once, not once per file.
+// When the network gives no answer within 3 seconds, use saved copies first
+// for the next 10 seconds, so a weak signal costs 3 seconds once, not once per file.
 let slowUntil = 0;
 
 self.addEventListener('fetch', (event) => {
@@ -194,14 +194,20 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
 
   const saved = () => caches.match(request, { ignoreSearch: true });
+  let saving = Promise.resolve();
   const network = fetch(request, { cache: 'no-cache' }).then((response) => {
     if (response.ok) {
       // Save a copy for next time. If saving fails (phone storage full), carry on.
       const copy = response.clone();
-      event.waitUntil(caches.open(CACHE).then((cache) => cache.put(request, copy)).catch(() => {}));
+      saving = caches.open(CACHE).then((cache) => cache.put(request, copy)).catch(() => {});
     }
     return response;
   });
+  // Keep the worker awake until that copy is saved, even if the page already
+  // got the saved one. (waitUntil must be called right here, not later.)
+  event.waitUntil(network.then(() => saving, () => {}));
+
+  // 0 ms means "saved copy first": we're inside a weak-signal window.
   const wait = Date.now() < slowUntil ? 0 : 3000;
   const timer = new Promise((resolve) => setTimeout(resolve, wait));
 
@@ -209,7 +215,9 @@ self.addEventListener('fetch', (event) => {
     Promise.race([network, timer])
       .then(async (response) => {
         if (response) return response; // the network answered in time
-        slowUntil = Date.now() + 10000;
+        // Start a window only after a real 3-second wait, so the network gets
+        // tested again once the 10 seconds are up.
+        if (wait > 0) slowUntil = Date.now() + 10000;
         // Too slow: the saved copy, or keep waiting for the network if there is none.
         return (await saved()) || network;
       })
