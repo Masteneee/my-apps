@@ -175,8 +175,5 @@ function weatherVerdict(hourly, hourKey) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = {
-    buildGraph, findRoute, describeRoute, currentHourKey, weatherVerdict,
-    COLD_FEELS_LIKE_C, RAIN_MM_PER_HOUR, SNOW_CM_PER_HOUR, HOURS_AHEAD,
-  };
+  module.exports = { buildGraph, findRoute, describeRoute, currentHourKey, weatherVerdict };
 }
