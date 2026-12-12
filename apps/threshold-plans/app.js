@@ -1,0 +1,175 @@
+// app.js: the page. One device pretends to be a whole friend group.
+// The rule of this file: a person's screen is drawn ONLY from viewFor(...).
+// Later a real phone will receive just that object from the server, so if a
+// name isn't in the view, this page has no business showing it.
+
+const HOST_ID = 'sam';
+const PEOPLE = [
+  { id: 'sam', name: 'Sam' },
+  { id: 'lina', name: 'Lina' },
+  { id: 'omar', name: 'Omar' },
+  { id: 'jade', name: 'Jade' },
+  { id: 'theo', name: 'Theo' },
+];
+const SAVE_KEY = 'threshold-plans-prototype';
+const HOUR = 60 * 60 * 1000; // in milliseconds
+
+function freshState() {
+  // offsetMs: how far "Pretend it's later" has pushed the clock forward.
+  return { plan: null, me: HOST_ID, offsetMs: 0, notified: [] };
+}
+
+// localStorage keeps text in the browser between visits. It can throw
+// (private mode, storage full, broken saved text), so we never let it crash the page.
+function load() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(SAVE_KEY));
+    return saved ? { ...freshState(), ...saved } : freshState();
+  } catch {
+    return freshState();
+  }
+}
+
+function save() {
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+  } catch {
+    // Can't save: the page still works, it just forgets on reload.
+  }
+}
+
+let state = load();
+
+function $(id) {
+  return document.getElementById(id);
+}
+
+function nameOf(id) {
+  const person = PEOPLE.find((p) => p.id === id);
+  return person ? person.name : id;
+}
+
+// The page's clock: real time plus the pretend offset. The logic functions
+// never read the clock themselves; we hand them this.
+function now() {
+  return new Date(Date.now() + state.offsetMs).toISOString();
+}
+
+function formatTime(iso) {
+  return new Date(iso).toLocaleString([], {
+    weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit',
+  });
+}
+
+// <input type="datetime-local"> gives local time like "2026-12-12T20:00".
+// new Date() reads it as local time; toISOString() turns it into the plan's format.
+// An empty box stays '' so createPlan can say "not a valid date".
+function toIso(value) {
+  return value ? new Date(value).toISOString() : '';
+}
+
+function showError(message) {
+  $('error').textContent = message;
+}
+
+// Runs a change, shows its error if it throws, then saves and redraws.
+function act(change) {
+  try {
+    change();
+    showError('');
+  } catch (err) {
+    showError(err.message);
+  }
+  save();
+  render();
+}
+
+function render() {
+  $('me').value = state.me;
+  $('clock').textContent = formatTime(now()) + (state.offsetMs ? ' (pretend)' : '');
+
+  const isHost = state.me === HOST_ID;
+  $('create').hidden = !(state.plan === null && isHost);
+  $('no-plan').hidden = !(state.plan === null && !isHost);
+  $('ticket').hidden = state.plan === null;
+  if (state.plan) drawTicket(viewFor(state.plan, state.me, now()));
+
+  $('notified').hidden = state.notified.length === 0;
+  $('notified-list').textContent = state.notified.map(nameOf).join(', ');
+}
+
+// Everything below reads from `view`, never from state.plan.
+function drawTicket(view) {
+  $('stamp').textContent = view.status;
+  $('stamp').className = 'stamp ' + view.status;
+  // textContent (not innerHTML) so a title like "<b>hi</b>" shows as text, never as code.
+  $('plan-title').textContent = view.title;
+  $('plan-starts').textContent = formatTime(view.startsAt);
+  $('plan-closes').textContent = formatTime(view.closesAt);
+  $('count').textContent = `${view.yesCount} of ${view.threshold} in`;
+  $('meter-fill').style.width = Math.min(100, (view.yesCount / view.threshold) * 100) + '%';
+
+  if (view.isHost) $('my-answer').textContent = "You're hosting. You can't see who's in until it's on.";
+  else if (view.myAnswer === 'yes') $('my-answer').textContent = "You said you're in.";
+  else if (view.myAnswer === 'no') $('my-answer').textContent = 'You said not this time.';
+  else $('my-answer').textContent = "You haven't answered.";
+
+  // view.guests only exists when the plan is on AND this person said yes.
+  $('guests').hidden = !view.guests;
+  $('guest-list').replaceChildren(); // empty the list before refilling it
+  for (const id of view.guests || []) {
+    const li = document.createElement('li');
+    li.textContent = nameOf(id) + (id === view.hostId ? ' (host)' : '');
+    $('guest-list').append(li);
+  }
+
+  const live = view.status === 'open' || view.status === 'on';
+  $('yes').hidden = !live || view.isHost || view.myAnswer === 'yes'; // the host is already in
+  $('no').hidden = !live || view.isHost || view.myAnswer === 'no'; // the host cancels instead of saying no
+  $('cancel').hidden = !live || !view.isHost;
+}
+
+// --- Buttons and form ---
+
+$('me').append(...PEOPLE.map((p) => new Option(p.id === HOST_ID ? `${p.name} (host)` : p.name, p.id)));
+$('me').addEventListener('change', () => act(() => { state.me = $('me').value; }));
+
+$('plus-hour').addEventListener('click', () => act(() => { state.offsetMs += HOUR; }));
+$('plus-day').addEventListener('click', () => act(() => { state.offsetMs += 24 * HOUR; }));
+$('real-time').addEventListener('click', () => act(() => { state.offsetMs = 0; }));
+
+$('create').addEventListener('submit', (event) => {
+  event.preventDefault(); // a form normally reloads the page on submit; we don't want that
+  act(() => {
+    const t = now();
+    const plan = createPlan({
+      id: 'plan-' + Date.now(),
+      hostId: HOST_ID,
+      title: $('title').value,
+      startsAt: toIso($('starts').value),
+      closesAt: toIso($('closes').value),
+      threshold: Number($('threshold').value),
+    });
+    // createPlan can't know what time it is, so the page checks this part.
+    if (Date.parse(plan.closesAt) <= Date.parse(t)) throw new Error('Answers have to close later than now.');
+    state.plan = plan;
+    state.notified = [];
+  });
+});
+
+function answer(choice) {
+  act(() => {
+    const t = now(); // one moment for both calls, so they agree
+    const after = respond(state.plan, state.me, choice, t);
+    const pinged = whoToNotify(state.plan, after, t);
+    if (pinged.length > 0) state.notified = pinged;
+    state.plan = after;
+  });
+}
+$('yes').addEventListener('click', () => answer('yes'));
+$('no').addEventListener('click', () => answer('no'));
+$('cancel').addEventListener('click', () => act(() => { state.plan = cancel(state.plan, state.me, now()); }));
+
+$('start-over').addEventListener('click', () => act(() => { state = freshState(); }));
+
+render();

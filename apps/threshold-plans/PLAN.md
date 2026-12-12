@@ -10,6 +10,6 @@ Plain HTML, CSS and JavaScript like workout-app: no frameworks, no build step, n
 
 ## Stages
 - [x] Stage 1: the rules in `logic.js` (create, respond, cancel, status, viewFor, whoToNotify) with tests in `tests.js`.
-- [ ] Stage 2: a one-device prototype page (`index.html`) that fakes several friends so you can feel the flow.
+- [x] Stage 2: a one-device prototype page (`index.html`) that fakes several friends so you can feel the flow.
 - [ ] Stage 3: real sharing by link with a backend (blocked: you pick the backend and create the account).
 - [ ] Stage 4: notifications when a plan turns on.

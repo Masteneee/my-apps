@@ -46,3 +46,24 @@ What does `status` say, and why? (Check against the "stays on" decision below.)
 - **The title is trimmed** of spaces at both ends; there is no maximum length yet.
 - **`createPlan` doesn't check that the times are in the future**, because it isn't given `now`. The page (stage 2) or server (stage 3) should check that.
 - **The guest list is in the order people first said yes**, host first. Changing your answer keeps your original spot.
+
+## Stage 2 (Dec 11)
+
+**What was built.** `index.html`, `app.js` and `style.css`: a one-device prototype you open by double-clicking `index.html` (no server, no internet).
+A "You are:" switcher plays Sam (the host) and four friends. Sam posts a plan; each person answers Yes or No; "+1 hour" and "+1 day" pretend time has passed so you can watch a plan expire.
+The plan is kept in `localStorage` (the browser's small text storage) so a reload keeps it; "Start over" clears it.
+
+**The concept: the page draws only from `viewFor`.** `drawTicket(view)` never touches the plan itself, only the object `viewFor(plan, me, now)` returns.
+Think of each person as a phone that only ever receives its own view: if a name isn't in that object, the page can't show it, so the secret can't leak through the page.
+
+**Other new ideas used here.**
+- *`textContent` instead of `innerHTML`:* puts text on the page as plain text, so a title like `<b>hi</b>` shows as those characters instead of running as code.
+- *`try`/`catch`:* runs code that might throw and catches the error. The `act()` helper uses it to show logic.js's error messages on the page, and `load()`/`save()` use it because `localStorage` can fail.
+- *`novalidate` on the form:* turns off the browser's own pop-up checks, so the messages you see are the ones from `createPlan`.
+
+### Decisions
+- **The page checks that answers close later than now**, since `createPlan` can't know the time (see Stage 1). Because answers must close before the start, this also keeps the start in the future.
+- **"Notifications sent" is a behind-the-scenes box**, outside the ticket, showing the last `whoToNotify` result. In the real app each person would just get a ping; the box is for you, not for any one friend.
+- **The switcher labels Sam as host.** It's a demo control, not part of anyone's screen; the ticket itself only says "hosting" to Sam.
+- **The button for your current answer is hidden** (you see "Not this time" after saying yes), so you can change your mind but not repeat yourself. The host gets only "Cancel plan".
+- **Pretend time is saved too**, and "Real time" resets it.
