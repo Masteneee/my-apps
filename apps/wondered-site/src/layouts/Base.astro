@@ -75,7 +75,8 @@ const cleanDescription = metaDescription(description);
       <slot />
     </main>
     <footer class="mx-auto max-w-3xl px-4 py-8 text-sm text-slate-500 dark:text-slate-400">
-      Short, sourced answers to everyday questions.
+      <!-- {' '} keeps a real space before the link: Astro squeezes out the line break here. -->
+      Short, sourced answers to everyday questions.{' '}
       <a href="/suggest/" class="underline hover:text-slate-700 dark:hover:text-slate-200">Suggest a question</a>.
     </footer>
   </body>
