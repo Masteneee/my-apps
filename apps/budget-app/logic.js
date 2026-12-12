@@ -662,7 +662,6 @@ function monthRecap(lastEntries, beforeEntries, goals, limits, lastKey) {
 
 const MAX_BANK_FILE_BYTES = 1024 * 1024; // 1 MB is years of transactions
 const MAX_BANK_ROWS = 5000;
-const DATE_ORDERS = ['ymd', 'dmy', 'mdy'];
 
 // Splits CSV text into rows of cells. Handles "quoted, cells" and "" (a quote
 // inside quotes). The separator is whichever of , ; or tab appears most in
@@ -1954,8 +1953,9 @@ function showFirstSteps(steps, hidden) {
   return !hidden && steps.some((step) => !step.done);
 }
 
-// and only shares what it puts on module.exports. The browser has no "module"
-// variable, so this check makes the same file work in both places.
+// tests.js loads this file in Node, which only shares what is put on
+// module.exports. The browser has no "module" variable, so this check makes
+// the same file work in both places.
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     GOAL_PICTURES,
