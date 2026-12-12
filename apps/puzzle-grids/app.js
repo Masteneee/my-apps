@@ -329,6 +329,71 @@ function stepHistory(step) {
 undoButton.addEventListener('click', () => stepHistory(undo));
 redoButton.addEventListener('click', () => stepHistory(redo));
 
+directionButton.addEventListener('click', toggleDirection);
+
+document.getElementById('block').addEventListener('click', () => {
+  const flip = state.mirror ? toggleBlockMirrored : toggleBlock;
+  commit(flip(state.grid, state.row, state.col));
+});
+
+document.getElementById('erase').addEventListener('click', () => {
+  const cleared = setText(state.grid, state.row, state.col, '');
+  commit(setColor(cleared, state.row, state.col, ''));
+});
+
+swatches.forEach((swatch) => {
+  swatch.addEventListener('click', () => {
+    commit(setColor(state.grid, state.row, state.col, swatch.dataset.color));
+  });
+});
+
+mirrorBox.addEventListener('change', () => {
+  state.mirror = mirrorBox.checked;
+  save(state);
+  render();
+});
+
+numbersBox.addEventListener('change', () => {
+  state.showNumbers = numbersBox.checked;
+  save(state);
+  render();
+});
+
+// Fill the two size menus (rows and columns) from SIZES in logic.js.
+[rowsSelect, colsSelect].forEach((select) => {
+  SIZES.forEach((size) => {
+    const option = document.createElement('option');
+    option.value = size;
+    option.textContent = size;
+    select.appendChild(option);
+  });
+});
+
+// Shows a grid's size in the menus. A size that isn't in the list (a shared
+// 4 x 20, say) leaves that menu as it was.
+function showSize(grid) {
+  if (SIZES.includes(grid.rows)) rowsSelect.value = grid.rows;
+  if (SIZES.includes(grid.cols)) colsSelect.value = grid.cols;
+}
+rowsSelect.value = 9;
+colsSelect.value = 9;
+showSize(state.grid);
+
+document.getElementById('new').addEventListener('click', () => {
+  const rows = Number(rowsSelect.value);
+  const cols = Number(colsSelect.value);
+  // confirm() shows the browser's own yes/no box.
+  if (!confirm('Start over with an empty ' + rows + ' × ' + cols + ' grid? Undo brings this one back until you reload.')) return;
+  state.row = 0;
+  state.col = 0;
+  state.direction = 'across';
+  hasTapped = false; // so tapping the top-left box to begin doesn't flip to down
+  rememberClues();
+  state.clues = { across: {}, down: {} }; // new grid, new clues
+  cluesShape = '';
+  commit(createGrid(rows, cols));
+});
+
 // ---------- printing ----------
 
 // The browser's own print window does the work (and "Save as PDF" in it saves
@@ -418,71 +483,6 @@ function openSharedLink() {
   showSize(shared);
   statusLine.textContent = 'Opened a shared grid. Undo brings yours back.';
 }
-
-directionButton.addEventListener('click', toggleDirection);
-
-document.getElementById('block').addEventListener('click', () => {
-  const flip = state.mirror ? toggleBlockMirrored : toggleBlock;
-  commit(flip(state.grid, state.row, state.col));
-});
-
-document.getElementById('erase').addEventListener('click', () => {
-  const cleared = setText(state.grid, state.row, state.col, '');
-  commit(setColor(cleared, state.row, state.col, ''));
-});
-
-swatches.forEach((swatch) => {
-  swatch.addEventListener('click', () => {
-    commit(setColor(state.grid, state.row, state.col, swatch.dataset.color));
-  });
-});
-
-mirrorBox.addEventListener('change', () => {
-  state.mirror = mirrorBox.checked;
-  save(state);
-  render();
-});
-
-numbersBox.addEventListener('change', () => {
-  state.showNumbers = numbersBox.checked;
-  save(state);
-  render();
-});
-
-// Fill the two size menus (rows and columns) from SIZES in logic.js.
-[rowsSelect, colsSelect].forEach((select) => {
-  SIZES.forEach((size) => {
-    const option = document.createElement('option');
-    option.value = size;
-    option.textContent = size;
-    select.appendChild(option);
-  });
-});
-
-// Shows a grid's size in the menus. A size that isn't in the list (a shared
-// 4 x 20, say) leaves that menu as it was.
-function showSize(grid) {
-  if (SIZES.includes(grid.rows)) rowsSelect.value = grid.rows;
-  if (SIZES.includes(grid.cols)) colsSelect.value = grid.cols;
-}
-rowsSelect.value = 9;
-colsSelect.value = 9;
-showSize(state.grid);
-
-document.getElementById('new').addEventListener('click', () => {
-  const rows = Number(rowsSelect.value);
-  const cols = Number(colsSelect.value);
-  // confirm() shows the browser's own yes/no box.
-  if (!confirm('Start over with an empty ' + rows + ' × ' + cols + ' grid? Undo brings this one back until you reload.')) return;
-  state.row = 0;
-  state.col = 0;
-  state.direction = 'across';
-  hasTapped = false; // so tapping the top-left box to begin doesn't flip to down
-  rememberClues();
-  state.clues = { across: {}, down: {} }; // new grid, new clues
-  cluesShape = '';
-  commit(createGrid(rows, cols));
-});
 
 // ---------- my grids (the shelf) ----------
 
