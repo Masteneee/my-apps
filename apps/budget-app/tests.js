@@ -690,6 +690,19 @@ test('goal pictures: guessed from the name, kept when picked, unknown ones dropp
   assert.strictEqual(logic.cleanGoal(makeGoal({ picture: 'car' })).picture, 'car');
 });
 
+test('goal pictures: names every object has (constructor, toString) are not pictures', () => {
+  // A backup file could hold picture: "constructor". That is not one of our drawings.
+  assert.strictEqual(logic.cleanGoal(makeGoal({ picture: 'constructor' })).picture, null);
+  assert.strictEqual(logic.cleanGoal(makeGoal({ picture: '__proto__' })).picture, null);
+  assert.strictEqual(logic.goalPictureFor(makeGoal({ name: 'PS5', picture: 'toString' })), 'game');
+});
+
+test('goalFillHeight: never looks full before the goal is reached', () => {
+  assert.ok(logic.goalFillHeight(98) < 24, '98% should not look full');
+  assert.ok(logic.goalFillHeight(99) < 24, '99% should not look full');
+  assert.strictEqual(logic.goalFillHeight(97), 23);
+});
+
 test('goalFillHeight: empty at 0, a sliver for a first deposit, full at 100', () => {
   assert.strictEqual(logic.goalFillHeight(0), 0);
   assert.strictEqual(logic.goalFillHeight(1), 2);
@@ -1392,6 +1405,16 @@ test('guessBankColumns: French header with two amount columns, and no header', (
   assert.deepStrictEqual(logic.guessBankColumns(rows), { hasHeader: true, date: 0, amount: 2, moneyIn: 3, description: 1 });
   const bare = logic.parseCsv('12/01/2026,-4.25,TIM HORTONS #123');
   assert.deepStrictEqual(logic.guessBankColumns(bare), { hasHeader: false, date: 0, amount: 1, moneyIn: -1, description: 2 });
+});
+
+test('guessBankColumns: "Transaction Date" is the date, not the description', () => {
+  const english = logic.parseCsv('Transaction Date,Description,Amount\n2026-12-01,IGA,-45.10');
+  assert.strictEqual(logic.guessBankColumns(english).description, 1);
+  const french = logic.parseCsv('Date de transaction;Description;Montant\n01/12/2026;IGA;-45,10');
+  assert.strictEqual(logic.guessBankColumns(french).description, 1);
+  // A "Transaction Type" column holds DEBIT/CREDIT: the real description wins.
+  const typed = logic.parseCsv('Date,Transaction Type,Description,Amount\n2026-12-01,DEBIT,IGA,-45.10');
+  assert.strictEqual(logic.guessBankColumns(typed).description, 2);
 });
 
 test('bankRowsToItems: one signed column, or two columns', () => {

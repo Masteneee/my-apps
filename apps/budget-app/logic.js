@@ -745,7 +745,11 @@ function guessBankColumns(rows) {
   const first = rows[0] || [];
   const find = (pattern) => first.findIndex((cell) => pattern.test(cell));
   const date = find(/date/i);
-  const description = find(/desc|libell|d[ée]tail|payee|b[ée]n[ée]ficiaire|memo|transaction/i);
+  // "Transaction Date" or "Transaction Type" also contain "transaction", so
+  // that word is only a last resort, and never the column already used for the date.
+  const notDate = (pattern) => first.findIndex((cell, i) => i !== date && pattern.test(cell));
+  let description = notDate(/desc|libell|d[ée]tail|payee|b[ée]n[ée]ficiaire|memo/i);
+  if (description < 0) description = notDate(/transaction/i);
   const moneyIn = find(/d[ée]p[ôo]t|deposit|credit|cr[ée]dit|entr[ée]e/i);
   let amount = find(/montant|amount|retrait|withdraw|debit|d[ée]bit|sortie|cad/i);
   if (amount === moneyIn) amount = -1;
@@ -1158,7 +1162,7 @@ function cleanGoal(raw) {
     deposits,
     createdAt: raw.createdAt,
     // Older goals have no picture: null means "guess from the name".
-    picture: typeof raw.picture === 'string' && GOAL_PICTURES[raw.picture] ? raw.picture : null,
+    picture: isGoalPicture(raw.picture) ? raw.picture : null,
   };
 }
 
@@ -1204,16 +1208,27 @@ function guessGoalPicture(name) {
   return 'jar';
 }
 
+// True only for our own picture names ('trip', 'car'...).
+// Object.hasOwn instead of GOAL_PICTURES[key]: every object secretly has
+// 'constructor', 'toString' and '__proto__', so GOAL_PICTURES['constructor']
+// is truthy even though it's not a drawing (it has no path to draw).
+function isGoalPicture(key) {
+  return typeof key === 'string' && Object.hasOwn(GOAL_PICTURES, key);
+}
+
 // The picture to draw: the one you picked, or a guess from the name.
 function goalPictureFor(goal) {
-  return goal.picture && GOAL_PICTURES[goal.picture] ? goal.picture : guessGoalPicture(goal.name);
+  return isGoalPicture(goal.picture) ? goal.picture : guessGoalPicture(goal.name);
 }
 
 // How much of the drawing is filled, on the 24-unit grid, from the bottom.
 // Never fully empty once you've saved something, so a first $5 shows.
+// Never fully full before 100% either (rounding 98% gives 24), same idea as
+// goalPercent rounding down: the picture only looks done when the goal is.
 function goalFillHeight(percent) {
   if (percent <= 0) return 0;
-  return Math.max(2, Math.round((24 * Math.min(percent, 100)) / 100));
+  if (percent >= 100) return 24;
+  return Math.min(23, Math.max(2, Math.round((24 * percent) / 100)));
 }
 
 // ---------- 3.2 Monthly budget per category ----------
