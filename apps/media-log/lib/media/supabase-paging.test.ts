@@ -63,3 +63,14 @@ describe("listRatings paging", () => {
     expect(ranges.at(-1)).toEqual([RATINGS_LIMIT - 1000, RATINGS_LIMIT - 1]);
   });
 });
+
+describe("title page paging", () => {
+  it("counts every log of a popular title", async () => {
+    const { client, ranges } = fakeClient(1500);
+    expect(await createSupabaseMediaStore(client).getLogsForItem("item-1")).toHaveLength(1500);
+    expect(ranges).toEqual([
+      [0, 999],
+      [1000, 1999],
+    ]);
+  });
+});

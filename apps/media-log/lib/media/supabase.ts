@@ -284,13 +284,17 @@ export function createSupabaseMediaStore(supabase: SupabaseClient): MediaStore {
     async getLogsForItem(mediaItemId) {
       // Everyone's logs of this item (logs are public, see the RLS policies).
       // The index logs_media_item_id_idx from Stage 2 makes this lookup fast.
-      const { data, error } = await supabase
-        .from("logs")
-        .select(LOG_WITH_MEDIA_COLUMNS)
-        .eq("media_item_id", mediaItemId)
-        .order("created_at", { ascending: false });
-      if (error) throw new Error(friendlyMediaError(error));
-      return (data as unknown as (Log & { media: MediaItem })[]).map(toLogWithMedia);
+      // Paged (readAllPages), so a popular title's average counts every rating, not just the newest 1000.
+      const rows = await readAllPages<Log & { media: MediaItem }>((from, to) =>
+        supabase
+          .from("logs")
+          .select(LOG_WITH_MEDIA_COLUMNS)
+          .eq("media_item_id", mediaItemId)
+          .order("created_at", { ascending: false })
+          .order("id", { ascending: false })
+          .range(from, to),
+      );
+      return rows.map(toLogWithMedia);
     },
 
     async updateLog(logId, change) {
