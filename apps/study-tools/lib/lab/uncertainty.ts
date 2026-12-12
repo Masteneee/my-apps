@@ -71,5 +71,9 @@ export function roundResult(value: number, delta: number, digits: 1 | 2 = 1): { 
 /** "1,8 %" for the relative uncertainty. */
 export function percentText(relative: number | null): string {
   if (relative === null) return "—";
-  return `${fr((relative * 100).toFixed(relative < 0.1 ? 1 : 0))} %`;
+  const percent = relative * 100;
+  // Round FIRST, then choose the decimals: 9,96 % rounds to 10,0 %, and that
+  // must look like every other 10 % ("10 %"), not "10,0 %".
+  const oneDecimal = percent.toFixed(1);
+  return `${fr(Number(oneDecimal) < 10 ? oneDecimal : percent.toFixed(0))} %`;
 }

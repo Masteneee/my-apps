@@ -83,4 +83,11 @@ describe("review fixes", () => {
     expect(labProblem([{ value: -4, delta: 0.1, power: 2 }], "product")).toBeNull();
     expect(labProblem([{ value: -4, delta: 0.1, power: -1 }], "product")).toBeNull();
   });
+
+  it("writes the same percent the same way, even when rounding reaches 10 %", () => {
+    // 9,96 % rounds to 10 %: it must look like 0,10 does, not "10,0 %".
+    expect(percentText(0.0996)).toBe(percentText(0.1));
+    expect(percentText(0.0996)).toBe("10 %");
+    expect(percentText(0.0994)).toBe("9,9 %");
+  });
 });

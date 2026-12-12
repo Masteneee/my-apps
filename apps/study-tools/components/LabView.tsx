@@ -41,7 +41,14 @@ export function LabView() {
 
   const terms = rows.map((r) => ({ value: parseFrNumber(r.value), delta: parseFrNumber(r.delta), how: Number(r.how) }));
   const anyTyped = rows.some((r) => r.value.trim() !== "");
-  const problem = anyTyped ? labProblem(terms.map((t) => ({ ...t, power: t.how })), rule) : null;
+  // An empty box also becomes NaN (not a number), and labProblem only sees numbers,
+  // so it would say "mal écrit". Check for empty boxes here first, with their own message.
+  const anyEmpty = rows.some((r) => r.value.trim() === "" || r.delta.trim() === "");
+  const problem = !anyTyped
+    ? null
+    : anyEmpty
+      ? "Il manque un nombre : remplis chaque mesure et son incertitude."
+      : labProblem(terms.map((t) => ({ ...t, power: t.how })), rule);
   const result =
     anyTyped && !problem
       ? rule === "sum"
