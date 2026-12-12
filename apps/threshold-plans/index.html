@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Threshold plans (prototype)</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Threshold</h1>
+      <p class="tagline">It only happens if enough people are in.</p>
+    </header>
+
+    <!-- The "demo controls": not part of the app, they let one device play everyone. -->
+    <section class="controls">
+      <label>You are:
+        <select id="me"></select>
+      </label>
+      <div class="clock">
+        <span>Now: <b id="clock"></b></span>
+        <span class="row">
+          <button type="button" id="plus-hour">+1 hour</button>
+          <button type="button" id="plus-day">+1 day</button>
+          <button type="button" id="real-time">Real time</button>
+        </span>
+      </div>
+    </section>
+
+    <p id="error" class="error" role="alert"></p>
+
+    <!-- novalidate: skip the browser's own checks so createPlan's messages show. -->
+    <form id="create" class="ticket" novalidate>
+      <h2>New plan</h2>
+      <label>What's the plan?
+        <input id="title" placeholder="Pho on Saint-Denis">
+      </label>
+      <label>Starts
+        <input id="starts" type="datetime-local">
+      </label>
+      <label>Answers close
+        <input id="closes" type="datetime-local">
+      </label>
+      <label>People needed (you count)
+        <input id="threshold" type="number" min="2" max="50" value="3">
+      </label>
+      <button type="submit" class="primary">Post it</button>
+    </form>
+
+    <p id="no-plan" class="note">No plan yet. Switch to Sam (host) to post one.</p>
+
+    <article id="ticket" class="ticket">
+      <p id="stamp" class="stamp"></p>
+      <h2 id="plan-title"></h2>
+      <p class="when">Starts <b id="plan-starts"></b></p>
+      <p class="when">Answers close <b id="plan-closes"></b></p>
+      <div class="tear"></div>
+      <p id="count" class="count"></p>
+      <div class="meter"><div id="meter-fill"></div></div>
+      <p id="my-answer"></p>
+      <div id="guests" class="guests">
+        <h3>Who's going</h3>
+        <ul id="guest-list"></ul>
+      </div>
+      <div class="row">
+        <button type="button" id="yes" class="primary">I'm in</button>
+        <button type="button" id="no">Not this time</button>
+        <button type="button" id="cancel">Cancel plan</button>
+      </div>
+    </article>
+
+    <!-- Fake notifications: a peek "behind the scenes", not anyone's screen. -->
+    <aside id="notified" class="outbox">
+      <h3>Behind the scenes: notifications sent</h3>
+      <p id="notified-list"></p>
+    </aside>
+
+    <button type="button" id="start-over" class="quiet">Start over</button>
+  </main>
+
+  <!-- Plain scripts in order (no modules, so it works when opened as a file). -->
+  <script src="logic.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -133,7 +133,10 @@ export function StatsView({ username }: { username: string }) {
         </EmptyState>
       ) : (
         // One column on phones, two from the "md" breakpoint (768px) up.
-        <div className="mt-8 grid gap-4 md:grid-cols-2">
+        // "grid-cols-1" matters: without it the phone column grows as wide as the
+        // 6-month heatmap and pushes every card past the screen edge. With it, the
+        // column stays screen-wide and the heatmap scrolls sideways on its own.
+        <div className="mt-8 grid grid-cols-1 gap-4 md:grid-cols-2">
           {/* Only you see your own challenges (they live on your device). */}
           {isMe && user && (
             <div className="md:col-span-2">

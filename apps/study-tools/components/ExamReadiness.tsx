@@ -58,7 +58,9 @@ export function ExamReadiness({
         <div className="mt-2 flex gap-[3px] overflow-x-auto" aria-hidden="true">
           <div className="flex flex-col gap-[3px] pr-1 text-[10px] leading-3 text-muted">
             {WEEKDAY_LETTERS.map((l, i) => (
-              <span key={i}>{i % 2 === 0 ? l : ""}</span>
+              // h-3 = 12px, the height of one day square. Without it the empty
+              // labels shrink to 0px and "D" ends up beside Thursday, not Sunday.
+              <span key={i} className="h-3">{i % 2 === 0 ? l : ""}</span>
             ))}
           </div>
           {grid.map((week) => (
