@@ -2,7 +2,7 @@
 // A custom React "hook": a function starting with `use` that bundles state and
 // effects so several components can share them. The profile page and the diary
 // page both need "this username's profile and everything they logged", so the
-// loading code lives here once (it used to be inside ProfileView).
+// loading code lives here once.
 
 import { useEffect, useState } from "react";
 import { getAuthService, type Profile } from "@/lib/auth";

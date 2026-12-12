@@ -91,7 +91,7 @@ export function MediaSearch() {
   const { status, profile, profileLoading } = useAuth();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<SearchFilter>("all");
-  // Tags, years and sort order (round 3). The year boxes keep what you typed; parseYear reads them.
+  // Tags, years and sort order. The year boxes keep what you typed; parseYear reads them.
   const [filters, setFilters] = useState<BrowseFilters>(NO_FILTERS);
   const [yearText, setYearText] = useState({ from: "", to: "" });
   const [showFilters, setShowFilters] = useState(false);

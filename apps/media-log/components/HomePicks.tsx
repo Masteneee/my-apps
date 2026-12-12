@@ -1,9 +1,7 @@
 "use client";
-// On the home page (signed in only):
-// - "Bridge picks": anime, manga and games for people who mostly log movies,
-//   series and books (the rule is bridgeAudience() in lib/media/recommend.ts).
-// (The "More for you" section that used to be here became the per-type
-// "Picked for you" rows of HomeDashboard.tsx.)
+// "Bridge picks" on the home page (signed in only): anime, manga and games for
+// people who mostly log movies, series and books (the rule is bridgeAudience()
+// in lib/media/recommend.ts).
 // Every pick says WHY it was picked. All the choosing happens in the pure
 // functions of lib/media/recommend.ts; this file loads data and draws cards.
 

@@ -17,7 +17,7 @@ import { normalizeText } from "../sources/shared";
  * ones come first. Adding a tag = add it here, give it a label, add aliases.
  */
 export const TAGS = [
-  // Round 3: finer story tags, so search filters and picks can be precise.
+  // Finer story tags, so search filters and picks can be precise.
   "mecha",
   "cyberpunk",
   "time-travel",
@@ -29,7 +29,7 @@ export const TAGS = [
   "school",
   "survival",
   "politics",
-  // Round 3: music genres (for albums; "soundtrack" also links albums to movies and games).
+  // Music genres (for albums; "soundtrack" also links albums to movies and games).
   "soundtrack",
   "rock",
   "metal",
@@ -155,7 +155,7 @@ const ALIASES: Record<string, Tag[]> = {
   war: ["war"],
   warfare: ["war"],
   military: ["war"],
-  // round 3: finer story tags
+  // finer story tags
   superhero: ["superhero", "action"],
   superheroes: ["superhero", "action"],
   "super power": ["superhero", "action"],
@@ -174,7 +174,7 @@ const ALIASES: Record<string, Tag[]> = {
   political: ["politics"],
   "political fiction": ["politics"],
   "politics and government": ["politics"],
-  // round 3: music genres (MusicBrainz tags for albums)
+  // music genres (MusicBrainz tags for albums)
   soundtrack: ["soundtrack", "music"],
   "film score": ["soundtrack", "music"],
   "film soundtrack": ["soundtrack", "music"],

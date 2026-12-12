@@ -1,4 +1,4 @@
--- Security hardening (2026-12-04 security check). Run AFTER the earlier files.
+-- Security hardening. Run AFTER the earlier files.
 --
 -- avatar_url had no rule, unlike cover_url. The app doesn't show avatars yet,
 -- but when it does, a "javascript:..." or plain http address must never be
