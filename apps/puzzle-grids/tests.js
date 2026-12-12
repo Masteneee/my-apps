@@ -280,7 +280,8 @@ test('addToShelf puts the newest first and replaces a grid with the same name', 
 });
 
 test('cleanName: empty names get a number, long names are cut', () => {
-  assert.strictEqual(logic.cleanName('   ', [{}, {}]), 'Grid 3');
+  assert.strictEqual(logic.cleanName('   ', [{ name: 'Grid 1' }, { name: 'Monday' }]), 'Grid 2');
+  assert.strictEqual(logic.cleanName('', [{ name: 'Grid 2' }]), 'Grid 1', 'a free number, not the count + 1');
   assert.strictEqual(logic.cleanName(null, []), 'Grid 1');
   assert.strictEqual(logic.cleanName('x'.repeat(60), []).length, 40);
 });

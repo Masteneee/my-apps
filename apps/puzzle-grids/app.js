@@ -450,12 +450,15 @@ function renderShelf() {
   });
 }
 
+// Returns true if the browser kept it.
 function storeShelf(newShelf) {
   shelf = newShelf;
-  if (!saveShelf(shelf)) {
+  const ok = saveShelf(shelf);
+  if (!ok) {
     statusLine.textContent = "This browser won't let the page save your grids.";
   }
   renderShelf();
+  return ok;
 }
 
 document.getElementById('save-grid').addEventListener('click', () => {
@@ -464,8 +467,9 @@ document.getElementById('save-grid').addEventListener('click', () => {
   if (typed === null) return;
   // A short random id, so two grids with similar names never get mixed up.
   const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-  storeShelf(addToShelf(shelf, typed, state.grid, id));
-  statusLine.textContent = 'Saved as "' + shelf[0].name + '".';
+  if (storeShelf(addToShelf(shelf, typed, state.grid, id))) {
+    statusLine.textContent = 'Saved as "' + shelf[0].name + '".';
+  }
 });
 
 // Opening a saved grid replaces the one you're working on; Undo brings it back.
@@ -475,6 +479,7 @@ function openFromShelf(entry) {
   state.col = 0;
   hasTapped = false;
   commit(entry.grid);
+  render(); // commit() skips the redraw when it's the grid you just saved, but the cursor moved
   showSize(entry.grid);
   statusLine.textContent = 'Opened "' + entry.name + '".';
 }

@@ -285,10 +285,15 @@ const SHELF_LIMIT = 50;
 const NAME_LIMIT = 40;
 
 // Tidies a typed name: spaces at the ends removed, at most 40 characters.
-// An empty name becomes "Grid 3" (the next number on the shelf).
+// An empty name becomes "Grid 1", "Grid 2"... whichever is free.
 function cleanName(typed, shelf) {
   const name = typeof typed === 'string' ? typed.trim().slice(0, NAME_LIMIT) : '';
-  return name || 'Grid ' + (shelf.length + 1);
+  if (name) return name;
+  // The first "Grid N" nobody has yet, so a blank name never replaces a saved grid.
+  const taken = shelf.map((entry) => (entry.name || '').toLowerCase());
+  let n = 1;
+  while (taken.includes('grid ' + n)) n += 1;
+  return 'Grid ' + n;
 }
 
 // Saves a grid on the shelf. A grid with the same name (ignoring capitals)
