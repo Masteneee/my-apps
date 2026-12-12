@@ -135,3 +135,11 @@ Group small tasks: one subagent per phase is fine for phases 0 to 3.
   Rounds ± to 1 significant figure (or 2) and the value to the same decimal place. No account needed; nothing is saved.
   Logic in lib/lab/uncertainty.ts with 8 tests; the page is components/LabView.tsx; a "Labo" link is in the top bar.
   Concept worth understanding: sums add absolute uncertainties, products add relative ones (times the power). Check it matches your teacher's rule.
+
+## Review pass (marathon, Dec 11, 05:35 run)
+Every app's tests pass (media-log 583, study-tools 144, wellbeing-app 381, wondered-site 52, budget-app 165, workout-app 135, shorts-blocker 85) and lint is clean. The three Next.js builds stop at next/font here because Google Fonts is blocked in the cloud; `tsc --noEmit` is clean, so run `npm run build` once on your PC.
+- [x] media-log: a stray quote mid-cell (The 12" Single) no longer eats the rest of a CSV; "Kurt Vonnegut Jr." matches on Goodreads; big imports wait for the server's Retry-After instead of a fixed 20 s; a file that can't be read says so.
+- [x] study-tools: readiness % exact (29 of 100 cards = 29 %, not 28 %); Labo rounds negatives like positives, hides 0,30000000000000004, refuses a square root of a negative.
+- [x] wellbeing-app: long lines in the reminder .ics are folded at 75 characters. wondered-site: a quiz choice of only spaces stops the build.
+- [x] budget-app: goal pictures only full at 100 %, only real picture names accepted from a backup, "Transaction Date" is never the bank description column. workout-app: a climb under 0.05 kg a week counts as flat; goal texts follow kg/lb and the real number of weeks.
+Concept worth understanding: computers store most decimals as close guesses (0,29 × 100 = 28,999...), so round or compare on purpose, and multiply before dividing when you'll cut decimals with floor.
