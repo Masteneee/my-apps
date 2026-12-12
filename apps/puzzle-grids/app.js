@@ -101,6 +101,17 @@ function render() {
 // typing a clue in. "cluesShape" remembers which words the list was built for.
 let cluesShape = '';
 
+// Which clues go with which grid, so Undo after Open or Start over brings
+// back your own clues with your own grid. A WeakMap is a list of pairs whose
+// keys are objects (here, grids); old grids nobody uses any more are
+// forgotten by the browser on their own.
+const cluesFor = new WeakMap();
+
+// Call before swapping in other clues (Open, Start over, a shared link).
+function rememberClues() {
+  cluesFor.set(state.grid, state.clues);
+}
+
 function renderClues() {
   const words = wordStarts(state.grid);
   const shape = JSON.stringify(words);
@@ -140,6 +151,7 @@ function fillClueList(list, words, direction) {
 // empty box), there's nothing to undo, so the history is left alone.
 function commit(newGrid) {
   if (newGrid === state.grid) return;
+  if (!cluesFor.has(state.grid)) cluesFor.set(state.grid, state.clues);
   undoHistory = record(undoHistory, state.grid);
   state.grid = newGrid;
   if (save(state)) {
@@ -297,7 +309,13 @@ function stepHistory(step) {
   const result = step(undoHistory, state.grid);
   if (!result) return;
   undoHistory = result.history;
+  cluesFor.set(state.grid, state.clues); // so redo brings these clues back too
   state.grid = result.grid;
+  const clues = cluesFor.get(state.grid);
+  if (clues && clues !== state.clues) {
+    state.clues = clues;
+    cluesShape = ''; // other clues: rebuild the boxes
+  }
   // The grid we went back to may be smaller (after Start over): keep the cursor inside.
   state.row = Math.min(state.row, state.grid.rows - 1);
   state.col = Math.min(state.col, state.grid.cols - 1);
@@ -390,6 +408,7 @@ function openSharedLink() {
   state.row = 0;
   state.col = 0;
   hasTapped = false;
+  rememberClues();
   state.clues = { across: {}, down: {} }; // links don't carry clues yet
   cluesShape = '';
   commit(shared); // commit() puts your own grid in the undo list first
@@ -456,6 +475,7 @@ document.getElementById('new').addEventListener('click', () => {
   state.col = 0;
   state.direction = 'across';
   hasTapped = false; // so tapping the top-left box to begin doesn't flip to down
+  rememberClues();
   state.clues = { across: {}, down: {} }; // new grid, new clues
   cluesShape = '';
   commit(createGrid(rows, cols));
@@ -527,10 +547,12 @@ function openFromShelf(entry) {
   state.row = 0;
   state.col = 0;
   hasTapped = false;
+  rememberClues();
   state.clues = cleanClues(entry.clues); // a fresh copy, so typing a clue doesn't change the saved one
   cluesShape = ''; // rebuild the clue boxes even if the words look the same
   commit(entry.grid);
-  render(); // commit() skips the redraw when it's the grid you just saved, but the cursor moved
+  save(state); // commit() skips saving when it's the grid you just saved, but the clues changed
+  render(); // ...and skips the redraw, but the cursor moved
   showSize(entry.grid);
   statusLine.textContent = 'Opened "' + entry.name + '".';
 }
