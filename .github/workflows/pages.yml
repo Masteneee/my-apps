@@ -1,0 +1,46 @@
+# Puts the plain HTML/JS apps on GitHub Pages, with a home page linking to each.
+#
+# It never runs by itself: it only runs when you open the Actions tab,
+# pick "pages" and press "Run workflow". So nothing goes live by accident.
+# One-time setup first: see tools/pages-site/README.md.
+name: pages
+
+on:
+  workflow_dispatch:
+
+# What this workflow may do: read the code, publish to Pages, and prove to
+# Pages who it is (id-token).
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# If you press Run twice, the second waits for the first instead of clashing.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      # No npm install: the build only uses Node's built-in modules.
+      - run: node --test tools/pages-site/build.test.mjs
+      - run: node tools/pages-site/build.mjs
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: tools/pages-site/_site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
