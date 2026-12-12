@@ -583,8 +583,6 @@ function progressionText(hint, unit) {
     ' two sessions in a row. If it felt good, you could try ' + formatWeight(hint.toKg, unit) + ' today.';
 }
 
-// Lets tests.js (which runs in Node, not a browser) use these functions.
-// In the browser, "module" doesn't exist, so this part is skipped.
 // ---------- Syncing with the online database ----------
 
 // The database only accepts short, plain ids (the same rule is in the SQL
@@ -1220,6 +1218,8 @@ function cardForDay(cards, todayString) {
   return cards[((n % cards.length) + cards.length) % cards.length];
 }
 
+// Lets tests.js (which runs in Node, not a browser) use these functions.
+// In the browser, "module" doesn't exist, so this part is skipped.
 if (typeof module !== 'undefined') {
   module.exports = {
     cardForDay,
