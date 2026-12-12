@@ -356,7 +356,7 @@ window.addEventListener('afterprint', () => document.body.classList.remove('prin
 function shareLink() {
   const page = location.href.split('#')[0];
   // encodeURIComponent turns É and other special letters into %C3%89 so the link stays valid.
-  return page + '#g=' + encodeURIComponent(encodeGrid(state.grid));
+  return page + '#g=' + encodeURIComponent(encodeGrid(state.grid, state.clues));
 }
 
 document.getElementById('share').addEventListener('click', async () => {
@@ -385,8 +385,11 @@ document.getElementById('share').addEventListener('click', async () => {
 function openSharedLink() {
   if (!location.hash.startsWith('#g=')) return;
   let shared = null;
+  let sharedClues = { across: {}, down: {} };
   try {
-    shared = decodeGrid(decodeURIComponent(location.hash.slice(3)));
+    const text = decodeURIComponent(location.hash.slice(3));
+    shared = decodeGrid(text);
+    sharedClues = decodeClues(text);
   } catch (error) {
     shared = null; // a broken %-code makes decodeURIComponent throw
   }
@@ -409,7 +412,7 @@ function openSharedLink() {
   state.col = 0;
   hasTapped = false;
   rememberClues();
-  state.clues = { across: {}, down: {} }; // links don't carry clues yet
+  state.clues = sharedClues; // version 1 links have none
   cluesShape = '';
   commit(shared); // commit() puts your own grid in the undo list first
   showSize(shared);

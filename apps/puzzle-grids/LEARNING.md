@@ -208,9 +208,30 @@ for and only rebuilds it when the words change (a block added, a new grid).
 - `index.html`, `style.css`: the Clues section under the tools, and Across / Down side by side on paper.
 
 ### Decisions
-- Clues are not in share links yet: that needs a version 2 link format (the `1.` at the start of every link is there for exactly this).
+- Clues are in share links since the next step (version 2 links, below).
 - A clue whose word disappears (its start box became a block) stays saved but hidden; it comes back if the word does.
 
 ### Try it yourself
 Show each clue's answer length in brackets after the clue when printing,
 like a newspaper does: "Feline pet (3)". The length is already in `wordStarts`.
+
+## Clues in share links (2026-12-11): version 2 links
+
+### Concept
+**Why the link starts with a version number.** Version 1 links hold the grid
+in 5 parts. To add the clues without breaking links people already sent, the
+new links start with `2.` and carry a sixth part: the clues as JSON. The
+reader looks at the first character: `1.` is read the old way, `2.` the new
+way. A link without clues is still written as version 1, so it stays short.
+The clue part can contain dots ("Dr. Who"), so everything after the fifth dot
+is treated as the clue part instead of splitting it again.
+
+### Files
+- `logic.js`: `encodeGrid(grid, clues)`, `decodeClues`, and `decodeGrid` accepts version 2 (3 new tests, 45 in all).
+- `app.js`: Share link sends the clues; opening a link brings them in (Undo brings your own back).
+
+### Try it yourself
+Make a 5 × 5 grid with one clue, press Share link and paste the link
+somewhere. Find the `2.` at the start and the clue near the end (it looks
+odd because of the %-codes). Delete the clue and share again: the link
+starts with `1.` and is shorter.

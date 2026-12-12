@@ -378,6 +378,29 @@ test('decodeGrid refuses links that are cut short, from another version, or made
   assert.strictEqual(logic.decodeGrid('1.3e0.3.' + Array(9).fill('_').join('-') + '.000000000'), null, 'odd number spelling');
 });
 
+test('a link with clues is version 2 and brings the clues back (dots and accents too)', () => {
+  let grid = logic.setText(logic.createGrid(5, 5), 0, 0, 'É');
+  const clues = { across: { 0: 'Dr. Who, en français: été' }, down: { 1: 'a-b_c*d' } };
+  const link = logic.encodeGrid(grid, clues);
+  assert.strictEqual(link[0], '2');
+  assert.deepStrictEqual(logic.decodeGrid(link), grid);
+  assert.deepStrictEqual(logic.decodeClues(link), clues);
+});
+
+test('no clues keeps version 1, and version 1 links have no clues', () => {
+  const grid = logic.createGrid(3, 3);
+  const link = logic.encodeGrid(grid, { across: { 0: '   ' }, down: {} });
+  assert.strictEqual(link[0], '1');
+  assert.deepStrictEqual(logic.decodeClues(link), { across: {}, down: {} });
+});
+
+test('a version 2 link with broken clues still opens its grid', () => {
+  const v1 = logic.encodeGrid(logic.createGrid(3, 3));
+  const broken = '2' + v1.slice(1) + '.{not json';
+  assert.ok(logic.decodeGrid(broken));
+  assert.deepStrictEqual(logic.decodeClues(broken), { across: {}, down: {} });
+});
+
 test('decodeGrid cleans what is inside a box', () => {
   const grid = logic.decodeGrid('1.3.3.<b>-_-_-_-_-_-_-_-_.900000000');
   assert.strictEqual(grid.cells[0].text, 'B');

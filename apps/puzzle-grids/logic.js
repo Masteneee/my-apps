@@ -279,15 +279,38 @@ function redo(history, currentGrid) {
 // separated by "-") and one digit per box for its colour (its place in COLORS).
 // Box text is only letters and digits (cleanText), so "-", "_", "*" and "."
 // can never be confused with what's in a box.
+//
+// Version 2 is the same plus a sixth part: the clues, written as JSON (the
+// same text format localStorage uses). It's only used when there ARE clues,
+// so links without clues stay short and stay version 1.
 const SHARE_VERSION = '1';
+const SHARE_VERSION_CLUES = '2';
 
-function encodeGrid(grid) {
+function encodeGrid(grid, clues) {
   const boxes = grid.cells.map((cell) => {
     if (cell.block) return '*';
     return cell.text === '' ? '_' : cell.text;
   });
   const colors = grid.cells.map((cell) => COLORS.indexOf(cell.color)).join('');
-  return [SHARE_VERSION, grid.rows, grid.cols, boxes.join('-'), colors].join('.');
+  const parts = [grid.rows, grid.cols, boxes.join('-'), colors];
+  const clean = cleanClues(clues);
+  const hasClues = Object.keys(clean.across).length + Object.keys(clean.down).length > 0;
+  if (!hasClues) return [SHARE_VERSION].concat(parts).join('.');
+  return [SHARE_VERSION_CLUES].concat(parts, [JSON.stringify(clean)]).join('.');
+}
+
+// The clues in a version 2 link, cleaned. A version 1 link, or clues that
+// can't be read, give an empty list (the grid itself still opens).
+function decodeClues(text) {
+  if (typeof text !== 'string' || !text.startsWith(SHARE_VERSION_CLUES + '.')) return cleanClues(null);
+  // The JSON may itself contain dots ("Dr. Who"), so everything after the
+  // fifth dot is the clue part.
+  const json = text.split('.').slice(5).join('.');
+  try {
+    return cleanClues(JSON.parse(json));
+  } catch (error) {
+    return cleanClues(null);
+  }
 }
 
 // The reverse. A link can be typed, cut short or made up by anyone, so it's
@@ -296,7 +319,9 @@ function encodeGrid(grid) {
 function decodeGrid(text) {
   if (typeof text !== 'string') return null;
   const parts = text.split('.');
-  if (parts.length !== 5 || parts[0] !== SHARE_VERSION) return null;
+  const v1 = parts[0] === SHARE_VERSION && parts.length === 5;
+  const v2 = parts[0] === SHARE_VERSION_CLUES && parts.length >= 6; // clues come after the 5 grid parts
+  if (!v1 && !v2) return null;
   // Only plain digits count as a size ("3e0" and "0x3" would also be 3 to Number()).
   if (!/^[0-9]+$/.test(parts[1]) || !/^[0-9]+$/.test(parts[2])) return null;
   const rows = Number(parts[1]);
@@ -396,7 +421,7 @@ if (typeof module !== 'undefined') {
     createGrid, indexOf, inside, isWall, cleanText, setText, toggleBlock,
     setColor, clueNumbers, nextCell, previousCell, moveBy, cleanGrid,
     typeInto, wordCells, HISTORY_LIMIT, emptyHistory, record, undo, redo,
-    encodeGrid, decodeGrid, isBlankGrid, mirrorOf, toggleBlockMirrored,
+    encodeGrid, decodeGrid, decodeClues, isBlankGrid, mirrorOf, toggleBlockMirrored,
     SHELF_LIMIT, cleanName, addToShelf, removeFromShelf, cleanShelf,
     wordStarts, cleanClues, CLUE_LIMIT,
   };
