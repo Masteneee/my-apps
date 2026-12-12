@@ -1,9 +1,9 @@
 // storage.js: the ONLY file that reads or writes saved data.
 // It uses localStorage: a small notebook the browser keeps for this site.
 // It only stores text, so we turn data into text with JSON.stringify and
-// back with JSON.parse. When you're logged in, routines and
-// workouts are ALSO copied to the online database (see "Sync" below), but
-// app.js still just calls loadRoutines() / saveRoutines() like before.
+// back with JSON.parse. When you're logged in, routines and workouts are ALSO
+// copied to the online database (see "Sync" below), but app.js still just
+// calls loadRoutines() / saveRoutines() like before.
 
 // "v1" in the key lets us change the data shape later without mixing old
 // and new data.
@@ -428,8 +428,8 @@ async function loadCommunity(sort, filter) {
   if (!cloud) return { ok: false, message: 'Sharing needs online accounts, which are not switched on in this copy of the app.' };
   const session = await freshSession();
   if (!session) return { ok: false, message: 'Log in (Log tab, Account card) to see routines other people shared, and to share yours.' };
-  // The community is members-only (18+ confirmed). Not a member
-  // yet: the page shows the "join" card instead of posts.
+  // The community is members-only (18+ confirmed). Not a member yet: the
+  // page shows the "join" card instead of posts.
   const membership = await cloud.membership(session.accessToken);
   if (!membership.ok) return membership;
   if (!membership.member) return { ok: true, me: session.user.id, member: false, admin: false, posts: [] };

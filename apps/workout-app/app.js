@@ -71,8 +71,8 @@ function alertCalm(text) {
 
 // ---------- Routine list ----------
 
-// "Three things to start". The rules are in logic.js
-// (firstSteps); this only draws the card and handles its buttons.
+// "Three things to start". The rules are in logic.js (firstSteps); this only
+// draws the card and handles its buttons.
 function renderFirstSteps() {
   const steps = firstSteps({ routineCount: state.routines.length, workoutCount: state.workouts.length });
   const show = showFirstSteps(steps, loadFirstStepsHidden());
@@ -131,8 +131,8 @@ function renderRoutines() {
         cloudIsOn() ? el('button', { type: 'button', class: 'secondary', 'data-action': 'share' }, 'Share') : null,
         el('button', { type: 'button', class: 'quiet', 'data-action': 'delete' }, 'Delete'),
       ]),
-      // The confirm step lives inside the card, not in a browser
-      // pop-up, and the safe choice ("Keep it") comes first.
+      // The confirm step lives inside the card, not in a browser pop-up, and
+      // the safe choice ("Keep it") comes first.
       confirming ? el('div', { class: 'confirm', role: 'group', 'aria-label': 'Confirm delete' }, [
         el('p', {}, 'Delete "' + routine.name + '"? Workouts you already logged stay in your history.'),
         el('div', { class: 'button-row' }, [
@@ -1160,8 +1160,8 @@ function renderSplits() {
       el('span', { class: 'chip' }, split.sessionLength),
       el('span', { class: 'chip' }, split.equipment === 'None' ? 'No equipment' : split.equipment),
     ]),
-    // The "why this split" card. Only "who it's for"
-    // shows; the rest opens on a tap, so the list stays easy to scan.
+    // The "why this split" card. Only "who it's for" shows; the rest opens
+    // on a tap, so the list stays easy to scan.
     el('p', { class: 'muted' }, split.card.who),
     el('details', { class: 'split-days' }, [
       el('summary', {}, 'How it works'),

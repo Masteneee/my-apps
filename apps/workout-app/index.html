@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <!-- Use the real phone width instead of a zoomed-out desktop view. -->
-  <!-- Security: Content-Security-Policy. It tells the browser
-       which places this page may load code and data from. If someone ever
-       sneaked a <script> into a note or an imported file, the browser would
-       refuse to run it, because inline scripts aren't on the list. -->
+  <!-- Security: Content-Security-Policy. It tells the browser which places
+       this page may load code and data from. If someone ever sneaked a
+       <script> into a note or an imported file, the browser would refuse to
+       run it, because inline scripts aren't on the list. -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://*.supabase.co; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Rep Book</title>
@@ -35,8 +35,8 @@
     <section id="panel-routines" role="tabpanel" aria-labelledby="tab-routines">
       <!-- The list of my routines. app.js fills #routine-list. -->
       <div id="routine-list-view">
-        <!-- First steps: app.js fills it, and hides it when all
-             three are done or after Hide. -->
+        <!-- First steps: app.js fills it, and hides it when all three are
+             done or after Hide. -->
         <section id="first-steps" class="card first-steps" aria-labelledby="first-steps-title" hidden>
           <div class="section-head">
             <h2 id="first-steps-title">Three things to start</h2>
@@ -73,7 +73,7 @@
         <ul id="split-list" class="stack"></ul>
       </div>
 
-      <!-- The editor, used for both "New routine" and "Edit" -->
+      <!-- The editor, used for both "New routine" and "Edit". -->
       <div id="routine-editor" class="card" hidden>
         <h2 id="editor-title">New routine</h2>
         <label class="field">
@@ -266,8 +266,8 @@
         <p id="backup-message" class="form-message" role="status"></p>
       </div>
     </section>
-    <!-- Six short cards. Plain HTML: they never change, so they
-         don't need JavaScript. -->
+    <!-- Six short cards. Plain HTML: they never change, so they don't need
+         JavaScript. -->
     <section id="panel-learn" role="tabpanel" aria-labelledby="tab-learn" hidden>
       <!-- Today's card from public guidelines (data/reading-cards.js), filled by app.js. -->
       <article id="daily-card" class="card daily-card" aria-labelledby="daily-card-title" hidden>

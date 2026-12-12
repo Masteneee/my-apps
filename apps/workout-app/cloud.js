@@ -223,8 +223,8 @@ function makeCloud(config, fetchFn, nowFn) {
   }
 
   // ---------- Community ----------
-  // One table, community_routines. Every logged-in
-  // account can read it; Row Level Security only lets you change your own.
+  // One table, community_routines. Every logged-in account can read it; Row
+  // Level Security only lets you change your own.
 
   const POST_COLUMNS = 'id,user_id,source_id,title,description,author_name,routine,created_at,vote_count,comment_count,forked_from,fork_count,hidden';
   const isUuid = (value) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(value));
