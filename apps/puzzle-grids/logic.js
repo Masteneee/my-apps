@@ -417,8 +417,7 @@ function cleanGrid(raw) {
 // In the browser "module" doesn't exist, so the functions are just global.
 if (typeof module !== 'undefined') {
   module.exports = {
-    SIZES, COLORS, MIN_SIZE, MAX_SIZE,
-    createGrid, indexOf, inside, isWall, cleanText, setText, toggleBlock,
+    createGrid, indexOf, cleanText, setText, toggleBlock,
     setColor, clueNumbers, nextCell, previousCell, moveBy, cleanGrid,
     typeInto, wordCells, HISTORY_LIMIT, emptyHistory, record, undo, redo,
     encodeGrid, decodeGrid, decodeClues, isBlankGrid, mirrorOf, toggleBlockMirrored,
