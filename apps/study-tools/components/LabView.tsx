@@ -41,7 +41,7 @@ export function LabView() {
 
   const terms = rows.map((r) => ({ value: parseFrNumber(r.value), delta: parseFrNumber(r.delta), how: Number(r.how) }));
   const anyTyped = rows.some((r) => r.value.trim() !== "");
-  const problem = anyTyped ? labProblem(terms, rule) : null;
+  const problem = anyTyped ? labProblem(terms.map((t) => ({ ...t, power: t.how })), rule) : null;
   const result =
     anyTyped && !problem
       ? rule === "sum"

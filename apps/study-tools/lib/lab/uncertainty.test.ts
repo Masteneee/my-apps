@@ -62,3 +62,25 @@ describe("labProblem and percentText", () => {
     expect(percentText(null)).toBe("—");
   });
 });
+
+describe("review fixes", () => {
+  it("rounds a negative value like the positive one (only the sign changes)", () => {
+    expect(roundResult(2.25, 0.1)).toEqual({ value: "2,3", delta: "0,1" });
+    expect(roundResult(-2.25, 0.1)).toEqual({ value: "−2,3", delta: "0,1" });
+  });
+
+  it("doesn't show computer noise when every Δ is 0", () => {
+    // 0,1 + 0,2 is 0.30000000000000004 inside the computer.
+    const r = sumUncertainty([
+      { value: 0.1, delta: 0, sign: 1 },
+      { value: 0.2, delta: 0, sign: 1 },
+    ]);
+    expect(roundResult(r.value, r.delta)).toEqual({ value: "0,3", delta: "0" });
+  });
+
+  it("refuses the square root of a negative value instead of showing NaN", () => {
+    expect(labProblem([{ value: -4, delta: 0.1, power: 0.5 }], "product")).toMatch(/négati/);
+    expect(labProblem([{ value: -4, delta: 0.1, power: 2 }], "product")).toBeNull();
+    expect(labProblem([{ value: -4, delta: 0.1, power: -1 }], "product")).toBeNull();
+  });
+});

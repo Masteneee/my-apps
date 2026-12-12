@@ -33,11 +33,14 @@ export function productUncertainty(terms: ProductTerm[]): LabResult {
 }
 
 /** What's wrong with the rows, in French, or null if they're fine. */
-export function labProblem(terms: { value: number; delta: number }[], rule: "sum" | "product"): string | null {
+export function labProblem(terms: { value: number; delta: number; power?: number }[], rule: "sum" | "product"): string | null {
   if (terms.length === 0) return "Ajoute au moins une mesure.";
   if (terms.some((t) => !Number.isFinite(t.value) || !Number.isFinite(t.delta))) return "Un nombre est mal écrit (exemple : 2,45).";
   if (terms.some((t) => t.delta < 0)) return "Une incertitude ne peut pas être négative.";
   if (rule === "product" && terms.some((t) => t.value === 0)) return "Une mesure vaut 0 : la règle des produits ne s'applique pas.";
+  // (−4)^0.5 is NaN in JavaScript: a square root of a negative number has no real answer.
+  if (rule === "product" && terms.some((t) => t.value < 0 && t.power !== undefined && !Number.isInteger(t.power)))
+    return "Pas de racine carrée d'une mesure négative.";
   return null;
 }
 
@@ -52,13 +55,16 @@ function fr(text: string): string {
  * roundResult(12.3456, 0.0371) -> { value: "12,35", delta: "0,04" }
  */
 export function roundResult(value: number, delta: number, digits: 1 | 2 = 1): { value: string; delta: string } {
-  if (delta === 0) return { value: fr(String(value)), delta: "0" };
+  // toPrecision(12) hides the computer's tiny noise: 0,1 + 0,2 is stored as 0.30000000000000004.
+  if (delta === 0) return { value: fr(String(Number(value.toPrecision(12)))), delta: "0" };
   // place = the power of ten of the last digit we keep (−2 means hundredths).
   let place = Math.floor(Math.log10(delta)) - (digits - 1);
   // 0.096 rounds to 0.10: one more digit appeared, so keep one place fewer.
   if (Math.round(delta / 10 ** place) >= 10 ** digits) place += 1;
   const decimals = Math.max(0, -place);
-  const roundTo = (x: number) => Math.round(x / 10 ** place) * 10 ** place;
+  // Round the size and put the sign back: Math.round(-22.5) gives -22 (it goes UP, toward +∞),
+  // so −2,25 would become −2,2 while 2,25 becomes 2,3.
+  const roundTo = (x: number) => Math.sign(x) * Math.round(Math.abs(x) / 10 ** place) * 10 ** place;
   return { value: fr(roundTo(value).toFixed(decimals)), delta: fr(roundTo(delta).toFixed(decimals)) };
 }
 

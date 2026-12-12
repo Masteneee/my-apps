@@ -43,7 +43,9 @@ export function examReadiness(counts: Record<Mastery, number>, today: string, ex
   const acquired = counts.acquise;
   const left = total - acquired;
   // Math.floor: 99.6 % stays 99 %. Saying 100 % with one card left would be a lie.
-  const percent = total === 0 ? 0 : Math.floor((acquired / total) * 100);
+  // Multiply BEFORE dividing: 29 / 100 * 100 gives 28.999999999999996 in a computer
+  // (floor would say 28 %), while 2900 / 100 is exactly 29.
+  const percent = total === 0 ? 0 : Math.floor((acquired * 100) / total);
   const daysLeft = exam === null ? null : Math.max(0, daysBetween(today, exam));
   // The exam day itself is for the exam, so the days to study are the days BEFORE it (at least 1).
   const perDay = daysLeft === null || left === 0 ? null : Math.ceil(left / Math.max(1, daysLeft));

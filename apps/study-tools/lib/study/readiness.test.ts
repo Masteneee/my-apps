@@ -93,3 +93,11 @@ describe("reviewStreak", () => {
     expect(streakSentence(s)).toBe("Une seule carte aujourd'hui lance ta série.");
   });
 });
+
+describe("examReadiness percent (review fix)", () => {
+  it("shows 29 % for 29 cards out of 100, not 28 %", () => {
+    // 29 / 100 * 100 is 28.999999999999996 in a computer, and Math.floor made it 28.
+    expect(examReadiness(counts(29, 71, 0, 0), "2026-12-10", null).percent).toBe(29);
+    expect(examReadiness(counts(57, 43, 0, 0), "2026-12-10", null).percent).toBe(57);
+  });
+});
