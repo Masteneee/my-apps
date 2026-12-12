@@ -11,7 +11,7 @@
 // would be empty there, not leaked.
 //
 // Returns null when the key isn't set: the app then keeps the old way
-// (see SETUP-NEEDED.md, "Media Log: lock the shared title list").
+// (see docs/SETUP-NEEDED.md, "Media Log: lock the shared title list").
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 

@@ -7,7 +7,7 @@
 // 200 {item}  saved (or already there)
 // 400 wrong body, 401 not logged in, 404 the source doesn't know the title,
 // 429 too many calls, 501 the server has no secret key yet (the browser then
-// falls back to the old way; see SETUP-NEEDED.md).
+// falls back to the old way; see docs/SETUP-NEEDED.md).
 
 import { cacheMediaItem, parseCacheRequest } from "@/lib/media/cache-item";
 import type { MediaItem } from "@/lib/media/types";

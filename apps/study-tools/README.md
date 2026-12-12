@@ -16,7 +16,7 @@ npm run lint
 
 Without Supabase keys the app runs in **demo mode**: accounts and cards are saved only in this browser (a yellow strip says so). Don't use a real password in demo mode.
 
-With keys: copy `.env.example` to `.env.local`, use the **same Supabase project as media-log**, and run the two files in `supabase/migrations/` in its SQL Editor, in filename order (see the root `SETUP-NEEDED.md`).
+With keys: copy `.env.example` to `.env.local`, use the **same Supabase project as media-log**, and run the two files in `supabase/migrations/` in its SQL Editor, in filename order (see `docs/SETUP-NEEDED.md`).
 
 ## Test it by hand
 

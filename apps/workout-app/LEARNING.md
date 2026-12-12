@@ -694,7 +694,7 @@ Read it as: you must have joined, and the post must be visible, unless it's your
 insert into public.community_admins (user_id)
 select id from auth.users where email = 'YOUR EMAIL HERE';
 ```
-How you become admin, once, in the SQL Editor (also in SETUP-NEEDED.md).
+How you become admin, once, in the SQL Editor (also in docs/SETUP-NEEDED.md).
 
 ### Files changed
 - `supabase/migrations/20261204260000_community_moderation.sql` (new): members, admins, `hidden`, the members-only rules, reports with their rules and daily cap, the two admin functions.
@@ -875,7 +875,7 @@ Swap the plate colour for another bumper plate: blue (20 kg, try `#1f5fbf`) or g
 - `cloud.js`: `deleteAccount(token)` calls the function.
 - `storage.js`: `deleteAccount()` gets a fresh login, calls it, and only if that worked logs out and forgets the account's copy on this device. If you're offline, nothing is deleted anywhere.
 - `index.html`, `app.js`, `style.css`: the folded "Delete my account" part of the Account card.
-- `supabase/migrations/20261211100000_delete_my_account.sql`: the database function. You run it once (see SETUP-NEEDED.md).
+- `supabase/migrations/20261211100000_delete_my_account.sql`: the database function. You run it once (see docs/SETUP-NEEDED.md).
 - `tests.js`: 3 tests, using the pretend Supabase.
 
 **Exercise:** in `storage.js`, `deleteAccount()` calls `clearTimeout(pushTimer)` before logging out. What could go wrong without it? (Hint: what does `pushChanges` try to do 800 ms after you edit a routine?)

@@ -497,7 +497,7 @@ Away (2001) from TMDB and AniList.
   API's documentation; ids, cover addresses and numbers may be slightly off, and the descriptions are
   written by us. A broken cover just shows the title.
 - **Live calls are written but untested against the real APIs** (no internet here). They're tested with
-  fake `fetch` answers in the real shapes; try them once with internet and keys (see SETUP-NEEDED.md).
+  fake `fetch` answers in the real shapes; try them once with internet and keys (see docs/SETUP-NEEDED.md).
 - The old `/api/movies/search` route was removed rather than kept next to the new one: only our own page
   used it.
 
@@ -1477,7 +1477,7 @@ account. All three are fixed.
 **Rate limiting.** The server remembers, for each visitor (by IP address), the times of their recent calls. If there are
 already 30 in the last minute, it answers `429 Too Many Requests` with a `Retry-After` header instead of doing the work.
 The memory lives in one server, so on Vercel (many servers) it slows abusers down but isn't a wall. Vercel Firewall can
-add a real one later (see SETUP-NEEDED.md).
+add a real one later (see docs/SETUP-NEEDED.md).
 
 **A database function that only checks "who are you?".** `can_see_user(owner_id)` returns true if the logs belong to
 you or the owner isn't private. The RLS policies on `logs`, `lists` and `list_items` call it, so the rule is written once
@@ -1681,7 +1681,7 @@ shows the stars.
 
 **Logic with fakes.** `lib/media/cache-item.ts` takes its database and source as parameters ("dependencies"). The tests pass fake ones, so they can check "what the source says is saved, not what the browser sent" without a network or database.
 
-**A safe rollout.** Without the secret key, the route answers 501 and the app keeps the old way, so nothing breaks before the setup. The migration that removes the old way (`20261211010000_media_items_server_only.sql`) runs last, once the key works (see SETUP-NEEDED.md).
+**A safe rollout.** Without the secret key, the route answers 501 and the app keeps the old way, so nothing breaks before the setup. The migration that removes the old way (`20261211010000_media_items_server_only.sql`) runs last, once the key works (see docs/SETUP-NEEDED.md).
 
 ### Files changed
 

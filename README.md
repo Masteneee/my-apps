@@ -12,6 +12,6 @@ All my app projects in one repo, built stage by stage with Claude Code.
 | Workout | `apps/workout-app` | Routine builder, workout log, Reddit-style split sharing |
 | Study tools | `apps/study-tools` | Spaced-repetition flashcards, focus timer, practice generators |
 
-- `PROGRESS.md`: what's done and what's next
-- `SETUP-NEEDED.md`: accounts, keys and choices waiting on me
+- `docs/PROGRESS.md`: what's done and what's next
+- `docs/SETUP-NEEDED.md`: accounts, keys and choices waiting on me
 - `apps/<name>/LEARNING.md`: what I learned in each stage

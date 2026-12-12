@@ -12,7 +12,7 @@
 // there can be several copies running at once, each with its own memory, so a
 // determined attacker gets a few times the limit. It still stops the easy
 // abuse. The stronger version is a rate-limit rule in Vercel's Firewall
-// (see SETUP-NEEDED.md), which counts across all copies.
+// (see docs/SETUP-NEEDED.md), which counts across all copies.
 
 export type RateLimitResult = { ok: true } | { ok: false; retryAfterSeconds: number };
 

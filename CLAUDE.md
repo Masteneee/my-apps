@@ -14,7 +14,7 @@ I'm a beginner learning to code as a hobby. I'm a cégep student aiming for engi
    - the new concepts this stage used (explained in plain language, 2 to 4 sentences each)
    - which files changed and what each one does
    - one small exercise I can try myself to practice
-6. Every commit message must say what changed and how to test it by hand. Anything I must set up myself (API keys, accounts) goes in the root `SETUP-NEEDED.md`.
+6. Every commit message must say what changed and how to test it by hand. Anything I must set up myself (API keys, accounts) goes in `docs/SETUP-NEEDED.md`.
 7. Don't add libraries unless they save real work. Explain each new dependency in LEARNING.md.
 8. Never commit secrets. Use `.env.local` and keep an up-to-date `.env.example`.
 9. When debugging: state a theory, gather evidence (logs, a test), fix the root cause only once confirmed.
@@ -32,4 +32,4 @@ I'm a beginner learning to code as a hobby. I'm a cégep student aiming for engi
 - Lint and tests pass (from inside the app folder)
 - The app runs locally
 - LEARNING.md and README.md are updated
-- The stage is committed and pushed, and PROGRESS.md is ticked
+- The stage is committed and pushed, and docs/PROGRESS.md is ticked
