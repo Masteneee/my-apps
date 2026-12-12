@@ -20,7 +20,7 @@ export function NavBar() {
           {status === "signed-in" && (
             <>
               <Link href="/concentration" className={`${link} px-1.5 py-3 sm:px-2`}>Concentration</Link>
-              {/* Déconnexion moved to the account page, next to "Supprimer mon compte". */}
+              {/* Déconnexion is on the account page, next to "Supprimer mon compte". */}
               <Link href="/compte" className={`${link} px-1.5 py-3 sm:px-2`}>Compte</Link>
             </>
           )}

@@ -130,7 +130,7 @@ export function createMockStudyStore(
       return load()
         .cards.filter((c) => c.deckId === deckId)
         .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
-        // Cards saved before 5.7 have no explanations yet.
+        // Cards saved before explanations existed don't have them yet.
         .map((c) => ({ ...c, explain: { ...NO_EXPLANATIONS, ...c.explain } }));
     },
     async createCard(deckId, input) {

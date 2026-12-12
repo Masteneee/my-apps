@@ -92,7 +92,7 @@ export function SlotPlanner({ store, courses, footer }: { store: StudyStore; cou
         </ul>
       )}
 
-      {/* Polish pass: the form stays closed until you need it (<details> opens and closes by itself). */}
+      {/* The form stays closed until you need it (<details> opens and closes by itself). */}
       <details>
         <summary className="cursor-pointer font-medium text-accent">+ Ajouter une plage</summary>
       <form onSubmit={add} className="mt-3 space-y-3">
