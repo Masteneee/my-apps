@@ -1,18 +1,13 @@
 // Saving a title into the shared `media_items` table, the SAFE way.
 //
-// The problem it fixes: media_items is shared by everyone. Before, any
-// logged-in user could insert a row with whatever title and cover they
-// wanted. The first person to "log" Dune could have saved it as "Buy my
-// stuff" with a rude picture, and everyone after them would see that copy
-// (this is called "cache poisoning").
+// media_items is shared by everyone, so if users could write the title and
+// cover themselves, the first person to log Dune could save it as "Buy my
+// stuff" for everyone ("cache poisoning"). Instead the browser only sends WHICH
+// title it means (type, source, id), and the server asks the source for the
+// real title, year and cover and saves that.
 //
-// The fix: the browser only sends WHICH title it means (type, source, id).
-// The server asks the source itself (TMDB, AniList...) for the real title,
-// year and cover, and saves THAT. Users never send the text that gets saved.
-//
-// This file is the logic only, with the database and the source passed in
-// ("dependencies"), so the tests can use fakes. The route that uses it is
-// app/api/media/cache/route.ts.
+// Logic only, with the database and source passed in so tests can use fakes.
+// The route that uses it is app/api/media/cache/route.ts.
 
 import { MEDIA_SOURCES, MEDIA_TYPES, type MediaItem, type MediaItemRef, type MediaResult } from "./types";
 import { mediaItemFields } from "./validation";

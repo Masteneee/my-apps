@@ -21,11 +21,7 @@ export async function GET(request: Request) {
   const answer = await unifiedSearch(params.get("q") ?? "", parseSearchFilter(params.get("type")), getSourceEntries());
   // unifiedSearch never throws: a failing source shows up in answer.sources
   // with state "error" and a message written for users (never a key).
-  //
-  // The Cache-Control header lets the browser (1 minute) and Vercel's
-  // CDN (1 hour) reuse this answer for the same URL, so a popular search doesn't
-  // even reach this code. Incomplete answers (a source failed) are never cached.
-  // See lib/sources/cache.ts.
+  // Incomplete answers are never cached (see lib/sources/cache.ts).
   return Response.json(answer satisfies UnifiedSearchResponse, {
     headers: { "Cache-Control": searchCacheControl(answer) },
   });

@@ -1,18 +1,10 @@
-// Caching search answers, at two levels.
-//
-// 1) Calls to the sources (TMDB, AniList, Open Library, IGDB).
-//    Next.js adds a `next: { revalidate: seconds }` option to fetch(). With it,
-//    the server keeps each source's answer in its "Data Cache" for that long:
-//    the 2nd person who searches "dune" in the next hour gets TMDB's answer
-//    without waiting for TMDB (and without using up TMDB's rate limit).
-//    Only "200 OK" answers are kept, so an error is never remembered.
-//
-// 2) Our own answer, /api/search?q=dune&type=all.
-//    The Cache-Control header tells the browser and Vercel's CDN (the servers
-//    around the world in front of our app) how long they may reuse it.
-//
-// Both are pure helpers so they can be tested (cache.test.ts); ./server.ts and
-// app/api/search/route.ts plug them in.
+// Caching search answers, at two levels:
+// 1) Calls to the sources: fetch() with `next: { revalidate }` keeps each
+//    source's "200 OK" answer in Next.js's Data Cache, so a repeat search
+//    doesn't wait for TMDB (or use up its rate limit).
+// 2) Our own /api/search answer: the Cache-Control header says how long the
+//    browser and Vercel's CDN may reuse it.
+// ./server.ts and app/api/search/route.ts plug these helpers in.
 
 import type { UnifiedSearchResponse } from "./types";
 
