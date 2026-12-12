@@ -125,3 +125,22 @@ its own twin.
 Mirror symmetry (left to right, like a face) is another kind. Write
 `mirrorLeftRight(grid, row, col)` in logic.js that returns `{ row: row, col: grid.cols - 1 - col }`,
 and a test for it, then run `node tests.js`.
+
+## Task 2.4 (2026-12-11): print, with answers or blank
+
+### Concept
+**A stylesheet just for paper.** CSS inside `@media print { ... }` only applies
+when the page is printed. Ours hides everything but the grid and forces black
+on white, even if your phone is in dark mode. "Print blank" puts a class on
+the page (`print-blank`), and one print rule hides the letters when that class
+is there. When the print window closes, the browser fires `afterprint` and the
+class comes off. No picture export was written: the print window's "Save as
+PDF" already saves a file.
+
+### Files
+- `style.css`: the `@media print` part.
+- `app.js`, `index.html`: the Print and Print blank buttons.
+
+### Try it yourself
+In the print rules, make the clue numbers bigger on paper (the `.num` font
+size), then press Print blank and look at the preview.

@@ -264,6 +264,20 @@ function stepHistory(step) {
 undoButton.addEventListener('click', () => stepHistory(undo));
 redoButton.addEventListener('click', () => stepHistory(redo));
 
+// ---------- printing ----------
+
+// The browser's own print window does the work (and "Save as PDF" in it saves
+// a file). style.css has an @media print part that hides everything but the
+// grid. "Print blank" adds a class to the page first, and that CSS hides the
+// letters, so you get an empty puzzle with its numbers to hand out.
+document.getElementById('print').addEventListener('click', () => window.print());
+document.getElementById('print-blank').addEventListener('click', () => {
+  document.body.classList.add('print-blank');
+  window.print();
+});
+// "afterprint" fires when the print window closes, printed or cancelled.
+window.addEventListener('afterprint', () => document.body.classList.remove('print-blank'));
+
 // ---------- share links ----------
 
 // Builds a link with the whole grid after "#g=". The part after # never

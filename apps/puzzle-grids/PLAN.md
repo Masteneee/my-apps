@@ -23,7 +23,7 @@ See CLAUDE.md in this folder for the file rules.
 - [ ] 2.1 Several grids: a list with names, open, rename, delete (with an "are you sure").
 - [x] 2.2 Undo and redo (the logic already returns a new grid each time, so undo is a list of old grids). *(Done 2026-12-11, marathon.)*
 - [x] 2.3 Share by link: the grid packed into the address after `#`, so a friend opens it with no account. *(Done 2026-12-11, marathon. Links only reach friends once the page is online.)*
-- [ ] 2.4 Print or save as a picture, with clue numbers and without letters (a blank puzzle to hand out).
+- [x] 2.4 Print or save as a picture, with clue numbers and without letters (a blank puzzle to hand out). *(Done 2026-12-11, marathon: Print and Print blank; saving goes through the print window's "Save as PDF", no picture export.)*
 
 ## Stage 3: More kinds of grids
 - [ ] 3.1 Rectangular grids (rows and columns picked separately).
