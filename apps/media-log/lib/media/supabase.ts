@@ -93,6 +93,9 @@ function toLogWithMedia(row: Log & { media: MediaItem }): LogWithMedia {
 /** Supabase sends at most this many rows per request (the hosted default). */
 export const PAGE_SIZE = 1000;
 
+/** How many review ids go in one likes request (36 characters each, so about 7 KB of address). */
+export const LIKE_ID_CHUNK = 200;
+
 /**
  * Reads every row of a query, page by page: rows 0-999, then 1000-1999...
  * until a page comes back short (nothing left) or `max` rows are in.
@@ -193,17 +196,27 @@ export function createSupabaseMediaStore(supabase: SupabaseClient): MediaStore {
   async function withSocial(rows: SocialLogRow[]): Promise<SocialLog[]> {
     if (rows.length === 0) return [];
     const logs = rows.map((row) => toLogWithMedia(row));
-    // "All likes of these logs" in ONE request, instead of one per log.
-    const { data, error } = await supabase
-      .from("review_likes")
-      .select("user_id, log_id")
-      .in(
-        "log_id",
-        logs.map((log) => log.id),
+    // "All likes of these logs", a few requests instead of one per log.
+    // The ids travel inside the request's address, and an address can't hold
+    // thousands of them, so we send LIKE_ID_CHUNK ids at a time. Each chunk is
+    // paged too (readAllPages), since a few reviews could have 1000+ likes.
+    const ids = logs.map((log) => log.id);
+    const likes: ReviewLike[] = [];
+    for (let start = 0; start < ids.length; start += LIKE_ID_CHUNK) {
+      const chunk = ids.slice(start, start + LIKE_ID_CHUNK);
+      const page = await readAllPages<ReviewLike>((from, to) =>
+        supabase
+          .from("review_likes")
+          .select("user_id, log_id")
+          .in("log_id", chunk)
+          .order("log_id")
+          .order("user_id")
+          .range(from, to),
       );
-    if (error) throw new Error(friendlyMediaError(error));
+      likes.push(...page);
+    }
     const authors = rows.map((row) => row.author).filter((author): author is PublicProfile => author !== null);
-    return attachSocial(logs, authors, data as ReviewLike[], await currentUserId());
+    return attachSocial(logs, authors, likes, await currentUserId());
   }
 
   async function getList(listId: string): Promise<ListWithItems | null> {
@@ -378,14 +391,17 @@ export function createSupabaseMediaStore(supabase: SupabaseClient): MediaStore {
     },
 
     async getReviewsForItem(mediaItemId) {
-      const { data, error } = await supabase
-        .from("logs")
-        .select(SOCIAL_LOG_COLUMNS)
-        .eq("media_item_id", mediaItemId)
-        .not("review_text", "is", null) // only logs with a review
-        .order("created_at", { ascending: false });
-      if (error) throw new Error(friendlyMediaError(error));
-      return withSocial(data as unknown as SocialLogRow[]);
+      const rows = await readAllPages<SocialLogRow>((from, to) =>
+        supabase
+          .from("logs")
+          .select(SOCIAL_LOG_COLUMNS)
+          .eq("media_item_id", mediaItemId)
+          .not("review_text", "is", null) // only logs with a review
+          .order("created_at", { ascending: false })
+          .order("id", { ascending: false })
+          .range(from, to),
+      );
+      return withSocial(rows);
     },
 
     async likeReview(logId) {

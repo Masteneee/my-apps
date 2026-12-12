@@ -9,15 +9,21 @@ import { RATINGS_LIMIT } from "./types";
 
 function fakeClient(total: number) {
   const ranges: [number, number][] = [];
+  const inSizes: number[] = []; // how many ids each .in() call carried
   const rows = Array.from({ length: total }, (_, i) => ({
     id: `log-${String(i).padStart(5, "0")}`,
     user_id: "me",
     media: { id: `item-${i}`, creators: [], genres: [] },
+    author: { id: "me", username: "me" }, // reviews without an author are skipped by attachSocial
   }));
   const query = {
     select: () => query,
     eq: () => query,
     not: () => query,
+    in: (_column: string, ids: string[]) => {
+      inSizes.push(ids.length);
+      return query;
+    },
     order: () => query,
     // .range(from, to) includes both ends, like Supabase's.
     range: (from: number, to: number) => {
@@ -25,8 +31,10 @@ function fakeClient(total: number) {
       return Promise.resolve({ data: rows.slice(from, to + 1), error: null });
     },
   };
-  const client = { from: () => query } as unknown as SupabaseClient;
-  return { client, ranges };
+  // auth.getSession: who is signed in (nobody here), used when marking "liked by me".
+  const auth = { getSession: () => Promise.resolve({ data: { session: null } }) };
+  const client = { from: () => query, auth } as unknown as SupabaseClient;
+  return { client, ranges, inSizes };
 }
 
 describe("getLogsForUser paging", () => {
@@ -72,5 +80,13 @@ describe("title page paging", () => {
       [0, 999],
       [1000, 1999],
     ]);
+  });
+});
+
+describe("review likes in chunks", () => {
+  it("reads every review and asks for their likes 200 ids at a time", async () => {
+    const { client, inSizes } = fakeClient(450);
+    expect(await createSupabaseMediaStore(client).getReviewsForItem("item-1")).toHaveLength(450);
+    expect(inSizes).toEqual([200, 200, 50]);
   });
 });
