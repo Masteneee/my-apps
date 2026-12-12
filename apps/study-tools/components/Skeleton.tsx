@@ -30,13 +30,3 @@ export function SkeletonPage({ cards = 3, label = "Chargement" }: { cards?: numb
   );
 }
 
-/** Two short lines, for a card whose content is still loading. */
-export function SkeletonLines({ label = "Chargement" }: { label?: string }) {
-  return (
-    <div role="status" className="mt-2 space-y-2">
-      <span className="sr-only">{label}</span>
-      <SkeletonBlock className="h-3 w-full" />
-      <SkeletonBlock className="h-3 w-2/3" />
-    </div>
-  );
-}
