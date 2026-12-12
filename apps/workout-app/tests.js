@@ -35,12 +35,12 @@ function sampleRoutine() {
   };
 }
 
-// ---------- 0.1 ----------
+// ---------- App name ----------
 test('the app has a name', () => {
   assert.strictEqual(logic.appName(), 'Rep Book');
 });
 
-// ---------- 1.1 Exercise list ----------
+// ---------- Exercise list ----------
 test('exercise list has about 30 exercises with unique ids', () => {
   assert.ok(EXERCISES.length >= 28 && EXERCISES.length <= 35);
   const ids = new Set(EXERCISES.map((e) => e.id));
@@ -61,7 +61,7 @@ test('empty search returns everything', () => {
   assert.strictEqual(logic.searchExercises(EXERCISES, '   ').length, EXERCISES.length);
 });
 
-// ---------- 1.2 Create a routine ----------
+// ---------- Create a routine ----------
 test('makeRoutineExercise builds one set object per set', () => {
   const ex = logic.makeRoutineExercise(EXERCISES[0], 3, 10, 90);
   assert.deepStrictEqual(ex.sets, [{ reps: 10 }, { reps: 10 }, { reps: 10 }]);
@@ -94,7 +94,7 @@ test('isValidRoutine accepts a good routine and refuses junk', () => {
   assert.ok(!logic.isValidRoutine(null));
 });
 
-// ---------- 1.3 Edit, reorder, delete ----------
+// ---------- Edit, reorder, delete ----------
 test('moveItem swaps with the neighbour and stops at the ends', () => {
   assert.deepStrictEqual(logic.moveItem(['a', 'b', 'c'], 1, -1), ['b', 'a', 'c']);
   assert.deepStrictEqual(logic.moveItem(['a', 'b', 'c'], 2, 1), ['a', 'b', 'c']);
@@ -109,7 +109,7 @@ test('removeAt and upsertById return new lists', () => {
   assert.strictEqual(logic.upsertById(list, { id: 'c' }).length, 3);
 });
 
-// ---------- 1.4 Fork ----------
+// ---------- Fork ----------
 test('a fork gets a new id, a "(copy)" name and remembers the original', () => {
   const original = sampleRoutine();
   const copy = logic.forkRoutine(original, 'r2', '2026-12-02T00:00:00.000Z');
@@ -195,7 +195,7 @@ test('localDateString uses the local calendar date', () => {
   assert.strictEqual(logic.localDateString(new Date(2026, 0, 5, 23, 30)), '2026-01-05');
 });
 
-// ---------- 2.1 Start a workout ----------
+// ---------- Start a workout ----------
 test('startWorkout copies the routine with one empty set per planned set', () => {
   const workout = logic.startWorkout(sampleRoutine(), [], 'w1', '2026-12-01', 'now');
   assert.strictEqual(workout.routineName, 'Push day');
@@ -217,7 +217,7 @@ test('isValidWorkout accepts a good workout and refuses junk', () => {
   assert.ok(!logic.isValidWorkout({ id: 'w', routineName: 'x', date: 'yesterday', exercises: [] }));
 });
 
-// ---------- 2.2 Last time ----------
+// ---------- Last time ----------
 test('lastTimeFor finds the newest workout with a ticked set of that exercise', () => {
   const workouts = [
     makeWorkout('old', '2026-11-20', 'bench-press', [[55, 8, true]]),
@@ -254,14 +254,14 @@ test('a new workout pre-fills last time\'s weights (extra sets reuse the last on
   assert.deepStrictEqual(workout.exercises[1].sets.map((s) => s.weightKg), [0, 0]);
 });
 
-// ---------- 2.3 Rest timer ----------
+// ---------- Rest timer ----------
 test('secondsLeft rounds up and never goes below zero', () => {
   assert.strictEqual(logic.secondsLeft(10000, 0), 10);
   assert.strictEqual(logic.secondsLeft(10000, 9001), 1);
   assert.strictEqual(logic.secondsLeft(10000, 12000), 0);
 });
 
-// ---------- 2.4 History and progress ----------
+// ---------- History and progress ----------
 test('bestWeightHistory keeps the heaviest ticked set per day, oldest first', () => {
   const workouts = [
     makeWorkout('b', '2026-11-27', 'bench-press', [[60, 8, true], [70, 3, false]]),
@@ -285,7 +285,7 @@ test('loggedExercises lists each exercise once, A to Z, only if a set was ticked
   assert.deepStrictEqual(logic.loggedExercises(workouts).map((e) => e.exerciseId), ['bench-press', 'squat']);
 });
 
-// ---------- 2.5 Export and import ----------
+// ---------- Export and import ----------
 test('a backup survives the round trip', () => {
   const data = { routines: [sampleRoutine()], workouts: [makeWorkout('w1', '2026-12-01', 'bench-press', [[60, 8, true]])], settings: { unit: 'lb' } };
   const result = logic.readBackup(JSON.stringify(logic.makeBackup(data, 'now')));
@@ -383,7 +383,7 @@ test('adding a shared routine gives a fresh id and a free name', () => {
   assert.strictEqual(logic.freeName('Legs', mine), 'Legs');
 });
 
-// ---------- 3.1 Starter splits ----------
+// ---------- Starter splits ----------
 test('there are 4 starter splits, and every exercise in them exists', () => {
   assert.strictEqual(STARTER_SPLITS.length, 4);
   STARTER_SPLITS.forEach((split) => {
@@ -420,7 +420,7 @@ test('a copied split does not change when the split data changes', () => {
   assert.notStrictEqual(routine.exercises[0].sets[0].reps, 99);
 });
 
-// ---------- 3.2 Why this split ----------
+// ---------- Why this split ----------
 test('each "why this split" card is 100 words or fewer', () => {
   STARTER_SPLITS.forEach((split) => {
     const c = split.card;
@@ -429,7 +429,7 @@ test('each "why this split" card is 100 words or fewer', () => {
   });
 });
 
-// ---------- 3.3 Progression hints ----------
+// ---------- Progression hints ----------
 // sets: [weightKg, reps, done]; makeWorkout uses targetReps 8.
 test('hint after two sessions in a row with every target hit', () => {
   const workouts = [
