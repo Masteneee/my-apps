@@ -266,6 +266,46 @@ test('mirrorOf works on a rectangular grid', () => {
   assert.deepStrictEqual(logic.mirrorOf(grid, 2, 6), { row: 2, col: 6 }, 'centre of a 5 x 13');
 });
 
+// ---------- my grids (the shelf) ----------
+
+test('addToShelf puts the newest first and replaces a grid with the same name', () => {
+  const a = logic.createGrid(5, 5);
+  const b = logic.setText(a, 0, 0, 'B');
+  let shelf = logic.addToShelf([], 'Monday', a, 'id1');
+  shelf = logic.addToShelf(shelf, '  Tuesday ', a, 'id2');
+  assert.deepStrictEqual(shelf.map((e) => e.name), ['Tuesday', 'Monday']);
+  shelf = logic.addToShelf(shelf, 'monday', b, 'id3');
+  assert.deepStrictEqual(shelf.map((e) => e.name), ['monday', 'Tuesday']);
+  assert.strictEqual(shelf[0].grid, b);
+});
+
+test('cleanName: empty names get a number, long names are cut', () => {
+  assert.strictEqual(logic.cleanName('   ', [{}, {}]), 'Grid 3');
+  assert.strictEqual(logic.cleanName(null, []), 'Grid 1');
+  assert.strictEqual(logic.cleanName('x'.repeat(60), []).length, 40);
+});
+
+test('removeFromShelf takes out one grid by id', () => {
+  const grid = logic.createGrid(5, 5);
+  const shelf = logic.addToShelf(logic.addToShelf([], 'A', grid, 'a'), 'B', grid, 'b');
+  assert.deepStrictEqual(logic.removeFromShelf(shelf, 'a').map((e) => e.id), ['b']);
+});
+
+test('the shelf keeps at most SHELF_LIMIT grids', () => {
+  let shelf = [];
+  const grid = logic.createGrid(3, 3);
+  for (let i = 0; i < logic.SHELF_LIMIT + 5; i += 1) shelf = logic.addToShelf(shelf, 'G' + i, grid, 'id' + i);
+  assert.strictEqual(shelf.length, logic.SHELF_LIMIT);
+  assert.strictEqual(shelf[0].name, 'G' + (logic.SHELF_LIMIT + 4), 'the newest stays');
+});
+
+test('cleanShelf drops broken entries and keeps good ones', () => {
+  const good = { id: 'ok', name: 'Good', grid: logic.createGrid(5, 5) };
+  const clean = logic.cleanShelf([good, null, { id: 1, name: 'x', grid: good.grid }, { id: 'b', name: 'Bad', grid: { rows: 2 } }]);
+  assert.deepStrictEqual(clean.map((e) => e.id), ['ok']);
+  assert.deepStrictEqual(logic.cleanShelf('nope'), []);
+});
+
 // ---------- share links ----------
 
 test('encodeGrid packs a grid into the documented format', () => {

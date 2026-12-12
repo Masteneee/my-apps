@@ -278,6 +278,46 @@ function isBlankGrid(grid) {
   return grid.cells.every((cell) => cell.text === '' && !cell.block && cell.color === '');
 }
 
+// ---------- my grids (the shelf) ----------
+// Grids you saved by name, as a list of { id, name, grid }. The grid you're
+// working on is separate; saving puts a COPY on the shelf.
+const SHELF_LIMIT = 50;
+const NAME_LIMIT = 40;
+
+// Tidies a typed name: spaces at the ends removed, at most 40 characters.
+// An empty name becomes "Grid 3" (the next number on the shelf).
+function cleanName(typed, shelf) {
+  const name = typeof typed === 'string' ? typed.trim().slice(0, NAME_LIMIT) : '';
+  return name || 'Grid ' + (shelf.length + 1);
+}
+
+// Saves a grid on the shelf. A grid with the same name (ignoring capitals)
+// is replaced, so saving "Monday" twice keeps one "Monday", the newest.
+// Newest first, and at most SHELF_LIMIT grids (the oldest drop off).
+function addToShelf(shelf, typedName, grid, id) {
+  const name = cleanName(typedName, shelf);
+  const others = shelf.filter((entry) => entry.name.toLowerCase() !== name.toLowerCase());
+  return [{ id: id, name: name, grid: grid }].concat(others).slice(0, SHELF_LIMIT);
+}
+
+function removeFromShelf(shelf, id) {
+  return shelf.filter((entry) => entry.id !== id);
+}
+
+// Checks a shelf from storage: keeps only entries with an id, a name and a
+// grid that passes cleanGrid, so one broken entry can't break the others.
+function cleanShelf(raw) {
+  if (!Array.isArray(raw)) return [];
+  const shelf = [];
+  raw.forEach((entry) => {
+    if (!entry || typeof entry.id !== 'string' || typeof entry.name !== 'string') return;
+    const grid = cleanGrid(entry.grid);
+    if (!grid) return;
+    shelf.push({ id: entry.id.slice(0, 40), name: cleanName(entry.name, shelf), grid: grid });
+  });
+  return shelf.slice(0, SHELF_LIMIT);
+}
+
 // Checks a grid that came from storage. Never trust saved data: it may be
 // from an older version, half-written, or edited by hand. Returns a clean
 // grid, or null if it can't be used at all.
@@ -309,5 +349,6 @@ if (typeof module !== 'undefined') {
     setColor, clueNumbers, nextCell, previousCell, moveBy, cleanGrid,
     typeInto, wordCells, HISTORY_LIMIT, emptyHistory, record, undo, redo,
     encodeGrid, decodeGrid, isBlankGrid, mirrorOf, toggleBlockMirrored,
+    SHELF_LIMIT, cleanName, addToShelf, removeFromShelf, cleanShelf,
   };
 }

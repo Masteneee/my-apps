@@ -34,3 +34,25 @@ function save(state) {
     return false;
   }
 }
+
+// "My grids": the grids saved by name, in their own key so the grid you're
+// working on is never mixed up with them.
+const SHELF_KEY = 'quadrille.shelf.v1';
+
+function loadShelf() {
+  try {
+    return cleanShelf(JSON.parse(localStorage.getItem(SHELF_KEY)));
+  } catch (error) {
+    return [];
+  }
+}
+
+// Returns false if the browser refused (storage full or blocked).
+function saveShelf(shelf) {
+  try {
+    localStorage.setItem(SHELF_KEY, JSON.stringify(shelf));
+    return true;
+  } catch (error) {
+    return false;
+  }
+}

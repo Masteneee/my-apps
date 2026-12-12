@@ -412,6 +412,79 @@ document.getElementById('new').addEventListener('click', () => {
   commit(createGrid(rows, cols));
 });
 
+// ---------- my grids (the shelf) ----------
+
+let shelf = loadShelf();
+const shelfList = document.getElementById('shelf-list');
+
+// Draws the list of saved grids: name, size, Open and Delete.
+function renderShelf() {
+  shelfList.replaceChildren();
+  if (shelf.length === 0) {
+    const empty = document.createElement('li');
+    empty.className = 'shelf-empty';
+    empty.textContent = 'Nothing saved yet. "Save this grid" keeps a copy here under a name.';
+    shelfList.appendChild(empty);
+    return;
+  }
+  shelf.forEach((entry) => {
+    const item = document.createElement('li');
+    const name = document.createElement('span');
+    name.className = 'shelf-name';
+    name.textContent = entry.name; // textContent: a name is shown as plain text
+    const size = document.createElement('span');
+    size.className = 'shelf-size';
+    size.textContent = entry.grid.rows + ' × ' + entry.grid.cols;
+    const open = document.createElement('button');
+    open.type = 'button';
+    open.className = 'tool';
+    open.textContent = 'Open';
+    open.addEventListener('click', () => openFromShelf(entry));
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'tool';
+    remove.textContent = 'Delete';
+    remove.addEventListener('click', () => deleteFromShelf(entry));
+    item.append(name, size, open, remove);
+    shelfList.appendChild(item);
+  });
+}
+
+function storeShelf(newShelf) {
+  shelf = newShelf;
+  if (!saveShelf(shelf)) {
+    statusLine.textContent = "This browser won't let the page save your grids.";
+  }
+  renderShelf();
+}
+
+document.getElementById('save-grid').addEventListener('click', () => {
+  // prompt() is the browser's own "type a name" box; null means Cancel.
+  const typed = prompt('Name for this grid (the same name replaces the old copy):', '');
+  if (typed === null) return;
+  // A short random id, so two grids with similar names never get mixed up.
+  const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  storeShelf(addToShelf(shelf, typed, state.grid, id));
+  statusLine.textContent = 'Saved as "' + shelf[0].name + '".';
+});
+
+// Opening a saved grid replaces the one you're working on; Undo brings it back.
+function openFromShelf(entry) {
+  if (!isBlankGrid(state.grid) && !confirm('Open "' + entry.name + '"? It replaces the grid you are working on (Undo brings it back until you close the page).')) return;
+  state.row = 0;
+  state.col = 0;
+  hasTapped = false;
+  commit(entry.grid);
+  showSize(entry.grid);
+  statusLine.textContent = 'Opened "' + entry.name + '".';
+}
+
+function deleteFromShelf(entry) {
+  if (!confirm('Delete "' + entry.name + '" from My grids? This can\'t be undone.')) return;
+  storeShelf(removeFromShelf(shelf, entry.id));
+}
+
+renderShelf();
 render();
 openSharedLink();
 // A shared link opened in a tab where the app is already open doesn't reload

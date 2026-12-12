@@ -161,3 +161,27 @@ task five minutes long.
 Find every place in logic.js that uses `grid.cols`. For each one, ask: would
 it still be right if I swapped rows and columns by mistake? `mirrorOf` is a
 good one to check with a 5 × 13 grid on paper.
+
+## Task 2.1 (2026-12-11): My grids
+
+### Concept
+**A second storage key instead of changing the first.** The grid you're working
+on still lives under `quadrille.v1`, exactly as before. Saved grids go under a
+new key, `quadrille.shelf.v1`, as a list of `{ id, name, grid }`. Nothing old
+had to be converted, so nobody's grid could be lost by the update. Each entry
+gets an `id` made from the time and a few random characters, because two grids
+could have similar names but must never be confused when you press Delete.
+
+### Files
+- `logic.js`: `cleanName`, `addToShelf`, `removeFromShelf`, `cleanShelf` (5 new tests, 39 in all).
+- `storage.js`: `loadShelf`, `saveShelf`.
+- `app.js`, `index.html`, `style.css`: the My grids list (Save this grid, Open, Delete).
+
+### Decisions
+- Saving under a name that's already there replaces that copy (capitals ignored), so there's no separate Rename yet.
+- Open replaces the grid you're working on, asks first if it isn't empty, and Undo brings it back.
+- At most 50 saved grids; the oldest drops off.
+
+### Try it yourself
+Add the date to each saved grid: store `saved: new Date().toISOString().slice(0, 10)`
+in `addToShelf`, keep it in `cleanShelf`, and show it next to the size.

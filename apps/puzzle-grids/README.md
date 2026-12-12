@@ -17,6 +17,7 @@ Your grid is saved in this browser on this device.
 - Tick **Mirror blocks** and each block also places its twin on the opposite side, like a newspaper crossword.
 - **Print** prints just the grid; **Print blank** leaves the letters out (numbers stay) to hand out. Choose "Save as PDF" in the print window to keep a file.
 - **Start over** makes a new empty grid of the size you pick: rows and columns separately, from 5 to 15 each.
+- **My grids**: Save this grid keeps a copy under a name (the same name replaces it). Open brings one back, Delete removes it.
 - On a computer, the arrow keys move the cursor.
 
 ## Test it
