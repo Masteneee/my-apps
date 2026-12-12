@@ -131,5 +131,5 @@ function whoToNotify(before, after, now) {
 // In Node (the tests), "module" exists and we export the functions.
 // In the browser it doesn't, and the functions are simply global.
 if (typeof module !== 'undefined') {
-  module.exports = { MIN_THRESHOLD, MAX_THRESHOLD, createPlan, respond, cancel, status, viewFor, whoToNotify };
+  module.exports = { createPlan, respond, cancel, status, viewFor, whoToNotify };
 }
