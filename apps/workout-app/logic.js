@@ -1058,7 +1058,8 @@ function addDaysTo(dateString, days) {
 // Returns one of:
 // { status: 'reached', bestKg }            your estimated max is already there
 // { status: 'need-more', days, needed }    too few workout days (or too close together)
-// { status: 'flat', bestKg }               the line isn't going up right now
+//   ...plus noWeightedSets: true when you logged enough days but none of the sets count
+// { status: 'flat', bestKg, days }         the line isn't going up right now
 // { status: 'far', bestKg }                more than a year away at this pace
 // { status: 'on-track', bestKg, date, days, perWeekKg }
 function goalProjection(workouts, exerciseId, goalKg, todayString) {
@@ -1069,7 +1070,18 @@ function goalProjection(workouts, exerciseId, goalKg, todayString) {
   const recent = all.filter((p) => daysBefore(p.date, todayString) <= GOAL_WINDOW_DAYS && daysBefore(p.date, todayString) >= 0);
   const span = recent.length ? daysBefore(recent[0].date, recent[recent.length - 1].date) : 0;
   if (recent.length < GOAL_MIN_DAYS || span < GOAL_MIN_SPAN) {
-    return { status: 'need-more', days: recent.length, needed: GOAL_MIN_DAYS };
+    // Bodyweight sets (no weight) and sets over 12 reps get no estimated max,
+    // so a lift done only that way never counts above. If it WAS logged on
+    // enough days, say so, instead of asking for days you already logged.
+    const logged = workouts
+      .filter((w) => daysBefore(w.date, todayString) <= GOAL_WINDOW_DAYS && daysBefore(w.date, todayString) >= 0)
+      .filter((w) => w.exercises.some((e) => e.exerciseId === exerciseId && e.sets.some((set) => set.done)))
+      .map((w) => w.date)
+      .sort();
+    const loggedDays = new Set(logged).size; // a Set drops repeated dates
+    const loggedSpan = logged.length ? daysBefore(logged[0], logged[logged.length - 1]) : 0;
+    const noWeightedSets = loggedDays >= GOAL_MIN_DAYS && loggedSpan >= GOAL_MIN_SPAN;
+    return { status: 'need-more', days: recent.length, needed: GOAL_MIN_DAYS, noWeightedSets };
   }
 
   // Least squares: x = days before today (negative = past), y = estimated max.
@@ -1086,7 +1098,9 @@ function goalProjection(workouts, exerciseId, goalKg, todayString) {
   const slope = top / bottom; // kg per day
   // Under 0.05 kg a week the card would round it to "0 kg a week" next to a
   // date, which makes no sense, so that counts as flat too.
-  if (!(slope * 7 >= 0.05)) return { status: 'flat', bestKg };
+  // days = how far back your data goes (at most 8 weeks), so the card can say
+  // "over the last 3 weeks" instead of always "8 weeks".
+  if (!(slope * 7 >= 0.05)) return { status: 'flat', bestKg, days: daysBefore(recent[0].date, todayString) };
 
   // The line's value today, then how many days until it reaches the goal.
   const todayKg = meanY + slope * (0 - meanX);
@@ -1106,8 +1120,10 @@ function goalText(projection, goalKg, unit) {
   const best = (p) => 'your estimated best is ' + formatWeight(p.bestKg, unit);
   switch (projection.status) {
     case 'reached': return 'You can likely lift ' + goal + ' already: ' + best(projection) + '. Time for a new goal?';
-    case 'need-more': return 'Log this lift on ' + plural(projection.needed, 'day') + ' over at least 2 weeks and a date shows up here.';
-    case 'flat': return 'Not climbing over the last 8 weeks (' + best(projection) + '), so no date yet. A plateau is normal.';
+    case 'need-more':
+      if (projection.noWeightedSets) return 'No date yet: a date needs sets with a weight and 12 reps or fewer.';
+      return 'Log this lift on ' + plural(projection.needed, 'day') + ' over at least 2 weeks and a date shows up here.';
+    case 'flat': return 'Not climbing over the last ' + howLong(projection.days) + ' (' + best(projection) + '), so no date yet. A plateau is normal.';
     case 'far': return 'More than a year away at this pace (' + best(projection) + ').';
     default:
       return 'At this pace, around ' + longDate(projection.date) + ' (in about ' + howLong(projection.days) +

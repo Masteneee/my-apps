@@ -1006,7 +1006,8 @@ function renderGoal(exerciseId, today) {
   $('goal-input').value = goalKg ? String(roundForDisplay(kgToUnit(goalKg, unit()))) : '';
   $('goal-text').textContent = goalKg
     ? goalText(goalProjection(state.workouts, exerciseId, goalKg, today), goalKg, unit())
-    : 'Set a goal, like a 100 kg bench, to see a rough date.';
+    // The example follows your unit setting: 100 kg is about 225 lb.
+    : 'Set a goal, like a ' + (unit() === 'lb' ? '225 lb' : '100 kg') + ' bench, to see a rough date.';
 }
 
 $('goal-form').addEventListener('submit', (event) => {

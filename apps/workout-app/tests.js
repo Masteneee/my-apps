@@ -1473,10 +1473,33 @@ test('goalProjection: already there, too little data, flat and far', () => {
   assert.strictEqual(logic.goalProjection(bunched, 'bench', 100, '2026-12-11').status, 'need-more');
 });
 
+test('goalProjection: logged often but only bodyweight or 13+ rep sets says why there is no date', () => {
+  // Bug: these sets never count toward the estimated max, so the old text
+  // asked for 3 days over 2 weeks even though that already happened.
+  const bodyweight = [benchDay('2026-11-27', 0, 10), benchDay('2026-12-04', 0, 12), benchDay('2026-12-11', 0, 15)];
+  const p = logic.goalProjection(bodyweight, 'bench', 100, '2026-12-11');
+  assert.strictEqual(p.status, 'need-more');
+  assert.strictEqual(p.noWeightedSets, true);
+  assert.strictEqual(logic.goalText(p, 100, 'kg'), 'No date yet: a date needs sets with a weight and 12 reps or fewer.');
+  const highReps = [benchDay('2026-11-27', 40, 15), benchDay('2026-12-04', 40, 20), benchDay('2026-12-11', 40, 20)];
+  assert.strictEqual(logic.goalProjection(highReps, 'bench', 100, '2026-12-11').noWeightedSets, true);
+  // Truly too few days keeps the old text.
+  const few = logic.goalProjection(bodyweight.slice(0, 2), 'bench', 100, '2026-12-11');
+  assert.strictEqual(few.noWeightedSets, false);
+  assert.strictEqual(logic.goalText(few, 100, 'kg'), 'Log this lift on 3 days over at least 2 weeks and a date shows up here.');
+});
+
 test('goalProjection: a climb too small to show (under 0.05 kg a week) counts as flat', () => {
   // +0.04 kg a week: the card would say "You gain about 0 kg a week" next to a date.
   const tiny = [benchDay('2026-11-27', 100, 1), benchDay('2026-12-04', 100.04, 1), benchDay('2026-12-11', 100.08, 1)];
   assert.strictEqual(logic.goalProjection(tiny, 'bench', 101, '2026-12-11').status, 'flat');
+});
+
+test('goalText: the flat message names the real span, not always 8 weeks', () => {
+  // Data starts 3 weeks before today, so the card should say 3 weeks.
+  const flat = [benchDay('2026-11-20', 60, 1), benchDay('2026-11-27', 60, 1), benchDay('2026-12-04', 60, 1), benchDay('2026-12-11', 60, 1)];
+  const p = logic.goalProjection(flat, 'bench', 100, '2026-12-11');
+  assert.strictEqual(logic.goalText(p, 100, 'kg'), 'Not climbing over the last 3 weeks (your estimated best is 60 kg), so no date yet. A plateau is normal.');
 });
 
 test('strengthHistory: keeps the strongest set per day', () => {
