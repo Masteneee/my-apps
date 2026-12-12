@@ -1,5 +1,5 @@
 -- =============================================================================
--- Demo account seed (Stage 7): fills ONE account with real, well-known titles,
+-- Demo account seed: fills ONE account with real, well-known titles,
 -- so visitors of the deployed app (recruiters, friends) see a full profile,
 -- diary, stats page, list and bridge picks instead of an empty app.
 --
@@ -59,7 +59,7 @@ begin
 
   -- 1) Cache the items, like the app does when someone logs them.
   --    "on conflict" = the item is already cached (someone logged it): keep it,
-  --    only filling in genres if it was cached before Stage 6 (empty genres).
+  --    only filling in genres if it was cached before genres were added (empty genres).
   insert into public.media_items as m (type, source, source_id, title, year, cover_url, creators, total_units, genres)
   values
     ('movie', 'tmdb', '157336', 'Interstellar', 2014, 'https://image.tmdb.org/t/p/w342/gEU2QniE6E77NI6lCU6MxlNBvIx.jpg', array[]::text[], null, array['Adventure', 'Drama', 'Science Fiction']),

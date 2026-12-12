@@ -1,10 +1,10 @@
--- Stage 4: progress tracking ("Episode 7/24", "Chapter 120/?", "45%", "12.5 hours").
+-- Progress tracking ("Episode 7/24", "Chapter 120/?", "45%", "12.5 hours").
 --
 -- How to use: run the two earlier files first, then: Supabase dashboard >
 -- SQL Editor > New query > paste this whole file > Run. Running it twice is safe.
 --
--- We ADD a new file instead of editing the Stage 2 one: a database that already
--- ran Stage 2 would never see edits to that file. Migrations are like a diary:
+-- We ADD a new file instead of editing the earlier one: a database that already
+-- ran it would never see edits to that file. Migrations are like a diary:
 -- you only ever add new pages, in order.
 --
 -- What changes on `logs`:
@@ -21,7 +21,7 @@ alter table public.logs
     check (progress_unit in ('episode', 'chapter', 'page', 'percent', 'hour'));
 
 -- 2. int -> numeric. "using progress::numeric" tells Postgres how to convert old values.
---    The Stage 2 rule "progress >= 0" stays.
+--    The old rule "progress >= 0" stays.
 alter table public.logs
   alter column progress type numeric using progress::numeric;
 
@@ -55,5 +55,5 @@ alter table public.logs add constraint logs_progress_values
 -- "progress <= total episodes" can't be a check here: the total lives in another
 -- table (media_items), and checks only see one row. The app checks it instead.
 
--- No new policies needed: the Stage 2 policies already let you read every log
+-- No new policies needed: the earlier policies already let you read every log
 -- and update only your own, whatever the columns are.

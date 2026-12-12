@@ -1,4 +1,4 @@
--- Stage 2: the rest of the data model from PLAN.md.
+-- The rest of the data model from PLAN.md.
 --   media_items  a cached copy of a movie/book/game/... (only once someone logs it)
 --   logs         "I watched/read/played this", with status, rating and review
 --   lists        a user's lists ("Best anime for people who don't watch anime")
@@ -96,7 +96,7 @@ create table if not exists public.logs (
 -- Indexes make common lookups fast, like the index at the back of a book.
 -- "All logs of this user, newest first" (the profile page):
 create index if not exists logs_user_id_created_at_idx on public.logs (user_id, created_at desc);
--- "All logs of this movie" (the item page and average rating, Stage 4):
+-- "All logs of this movie" (the item page and average rating):
 create index if not exists logs_media_item_id_idx on public.logs (media_item_id);
 
 alter table public.logs enable row level security;
@@ -135,7 +135,7 @@ grant insert, update, delete on public.logs to authenticated;
 
 
 -- ---------------------------------------------------------------------------
--- lists (used from Stage 5)
+-- lists
 -- ---------------------------------------------------------------------------
 create table if not exists public.lists (
   id uuid primary key default gen_random_uuid(),
@@ -182,12 +182,12 @@ grant insert, update, delete on public.lists to authenticated;
 
 
 -- ---------------------------------------------------------------------------
--- list_items (used from Stage 5)
+-- list_items
 -- ---------------------------------------------------------------------------
 create table if not exists public.list_items (
   list_id uuid not null references public.lists (id) on delete cascade,
   media_item_id uuid not null references public.media_items (id) on delete cascade,
-  -- Order in the list (0 = first). Drag-to-reorder in Stage 5 changes this.
+  -- Order in the list (0 = first). Drag-to-reorder changes this.
   position int not null default 0 check (position >= 0),
   note text check (char_length(note) <= 500),
   -- The same item can only be in a given list once.
@@ -244,7 +244,7 @@ grant insert, update, delete on public.list_items to authenticated;
 
 
 -- ---------------------------------------------------------------------------
--- follows (used from Stage 5)
+-- follows
 -- ---------------------------------------------------------------------------
 create table if not exists public.follows (
   follower_id uuid not null default auth.uid()

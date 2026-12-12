@@ -3,7 +3,7 @@
 -- How to use: run the earlier files first, then: Supabase dashboard > SQL Editor >
 -- New query > paste this whole file > Run. Running it twice is safe.
 --
--- The Stage 2 table only allowed 6 types and 4 sources (its `check` rules).
+-- The original media_items table only allowed 6 types and 4 sources (its `check` rules).
 -- Postgres named those inline checks itself: <table>_<column>_check. We drop them
 -- and add them back with the new values. Albums have no progress unit (like
 -- movies, you log an album as a whole), so `logs` doesn't change.

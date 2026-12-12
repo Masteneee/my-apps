@@ -1,4 +1,4 @@
--- Stage 6: genres on media items, for stats ("top genres") and recommendations.
+-- Genres on media items, for stats ("top genres") and recommendations.
 --
 -- How to use: run the four earlier files first, then: Supabase dashboard >
 -- SQL Editor > New query > paste this whole file > Run. Running it twice is safe.
@@ -30,6 +30,6 @@ alter table public.media_items add constraint media_items_genres_valid
     and char_length(array_to_string(genres, '|')) <= 1211
   );
 
--- No new policies: the Stage 2 policies already let everyone read media items
+-- No new policies: the earlier policies already let everyone read media items
 -- and logged-in users insert them (with genres now), and still nobody can
 -- update or delete a cached item.

@@ -1,6 +1,6 @@
--- Stage 1: the profiles table (one row per account).
+-- The profiles table (one row per account).
 -- How to use: Supabase dashboard > SQL Editor > New query > paste this whole file > Run.
--- Stage 2 adds the other tables (media_items, logs, lists, ...) in new files.
+-- The next migrations add the other tables (media_items, logs, lists, ...) in new files.
 
 create table if not exists public.profiles (
   -- Same id as the login account in Supabase's own auth.users table.

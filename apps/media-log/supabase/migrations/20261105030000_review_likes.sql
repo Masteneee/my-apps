@@ -1,6 +1,6 @@
--- Stage 5: likes on reviews.
+-- Likes on reviews.
 --
--- follows, lists and list_items already exist (Stage 2 migration). The only new
+-- follows, lists and list_items already exist (*_media_logs_lists_follows.sql). The only new
 -- table is review_likes: "this user liked this review".
 --
 -- How to use: run the three earlier files first (profiles, media/logs/lists/follows,
@@ -40,7 +40,7 @@ create policy "Review likes are readable by everyone"
 
 -- You can only like as yourself, only a log that HAS a review, and never your own.
 -- A `check` constraint can't do this (it only sees the row being saved, and the
--- review lives in another table, see Stage 4), but a policy CAN look at other
+-- review lives in another table), but a policy CAN look at other
 -- tables with "exists (select ...)". Same rules as likeProblem() in lib/media/feed.ts.
 drop policy if exists "Users can like other people's reviews" on public.review_likes;
 create policy "Users can like other people's reviews"
