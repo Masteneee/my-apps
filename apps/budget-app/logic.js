@@ -26,12 +26,10 @@ const CATEGORY_ICONS = {
   Gift: '🎁',
 };
 
-// One calm colour per expense category, used by the chart AND by
-// the bars in the "Where it went" list, so the list works as the chart's legend.
-// No red on purpose: spending isn't an emergency.
-// All blues and blue-greys to match the navy theme (design/theme.css). They
-// step from dark to light so neighbours on the chart still look different,
-// and none is so dark that it disappears on the black dark-mode background.
+// One calm colour per expense category, for the donut chart and the dots in
+// its legend. No red on purpose: spending isn't an emergency. The blues step
+// from dark to light so neighbours on the chart still look different, and none
+// disappears on the black dark-mode background.
 const CATEGORY_COLORS = {
   Food: '#2f5597',      // deep blue
   Transport: '#8fb0e0', // sky
@@ -1865,7 +1863,6 @@ function leftoverRows(monthlyCents) {
 }
 
 
-// ---------- Sharing with Node ----------
 // ---------- Punch card ----------
 // Eight small habits, punched like a loyalty card at a café. Nothing is
 // saved: each punch is worked out again from your entries, goals and budgets
@@ -1934,8 +1931,6 @@ function newPunches(punches, seenIds) {
   return punches.filter((p) => p.done && !seenIds.includes(p.id)).map((p) => p.id);
 }
 
-// In the browser, the functions above are simply global: app.js can call them
-// because logic.js is loaded first. In Node (tests.js), each file is a "module"
 // ---------- First steps ----------
 // "Three things to start" for new people, under the hero card. Each step
 // ticks itself from what's saved; the card goes away once all three are done
@@ -1953,9 +1948,11 @@ function showFirstSteps(steps, hidden) {
   return !hidden && steps.some((step) => !step.done);
 }
 
-// tests.js loads this file in Node, which only shares what is put on
-// module.exports. The browser has no "module" variable, so this check makes
-// the same file work in both places.
+// ---------- Sharing with Node ----------
+// In the browser, the functions above are simply global: app.js can call them
+// because logic.js is loaded first. In Node (tests.js), each file is a "module"
+// and only shares what it puts on module.exports. The browser has no "module"
+// variable, so this check makes the same file work in both places.
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     GOAL_PICTURES,
