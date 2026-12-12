@@ -260,6 +260,12 @@ test('toggleBlockMirrored makes the twin match even if it did not before', () =>
   assert.strictEqual(grid.cells[24].block, true);
 });
 
+test('mirrorOf works on a rectangular grid', () => {
+  const grid = logic.createGrid(5, 13);
+  assert.deepStrictEqual(logic.mirrorOf(grid, 0, 1), { row: 4, col: 11 });
+  assert.deepStrictEqual(logic.mirrorOf(grid, 2, 6), { row: 2, col: 6 }, 'centre of a 5 x 13');
+});
+
 // ---------- share links ----------
 
 test('encodeGrid packs a grid into the documented format', () => {

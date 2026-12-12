@@ -46,6 +46,7 @@ function render() {
 
   // The CSS uses --cols to size the columns and the letters.
   board.style.setProperty('--cols', grid.cols);
+  board.style.setProperty('--rows', grid.rows); // used by the print size
   board.replaceChildren(); // empties the board
 
   grid.cells.forEach((cell, i) => {
@@ -271,7 +272,12 @@ redoButton.addEventListener('click', () => stepHistory(redo));
 // a file). style.css has an @media print part that hides everything but the
 // grid. "Print blank" adds a class to the page first, and that CSS hides the
 // letters, so you get an empty puzzle with its numbers to hand out.
-document.getElementById('print').addEventListener('click', () => window.print());
+document.getElementById('print').addEventListener('click', () => {
+  // Some in-app browsers never send "afterprint", so make sure a Print blank
+  // from before can't leave the letters hidden.
+  document.body.classList.remove('print-blank');
+  window.print();
+});
 document.getElementById('print-blank').addEventListener('click', () => {
   document.body.classList.add('print-blank');
   window.print();

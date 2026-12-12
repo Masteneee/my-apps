@@ -305,14 +305,18 @@ input:focus-visible {
   .masthead, .tools, .status, .help, .typing { display: none; }
   main { max-width: none; padding: 0; }
   .board {
-    max-width: 17cm;
+    /* 17cm wide at most, and narrower for a tall grid so it stays under
+       about 24cm high and fits on one page (--rows and --cols come from app.js). */
+    max-width: min(17cm, 24cm * var(--cols, 9) / var(--rows, 9));
     margin: 0 auto;
     break-inside: avoid;
     print-color-adjust: exact;          /* print the block and box colours */
     -webkit-print-color-adjust: exact;
   }
   .cell.in-word { background-image: none; }
-  .cell.is-selected { box-shadow: none; }
+  /* Both rules, because the block version on screen is more specific. */
+  .cell.is-selected,
+  .cell.is-block.is-selected { box-shadow: none; }
   .print-blank .letter { visibility: hidden; } /* "Print blank": numbers stay, answers go */
 }
 
