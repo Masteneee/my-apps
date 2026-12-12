@@ -1084,7 +1084,9 @@ function goalProjection(workouts, exerciseId, goalKg, todayString) {
     bottom += (x - meanX) * (x - meanX);
   });
   const slope = top / bottom; // kg per day
-  if (!(slope > 0.001)) return { status: 'flat', bestKg };
+  // Under 0.05 kg a week the card would round it to "0 kg a week" next to a
+  // date, which makes no sense, so that counts as flat too.
+  if (!(slope * 7 >= 0.05)) return { status: 'flat', bestKg };
 
   // The line's value today, then how many days until it reaches the goal.
   const todayKg = meanY + slope * (0 - meanX);

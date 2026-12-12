@@ -1473,6 +1473,12 @@ test('goalProjection: already there, too little data, flat and far', () => {
   assert.strictEqual(logic.goalProjection(bunched, 'bench', 100, '2026-12-11').status, 'need-more');
 });
 
+test('goalProjection: a climb too small to show (under 0.05 kg a week) counts as flat', () => {
+  // +0.04 kg a week: the card would say "You gain about 0 kg a week" next to a date.
+  const tiny = [benchDay('2026-11-27', 100, 1), benchDay('2026-12-04', 100.04, 1), benchDay('2026-12-11', 100.08, 1)];
+  assert.strictEqual(logic.goalProjection(tiny, 'bench', 101, '2026-12-11').status, 'flat');
+});
+
 test('strengthHistory: keeps the strongest set per day', () => {
   const day = { date: '2026-12-11', exercises: [{ exerciseId: 'bench', sets: [{ weightKg: 60, reps: 10, done: true }, { weightKg: 65, reps: 3, done: true }, { weightKg: 90, reps: 1, done: false }] }] };
   const history = logic.strengthHistory([day], 'bench');
