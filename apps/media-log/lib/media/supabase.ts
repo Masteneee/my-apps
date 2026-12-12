@@ -90,6 +90,34 @@ function toLogWithMedia(row: Log & { media: MediaItem }): LogWithMedia {
   };
 }
 
+/** Supabase sends at most this many rows per request (the hosted default). */
+export const PAGE_SIZE = 1000;
+
+/**
+ * Reads every row of a query, page by page: rows 0-999, then 1000-1999...
+ * until a page comes back short (nothing left) or `max` rows are in.
+ * Supabase quietly stops at 1000 rows per request, and one Letterboxd import
+ * can add 3000, so a single request would silently drop the oldest logs.
+ * `page(from, to)` must build a SORTED query ending in .range(from, to);
+ * without a fixed order, two requests could list rows differently.
+ */
+async function readAllPages<Row>(
+  page: (from: number, to: number) => PromiseLike<{ data: unknown; error: { code?: string; message: string } | null }>,
+  max = Infinity,
+): Promise<Row[]> {
+  const rows: Row[] = [];
+  while (rows.length < max) {
+    const from = rows.length;
+    const to = Math.min(from + PAGE_SIZE, max) - 1; // .range() includes both ends
+    const { data, error } = await page(from, to);
+    if (error) throw new Error(friendlyMediaError(error));
+    const got = (data ?? []) as Row[];
+    rows.push(...got);
+    if (got.length < to - from + 1) break; // a short page: that was the last one
+  }
+  return rows;
+}
+
 export function createSupabaseMediaStore(supabase: SupabaseClient): MediaStore {
   /** The signed-in user's id, or null. (getSession reads the saved login, no network.) */
   async function currentUserId(): Promise<string | null> {
@@ -226,27 +254,18 @@ export function createSupabaseMediaStore(supabase: SupabaseClient): MediaStore {
     },
 
     async getLogsForUser(userId) {
-      // Supabase sends at most 1000 rows per request, and one Letterboxd import
-      // can add 3000. So we ask page by page (rows 0-999, then 1000-1999...)
-      // until a page comes back short, which means there's nothing left.
-      // Ordering by id as well as created_at matters: rows imported together
-      // share the same created_at, and without a second key two requests could
-      // list them in a different order, so a page could skip or repeat a log.
-      const PAGE = 1000;
-      const rows: (Log & { media: MediaItem })[] = [];
-      for (let from = 0; ; from += PAGE) {
-        const { data, error } = await supabase
+      // Ordering by id as well as created_at matters for paging: rows imported
+      // together share the same created_at, and without a second key two
+      // requests could list them in a different order (see readAllPages).
+      const rows = await readAllPages<Log & { media: MediaItem }>((from, to) =>
+        supabase
           .from("logs")
           .select(LOG_WITH_MEDIA_COLUMNS)
           .eq("user_id", userId)
           .order("created_at", { ascending: false })
           .order("id", { ascending: false })
-          .range(from, from + PAGE - 1);
-        if (error) throw new Error(friendlyMediaError(error));
-        const page = data as unknown as (Log & { media: MediaItem })[];
-        rows.push(...page);
-        if (page.length < PAGE) break;
-      }
+          .range(from, to),
+      );
       return rows.map(toLogWithMedia);
     },
 
@@ -490,14 +509,18 @@ export function createSupabaseMediaStore(supabase: SupabaseClient): MediaStore {
     async listRatings() {
       // Only three small columns per row, so even 5000 rows stay light.
       // Logs are public (RLS), so this is the same data anyone could read.
-      const { data, error } = await supabase
-        .from("logs")
-        .select("user_id, media_item_id, rating")
-        .not("rating", "is", null)
-        .order("created_at", { ascending: false })
-        .limit(RATINGS_LIMIT);
-      if (error) throw new Error(friendlyMediaError(error));
-      return data as RatingRow[];
+      // Read in pages: a plain .limit(5000) would quietly stop at Supabase's 1000.
+      return readAllPages<RatingRow>(
+        (from, to) =>
+          supabase
+            .from("logs")
+            .select("user_id, media_item_id, rating")
+            .not("rating", "is", null)
+            .order("created_at", { ascending: false })
+            .order("id", { ascending: false })
+            .range(from, to),
+        RATINGS_LIMIT,
+      );
     },
   };
 }

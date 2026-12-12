@@ -1820,13 +1820,13 @@ Settings has a "Download my log" button: everything you logged, as one CSV file 
 
 **Formula injection.** Excel runs any cell that starts with `=` (or `+`, `-`, `@`) as a formula. Titles come from outside sites, so `csvCell` puts a `'` in front of those, which turns them into plain text.
 
-**Paging.** Supabase sends at most 1000 rows per request, so `getLogsForUser` now asks for rows 0 to 999, then 1000 to 1999, and stops at the first short page. Ordering by `id` as well as `created_at` keeps the order the same between requests, so no log is skipped or repeated.
+**Paging.** Supabase sends at most 1000 rows per request, and it doesn't warn you: `.limit(5000)` still gives 1000. So `readAllPages` in `lib/media/supabase.ts` asks for rows 0 to 999, then 1000 to 1999, and stops at the first short page. `getLogsForUser` and `listRatings` (everyone's ratings, for the home picks) both use it. Ordering by `id` as well as `created_at` keeps the order the same between requests, so no row is skipped or repeated.
 
 ### Files changed
 
 - `lib/export/log-csv.ts` + `log-csv.test.ts`: the cells, the file, the file name.
 - `components/SettingsView.tsx`: the new section and the download (a Blob and a hidden `<a download>` link).
-- `lib/media/supabase.ts` + `supabase-paging.test.ts`: reading every page; the test uses a tiny fake client.
+- `lib/media/supabase.ts` + `supabase-paging.test.ts`: `readAllPages`, used by your logs and everyone's ratings; the test uses a tiny fake client.
 
 ### Try it yourself
 

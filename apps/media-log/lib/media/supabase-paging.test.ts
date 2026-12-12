@@ -1,9 +1,11 @@
-// Checks that getLogsForUser reads past Supabase's 1000-rows-per-request cap.
-// The real client is replaced by a tiny fake that only knows the calls this
-// method makes (from, select, eq, order, range) and hands back slices of a list.
+// Checks that getLogsForUser and listRatings read past Supabase's
+// 1000-rows-per-request cap (readAllPages in supabase.ts). The real client is
+// replaced by a tiny fake that only knows the calls these methods make
+// (from, select, eq, not, order, range) and hands back slices of a list.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
 import { createSupabaseMediaStore } from "./supabase";
+import { RATINGS_LIMIT } from "./types";
 
 function fakeClient(total: number) {
   const ranges: [number, number][] = [];
@@ -15,6 +17,7 @@ function fakeClient(total: number) {
   const query = {
     select: () => query,
     eq: () => query,
+    not: () => query,
     order: () => query,
     // .range(from, to) includes both ends, like Supabase's.
     range: (from: number, to: number) => {
@@ -49,5 +52,14 @@ describe("getLogsForUser paging", () => {
     const { client, ranges } = fakeClient(3);
     expect(await createSupabaseMediaStore(client).getLogsForUser("me")).toHaveLength(3);
     expect(ranges).toEqual([[0, 999]]);
+  });
+});
+
+describe("listRatings paging", () => {
+  it("reads past 1000 but stops at RATINGS_LIMIT", async () => {
+    const { client, ranges } = fakeClient(RATINGS_LIMIT + 1200);
+    expect(await createSupabaseMediaStore(client).listRatings()).toHaveLength(RATINGS_LIMIT);
+    expect(ranges).toHaveLength(RATINGS_LIMIT / 1000);
+    expect(ranges.at(-1)).toEqual([RATINGS_LIMIT - 1000, RATINGS_LIMIT - 1]);
   });
 });
