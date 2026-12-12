@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Go under</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <header>
+      <p class="kicker">Downtown Montreal</p>
+      <h1>Go under</h1>
+    </header>
+
+    <!-- Filled by app.js from the Open-Meteo forecast. -->
+    <section id="weather" class="weather" aria-live="polite">
+      <p class="weather-title">Checking the next 3 hours…</p>
+    </section>
+
+    <section class="pick">
+      <label>From
+        <select id="from"></select>
+      </label>
+      <button id="swap" type="button" aria-label="Swap from and to">⇅</button>
+      <label>To
+        <select id="to"></select>
+      </label>
+    </section>
+
+    <section aria-live="polite">
+      <p id="summary" class="summary"></p>
+      <ol id="route" class="route"></ol>
+    </section>
+
+    <footer>
+      <p>Indoor links come from Wikipedia, not the city's official RÉSO map, so a door can be closed or a link can be missing. Most corridors open with the métro (about 5:30 to 1:00); some close after office hours. If the signs say otherwise, trust the signs.</p>
+      <p>Weather: <a href="https://open-meteo.com/">Open-Meteo</a>. Map links: <a href="https://en.wikipedia.org/wiki/Underground_City,_Montreal">Wikipedia</a> (sources per link in data/reso.js).</p>
+    </footer>
+  </main>
+
+  <script src="data/reso.js"></script>
+  <script src="logic.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

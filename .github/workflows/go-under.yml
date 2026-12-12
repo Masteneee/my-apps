@@ -1,0 +1,27 @@
+# Checks go-under on GitHub's computers when something inside apps/go-under
+# (or this file) changed.
+name: go-under
+
+on:
+  push:
+    paths:
+      - 'apps/go-under/**'
+      - '.github/workflows/go-under.yml'
+  pull_request:
+    paths:
+      - 'apps/go-under/**'
+      - '.github/workflows/go-under.yml'
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/go-under
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # No npm install: tests.js only uses Node's built-in "assert".
+      - run: node tests.js

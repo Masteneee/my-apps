@@ -1,0 +1,182 @@
+// logic.js: the pure functions of Go under. No page, no network, no clock:
+// everything comes in as arguments, so tests.js can check it with plain data.
+
+// --- 1. The map as a graph ---------------------------------------------------
+// A graph is places (nodes) plus connections (edges). We store it as an
+// "adjacency list": for each place id, the list of places you can reach in one
+// step, and how (walking inside, or riding the métro one stop).
+function buildGraph(places, walkLinks, metroLines) {
+  const graph = {};
+  for (const place of places) {
+    graph[place.id] = [];
+  }
+
+  function connect(a, b, how) {
+    // A typo in data/reso.js should fail loudly, not quietly drop a link.
+    if (!Object.hasOwn(graph, a) || !Object.hasOwn(graph, b)) {
+      throw new Error('Unknown place in link: ' + a + ' / ' + b);
+    }
+    graph[a].push({ to: b, how: how });
+    graph[b].push({ to: a, how: how });
+  }
+
+  for (const link of walkLinks) {
+    connect(link.a, link.b, 'walk');
+  }
+  for (const line of metroLines) {
+    // Neighbours in the list are one stop apart.
+    for (let i = 0; i + 1 < line.stations.length; i++) {
+      connect(line.stations[i], line.stations[i + 1], line.name);
+    }
+  }
+  return graph;
+}
+
+// --- 2. Finding a route: breadth-first search ---------------------------------
+// Explore every place 1 step away, then every place 2 steps away, and so on.
+// The first time we reach the goal, no shorter route exists (we would have
+// found it in an earlier round). "cameFrom" remembers how we got to each place,
+// so we can walk backwards from the goal to rebuild the route.
+// Returns a list of steps [{ from, to, how }], [] if from === to,
+// or null if there's no indoor route.
+function findRoute(graph, fromId, toId) {
+  // Object.hasOwn, not graph[id]: every object also "has" built-in names like
+  // "constructor", which aren't places.
+  if (!Object.hasOwn(graph, fromId) || !Object.hasOwn(graph, toId)) return null;
+  if (fromId === toId) return [];
+
+  const cameFrom = {};          // place id -> the step that reached it
+  cameFrom[fromId] = null;
+  const queue = [fromId];       // places to explore, oldest first
+
+  while (queue.length > 0) {
+    const current = queue.shift();
+    for (const edge of graph[current]) {
+      if (Object.hasOwn(cameFrom, edge.to)) continue;   // already reached, by a route as short or shorter
+      cameFrom[edge.to] = { from: current, to: edge.to, how: edge.how };
+      if (edge.to === toId) {
+        // Walk backwards from the goal, then flip the list.
+        const steps = [];
+        let step = cameFrom[toId];
+        while (step) {
+          steps.push(step);
+          step = cameFrom[step.from];
+        }
+        return steps.reverse();
+      }
+      queue.push(edge.to);
+    }
+  }
+  return null;
+}
+
+// --- 3. Turning steps into sentences ------------------------------------------
+// Back-to-back rides on the same line become one sentence ("3 stops").
+// Returns [{ how: 'walk' or the line's name, text: 'Walk inside from ...' }].
+function describeRoute(steps, places) {
+  const nameOf = {};
+  for (const place of places) nameOf[place.id] = place.name;
+
+  const lines = [];
+  let i = 0;
+  while (i < steps.length) {
+    const step = steps[i];
+    if (step.how === 'walk') {
+      lines.push({ how: 'walk', text: 'Walk inside from ' + nameOf[step.from] + ' to ' + nameOf[step.to] + '.' });
+      i += 1;
+      continue;
+    }
+    // A métro ride: keep going while the next step is the same line.
+    let stops = 1;
+    while (i + stops < steps.length && steps[i + stops].how === step.how) {
+      stops += 1;
+    }
+    const lastStep = steps[i + stops - 1];
+    lines.push({
+      how: step.how,
+      text: 'Take the ' + step.how + ' from ' + nameOf[step.from] + ' to ' +
+        nameOf[lastStep.to] + ', ' + stops + (stops === 1 ? ' stop.' : ' stops.'),
+    });
+    i += stops;
+  }
+  return lines;
+}
+
+// --- 4. Is it a "go under" day? ------------------------------------------------
+// Change these to taste. Feels-like is the temperature with wind chill.
+const COLD_FEELS_LIKE_C = -15;   // at or below this, go under
+const RAIN_MM_PER_HOUR = 0.5;    // at or above this, go under
+const SNOW_CM_PER_HOUR = 0.2;    // at or above this, go under
+const HOURS_AHEAD = 3;           // look at this hour and the next 2
+
+// The hour we're in, written the way Open-Meteo writes its times
+// ("2026-12-11T18:00"). Always in Montreal time, because we ask Open-Meteo for
+// Montreal time, even if the phone or laptop is set to another time zone.
+// Intl.DateTimeFormat is the browser's built-in date formatter; formatToParts
+// hands back the year, month, day and hour as separate pieces.
+function currentHourKey(date) {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Toronto', hourCycle: 'h23',
+    year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit',
+  }).formatToParts(date);
+  const get = (type) => parts.find((part) => part.type === type).value;
+  return get('year') + '-' + get('month') + '-' + get('day') + 'T' + get('hour') + ':00';
+}
+
+// hourly = Open-Meteo's "hourly" object: lists of the same length, one value
+// per hour: time, apparent_temperature (°C, at that moment), precipitation
+// (mm) and snowfall (cm). Careful: rain and snow at a time are what fell in
+// the hour BEFORE it, so the hour from 18:00 to 19:00 is stored at 19:00.
+// Returns { goUnder: true/false, reasons: [...] }, or goUnder: null when the
+// forecast has nothing for the hours we care about.
+function weatherVerdict(hourly, hourKey) {
+  if (!hourly || !Array.isArray(hourly.time)) {
+    return { goUnder: null, reasons: ['No forecast.'] };
+  }
+  const start = hourly.time.indexOf(hourKey);   // exact match, -1 if missing
+  if (start === -1) {
+    return { goUnder: null, reasons: ["The forecast doesn't cover this hour."] };
+  }
+
+  // Read one value; anything that isn't a number (null, missing list) is null.
+  function value(list, i) {
+    return list && typeof list[i] === 'number' ? list[i] : null;
+  }
+
+  const reasons = [];
+  let numbersSeen = 0;
+  const end = Math.min(start + HOURS_AHEAD, hourly.time.length);
+  for (let i = start; i < end; i++) {
+    const feels = value(hourly.apparent_temperature, i);
+    if (feels !== null) {
+      numbersSeen += 1;
+      if (feels <= COLD_FEELS_LIKE_C) {
+        reasons.push('Feels like ' + Math.round(feels) + ' °C at ' + hourly.time[i].slice(11, 16) + '.');
+      }
+    }
+    // What falls during this hour is stored at the next hour (see above).
+    if (i + 1 >= hourly.time.length) continue;
+    const between = ' from ' + hourly.time[i].slice(11, 16) + ' to ' + hourly.time[i + 1].slice(11, 16) + '.';
+    const snow = value(hourly.snowfall, i + 1);
+    const rain = value(hourly.precipitation, i + 1);
+    if (snow !== null || rain !== null) numbersSeen += 1;
+    if (snow !== null && snow >= SNOW_CM_PER_HOUR) {
+      reasons.push('Snow, ' + snow + ' cm' + between);
+    } else if (rain !== null && rain >= RAIN_MM_PER_HOUR) {
+      // Open-Meteo counts melted snow as precipitation too, so only call it
+      // rain when it isn't already reported as snow.
+      reasons.push('Rain, ' + rain + ' mm' + between);
+    }
+  }
+  if (numbersSeen === 0) {
+    return { goUnder: null, reasons: ['The forecast is empty for the next 3 hours.'] };
+  }
+  return { goUnder: reasons.length > 0, reasons: reasons };
+}
+
+if (typeof module !== 'undefined') {
+  module.exports = {
+    buildGraph, findRoute, describeRoute, currentHourKey, weatherVerdict,
+    COLD_FEELS_LIKE_C, RAIN_MM_PER_HOUR, SNOW_CM_PER_HOUR, HOURS_AHEAD,
+  };
+}
