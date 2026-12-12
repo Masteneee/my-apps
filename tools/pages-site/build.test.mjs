@@ -5,7 +5,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { findStaticApps, readTitle, escapeHtml, homePageHtml, buildSite } from './build.mjs';
+import {
+  findStaticApps, readTitle, escapeHtml, homePageHtml, buildSite,
+  listWebFiles, manifestJson, serviceWorkerJs, addOfflineTags,
+} from './build.mjs';
 
 // Make a fake repo: two plain apps (one with an icon), one Next.js-style app
 // and one hidden folder. The temp folder is deleted when the tests finish.
@@ -80,4 +83,57 @@ test('buildSite starts clean, so a removed app disappears from the site', () => 
   fs.rmSync(path.join(apps, 'zeta-app'), { recursive: true });
   buildSite(apps, out);
   assert.ok(!fs.existsSync(path.join(out, 'zeta-app')));
+});
+
+// ---------- Offline and install ----------
+
+test('listWebFiles keeps the files a browser needs and leaves out tests and notes', () => {
+  const { apps } = makeFakeApps();
+  fs.writeFileSync(path.join(apps, 'alpha-app', 'tests.js'), '');
+  fs.writeFileSync(path.join(apps, 'alpha-app', 'PLAN.md'), '');
+  assert.deepEqual(listWebFiles(path.join(apps, 'zeta-app')), ['index.html']);
+  const alpha = listWebFiles(path.join(apps, 'alpha-app'));
+  assert.ok(alpha.includes('data/list.js'), 'files in sub-folders keep their folder');
+  assert.ok(!alpha.includes('tests.js') && !alpha.includes('PLAN.md'));
+});
+
+test('manifestJson names the app and adds the icon only when there is one', () => {
+  const withIcon = JSON.parse(manifestJson({ title: 'Rep Book', hasIcon: true }));
+  assert.equal(withIcon.name, 'Rep Book');
+  assert.equal(withIcon.start_url, './'); // relative, so it works under /my-apps/<app>/
+  assert.equal(withIcon.display, 'standalone');
+  assert.equal(withIcon.icons[0].src, 'icon.svg');
+  assert.equal(JSON.parse(manifestJson({ title: 'X', hasIcon: false })).icons, undefined);
+});
+
+test('serviceWorkerJs is valid JavaScript that lists the page and its files', () => {
+  const js = serviceWorkerJs('my-apps-rep-1', ['app.js']);
+  new Function(js); // throws if the generated code has a syntax error
+  assert.match(js, /const FILES = \["\.\/","app\.js"\];/);
+  assert.match(js, /\/\^\\d\+\$\//, 'the build-number check keeps its backslash');
+});
+
+test('addOfflineTags adds the manifest and the worker once, and respects an own manifest', () => {
+  const html = '<html><head><title>A</title></head><body><p>hi</p></body></html>';
+  const tagged = addOfflineTags(html);
+  assert.match(tagged, /<link rel="manifest" href="manifest.webmanifest">\n<\/head>/);
+  // An outside file, not inline code, because the apps' CSP blocks inline scripts.
+  assert.match(tagged, /<script src="sw-register.js"><\/script>\n<\/body>/);
+  assert.equal(addOfflineTags(tagged), tagged, 'running it twice changes nothing');
+  const own = '<head><link rel="manifest" href="my.json"></head><body></body>';
+  assert.equal(addOfflineTags(own), own);
+});
+
+test('buildSite writes the manifest and worker into the copies, never into apps/', () => {
+  const { apps, out } = makeFakeApps();
+  fs.writeFileSync(path.join(apps, 'zeta-app', 'index.html'), '<head><title>Zeta</title></head><body></body>');
+  buildSite(apps, out, '42');
+  const sw = fs.readFileSync(path.join(out, 'zeta-app', 'sw.js'), 'utf8');
+  assert.match(sw, /const CACHE = "my-apps-zeta-app-42";/);
+  assert.ok(fs.existsSync(path.join(out, 'zeta-app', 'manifest.webmanifest')));
+  assert.ok(fs.existsSync(path.join(out, 'zeta-app', 'sw-register.js')));
+  assert.ok(listWebFiles(path.join(out, 'zeta-app')).length > 0);
+  assert.match(fs.readFileSync(path.join(out, 'zeta-app', 'index.html'), 'utf8'), /rel="manifest"/);
+  assert.ok(!fs.existsSync(path.join(apps, 'zeta-app', 'sw.js')), 'the source app is untouched');
+  assert.doesNotMatch(fs.readFileSync(path.join(apps, 'zeta-app', 'index.html'), 'utf8'), /manifest/);
 });

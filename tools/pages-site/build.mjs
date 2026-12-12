@@ -100,15 +100,115 @@ export function homePageHtml(apps) {
     <ul>
 ${cards}
     </ul>
-    <p>To keep one on your phone: open it in Chrome, tap the ⋮ menu, then Add to home screen.</p>
+    <p>To keep one on your phone: open it in Chrome, tap the ⋮ menu, then Add to home screen. After one visit, it opens with no internet too.</p>
   </main>
 </body>
 </html>
 `;
 }
 
+// ---------- Offline and install (added to the copies only, never to apps/) ----------
+
+// The file types a browser needs to run an app. Tests and notes are left out.
+const WEB_FILE = /\.(html|js|css|svg|png|jpe?g|webp|ico|json|woff2?)$/i;
+
+// List an app's web files as paths relative to its folder ("data/splits.js").
+export function listWebFiles(dir, prefix = '') {
+  return fs
+    .readdirSync(dir, { withFileTypes: true })
+    .flatMap((entry) => {
+      const rel = prefix + entry.name;
+      if (entry.isDirectory()) return listWebFiles(path.join(dir, entry.name), rel + '/');
+      return WEB_FILE.test(entry.name) && !/test/i.test(entry.name) ? [rel] : [];
+    })
+    .sort();
+}
+
+// The manifest tells Chrome the app's name, icon and that it opens full screen.
+// With it, Chrome can offer "Install app" instead of a plain bookmark.
+export function manifestJson(app) {
+  const manifest = {
+    name: app.title,
+    short_name: app.title,
+    start_url: './',
+    scope: './',
+    display: 'standalone',
+    background_color: '#ffffff',
+    theme_color: '#1f2f4a',
+  };
+  // An SVG icon with sizes "any" can be drawn at every size the phone asks for.
+  if (app.hasIcon) manifest.icons = [{ src: 'icon.svg', sizes: 'any', type: 'image/svg+xml' }];
+  return JSON.stringify(manifest, null, 2) + '\n';
+}
+
+// A service worker is a small script the browser keeps running for the app,
+// even with no internet. This one is "network first":
+//   online  -> fetch the newest file as usual, and save a copy
+//   offline -> hand back the last saved copy
+// So an update shows up the next time you're online, and the gym's dead zone
+// still opens the app.
+export function serviceWorkerJs(cacheName, files) {
+  return `// Made by tools/pages-site/build.mjs. Edit that file, not this one.
+const CACHE = ${JSON.stringify(cacheName)};
+const FILES = ${JSON.stringify(['./', ...files])};
+// Every app on this website shares one storage area, so only touch caches
+// named like this app's: its prefix, then a build number.
+const PREFIX = CACHE.slice(0, CACHE.lastIndexOf('-') + 1);
+const isOldCopy = (key) => key !== CACHE && key.startsWith(PREFIX) && /^\\d+$/.test(key.slice(PREFIX.length));
+
+self.addEventListener('install', (event) => {
+  // Save every file now, so the app opens offline even before you've used every screen.
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(FILES)));
+  self.skipWaiting();
+});
+
+self.addEventListener('activate', (event) => {
+  // Delete this app's copies from older builds.
+  event.waitUntil(
+    caches.keys().then((keys) =>
+      Promise.all(keys.filter(isOldCopy).map((k) => caches.delete(k)))
+    )
+  );
+});
+
+self.addEventListener('fetch', (event) => {
+  const request = event.request;
+  // Leave other websites (Supabase, CDNs) and non-GET requests alone.
+  if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
+  event.respondWith(
+    fetch(request)
+      .then((response) => {
+        if (response.ok) {
+          const copy = response.clone();
+          caches.open(CACHE).then((cache) => cache.put(request, copy));
+        }
+        return response;
+      })
+      .catch(() => caches.match(request, { ignoreSearch: true }))
+  );
+});
+`;
+}
+
+// The few lines that start the service worker. They live in their own file
+// because the apps' security rules (Content-Security-Policy) block scripts
+// written inside the HTML.
+export const REGISTER_JS = `// Made by tools/pages-site/build.mjs: starts sw.js so the app works offline.
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+`;
+
+// Add the manifest link and the service worker to a copied index.html.
+// An app that already has its own manifest is left as it is.
+export function addOfflineTags(html) {
+  if (/rel=["']?manifest/i.test(html)) return html;
+  const link = '  <link rel="manifest" href="manifest.webmanifest">\n';
+  const script = '  <script src="sw-register.js"></script>\n';
+  return html.replace(/<\/head>/i, link + '</head>').replace(/<\/body>/i, script + '</body>');
+}
+
 // Copy every app and write the home page. Returns the list of apps it published.
-export function buildSite(appsDir, outDir) {
+// `version` names this build's offline copies; a new build replaces the old ones.
+export function buildSite(appsDir, outDir, version = String(Date.now())) {
   fs.rmSync(outDir, { recursive: true, force: true }); // start clean every time
   fs.mkdirSync(outDir, { recursive: true });
 
@@ -123,11 +223,22 @@ export function buildSite(appsDir, outDir) {
       },
     });
     const html = fs.readFileSync(path.join(from, 'index.html'), 'utf8');
-    return {
+    const app = {
       name,
       title: readTitle(html, name),
       hasIcon: fs.existsSync(path.join(from, 'icon.svg')),
     };
+
+    // Make the copy installable and usable offline (unless it has its own manifest).
+    const to = path.join(outDir, name);
+    const tagged = addOfflineTags(html);
+    if (tagged !== html) {
+      fs.writeFileSync(path.join(to, 'index.html'), tagged);
+      fs.writeFileSync(path.join(to, 'manifest.webmanifest'), manifestJson(app));
+      fs.writeFileSync(path.join(to, 'sw-register.js'), REGISTER_JS);
+      fs.writeFileSync(path.join(to, 'sw.js'), serviceWorkerJs(`my-apps-${name}-${version}`, listWebFiles(to)));
+    }
+    return app;
   });
 
   fs.writeFileSync(path.join(outDir, 'index.html'), homePageHtml(apps));

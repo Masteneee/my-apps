@@ -10,6 +10,12 @@ wondered-site) are skipped: they need a server or a build with its own
 settings, and their plan is Vercel. shorts-blocker is a Chrome extension, so
 it's skipped too.
 
+Each copy also gets three small files so it can be installed and opened with
+no internet: `manifest.webmanifest` (name, icon, full screen), `sw.js` (the
+service worker that keeps a copy of every file) and `sw-register.js` (starts
+it). They're added to the copies only; nothing in `apps/` changes. An app that
+already has its own manifest is left as it is.
+
 Each app folder is copied whole, notes and tests included. The repo is public,
 so that shows nothing new.
 
@@ -37,4 +43,7 @@ change, press Run workflow again.
 
 ## On your phone
 
-Open an app's link in Chrome, tap the ⋮ menu, then **Add to home screen**.
+Open an app's link in Chrome. Chrome may offer **Install app** on its own;
+if not, tap the ⋮ menu, then **Add to home screen** (or **Install app**).
+After one visit online, the app opens offline too. A new version shows up
+the next time you open it with internet.
