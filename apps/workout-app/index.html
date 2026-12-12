@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <!-- Use the real phone width instead of a zoomed-out desktop view. -->
-  <!-- Security (2026-12-04): Content-Security-Policy. It tells the browser
+  <!-- Security: Content-Security-Policy. It tells the browser
        which places this page may load code and data from. If someone ever
        sneaked a <script> into a note or an imported file, the browser would
        refuse to run it, because inline scripts aren't on the list. -->
@@ -33,9 +33,9 @@
 
   <main>
     <section id="panel-routines" role="tabpanel" aria-labelledby="tab-routines">
-      <!-- The list of my routines (tasks 1.2 to 1.4). app.js fills #routine-list. -->
+      <!-- The list of my routines. app.js fills #routine-list. -->
       <div id="routine-list-view">
-        <!-- First steps (2026-12-11): app.js fills it, and hides it when all
+        <!-- First steps: app.js fills it, and hides it when all
              three are done or after Hide. -->
         <section id="first-steps" class="card first-steps" aria-labelledby="first-steps-title" hidden>
           <div class="section-head">
@@ -45,7 +45,7 @@
           <p id="first-steps-left" class="muted small"></p>
           <ol id="first-steps-list" class="first-steps-list"></ol>
         </section>
-        <!-- Extra (Dec 11): shown when the page opens with a "#routine=..." link
+        <!-- Shown when the page opens with a "#routine=..." link
              from a friend. app.js fills the text. -->
         <section id="link-card" class="card" aria-label="Shared routine" hidden>
           <p id="link-card-text"></p>
@@ -64,7 +64,7 @@
         <input type="text" id="routine-link-box" aria-label="Routine link" readonly hidden>
         <ul id="routine-list" class="stack"></ul>
 
-        <!-- Tasks 3.1 and 3.2: starter splits with a short "why" card each. -->
+        <!-- Starter splits with a short "why" card each. -->
         <div class="section-head starter-head">
           <h2>Starter splits</h2>
         </div>
@@ -73,7 +73,7 @@
         <ul id="split-list" class="stack"></ul>
       </div>
 
-      <!-- The editor, used for both "New routine" and "Edit" (tasks 1.2, 1.3). -->
+      <!-- The editor, used for both "New routine" and "Edit" -->
       <div id="routine-editor" class="card" hidden>
         <h2 id="editor-title">New routine</h2>
         <label class="field">
@@ -84,7 +84,7 @@
         <ol id="editor-exercises" class="editor-exercises"></ol>
         <p id="editor-no-exercises" class="empty-note">No exercises yet. Search below to add one.</p>
 
-        <!-- Task 1.1: search the exercise list. Tapping a result adds it. -->
+        <!-- Search the exercise list. Tapping a result adds it. -->
         <div class="add-exercise">
           <label class="field">
             <span>Add an exercise</span>
@@ -101,7 +101,7 @@
       </div>
     </section>
     <section id="panel-log" role="tabpanel" aria-labelledby="tab-log" hidden>
-      <!-- Task 2.1: pick a routine and start. Hidden while a workout is going. -->
+      <!-- Pick a routine and start. Hidden while a workout is going. -->
       <div id="start-card" class="card">
         <h2>Start a workout</h2>
         <p id="start-empty" class="empty-note">Make a routine in the Routines tab first.</p>
@@ -115,14 +115,14 @@
         <p id="log-message" class="form-message" role="status"></p>
       </div>
 
-      <!-- 2026-12-11: new personal records, shown right after you finish. -->
+      <!-- New personal records, shown right after you finish. -->
       <section id="record-card" class="card record-card" aria-labelledby="record-title" hidden>
         <h2 id="record-title">New record</h2>
         <ul id="record-list" class="record-list"></ul>
         <button type="button" id="record-close" class="quiet">Close</button>
       </section>
 
-      <!-- Task 2.1 to 2.3: the workout in progress. app.js fills #active-exercises. -->
+      <!-- The workout in progress. app.js fills #active-exercises. -->
       <div id="active-workout" hidden>
         <div class="section-head">
           <h2 id="active-title">Workout</h2>
@@ -130,7 +130,7 @@
         </div>
         <ol id="active-exercises" class="stack"></ol>
 
-        <!-- 2026-12-11: plate math. Tapping a weight box fills it in. -->
+        <!-- Plate math. Tapping a weight box fills it in. -->
         <details id="plate-calc" class="card plate-calc">
           <summary>Plate math</summary>
           <label class="field">
@@ -154,11 +154,11 @@
         </div>
       </div>
 
-      <!-- Task 6.1: sets per muscle over the last 7 days, on a body drawing.
+      <!-- Sets per muscle over the last 7 days, on a body drawing.
            app.js draws the SVG; the list has the exact numbers. -->
       <div id="muscle-card" class="card">
         <h2>This week</h2>
-        <!-- Task 6.2: two ways to colour the same body. -->
+        <!-- Two ways to colour the same body. -->
         <div class="view-toggle" role="group" aria-label="Muscle map view">
           <button type="button" id="muscle-view-sets" aria-pressed="true">Sets</button>
           <button type="button" id="muscle-view-recent" aria-pressed="false">Recent</button>
@@ -168,7 +168,7 @@
         <p id="muscle-note" class="muted small"></p>
       </div>
 
-      <!-- Task 2.4: progress chart for one exercise. -->
+      <!-- Progress chart for one exercise. -->
       <div id="progress-card" class="card">
         <h2>Progress</h2>
         <p id="progress-empty" class="empty-note">Finish a workout with weights to see your progress here.</p>
@@ -191,14 +191,14 @@
         </div>
       </div>
 
-      <!-- Task 2.4: past workouts, newest first. Tap one to see every set. -->
+      <!-- Past workouts, newest first. Tap one to see every set. -->
       <div class="card">
         <h2>History</h2>
         <p id="history-empty" class="empty-note">No workouts yet. Missed days are fine: start whenever you're ready.</p>
         <ul id="history-list" class="stack history-list"></ul>
       </div>
 
-      <!-- Task 4.1: optional account. app.js shows one of the three parts:
+      <!-- Optional account. app.js shows one of the three parts:
            accounts off (config.js empty), the login form, or "logged in". -->
       <div class="card" id="account-card">
         <h2>Account</h2>
@@ -217,7 +217,7 @@
         <div id="account-in" hidden>
           <p>Logged in as <strong id="account-who"></strong>.</p>
           <p id="sync-status" class="muted small" role="status"></p>
-          <!-- Task 4.2: asked once, if this browser has logged-out data. -->
+          <!-- Asked once, if this browser has logged-out data. -->
           <div id="upload-offer" class="offer" hidden>
             <p id="upload-text"></p>
             <div class="button-row">
@@ -247,7 +247,7 @@
         <p id="account-message" class="form-message" role="status"></p>
       </div>
 
-      <!-- Units and task 2.5: backup. -->
+      <!-- Units and backup. -->
       <div class="card">
         <h2>Settings and backup</h2>
         <fieldset class="unit-switch">
@@ -266,10 +266,10 @@
         <p id="backup-message" class="form-message" role="status"></p>
       </div>
     </section>
-    <!-- Task 3.4: six short cards. Plain HTML: they never change, so they
+    <!-- Six short cards. Plain HTML: they never change, so they
          don't need JavaScript. -->
     <section id="panel-learn" role="tabpanel" aria-labelledby="tab-learn" hidden>
-      <!-- Task 6.6: today's card from public guidelines (data/reading-cards.js), filled by app.js. -->
+      <!-- Today's card from public guidelines (data/reading-cards.js), filled by app.js. -->
       <article id="daily-card" class="card daily-card" aria-labelledby="daily-card-title" hidden>
         <p class="daily-card-kicker"><span id="daily-card-topic"></span> · card of the day</p>
         <h2 id="daily-card-title"></h2>
@@ -310,18 +310,18 @@
         <p>Training is the signal; sleep and food are what let your body answer it. Aim for 8 to 10 hours of sleep as a teen, around 7 to 9 as an adult. Eat regular meals with some protein in each (eggs, milk, yogurt, beans, lentils, tofu, chicken, fish). Cheap staples work as well as supplements.</p>
       </article>
     </section>
-    <!-- Task 5.1: routines people chose to share. Needs an account. -->
+    <!-- Routines people chose to share. Needs an account. -->
     <section id="panel-community" role="tabpanel" aria-labelledby="tab-community" hidden>
       <div class="section-head">
         <h2>Community</h2>
         <div class="button-row compact">
-          <!-- Task 5.5: only shown to admins. -->
+          <!-- Only shown to admins. -->
           <button type="button" id="reports-button" class="secondary" hidden>Reports</button>
           <button type="button" id="community-refresh" class="secondary">Refresh</button>
         </div>
       </div>
 
-      <!-- Task 5.5: the community is 18+ for now. Shown until you join. -->
+      <!-- The community is 18+ for now. Shown until you join. -->
       <div id="community-join" class="card" hidden>
         <h3>Before you join</h3>
         <p>The community is 18+ for now. Everything else is open to all.</p>
@@ -331,7 +331,7 @@
         <button type="button" id="join-button" class="primary">Join the community</button>
       </div>
 
-      <!-- Task 5.5: admins only. What people reported, with Hide and Dismiss. -->
+      <!-- Admins only. What people reported, with Hide and Dismiss. -->
       <div id="admin-reports" hidden>
         <div class="filter-bar">
           <p>Reports</p>
@@ -340,12 +340,12 @@
         <p id="reports-status" class="form-message" role="status"></p>
         <ul id="report-list" class="stack"></ul>
       </div>
-      <!-- Task 5.4: when looking at one post's forks (or its original). -->
+      <!-- When looking at one post's forks (or its original). -->
       <div id="community-filter" class="filter-bar" hidden>
         <p id="community-filter-title"></p>
         <button type="button" id="community-back" class="secondary">Back to all posts</button>
       </div>
-      <!-- Task 5.2: aria-pressed tells screen readers which sort is on. -->
+      <!-- aria-pressed tells screen readers which sort is on. -->
       <div class="sort-toggle" role="group" aria-label="Sort posts">
         <button type="button" id="sort-top" aria-pressed="true">Top</button>
         <button type="button" id="sort-new" aria-pressed="false">New</button>
@@ -379,7 +379,7 @@
     </section>
   </main>
 
-  <!-- Task 2.3: the rest timer, stuck above the tab bar while it runs. -->
+  <!-- The rest timer, stuck above the tab bar while it runs. -->
   <div id="rest-timer" class="rest-timer" role="timer" aria-live="off" hidden>
     <div class="rest-text">
       <span id="rest-label">Rest</span>
@@ -389,7 +389,7 @@
     <button type="button" id="rest-skip" class="secondary">Skip</button>
   </div>
 
-  <!-- Task 2.4: Chart.js, a charting library someone else wrote, from a CDN.
+  <!-- Chart.js, a charting library someone else wrote, from a CDN.
        The exact version is pinned, and "integrity" is a fingerprint of that
        exact file: if the CDN ever sent different code, the browser would
        refuse to run it. Offline, it fails quietly and app.js shows a plain

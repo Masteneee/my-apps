@@ -69,9 +69,9 @@ function alertCalm(text) {
   $('routines-message').textContent = text;
 }
 
-// ---------- Routine list (tasks 1.2 to 1.4) ----------
+// ---------- Routine list ----------
 
-// "Three things to start" (2026-12-11). The rules are in logic.js
+// "Three things to start". The rules are in logic.js
 // (firstSteps); this only draws the card and handles its buttons.
 function renderFirstSteps() {
   const steps = firstSteps({ routineCount: state.routines.length, workoutCount: state.workouts.length });
@@ -125,13 +125,13 @@ function renderRoutines() {
         el('button', { type: 'button', class: 'primary', 'data-action': 'start' }, 'Start'),
         el('button', { type: 'button', class: 'secondary', 'data-action': 'edit' }, 'Edit'),
         el('button', { type: 'button', class: 'secondary', 'data-action': 'fork' }, 'Make a copy'),
-        // Extra (Dec 11): works with or without accounts, no server needed.
+        // Works with or without accounts, no server needed.
         el('button', { type: 'button', class: 'secondary', 'data-action': 'link' }, 'Copy link'),
-        // Task 5.1: only when online accounts exist in this copy of the app.
+        // Only when online accounts exist in this copy of the app.
         cloudIsOn() ? el('button', { type: 'button', class: 'secondary', 'data-action': 'share' }, 'Share') : null,
         el('button', { type: 'button', class: 'quiet', 'data-action': 'delete' }, 'Delete'),
       ]),
-      // Task 1.3: the confirm step lives inside the card, not in a browser
+      // The confirm step lives inside the card, not in a browser
       // pop-up, and the safe choice ("Keep it") comes first.
       confirming ? el('div', { class: 'confirm', role: 'group', 'aria-label': 'Confirm delete' }, [
         el('p', {}, 'Delete "' + routine.name + '"? Workouts you already logged stay in your history.'),
@@ -189,7 +189,7 @@ $('routine-list').addEventListener('click', (event) => {
   }
 });
 
-// ---------- Share a routine by link (extra, marathon Dec 11) ----------
+// ---------- Share a routine by link ----------
 // The routine rides inside the link (logic.js routineToLink), so a friend
 // can copy it with no account and no server.
 
@@ -246,7 +246,7 @@ $('link-add').addEventListener('click', () => {
 $('link-dismiss').addEventListener('click', forgetRoutineLink);
 window.addEventListener('hashchange', checkRoutineLink);
 
-// ---------- Editor (tasks 1.2 and 1.3) ----------
+// ---------- Editor ----------
 
 // Opens the editor on a COPY of the routine, so Cancel can just throw the
 // copy away and the saved routine never changed.
@@ -355,7 +355,7 @@ $('editor-exercises').addEventListener('click', (event) => {
   }
 });
 
-// Task 1.1: search results. Shows at most 8 so the list stays short on a phone.
+// Search results. Shows at most 8 so the list stays short on a phone.
 function renderSearchResults() {
   const results = $('exercise-results');
   results.replaceChildren();
@@ -408,7 +408,7 @@ $('save-routine').addEventListener('click', () => {
   closeEditor();
 });
 
-// ---------- Log tab: start a workout (task 2.1) ----------
+// ---------- Log tab: start a workout ----------
 
 function todayString() {
   return localDateString(new Date());
@@ -442,7 +442,7 @@ $('start-button').addEventListener('click', () => {
   if (routine) startWorkoutFor(routine);
 });
 
-// ---------- Log tab: the workout in progress (tasks 2.1 to 2.3) ----------
+// ---------- Log tab: the workout in progress ----------
 
 function unit() {
   return state.settings.unit;
@@ -466,7 +466,7 @@ function renderActive() {
         el('h3', {}, ex.name),
         el('span', { class: 'muted small-text' }, 'Rest ' + formatSeconds(ex.restSec)),
       ]),
-      // Filled in task 3.3 (progression hints). Empty paragraphs are hidden.
+      // Filled with a progression hint, if any. Empty paragraphs are hidden.
       el('p', { class: 'hint', 'data-hint': exIndex }),
       el('div', { class: 'set-head', 'aria-hidden': 'true' }, [
         el('span', {}, 'Set'), el('span', {}, unit()), el('span', {}, 'Reps'), el('span', {}, 'Done'),
@@ -547,7 +547,7 @@ $('active-exercises').addEventListener('click', (event) => {
   $('finish-message').textContent = '';
   saveActiveWorkout(state.active);
   updateActiveProgress();
-  // Task 2.3: ticking a set starts the rest timer with that exercise's rest.
+  // Ticking a set starts the rest timer with that exercise's rest.
   if (set.done && exercise.restSec > 0) startRestTimer(exercise.restSec);
 });
 
@@ -576,7 +576,7 @@ $('finish-workout').addEventListener('click', () => {
   showRecords(records);
 });
 
-// ---------- Personal records (2026-12-11) ----------
+// ---------- Personal records ----------
 
 // The "New record" card after a workout. Stays until you close it or start the next workout.
 function showRecords(records) {
@@ -592,7 +592,7 @@ function showRecords(records) {
 }
 $('record-close').addEventListener('click', () => { $('record-card').hidden = true; });
 
-// ---------- Plate math (2026-12-11) ----------
+// ---------- Plate math ----------
 
 // Draws the bar: the plates of one side, biggest next to the collar, as blocks
 // whose height follows the plate's weight. The text says the same in words.
@@ -647,7 +647,7 @@ $('discard-yes').addEventListener('click', () => {
   renderLog();
 });
 
-// ---------- Rest timer (task 2.3) ----------
+// ---------- Rest timer ----------
 // setInterval runs a function again and again, every N milliseconds, until
 // clearInterval stops it. We DON'T count down by subtracting 1 each tick:
 // phones slow down timers in the background, so ticks can be late. Instead
@@ -696,7 +696,7 @@ $('rest-more').addEventListener('click', () => {
 });
 $('rest-skip').addEventListener('click', stopRestTimer);
 
-// ---------- History and progress (task 2.4) ----------
+// ---------- History and progress ----------
 
 function renderHistory() {
   const list = $('history-list');
@@ -726,7 +726,7 @@ function renderHistory() {
   });
 }
 
-// ---------- Share card (2026-12-11) ----------
+// ---------- Share card ----------
 // A picture of one workout you can send to a friend or post. Drawn on a
 // <canvas> (a box you paint on with code), then shared or downloaded as a PNG.
 // It is made on this device only: nothing is uploaded.
@@ -891,7 +891,7 @@ async function drawShareCard(data) {
   return canvas;
 }
 
-// ---------- Muscle map (task 6.1) ----------
+// ---------- Muscle map ----------
 
 // SVG elements need createElementNS: plain createElement('ellipse') would
 // make an HTML element the browser doesn't know how to draw.
@@ -935,7 +935,7 @@ function bodyView(title, shapes, shades) {
   return el('figure', {}, [svg, el('figcaption', {}, title)]);
 }
 
-// Task 6.2: 'sets' (how much this week) or 'recent' (how lately).
+// 'sets' (how much this week) or 'recent' (how lately).
 let muscleView = 'sets';
 
 const MUSCLE_NOTES = {
@@ -1056,7 +1056,7 @@ function renderProgress() {
 
 $('progress-exercise').addEventListener('change', renderProgress);
 
-// ---------- Road to a goal lift (2026-12-11) ----------
+// ---------- Road to a goal lift ----------
 // The goal is typed in your unit and stored in kg, like every weight.
 
 function renderGoal(exerciseId, today) {
@@ -1089,7 +1089,7 @@ $('goal-form').addEventListener('submit', (event) => {
   renderGoal(exerciseId, todayString());
 });
 
-// ---------- Settings and backup (task 2.5) ----------
+// ---------- Settings and backup ----------
 
 function renderSettings() {
   document.querySelectorAll('input[name="unit"]').forEach((radio) => {
@@ -1149,7 +1149,7 @@ $('import-file').addEventListener('change', async (event) => {
     (routines.added + workouts.added === 0 ? ' (Everything in it was already here.)' : '');
 });
 
-// ---------- Starter splits (tasks 3.1 and 3.2) ----------
+// ---------- Starter splits ----------
 
 function renderSplits() {
   const list = $('split-list');
@@ -1160,7 +1160,7 @@ function renderSplits() {
       el('span', { class: 'chip' }, split.sessionLength),
       el('span', { class: 'chip' }, split.equipment === 'None' ? 'No equipment' : split.equipment),
     ]),
-    // Task 3.2: the "why this split" card. Polish pass: only "who it's for"
+    // The "why this split" card. Only "who it's for"
     // shows; the rest opens on a tap, so the list stays easy to scan.
     el('p', { class: 'muted' }, split.card.who),
     el('details', { class: 'split-days' }, [
@@ -1198,7 +1198,7 @@ $('split-list').addEventListener('click', (event) => {
   $('routine-list').lastElementChild.scrollIntoView({ behavior: 'smooth', block: 'center' });
 });
 
-// ---------- Progression hints (task 3.3) ----------
+// ---------- Progression hints ----------
 // Fills the small hint box on each exercise of the workout in progress, with
 // a button that puts the suggested weight in every set not ticked yet.
 
@@ -1242,7 +1242,7 @@ function renderLog() {
   renderSettings();
 }
 
-// ---------- Account (tasks 4.1 and 4.2) ----------
+// ---------- Account ----------
 // Three looks for one card: accounts off, logged out (form), logged in.
 
 function renderAccount() {
@@ -1392,7 +1392,7 @@ $('logout-anyway').addEventListener('click', () => doLogOut(true));
 if (loadSession()) syncAndShow().then(renderAccount);
 
 
-// ---------- Community (task 5.1) ----------
+// ---------- Community ----------
 // The posts are other people's: they're only kept in memory while the page
 // is open, never in localStorage. Text goes in with el() (textContent), so a
 // post titled "<script>" just shows those characters.
@@ -1402,15 +1402,14 @@ const community = {
   sharing: null,         // the routine in the Share form, or null
   confirmUnshareId: null, // which post shows "Unshare? Keep / Unshare"
   savedIds: [],          // posts you saved a copy of during this visit
-  sort: 'top',           // task 5.2: 'top' or 'new'
-  filter: null,          // task 5.4: null (all posts), or { forksOf, title } / { id, title }
+  sort: 'top',           // 'top' or 'new'
+  filter: null,          // null (all posts), or { forksOf, title } / { id, title }
   voting: [],            // posts whose vote is on its way (ignore extra clicks)
-  // Task 5.3: one post's comments are open at a time.
+  // One post's comments are open at a time.
   openComments: null,    // the post id, or null
   comments: [],
   commentsStatus: '',
   commentDraft: { body: '', author: '' }, // kept here so a redraw doesn't erase what you typed
-  // Task 5.5
   member: false,
   admin: false,
   reporting: null,       // { kind: 'post' | 'comment', id } while a report form is open
@@ -1427,7 +1426,7 @@ function communityStatus(text) {
 async function refreshCommunity() {
   communityStatus('Loading...');
   $('community-refresh').disabled = true;
-  // Task 5.4: a bar says what you're looking at, and the sort hides.
+  // A bar says what you're looking at, and the sort hides.
   $('community-filter').hidden = !community.filter;
   $('community-filter-title').textContent = community.filter ? community.filter.title : '';
   document.querySelector('.sort-toggle').hidden = Boolean(community.filter);
@@ -1445,7 +1444,7 @@ async function refreshCommunity() {
       : result.posts.length === 0 ? 'Nothing shared yet. Be the first: press Share on one of your routines.'
       : '');
   }
-  // Task 5.5: not joined yet, the join card replaces the list.
+  // Not joined yet, the join card replaces the list.
   const joining = result.ok && !result.member;
   $('community-join').hidden = !joining;
   document.querySelector('.sort-toggle').hidden = joining || Boolean(community.filter);
@@ -1464,9 +1463,9 @@ function renderCommunity() {
     list.append(el('li', { class: 'card', 'data-post': post.id }, [
       el('h3', {}, [post.title, mine ? el('span', { class: 'mine-badge' }, 'You') : null]),
       el('p', { class: 'post-meta' }, 'by ' + post.author + ' · ' + friendlyDate(localDateString(new Date(post.createdAt)), today)),
-      // Task 5.5: only the author and admins ever receive a hidden post.
+      // Only the author and admins ever receive a hidden post.
       post.hidden ? el('p', { class: 'hidden-badge' }, mine ? 'Hidden by a moderator: only you can see it' : 'Hidden') : null,
-      // Task 5.4: where it came from, and how many shared posts came from it.
+      // Where it came from, and how many shared posts came from it.
       (post.parent || post.forkCount > 0) ? el('p', { class: 'post-lineage' }, [
         post.parent ? el('button', { type: 'button', class: 'link-button', 'data-action': 'show-parent' }, '⑂ Forked from ' + post.parent.title) : null,
         post.forkCount > 0 ? el('button', { type: 'button', class: 'link-button', 'data-action': 'show-forks' }, forkCountText(post.forkCount)) : null,
@@ -1475,7 +1474,7 @@ function renderCommunity() {
       el('p', { class: 'muted' }, routineSummary(post.routine)),
       el('p', { class: 'exercise-names' }, post.routine.exercises.map((ex) => ex.name).join(', ')),
       el('div', { class: 'button-row', hidden: confirming }, [
-        // Task 5.2: one button that switches on and off, like the set ticks.
+        // One button that switches on and off, like the set ticks.
         el('button', {
           type: 'button',
           class: 'vote-button',
@@ -1588,7 +1587,7 @@ $('community-list').addEventListener('click', async (event) => {
   renderCommunity();
 });
 
-// ---------- Comments (task 5.3) ----------
+// ---------- Comments ----------
 // Drawn inside the open post's card.
 function renderComments() {
   return el('div', { class: 'comments' }, [
@@ -1685,7 +1684,7 @@ async function deleteOneComment(post, commentId) {
   await loadOpenComments(post.id);
 }
 
-// ---------- Moderation (task 5.5) ----------
+// ---------- Moderation ----------
 
 function isReporting(kind, id) {
   return Boolean(community.reporting && community.reporting.kind === kind && community.reporting.id === id);
@@ -1817,7 +1816,7 @@ $('report-list').addEventListener('click', async (event) => {
 $('reports-button').addEventListener('click', () => showReports(true));
 $('reports-back').addEventListener('click', () => showReports(false));
 
-// Task 5.4: show only some posts (forks of one, or one original).
+// Show only some posts (forks of one, or one original).
 function showFiltered(filter) {
   community.filter = filter;
   community.openComments = null;
@@ -1849,7 +1848,7 @@ async function openShareForm(routine) {
   $('publish-form').hidden = false;
   $('publish-title').focus();
   await refreshCommunity();
-  // Task 5.5: join first (the join card is showing), then press Share again.
+  // Join first (the join card is showing), then press Share again.
   if (!community.member) {
     closeShareForm();
     return;
@@ -1897,7 +1896,7 @@ $('community-refresh').addEventListener('click', refreshCommunity);
 $('tab-community').addEventListener('click', refreshCommunity);
 
 
-// ---------- Card of the day (task 6.6) ----------
+// ---------- Card of the day ----------
 // One card from data/reading-cards.js, the same all day (logic.js cardForDay).
 // textContent, not innerHTML: card text is shown as text, never run as code.
 const TOPIC_LABELS = { training: 'Training', sleep: 'Sleep', food: 'Food' };

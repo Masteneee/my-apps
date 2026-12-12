@@ -1,7 +1,7 @@
 /* style.css: all the styling. Phone first: base rules are for a narrow
    screen; the @media rule at the bottom adds space on bigger screens. */
 
-/* ---------- Colours: "plate room" (2026-12-11) ----------
+/* ---------- Colours: "plate room" ----------
    Rep Book used to share the navy theme with every app. Now it has its own
    look, taken from a weight room: chalk-white walls, black iron, and the
    yellow of a 15 kg bumper plate. Light mode = chalk + iron black buttons.
@@ -130,7 +130,7 @@ p { margin: 0 0 8px; }
   font-size: 0.8rem;
 }
 
-/* ---------- Buttons: big enough for a thumb (task 1.5) ---------- */
+/* ---------- Buttons: big enough for a thumb ---------- */
 button { font: inherit; cursor: pointer; }
 .primary, .secondary, .quiet, .danger {
   min-height: var(--tap);
@@ -208,7 +208,7 @@ input[aria-invalid="true"] { border-color: var(--danger); border-width: 2px; }
 .result:hover { background: var(--raised); }
 .result .muted { font-size: 0.85rem; }
 
-/* Task 1.5: on a phone, Save / Cancel stay stuck above the tab bar, so you
+/* On a phone, Save / Cancel stay stuck above the tab bar, so you
    never have to scroll back down to save. */
 .sticky-actions {
   position: sticky;
@@ -217,7 +217,7 @@ input[aria-invalid="true"] { border-color: var(--danger); border-width: 2px; }
   padding: 8px 0;
 }
 
-/* ---------- Task 1.5: tab bar at the bottom, where a thumb reaches ---------- */
+/* ---------- Tab bar at the bottom, where a thumb reaches ---------- */
 .tabs {
   position: fixed;
   left: 0;
@@ -241,7 +241,7 @@ input[aria-invalid="true"] { border-color: var(--danger); border-width: 2px; }
 
 /* Bigger screens: a bit more breathing room, same single column. */
 
-/* ---------- Muscle map (task 6.1) ---------- */
+/* ---------- Muscle map ---------- */
 .muscle-map { display: flex; justify-content: center; gap: 8px; }
 .muscle-map figure { margin: 0; flex: 1; max-width: 160px; text-align: center; }
 .muscle-map svg { display: block; width: 100%; height: auto; }
@@ -254,7 +254,7 @@ input[aria-invalid="true"] { border-color: var(--danger); border-width: 2px; }
 .muscle-fill { position: absolute; inset: 0 auto 0 0; border-radius: 4px; background: var(--accent); }
 .muscle-guide { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--muted); }
 .muscle-count { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
-/* Task 6.2: the Sets / Recent switch (same look as the community's Top / New). */
+/* The Sets / Recent switch (same look as the community's Top / New). */
 .view-toggle { display: flex; gap: 8px; margin: 0 0 12px; }
 .view-toggle button { min-height: 40px; padding: 0 16px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--page); color: var(--ink); font-weight: 600; }
 .view-toggle button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
@@ -265,7 +265,7 @@ input[aria-invalid="true"] { border-color: var(--danger); border-width: 2px; }
   .tabs { padding: 0 calc(50% - 18rem); }
 }
 
-/* ---------- Log tab (tasks 2.1 to 2.5) ---------- */
+/* ---------- Log tab ---------- */
 .wide { width: 100%; }
 .small, .small-text { font-size: 0.85rem; }
 select { appearance: auto; }
@@ -353,7 +353,7 @@ select { appearance: auto; }
 .file-button input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .file-button:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
 
-/* ---------- Beginner layer (tasks 3.1 to 3.4) ---------- */
+/* ---------- Beginner layer ---------- */
 .starter-head { margin-top: 28px; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 12px; }
 .why { margin: 0 0 12px; }
@@ -375,7 +375,7 @@ select { appearance: auto; }
 .learn-card p { margin: 0; }
 .learn-card h3 { margin-bottom: 6px; }
 
-/* ---------- Account (phase 4) ---------- */
+/* ---------- Account ---------- */
 .offer {
   margin: 12px 0;
   padding: 12px;
@@ -384,13 +384,13 @@ select { appearance: auto; }
 }
 .offer p { margin-top: 0; }
 
-/* ---------- Community (task 5.1) ---------- */
+/* ---------- Community ---------- */
 textarea { padding: 10px 12px; resize: vertical; line-height: 1.4; }
 .post-meta { color: var(--muted); font-size: 0.85rem; margin: 2px 0 8px; }
 .post-description { white-space: pre-line; margin: 0 0 8px; } /* keeps the line breaks people typed */
 .mine-badge { display: inline-block; margin-left: 6px; padding: 0 8px; border: 1px solid var(--line-strong); border-radius: 999px; font-size: 0.75rem; font-weight: 600; vertical-align: middle; }
 
-/* ---------- Upvotes and sorting (task 5.2) ---------- */
+/* ---------- Upvotes and sorting ---------- */
 .sort-toggle { display: flex; gap: 8px; margin: 0 0 12px; }
 .sort-toggle button, .vote-button {
   min-height: 40px;
@@ -410,27 +410,27 @@ textarea { padding: 10px 12px; resize: vertical; line-height: 1.4; }
 }
 .vote-button { min-height: var(--tap); font-variant-numeric: tabular-nums; }
 
-/* ---------- Comments (task 5.3) ---------- */
+/* ---------- Comments ---------- */
 .comments { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
 .comment-list { list-style: none; margin: 0 0 12px; padding: 0; }
 .comment-list li { padding: 8px 0; border-bottom: 1px solid var(--line); }
 .comment-list li:last-child { border-bottom: 0; }
 .comment-list .post-description { margin: 0; }
 
-/* ---------- Public forks (task 5.4) ---------- */
+/* ---------- Public forks ---------- */
 .post-lineage { margin: 0 0 8px; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 0.9rem; }
 .post-lineage .link-button { font-weight: 600; min-height: 32px; }
 .filter-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 12px; }
 .filter-bar p { margin: 0; font-weight: 600; }
 
-/* ---------- Moderation (task 5.5) ---------- */
+/* ---------- Moderation ---------- */
 .check-line { display: flex; align-items: center; gap: 10px; min-height: var(--tap); font-weight: 600; }
 .check-line input { width: 22px; height: 22px; }
 .hidden-badge { display: inline-block; margin: 0 0 8px; padding: 2px 10px; border: 1px dashed var(--line-strong); border-radius: 999px; font-size: 0.8rem; color: var(--muted); }
 .report-form { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
 .report-quote { white-space: pre-line; border-left: 3px solid var(--line-strong); padding-left: 10px; margin: 8px 0; }
 
-/* ---------- Polish pass (2026-12): a calmer, "journal" look ----------
+/* ---------- A calmer, "journal" look ----------
    Same idea in every app: soft cards with no hard outline, rounder corners,
    more room inside, and a very light shadow in light mode. These rules come
    last, so they win over the older ones above. */
@@ -448,7 +448,7 @@ h2 { font-size: 1.1rem; font-weight: 650; }
 .app-header { padding-top: 28px; }
 
 
-/* ---------- Its own look: "plate room" (2026-12-11) ----------
+/* ---------- Its own look: "plate room" ----------
    Last in the file, so these rules win over the older ones above. */
 
 /* The name, cast in the plate font, with a yellow plate before it:
@@ -539,14 +539,14 @@ h2 { font-size: 1.35rem; }
   0% { transform: scale(0.8); }
 }
 
-/* Delete account (2026-12-11): folded away under a quiet line, so it never
+/* Delete account: folded away under a quiet line, so it never
    sits next to "Sync now" looking like an everyday button. */
 .delete-account { margin-top: 1rem; border-top: 1px dashed var(--line); padding-top: .75rem; }
 .delete-account summary { cursor: pointer; color: var(--danger); font-weight: 600; min-height: 40px; display: flex; align-items: center; }
 .delete-account label { display: block; margin-top: .5rem; }
 .delete-account input { max-width: 12rem; text-transform: uppercase; }
 
-/* "Three things to start" (2026-12-11): three numbered plates. */
+/* "Three things to start": three numbered plates. */
 .first-steps { margin-bottom: 1rem; }
 .first-steps-list { list-style: none; margin: .5rem 0 0; padding: 0; display: grid; gap: .6rem; }
 .first-steps-list li { display: flex; gap: .7rem; align-items: flex-start; }
@@ -579,10 +579,10 @@ h2 { font-size: 1.35rem; }
   white-space: nowrap;
 }
 
-/* ---------- Personal records (2026-12-11) ----------
+/* ---------- Personal records ----------
    A record is stamped onto the page like a number cast into a plate:
    condensed font, a yellow plate stripe on the left, and a short "thud". */
-/* Task 6.6: the card of the day. Plate-yellow edge like the record card, but quiet: no animation. */
+/* The card of the day. Plate-yellow edge like the record card, but quiet: no animation. */
 .daily-card { border-left: 6px solid var(--plate); margin-bottom: 20px; }
 .daily-card-kicker { margin: 0; font-family: var(--condensed); text-transform: uppercase; letter-spacing: .06em; font-size: .85rem; color: var(--muted); }
 .daily-card h2 { font-family: var(--condensed); text-transform: uppercase; letter-spacing: .04em; font-size: 1.5rem; margin: .2rem 0 .4rem; }
@@ -613,7 +613,7 @@ h2 { font-size: 1.35rem; }
   60% { transform: scale(0.98); opacity: 1; }
 }
 
-/* ---------- Plate math (2026-12-11) ----------
+/* ---------- Plate math ----------
    One side of a barbell: the sleeve, the plates (biggest by the collar),
    then the shaft going off to the middle. Plates are the yellow of a bumper,
    their height follows their weight. */
@@ -636,7 +636,7 @@ h2 { font-size: 1.35rem; }
 }
 .plate-text { margin: 0; }
 
-/* Share card button under each workout in History (2026-12-11). */
+/* Share card button under each workout in History. */
 .share-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0 0 14px 6.5rem; }
 .share-row .share-message { margin: 0; }
 

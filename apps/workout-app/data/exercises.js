@@ -1,7 +1,7 @@
-// data/exercises.js: the starter list of exercises (task 1.1).
+// data/exercises.js: the starter list of exercises.
 // Each one has an id (never changes, so routines can point to it), a name,
 // the main muscle group it trains, and the equipment it needs.
-// Task 6.1: primary = the muscles doing most of the work (each set counts as
+// Primary = the muscles doing most of the work (each set counts as
 // 1 set for them on the muscle map), secondary = muscles that help (½ set).
 // Ids are from data/muscles.js.
 const EXERCISES = [

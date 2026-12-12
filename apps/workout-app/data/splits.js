@@ -1,5 +1,5 @@
-// data/splits.js: four original starter splits (task 3.1) and their short
-// "why this split" cards (task 3.2).
+// data/splits.js: four original starter splits and their short
+// "why this split" cards.
 // A split is a weekly plan made of one or more days. Copying a split makes
 // one routine per day, each "forked from" the split.
 // These are written from general training principles (a few compound lifts,

@@ -140,7 +140,7 @@ test('routineSummary and formatSeconds read nicely', () => {
   assert.strictEqual(logic.formatSeconds(5), '0:05');
 });
 
-// ---------- Phase 2 helpers ----------
+// ---------- Workout helpers ----------
 // A finished workout for tests: sets is a list of [weightKg, reps, done].
 function makeWorkout(id, date, exerciseId, sets, finishedAt) {
   return {
@@ -319,7 +319,7 @@ test('mergeById adds only new ids, so importing twice changes nothing', () => {
   assert.strictEqual(logic.mergeById(first.list, [{ id: 'a' }, { id: 'b' }]).added, 0);
 });
 
-// ---------- Extra: share a routine by link ----------
+// ---------- Share a routine by link ----------
 const BASE = 'https://example.com/workout-app/index.html';
 
 // The part after "#routine=", as an object, so tests can look inside.
@@ -487,7 +487,7 @@ test('pound users get a 5 lb step, bodyweight users get a reps hint', () => {
 });
 
 
-// ---------- cloud.js (phase 4) ----------
+// ---------- cloud.js ----------
 // The cloud functions are "async" (they wait for the internet), so their
 // tests are async too. They go in a list and run one after another at the end.
 const cloud = require('./cloud.js');
@@ -615,7 +615,7 @@ testAsync('an empty config never sends anything', async () => {
   assert.strictEqual(fetchFn.calls.length, 0);
 });
 
-// ---------- Sync (task 4.2) ----------
+// ---------- Sync ----------
 
 test('isSyncableId accepts our ids and refuses odd ones', () => {
   assert.strictEqual(logic.isSyncableId('rmiq3k2abcde'), true);
@@ -927,7 +927,7 @@ testAsync('Hide on the first steps card is remembered', async () => {
   assert.strictEqual(openTab(fakeSupabase(), storage).loadFirstStepsHidden(), true, 'still hidden after a reload');
 });
 
-// ---------- Community (task 5.1) ----------
+// ---------- Community ----------
 const POST_ID = 'aaaaaaaa-1111-2222-3333-444444444444';
 function samplePostRow(overrides) {
   return Object.assign({
@@ -1068,7 +1068,7 @@ testAsync('storage: sharing checks the form, sends only the plan, remembers the 
   assert.strictEqual(tab.loadPublishName(), 'Mo');
 });
 
-// ---------- Upvotes (task 5.2) ----------
+// ---------- Upvotes ----------
 test('cleanPost reads the vote total, and refuses odd ones as 0', () => {
   assert.strictEqual(logic.cleanPost(samplePostRow({ vote_count: 12 })).votes, 12);
   assert.strictEqual(logic.cleanPost(samplePostRow({ vote_count: -3 })).votes, 0);
@@ -1128,7 +1128,7 @@ testAsync('storage: your upvotes are marked, and posts still show if that reques
   assert.strictEqual(still.posts.every((p) => p.voted === false), true);
 });
 
-// ---------- Comments (task 5.3) ----------
+// ---------- Comments ----------
 const COMMENT_ID = 'cccccccc-1111-2222-3333-444444444444';
 function sampleCommentRow(overrides) {
   return Object.assign({ id: COMMENT_ID, post_id: POST_ID, user_id: USER_ID, author_name: 'Hana', body: 'Loved the rows.', created_at: '2026-12-04T16:00:00+00:00' }, overrides);
@@ -1185,7 +1185,7 @@ testAsync('storage: comments are cleaned, a bad form never leaves, the nickname 
   assert.strictEqual(tab.loadPublishName(), 'Kim');
 });
 
-// ---------- Public forks (task 5.4) ----------
+// ---------- Public forks ----------
 const PARENT_ID = 'dddddddd-1111-2222-3333-444444444444';
 
 test('cleanPost reads lineage, and ignores odd or self links', () => {
@@ -1241,7 +1241,7 @@ testAsync('storage: sharing a saved copy records where it came from', async () =
   assert.strictEqual(server.fetchFn.calls[0].body[0].forked_from, PARENT_ID);
 });
 
-// ---------- Moderation (task 5.5) ----------
+// ---------- Moderation ----------
 const REPORT_ID = 'eeeeeeee-1111-2222-3333-444444444444';
 
 test('reportProblem: a listed reason is needed, the note is optional and short', () => {
@@ -1318,7 +1318,7 @@ testAsync('storage: admins get each report with what it is about; gone things ar
   assert.strictEqual(refused.ok, false);
 });
 
-// ---------- Task 6.1: muscle map ----------
+// ---------- Muscle map ----------
 const { MUSCLES, BODY_SHAPES } = require('./data/muscles.js');
 
 test('every exercise names real muscles, with at least one primary', () => {
@@ -1369,7 +1369,7 @@ test('muscleShade and setsText', () => {
   assert.strictEqual(logic.setsText(7.5), '7.5');
 });
 
-// ---------- Task 6.2: recently worked ----------
+// ---------- Recently worked ----------
 test('recentMuscles: newest day wins, shade fades and halves for helpers', () => {
   const recent = logic.recentMuscles([
     muscleWorkout('2026-12-10', 'triceps-pushdown', 2), // today, triceps primary
@@ -1397,7 +1397,7 @@ test('daysAgoText', () => {
   assert.strictEqual(logic.daysAgoText(4), '4 days ago');
 });
 
-// ---------- Personal records and plates (2026-12-11) ----------
+// ---------- Personal records and plates ----------
 
 // A finished workout with one exercise and the given sets ([kg, reps], all ticked).
 function liftDay(id, date, sets, exerciseId = 'bench-press') {

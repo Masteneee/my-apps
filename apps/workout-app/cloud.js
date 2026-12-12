@@ -1,11 +1,11 @@
-// cloud.js: the phone line to Supabase (phase 4).
+// cloud.js: the phone line to Supabase.
 // Only storage.js calls this file. app.js never talks to the internet itself.
 //
 // We don't use the official supabase-js library: this app has no npm and no
 // build step, and the few calls we need are plain web requests (fetch) to
 // Supabase's two services:
 //   /auth/v1/...  accounts: sign up, log in, refresh, log out
-//   /rest/v1/...  the database tables (task 4.2)
+//   /rest/v1/...  the database tables
 //
 // makeCloud gets "fetch" passed in instead of using the global one. That way
 // tests.js can hand it a fake fetch and check every request without internet.
@@ -47,7 +47,7 @@ function friendlyCloudError(status, data) {
   if (code === 'weak_password') return 'Supabase says that password is too weak. Try a longer one.';
   if (code === 'user_already_exists' || code === 'email_exists') return 'Could not create that account. If it is yours, log in instead.';
   if (code === 'signup_disabled') return 'New accounts are turned off right now.';
-  // Task 5.1: the community table's own refusals (see its migration).
+  // The community table's own refusals (see its migration).
   if (data && typeof data.message === 'string' && data.message.startsWith('Too many shared routines')) {
     return 'You already share 50 routines. Unshare one to share another.';
   }
@@ -178,7 +178,7 @@ function makeCloud(config, fetchFn, nowFn) {
     return call('/rest/v1/rpc/delete_my_account', { method: 'POST', token: accessToken, body: {} });
   }
 
-  // ---------- Tables (task 4.2) ----------
+  // ---------- Tables ----------
   // Each row is { user_id, id, data }: data is the whole routine or workout
   // as JSON. The /rest/v1/ address is PostgREST, which turns web requests
   // into SQL. Row Level Security still runs on every one of them.
@@ -222,15 +222,15 @@ function makeCloud(config, fetchFn, nowFn) {
     return { ok: true };
   }
 
-  // ---------- Community (task 5.1) ----------
+  // ---------- Community ----------
   // One table, community_routines. Every logged-in
   // account can read it; Row Level Security only lets you change your own.
 
   const POST_COLUMNS = 'id,user_id,source_id,title,description,author_name,routine,created_at,vote_count,comment_count,forked_from,fork_count,hidden';
   const isUuid = (value) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(value));
 
-  // 50 posts, "top" (most upvoted first) or "new" (newest first). Task 5.2.
-  // filter (task 5.4): { forksOf: id } = only the forks of one post,
+  // 50 posts, "top" (most upvoted first) or "new" (newest first).
+  // filter: { forksOf: id } = only the forks of one post,
   // { id } = just that one post. Ids are checked before going in the address.
   async function listPosts(token, sort, filter) {
     const order = sort === 'new' ? 'created_at.desc' : 'vote_count.desc,created_at.desc';
@@ -239,7 +239,7 @@ function makeCloud(config, fetchFn, nowFn) {
       if (!isUuid(filter.forksOf)) return { ok: false, status: 0, message: 'Unknown post.' };
       where = '&forked_from=eq.' + filter.forksOf;
     } else if (filter && Array.isArray(filter.ids)) {
-      // Task 5.5: the posts a list of reports is about.
+      // The posts a list of reports is about.
       const ids = filter.ids.filter(isUuid);
       if (ids.length === 0) return { ok: true, rows: [] };
       where = '&id=in.(' + ids.join(',') + ')';
@@ -286,7 +286,7 @@ function makeCloud(config, fetchFn, nowFn) {
     return call('/rest/v1/community_votes?post_id=eq.' + postId, { method: 'DELETE', token, prefer: 'return=minimal' });
   }
 
-  // ---------- Comments (task 5.3) ----------
+  // ---------- Comments ----------
   const COMMENT_COLUMNS = 'id,post_id,user_id,author_name,body,created_at,hidden';
 
   // A post's comments, oldest first (it reads like a conversation).
@@ -314,7 +314,7 @@ function makeCloud(config, fetchFn, nowFn) {
     return call('/rest/v1/community_comments?id=eq.' + commentId, { method: 'DELETE', token, prefer: 'return=minimal' });
   }
 
-  // ---------- Membership, reports, admins (task 5.5) ----------
+  // ---------- Membership, reports, admins ----------
 
   // Are you in the community (did you confirm 18+)? RLS only shows your own row.
   async function membership(token) {
@@ -391,7 +391,7 @@ function makeCloud(config, fetchFn, nowFn) {
         description: post.description,
         author_name: post.author,
         routine: post.routine,
-        forked_from: post.forkedFrom || null, // task 5.4: the post this one came from
+        forked_from: post.forkedFrom || null, // the post this one came from
       }],
     });
   }

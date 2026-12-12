@@ -1,4 +1,4 @@
-// data/reading-cards.js: task 6.6, one short card a day from public guidelines.
+// data/reading-cards.js: one short card a day from public guidelines.
 // Every card says the guideline in plain words and links to the page it comes
 // from, so you can check it. Written on 2026-12-11 from these three pages:
 //   - Canada's 24-Hour Movement Guidelines for adults 18 to 64 (CSEP)

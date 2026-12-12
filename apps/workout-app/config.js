@@ -1,4 +1,4 @@
-// config.js: where Rep Book finds its online database (task 4.1).
+// config.js: where Rep Book finds its online database.
 //
 // Leave both values empty and the app works exactly like before: everything
 // is saved in this browser and the Account card says accounts are off.

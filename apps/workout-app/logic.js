@@ -6,7 +6,7 @@ function appName() {
   return 'Rep Book';
 }
 
-// ---------- Exercises (task 1.1) ----------
+// ---------- Exercises ----------
 
 // Lowercase and strip accents, so "Développé" matches "developpe" and
 // "SQUAT" matches "squat". normalize('NFD') splits "é" into "e" + an accent
@@ -28,7 +28,7 @@ function searchExercises(exercises, query) {
   });
 }
 
-// ---------- Routines (tasks 1.2 to 1.4) ----------
+// ---------- Routines ----------
 // A routine holds exercises, and each exercise holds sets:
 // { id, name, createdAt, forkedFrom, exercises: [
 //     { exerciseId, name, muscle, restSec, sets: [ { reps: 10 }, { reps: 10 } ] }
@@ -133,7 +133,7 @@ function deepCopy(value) {
   return JSON.parse(JSON.stringify(value));
 }
 
-// Task 1.4: "Make a copy". The copy remembers where it came from.
+// "Make a copy". The copy remembers where it came from.
 function forkRoutine(original, newId, nowIso) {
   const copy = deepCopy(original);
   copy.id = newId;
@@ -235,7 +235,7 @@ function friendlyDate(dateString, todayString) {
   return MONTHS[m - 1] + ' ' + d + (y === ty ? '' : ', ' + y);
 }
 
-// ---------- Workouts (task 2.1) ----------
+// ---------- Workouts ----------
 // A workout is a dated copy of a routine where each set gets what you
 // actually did:
 // { id, routineId, routineName, date: '2026-12-01', startedAt, finishedAt,
@@ -243,7 +243,7 @@ function friendlyDate(dateString, todayString) {
 //     sets: [ { targetReps: 8, weightKg: 60, reps: 8, done: true } ] } ] }
 
 // Builds a fresh workout from a routine. Weights are pre-filled with what you
-// did last time (task 2.2) so logging is mostly ticking boxes.
+// did last time so logging is mostly ticking boxes.
 function startWorkout(routine, pastWorkouts, id, dateString, nowIso) {
   return {
     id,
@@ -317,7 +317,7 @@ function sortNewestFirst(workouts) {
   });
 }
 
-// ---------- Last time (task 2.2) ----------
+// ---------- Last time ----------
 
 // The most recent workout where you did at least one set of this exercise.
 // Returns { date, sets: [only the ticked sets] } or null for a first time.
@@ -338,14 +338,14 @@ function lastSetText(last, index, unit) {
   return set ? 'Last: ' + formatSet(set, unit) : 'Last: no set ' + (index + 1);
 }
 
-// ---------- Rest timer (task 2.3) ----------
+// ---------- Rest timer ----------
 
 // Seconds left, rounded UP so the timer shows 0:01 until it's really over.
 function secondsLeft(endsAtMs, nowMs) {
   return Math.max(0, Math.ceil((endsAtMs - nowMs) / 1000));
 }
 
-// ---------- History and progress (task 2.4) ----------
+// ---------- History and progress ----------
 
 // Every exercise you've ever ticked a set of, for the progress dropdown.
 function loggedExercises(workouts) {
@@ -377,7 +377,7 @@ function bestWeightHistory(workouts, exerciseId) {
   return Object.keys(bestByDate).sort().map((date) => ({ date, weightKg: bestByDate[date] }));
 }
 
-// ---------- Export and import (task 2.5) ----------
+// ---------- Export and import ----------
 
 const BACKUP_APP = 'rep-book';
 const BACKUP_VERSION = 1;
@@ -436,7 +436,7 @@ function mergeById(current, incoming) {
   return { list: current.concat(added), added: added.length };
 }
 
-// ---------- Share a routine by link (extra, marathon Dec 11) ----------
+// ---------- Share a routine by link ----------
 // The whole routine travels inside the link, after "#routine=". No server
 // is needed: the part after "#" (the "hash") stays in the browser and is
 // never sent to any website.
@@ -463,7 +463,7 @@ function fromBase64Url(code) {
   return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
 }
 
-// Builds the link. publicRoutine (task 5.1) keeps only the plan: name and
+// Builds the link. publicRoutine keeps only the plan: name and
 // exercises with their sets and reps. No ids, dates, history or weights.
 function routineToLink(routine, baseUrl) {
   const pageUrl = String(baseUrl).split('#')[0]; // drop any old hash
@@ -514,7 +514,7 @@ function routineFromLink(shared, routines, newId, nowIso) {
   };
 }
 
-// ---------- Starter splits (task 3.1) ----------
+// ---------- Starter splits ----------
 
 // Turns one day of a split into a normal routine. The split stores short
 // [id, sets, reps, rest] lists; we look each id up in the exercise list.
@@ -541,7 +541,7 @@ function wordCount(text) {
   return String(text).trim().split(/\s+/).filter(Boolean).length;
 }
 
-// ---------- Progression hints (task 3.3) ----------
+// ---------- Progression hints ----------
 
 // Did you do every set of this exercise, each with at least the target reps?
 function hitAllTargets(exerciseLog) {
@@ -586,7 +586,7 @@ function progressionText(hint, unit) {
 
 // Lets tests.js (which runs in Node, not a browser) use these functions.
 // In the browser, "module" doesn't exist, so this part is skipped.
-// ---------- Syncing with the online database (task 4.2) ----------
+// ---------- Syncing with the online database ----------
 
 // The database only accepts short, plain ids (the same rule is in the SQL
 // file). Ids made by this app always pass; a strange id from an edited
@@ -626,7 +626,7 @@ function itemsToUpload(local, account) {
   return local.filter((item) => !ids.has(item.id) && isSyncableId(item.id));
 }
 
-// ---------- Community (task 5.1) ----------
+// ---------- Community ----------
 // Shared routines are seen by OTHER people, so two rules: share as little as
 // possible (publicRoutine), and trust nothing that comes back (cleanPost).
 
@@ -707,12 +707,12 @@ function cleanPost(row) {
     description: typeof row.description === 'string' ? row.description.trim().slice(0, COMMUNITY.descriptionLength) : '',
     author: row.author_name.trim(),
     createdAt: row.created_at,
-    votes: isWholeIn(row.vote_count, 0, 1e9) ? row.vote_count : 0, // task 5.2
-    commentCount: isWholeIn(row.comment_count, 0, 1e9) ? row.comment_count : 0, // task 5.3
-    forkedFrom: UUID_PATTERN.test(String(row.forked_from)) && row.forked_from !== row.id ? row.forked_from : null, // task 5.4
+    votes: isWholeIn(row.vote_count, 0, 1e9) ? row.vote_count : 0,
+    commentCount: isWholeIn(row.comment_count, 0, 1e9) ? row.comment_count : 0,
+    forkedFrom: UUID_PATTERN.test(String(row.forked_from)) && row.forked_from !== row.id ? row.forked_from : null,
     forkCount: isWholeIn(row.fork_count, 0, 1e9) ? row.fork_count : 0,
     parent: null, // { id, title } of the original, filled in by storage.js
-    hidden: row.hidden === true, // task 5.5: only its author and admins ever get a hidden post
+    hidden: row.hidden === true, // only its author and admins ever get a hidden post
     voted: false, // filled in by storage.js from your own votes
     routine: {
       name: shortText(routine.name, LIMITS.nameLength) ? routine.name.trim() : title.slice(0, LIMITS.nameLength),
@@ -733,14 +733,14 @@ function routineFromPost(post, newId, nowIso) {
   };
 }
 
-// Task 5.2: the post after you press the upvote button. A new object, so the
+// The post after you press the upvote button. A new object, so the
 // page can keep the old one and put it back if the internet says no.
 function withVote(post, on) {
   if (post.voted === on) return post;
   return { ...post, voted: on, votes: Math.max(0, post.votes + (on ? 1 : -1)) };
 }
 
-// ---------- Comments (task 5.3) ----------
+// ---------- Comments ----------
 const COMMENT_LENGTH = 500;
 
 // The comment form: some words, and a nickname (same rules as posts).
@@ -768,11 +768,11 @@ function cleanComment(row) {
     author: row.author_name.trim(),
     body: row.body.trim(),
     createdAt: row.created_at,
-    hidden: row.hidden === true, // task 5.5
+    hidden: row.hidden === true,
   };
 }
 
-// Task 5.4: which community post a routine came from, if it's a copy saved
+// Which community post a routine came from, if it's a copy saved
 // with "Save a copy". Sharing it then records the lineage. Only a real post
 // id counts; a copy of one of your own routines has no public lineage.
 function lineageOf(routine) {
@@ -785,7 +785,7 @@ function forkCountText(count) {
   return plural(count, 'fork');
 }
 
-// ---------- Moderation (task 5.5) ----------
+// ---------- Moderation ----------
 // Same list as the check in the database migration.
 const REPORT_REASONS = [
   { value: 'spam', label: 'Spam or ads' },
@@ -829,7 +829,7 @@ function myPostFor(posts, userId, routineId) {
   return posts.find((post) => post.userId === userId && post.sourceId === routineId) || null;
 }
 
-// ---------- Muscle map (task 6.1) ----------
+// ---------- Muscle map ----------
 
 // About 10 hard sets per muscle per week is a common starting guide in
 // training research. It's a line to look at, not a target to hit.
@@ -870,7 +870,7 @@ function muscleShade(sets) {
   return Math.min(Math.max(sets, 0) / MUSCLE_GUIDE_SETS, 1);
 }
 
-// Task 6.2: muscles worked recently, for the "Recent" view of the map.
+// Muscles worked recently, for the "Recent" view of the map.
 // Returns { chest: { daysAgo: 0, shade: 1 }, ... } for every muscle worked
 // in the last 7 days. The shade fades by a seventh each day (today 1, six
 // days ago about 0.14), and is halved when the muscle only helped
@@ -913,7 +913,7 @@ function setsText(sets) {
   return Number.isInteger(sets) ? String(sets) : sets.toFixed(1);
 }
 
-// ---------- First steps (2026-12-11) ----------
+// ---------- First steps ----------
 // "Three things to start" at the top of Routines, for new people. Each step
 // ticks itself from what you've already done; the card goes away by itself
 // once all three are done (or when you press Hide).
@@ -932,7 +932,7 @@ function showFirstSteps(steps, hidden) {
   return !hidden && steps.some((step) => !step.done);
 }
 
-// ---------- Personal records (2026-12-11) ----------
+// ---------- Personal records ----------
 // When you finish a workout, Rep Book checks every exercise against all your
 // earlier workouts and celebrates a new best. Two kinds:
 // - "weight": the heaviest ticked set you've ever done for that exercise.
@@ -1008,7 +1008,7 @@ function recordsByWorkout(workouts) {
   return counts;
 }
 
-// ---------- Plate calculator (2026-12-11) ----------
+// ---------- Plate calculator ----------
 // "What do I put on the bar for 82.5 kg?" Take off the bar, halve what's left
 // (each side gets the same), then use the biggest plate that fits, again and
 // again. That greedy way gives the fewest plates for normal gym plates.
@@ -1038,7 +1038,7 @@ function platesPerSide(target, unit) {
   return { bar: setup.bar, perSide, leftover: (side * 2) / 100 };
 }
 
-// ---------- Share card (2026-12-11) ----------
+// ---------- Share card ----------
 // Everything the share picture needs, worked out here so it can be tested.
 // app.js only draws it. Nothing private goes on the card: no account, no
 // body weight, only what this one workout was.
@@ -1096,7 +1096,7 @@ function shareCardData(workout, earlier, unit) {
   };
 }
 
-// ---------- Road to a goal lift (2026-12-11) ----------
+// ---------- Road to a goal lift ----------
 // "When could I bench 100 kg?" We take your strongest set from each workout
 // day (as an estimated one-rep max, the Epley formula from the records
 // section), draw the straight line that fits them best over the last
@@ -1209,7 +1209,7 @@ function goalText(projection, goalKg, unit) {
   }
 }
 
-// ---------- Daily reading card (task 6.6) ----------
+// ---------- Daily reading card ----------
 
 // The card for a day: days since 2026-01-01, wrapped around the list with %.
 // Same day = same card on every device, and the list goes in order, so you

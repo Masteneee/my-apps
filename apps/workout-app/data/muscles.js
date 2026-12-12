@@ -1,4 +1,4 @@
-// data/muscles.js: the muscles on the body map (task 6.1) and how to draw them.
+// data/muscles.js: the muscles on the body map and how to draw them.
 //
 // PLAN.md suggested the body-highlighter library, but it's made for React and
 // this app has no build step, so the drawing is our own: simple rounded

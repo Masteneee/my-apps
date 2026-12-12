@@ -1,7 +1,7 @@
 // storage.js: the ONLY file that reads or writes saved data.
 // It uses localStorage: a small notebook the browser keeps for this site.
 // It only stores text, so we turn data into text with JSON.stringify and
-// back with JSON.parse. Since phase 4, when you're logged in, routines and
+// back with JSON.parse. When you're logged in, routines and
 // workouts are ALSO copied to the online database (see "Sync" below), but
 // app.js still just calls loadRoutines() / saveRoutines() like before.
 
@@ -105,7 +105,7 @@ function saveSettings(settings) {
   return saveValue(KEYS.settings, settings);
 }
 
-// "Three things to start" was hidden on this device (2026-12-11).
+// "Three things to start" was hidden on this device.
 const FIRST_STEPS_KEY = 'workout-app.v1.first-steps-hidden';
 
 function loadFirstStepsHidden() {
@@ -120,7 +120,7 @@ function saveFirstStepsHidden() {
   return saveValue(FIRST_STEPS_KEY, true); // saveValue turns it into the text "true"
 }
 
-// Goal lifts, per exercise, in kg: { 'bench-press': 100 } (2026-12-11).
+// Goal lifts, per exercise, in kg: { 'bench-press': 100 }.
 // Kept on this device only, like the first-steps flag.
 const GOALS_KEY = 'workout-app.v1.goals';
 
@@ -143,7 +143,7 @@ function saveGoals(goals) {
   return saveValue(GOALS_KEY, goals);
 }
 
-// ---------- Account (task 4.1) ----------
+// ---------- Account ----------
 // The login is saved in localStorage too, so a reload keeps you logged in.
 // cloud.js does the talking; this file decides what gets remembered.
 
@@ -241,7 +241,7 @@ async function freshSession() {
   return null;
 }
 
-// ---------- Sync (task 4.2) ----------
+// ---------- Sync ----------
 // "Local first": the page always reads and writes localStorage, which is
 // instant and works offline. In the background we copy changes to the
 // database. A "snapshot" remembers what the database already has, so we
@@ -348,7 +348,7 @@ async function pullFromCloud() {
   return { ok: true };
 }
 
-// ---------- Upload this device's data, once (task 4.2) ----------
+// ---------- Upload this device's data, once ----------
 
 function deviceData() {
   return {
@@ -401,7 +401,7 @@ function forgetAccountCopy(userId, everything) {
   }
 }
 
-// ---------- Community (task 5.1) ----------
+// ---------- Community ----------
 // Shared routines live only online (they're other people's), so nothing here
 // is kept in localStorage except the nickname you used last time.
 
@@ -423,12 +423,12 @@ function savePublishName(name) {
 // The posts, cleaned (bad ones dropped), each marked if you upvoted it and
 // with the title of the post it was forked from, plus who you are so the page
 // can mark yours. Logged out: a message instead.
-// sort: 'top' or 'new' (task 5.2). filter: see listPosts in cloud.js (5.4).
+// sort: 'top' or 'new'. filter: see listPosts in cloud.js.
 async function loadCommunity(sort, filter) {
   if (!cloud) return { ok: false, message: 'Sharing needs online accounts, which are not switched on in this copy of the app.' };
   const session = await freshSession();
   if (!session) return { ok: false, message: 'Log in (Log tab, Account card) to see routines other people shared, and to share yours.' };
-  // Task 5.5: the community is members-only (18+ confirmed). Not a member
+  // The community is members-only (18+ confirmed). Not a member
   // yet: the page shows the "join" card instead of posts.
   const membership = await cloud.membership(session.accessToken);
   if (!membership.ok) return membership;
@@ -497,7 +497,7 @@ async function unshareRoutine(postId) {
   return cloud.deletePost(postId, session.accessToken);
 }
 
-// ---------- Comments (task 5.3) ----------
+// ---------- Comments ----------
 
 async function loadComments(postId) {
   const session = cloud ? await freshSession() : null;
@@ -525,7 +525,7 @@ async function removeComment(commentId) {
   return cloud.deleteComment(commentId, session.accessToken);
 }
 
-// ---------- Moderation (task 5.5) ----------
+// ---------- Moderation ----------
 
 async function joinCommunity() {
   const session = cloud ? await freshSession() : null;

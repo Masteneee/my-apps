@@ -29,7 +29,7 @@ jobs:
           node-version: 22
       # No npm install: tests.js only uses Node's built-in "assert".
       - run: node tests.js
-      # Task 4.3: run the SQL migration and the security-rule tests on a
+      # Run the SQL migration and the security-rule tests on a
       # throwaway Postgres (GitHub's Ubuntu machines come with it; install
       # it if not).
       - name: Database security rules
