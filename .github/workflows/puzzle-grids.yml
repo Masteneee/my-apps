@@ -1,0 +1,27 @@
+# Checks puzzle-grids on GitHub's computers when something inside apps/puzzle-grids
+# (or this file) changed.
+name: puzzle-grids
+
+on:
+  push:
+    paths:
+      - 'apps/puzzle-grids/**'
+      - '.github/workflows/puzzle-grids.yml'
+  pull_request:
+    paths:
+      - 'apps/puzzle-grids/**'
+      - '.github/workflows/puzzle-grids.yml'
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/puzzle-grids
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # No npm install: tests.js only uses Node's built-in "assert".
+      - run: node tests.js
