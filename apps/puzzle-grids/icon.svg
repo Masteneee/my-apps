@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- A 3 x 3 grid: one black block, one yellow box, a pen-blue cursor. -->
+  <rect x="2" y="2" width="28" height="28" fill="#fffefb" stroke="#1b1b1a" stroke-width="2"/>
+  <rect x="11.3" y="2" width="9.3" height="9.3" fill="#1b1b1a"/>
+  <rect x="2" y="20.6" width="9.3" height="9.4" fill="#f6d76b"/>
+  <path d="M11.3 2v28M20.6 2v28M2 11.3h28M2 20.6h28" stroke="#1b1b1a" stroke-width="1.2"/>
+  <rect x="21.8" y="12.5" width="7" height="7" fill="none" stroke="#1f4fbf" stroke-width="2"/>
+</svg>

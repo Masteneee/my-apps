@@ -1,0 +1,440 @@
+/* style.css: all the styling. Phone first: the basic rules are for a narrow
+   screen; the @media rule at the bottom adds room on bigger screens.
+
+   Its own look: "puzzle page". Newsprint paper, black ink, a serif masthead
+   like the puzzle section of a weekend paper, and fountain-pen blue for the
+   cursor, as if you were filling it in with a pen. */
+
+:root {
+  color-scheme: light dark;
+  --paper: #f4f1ea;      /* newsprint */
+  --cell: #fffefb;       /* a white box */
+  --ink: #1b1b1a;        /* print, lines and blocks */
+  --muted: #5d5a53;
+  --line: #2a2926;       /* lines between boxes */
+  --pen: #1f4fbf;        /* the cursor: fountain-pen blue */
+  --pen-wash: rgba(31, 79, 191, 0.13); /* the current word, a light wash of that blue */
+  --block: #1b1b1a;
+  /* Cell colours. The names match COLORS in logic.js. */
+  --sun: #f6d76b;
+  --mint: #b9e3c9;
+  --sky: #bcd8f3;
+  --rose: #f5c4cc;
+  --lilac: #d8cbf1;
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --sans: "Avenir Next", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --tap: 44px;           /* smallest thing you tap */
+}
+
+/* Dark mode: the same page read under a lamp. Blocks stay the darkest thing. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #16181b;
+    --cell: #2a2d31;
+    --ink: #ebe7de;
+    --muted: #a9a59c;
+    --line: #50545b;
+    --pen: #8fb0ff;
+    --pen-wash: rgba(143, 176, 255, 0.16);
+    --block: #060607;
+    --sun: #6e5d1f;
+    --mint: #2f5b42;
+    --sky: #2d4b68;
+    --rose: #6b3741;
+    --lilac: #4b3e6d;
+  }
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--sans);
+  line-height: 1.4;
+}
+
+/* ---------- masthead ---------- */
+
+.masthead {
+  max-width: 34rem;
+  margin: 0 auto;
+  padding: 1.2rem 1rem 0.6rem;
+  /* A double rule under the title, like a newspaper section header. */
+  border-bottom: 3px double var(--ink);
+}
+
+.masthead h1 {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 2.1rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.tagline {
+  margin: 0.1rem 0 0;
+  font-family: var(--serif);
+  font-style: italic;
+  color: var(--muted);
+}
+
+main {
+  max-width: 34rem;
+  margin: 0 auto;
+  padding: 1rem;
+}
+
+/* ---------- the grid ---------- */
+
+.board {
+  /* --cols is set by app.js. Each column gets an equal share (1fr). */
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 9), 1fr);
+  width: 100%;
+  border: 3px solid var(--ink);
+  background: var(--line); /* shows through the 1px gaps as the grid lines */
+  gap: 1px;
+  /* "container" lets the boxes size their letters from the board's width
+     (the cqw unit below), so letters fit at 5 x 5 and at 15 x 15. */
+  container-type: inline-size;
+  touch-action: manipulation; /* no double-tap zoom when tapping fast */
+}
+
+.cell {
+  position: relative;
+  aspect-ratio: 1;           /* always square */
+  border: 0;
+  padding: 0;
+  margin: 0;
+  background-color: var(--cell);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+  /* 100cqw = the board's width, so this is a bit more than half a box. */
+  font-size: calc(100cqw / var(--cols, 9) * 0.55);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.letter {
+  font-weight: 600;
+  line-height: 1;
+}
+
+.num {
+  position: absolute;
+  top: 6%;
+  left: 8%;
+  /* Never smaller than 7px, or the numbers can't be read on a 15 x 15 phone grid. */
+  font-size: max(0.42em, 7px);
+  line-height: 1;
+  font-weight: 500;
+}
+
+.color-sun { background-color: var(--sun); }
+.color-mint { background-color: var(--mint); }
+.color-sky { background-color: var(--sky); }
+.color-rose { background-color: var(--rose); }
+.color-lilac { background-color: var(--lilac); }
+
+/* The current word: a wash laid OVER the box's own colour (a gradient that is
+   the same colour top to bottom), so a coloured box stays recognisable. */
+.cell.in-word {
+  background-image: linear-gradient(var(--pen-wash), var(--pen-wash));
+}
+
+.cell.is-block {
+  background-color: var(--block);
+  background-image: none;
+}
+
+/* The cursor: a thick pen-blue frame drawn inside the box. */
+.cell.is-selected {
+  box-shadow: inset 0 0 0 3px var(--pen);
+  z-index: 1;
+}
+
+.cell.is-block.is-selected {
+  box-shadow: inset 0 0 0 3px var(--pen), inset 0 0 0 5px var(--block);
+}
+
+/* The hidden text box that opens the phone keyboard. It must stay "visible"
+   to the browser to receive focus, so it's tiny and see-through, not display:none.
+   16px font stops iPhones from zooming in when it gets focus. */
+.typing {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  font-size: 16px;
+  border: 0;
+  padding: 0;
+}
+
+/* ---------- tools ---------- */
+
+.tools {
+  margin-top: 1rem;
+  display: grid;
+  gap: 0.7rem;
+}
+
+.tool-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.tool {
+  min-height: var(--tap);
+  padding: 0 1rem;
+  border: 2px solid var(--ink);
+  border-radius: 3px;        /* nearly square, like a stamp */
+  background: var(--cell);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tool:active { transform: translateY(1px); }
+
+/* Undo with nothing to undo: faded, and not pressable. */
+.tool:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.tool:disabled:active { transform: none; }
+
+#direction { min-width: 7.5rem; }
+
+.swatch {
+  width: var(--tap);
+  height: var(--tap);
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  cursor: pointer;
+  background: var(--cell);
+}
+
+/* "No colour" is a white circle with a diagonal line through it. */
+.swatch[data-color=""] {
+  background-image: linear-gradient(135deg, transparent 46%, var(--ink) 46%, var(--ink) 54%, transparent 54%);
+}
+.swatch[data-color="sun"] { background: var(--sun); }
+.swatch[data-color="mint"] { background: var(--mint); }
+.swatch[data-color="sky"] { background: var(--sky); }
+.swatch[data-color="rose"] { background: var(--rose); }
+.swatch[data-color="lilac"] { background: var(--lilac); }
+
+/* The selected box's colour gets a pen-blue ring. */
+.swatch[aria-pressed="true"] {
+  box-shadow: 0 0 0 3px var(--paper), 0 0 0 5px var(--pen);
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: var(--tap);
+}
+
+.check input { width: 1.2rem; height: 1.2rem; accent-color: var(--pen); }
+
+.new-grid {
+  padding-top: 0.7rem;
+  border-top: 1px solid var(--line);
+}
+
+.new-grid select {
+  min-height: var(--tap);
+  padding: 0 0.6rem;
+  border: 2px solid var(--ink);
+  border-radius: 3px;
+  background: var(--cell);
+  color: var(--ink);
+  font: inherit;
+}
+
+button:focus-visible,
+select:focus-visible,
+input:focus-visible {
+  outline: 3px solid var(--pen);
+  outline-offset: 2px;
+}
+
+.status {
+  margin: 0.6rem 0 0;
+  color: var(--muted);
+}
+
+.status:empty { display: none; } /* no gap when there's nothing to say */
+
+.help {
+  margin-top: 0.5rem;
+  font-family: var(--serif);
+}
+
+.help summary {
+  cursor: pointer;
+  min-height: var(--tap);
+  display: flex;
+  align-items: center;
+}
+
+/* ---------- clue list ---------- */
+
+.clues { margin-top: 1rem; }
+
+.clues-title,
+.clues h3 {
+  margin: 0 0 0.3rem;
+  font-family: var(--serif);
+}
+.clues-title { font-size: 1.35rem; }
+.clues h3 { font-size: 1rem; text-transform: uppercase; letter-spacing: 0.08em; }
+
+/* Across and Down side by side when there's room, one under the other on a phone. */
+.clue-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 0.8rem 1.2rem;
+}
+
+.clue-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.clue-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.clue-number {
+  min-width: 1.8rem;
+  font-weight: 700;
+  text-align: right;
+}
+
+.clue-text {
+  flex: 1;
+  min-height: var(--tap);
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--serif);
+  font-size: 1rem; /* 16px, so an iPhone doesn't zoom in */
+}
+
+.clue-text::placeholder { color: var(--muted); font-style: italic; }
+
+/* ---------- my grids ---------- */
+
+.shelf {
+  margin-top: 1.2rem;
+  padding-top: 0.7rem;
+  border-top: 3px double var(--ink);
+}
+
+.shelf-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.shelf h2 {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 1.35rem;
+}
+
+.shelf-list {
+  list-style: none;
+  margin: 0.6rem 0 0;
+  padding: 0;
+}
+
+.shelf-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.shelf-name {
+  flex: 1;
+  font-weight: 600;
+  overflow-wrap: anywhere; /* a long name wraps instead of pushing the buttons off screen */
+}
+
+.shelf-size {
+  color: var(--muted);
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+
+.shelf-list .tool { padding: 0 0.7rem; }
+
+.shelf-list .shelf-empty {
+  display: block;
+  border-bottom: 0;
+  color: var(--muted);
+  font-family: var(--serif);
+  font-style: italic;
+}
+
+/* ---------- printing ---------- */
+/* Only the grid goes on paper, in black on white whatever the screen theme,
+   with the cursor and the word highlight left out. */
+@media print {
+  :root {
+    --paper: #fff;
+    --cell: #fff;
+    --ink: #000;
+    --line: #000;
+    --block: #000;
+    --sun: #f6d76b;
+    --mint: #b9e3c9;
+    --sky: #bcd8f3;
+    --rose: #f5c4cc;
+    --lilac: #d8cbf1;
+  }
+  .masthead, .tools, .status, .help, .typing, .shelf { display: none; }
+  main { max-width: none; padding: 0; }
+  .board {
+    /* 17cm wide at most, and narrower for a tall grid so it stays under
+       about 24cm high and fits on one page (--rows and --cols come from app.js). */
+    max-width: min(17cm, 24cm * var(--cols, 9) / var(--rows, 9));
+    margin: 0 auto;
+    break-inside: avoid;
+    print-color-adjust: exact;          /* print the block and box colours */
+    -webkit-print-color-adjust: exact;
+  }
+  .cell.in-word { background-image: none; }
+  .clues { break-inside: avoid; margin-top: 0.8cm; }
+  .clue-columns { grid-template-columns: 1fr 1fr; }
+  .clue-list li { border-bottom: 0; }
+  .clue-text { min-height: 0; color: #000; }
+  .clue-text::placeholder { color: transparent; } /* no "3 letters" hints on paper */
+  /* Both rules, because the block version on screen is more specific. */
+  .cell.is-selected,
+  .cell.is-block.is-selected { box-shadow: none; }
+  .print-blank .letter { visibility: hidden; } /* "Print blank": numbers stay, answers go */
+}
+
+/* ---------- bigger screens ---------- */
+
+@media (min-width: 700px) {
+  main { padding-top: 1.5rem; }
+  .masthead h1 { font-size: 2.6rem; }
+}

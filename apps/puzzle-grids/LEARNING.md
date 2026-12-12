@@ -1,0 +1,237 @@
+# LEARNING.md: Quadrillé
+
+## Stage 1 (2026-12-11): one grid you can fill in
+
+### Concepts
+**A grid as one flat list.** The 81 boxes of a 9 × 9 grid are stored in one
+list, row after row, like reading a page. The box at row `r`, column `c` is
+number `r * cols + c`. Row 2, column 3 of a 9-wide grid is 2 × 9 + 3 = 21.
+Going the other way: row = `Math.floor(i / cols)`, column = `i % cols`.
+
+**The newspaper numbering rule.** A white box gets the next number if a word
+starts there: going across (a wall on its left and a white box on its right)
+or going down (a wall above and a white box below). A "wall" is the edge of
+the grid or a black block. `clueNumbers` in logic.js checks every box in
+reading order, so the numbers always come out 1, 2, 3... left to right, top to bottom.
+
+**Functions that return a new grid.** `setText`, `toggleBlock` and `setColor`
+never change the grid they are given; they copy it (`slice()` and `{ ...cell }`)
+and change the copy. The old grid stays exactly as it was, which is why the
+tests can compare "before" and "after", and why undo (stage 2) will be easy.
+
+**The hidden text box trick.** A phone only opens its keyboard for a text
+box, and phone keyboards don't always say which key was pressed. So the page
+keeps an invisible text box holding one space. Type "a" and it holds " a";
+press backspace and the space is gone. app.js reads the difference, then puts
+the single space back.
+
+**Never trust saved data.** localStorage can hold anything: an older format,
+a half-written save, or something edited by hand. `cleanGrid` checks the size,
+the number of boxes and every field, and fixes or refuses what's wrong, so a
+bad save gives a fresh grid instead of a broken page.
+
+### Files
+- `logic.js`: grid, typing, numbering, cursor moves, `cleanGrid`.
+- `storage.js`: load and save, wrapped in try/catch.
+- `app.js`: draws the boxes, handles taps, typing and the tools.
+- `style.css`: the "puzzle page" look, light and dark.
+- `tests.js`: 21 tests for logic.js.
+
+### Decisions
+- Digits stay in the same box so 2-digit numbers work (kakuro, sudoku-style); letters move on.
+- Tapping the selected box switches across/down, except on the very first tap.
+- Colours are saved by name, so the dark theme can show darker versions.
+
+### Try it yourself
+Add a sixth colour, "sand". You need to change three files: the name in
+`COLORS` (logic.js), a swatch button (index.html), and the colour itself
+(style.css, light and dark). Then run `node tests.js`.
+
+## Task 2.2 (2026-12-11): undo and redo
+
+### Concept
+**Undo is a list of old grids.** Because every change makes a new grid and
+leaves the old one alone, undo doesn't need to know what a change did. Before
+each change, `commit()` puts the old grid on the "past" list. Undo takes the
+last grid off "past" and puts the current one on "future"; redo does the
+opposite. Making any new change empties "future", the same as in Word or Docs.
+The lists keep at most 100 grids and live only in memory, so a reload starts
+a fresh history (the grid itself is still saved).
+
+### Files
+- `logic.js`: `emptyHistory`, `record`, `undo`, `redo` (3 new tests, 24 in all).
+- `app.js`: `commit()` records the old grid; `stepHistory()` runs undo or redo; Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z on a computer.
+- `index.html`, `style.css`: Undo and Redo buttons, faded when there's nothing to undo.
+
+### Decisions
+- Start over can be undone too, so its warning now says so.
+- One burst of typing is one undo step (a phone sending a whole word at once).
+
+### Try it yourself
+Change `HISTORY_LIMIT` in logic.js to 3, run `node tests.js` (the limit test
+still passes: why?), then open the page, make 5 changes and count how many
+times Undo works.
+
+## Task 2.3 (2026-12-11): share by link
+
+### Concept
+**Putting data in the link itself.** The Share button packs the whole grid
+into a short line of text (`encodeGrid`) and adds it to the address after
+`#g=`. Whoever opens the link gets the grid, with no server and no account.
+The part after `#` (the "fragment") is never sent to the web server when the
+page loads, so the grid lives only in the link. `decodeGrid` reads it back
+and checks every piece, because anyone can type or cut a link.
+
+The format is `1.rows.cols.boxes.colours`, for example
+`1.3.3.A-_-*-_-_-_-_-_-_.000100000`. The first `1` is a version number: if the
+format ever changes, version 2 links can be told apart from old ones.
+`encodeURIComponent` turns letters like É into `%C3%89`, because a link may
+only contain plain ASCII characters.
+
+### Files
+- `logic.js`: `encodeGrid`, `decodeGrid` (4 new tests, 28 in all).
+- `app.js`: the Share button (phone share sheet, or copy on a computer, or the link shown on screen) and `openSharedLink()` when the page opens.
+- `index.html`: the Share link button.
+
+### Decisions
+- A shared link replaces your grid, and Undo brings yours back (said on screen).
+- After opening, `#g=` is removed from the address, so a reload doesn't reopen the shared grid over your changes.
+- If your grid isn't empty, the page asks before a link replaces it, because Undo is lost when the tab closes.
+- A link opened in a tab that already has the app open is caught by the `hashchange` event (the page doesn't reload when only the part after # changes).
+- A change that changes nothing (Erase on an empty box, the same colour twice) returns the same grid, so it adds no empty Undo step.
+- While the page is only a file on your computer, the link starts with `file://` and won't open on a friend's phone. It works once the app is online (GitHub Pages, like workout-app).
+
+### Try it yourself
+Make a 5 × 5 grid with one letter, press Share link, and paste the link into
+a text file. Find your letter inside it. Then change one colour digit near the
+end by hand, open the edited link, and see which box changed colour.
+
+## Task 3.2 (2026-12-11): mirror blocks
+
+### Concept
+**Rotational symmetry.** Most newspaper crosswords look the same when you
+turn the page upside down. Each box has a twin through the centre: in a 9 × 9
+grid, the twin of row 0, column 2 is row 8, column 6, because 8 − 0 = 8 and
+8 − 2 = 6. With "Mirror blocks" ticked, Block sets the box AND its twin to the
+same state, both black or both white. In an odd-sized grid the centre box is
+its own twin.
+
+### Files
+- `logic.js`: `setBlock`, `mirrorOf`, `toggleBlockMirrored` (3 new tests, 33 in all).
+- `app.js`, `index.html`: the "Mirror blocks" box; Block uses the mirrored version when it's ticked.
+- `storage.js`: remembers whether the box is ticked (off by default).
+
+### Try it yourself
+Mirror symmetry (left to right, like a face) is another kind. Write
+`mirrorLeftRight(grid, row, col)` in logic.js that returns `{ row: row, col: grid.cols - 1 - col }`,
+and a test for it, then run `node tests.js`.
+
+## Task 2.4 (2026-12-11): print, with answers or blank
+
+### Concept
+**A stylesheet just for paper.** CSS inside `@media print { ... }` only applies
+when the page is printed. Ours hides everything but the grid and forces black
+on white, even if your phone is in dark mode. "Print blank" puts a class on
+the page (`print-blank`), and one print rule hides the letters when that class
+is there. When the print window closes, the browser fires `afterprint` and the
+class comes off. No picture export was written: the print window's "Save as
+PDF" already saves a file.
+
+### Files
+- `style.css`: the `@media print` part.
+- `app.js`, `index.html`: the Print and Print blank buttons.
+
+### Try it yourself
+In the print rules, make the clue numbers bigger on paper (the `.num` font
+size), then press Print blank and look at the preview.
+
+## Task 3.1 (2026-12-11): rectangular grids
+
+### Concept
+**Code that never assumed a square.** Every function in logic.js already used
+`grid.rows` and `grid.cols` separately (`r * cols + c`, the mirror twin, the
+share link), so a 5 × 13 grid needed no logic change at all: only the page
+got a second menu. Writing the general case from the start is what made this
+task five minutes long.
+
+### Files
+- `index.html`, `app.js`: two menus (rows × columns) instead of one; `showSize()` keeps them in step after Undo or a shared link.
+
+### Try it yourself
+Find every place in logic.js that uses `grid.cols`. For each one, ask: would
+it still be right if I swapped rows and columns by mistake? `mirrorOf` is a
+good one to check with a 5 × 13 grid on paper.
+
+## Task 2.1 (2026-12-11): My grids
+
+### Concept
+**A second storage key instead of changing the first.** The grid you're working
+on still lives under `quadrille.v1`, exactly as before. Saved grids go under a
+new key, `quadrille.shelf.v1`, as a list of `{ id, name, grid }`. Nothing old
+had to be converted, so nobody's grid could be lost by the update. Each entry
+gets an `id` made from the time and a few random characters, because two grids
+could have similar names but must never be confused when you press Delete.
+
+### Files
+- `logic.js`: `cleanName`, `addToShelf`, `removeFromShelf`, `cleanShelf` (5 new tests, 39 in all).
+- `storage.js`: `loadShelf`, `saveShelf`.
+- `app.js`, `index.html`, `style.css`: the My grids list (Save this grid, Open, Delete).
+
+### Decisions
+- Saving under a name that's already there replaces that copy (capitals ignored), so there's no separate Rename yet.
+- Open replaces the grid you're working on, asks first if it isn't empty, and Undo brings it back.
+- At most 50 saved grids; the oldest drops off.
+
+### Try it yourself
+Add the date to each saved grid: store `saved: new Date().toISOString().slice(0, 10)`
+in `addToShelf`, keep it in `cleanShelf`, and show it next to the size.
+
+## Task 3.4 (2026-12-11): the clue list
+
+### Concept
+**Keep data by something that doesn't move.** Clue numbers change when you
+add a block earlier in the grid: 7 can become 6. If clues were saved under
+their number, they would jump to the wrong word. So each clue is saved under
+the box where its word STARTS (`wordStarts` in logic.js gives each word's
+number, start box and length), and the number shown next to it is worked out
+fresh every time.
+
+**Don't rebuild what someone is typing in.** The page redraws the grid on
+every key, but if it rebuilt the clue boxes too, the one you're typing in
+would vanish mid-word. `renderClues` remembers which words the list was built
+for and only rebuilds it when the words change (a block added, a new grid).
+
+### Files
+- `logic.js`: `wordStarts`, `cleanClues` (2 new tests, 41 in all).
+- `app.js`: `renderClues`, `fillClueList`; Ctrl+Z inside a clue box undoes the clue text, not the grid; Start over clears the clues.
+- `storage.js`: clues are saved with the grid.
+- `index.html`, `style.css`: the Clues section under the tools, and Across / Down side by side on paper.
+
+### Decisions
+- Clues are in share links since the next step (version 2 links, below).
+- A clue whose word disappears (its start box became a block) stays saved but hidden; it comes back if the word does.
+
+### Try it yourself
+Show each clue's answer length in brackets after the clue when printing,
+like a newspaper does: "Feline pet (3)". The length is already in `wordStarts`.
+
+## Clues in share links (2026-12-11): version 2 links
+
+### Concept
+**Why the link starts with a version number.** Version 1 links hold the grid
+in 5 parts. To add the clues without breaking links people already sent, the
+new links start with `2.` and carry a sixth part: the clues as JSON. The
+reader looks at the first character: `1.` is read the old way, `2.` the new
+way. A link without clues is still written as version 1, so it stays short.
+The clue part can contain dots ("Dr. Who"), so everything after the fifth dot
+is treated as the clue part instead of splitting it again.
+
+### Files
+- `logic.js`: `encodeGrid(grid, clues)`, `decodeClues`, and `decodeGrid` accepts version 2 (3 new tests, 45 in all).
+- `app.js`: Share link sends the clues; opening a link brings them in (Undo brings your own back).
+
+### Try it yourself
+Make a 5 × 5 grid with one clue, press Share link and paste the link
+somewhere. Find the `2.` at the start and the clue near the end (it looks
+odd because of the %-codes). Delete the clue and share again: the link
+starts with `1.` and is shorter.
