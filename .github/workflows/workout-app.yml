@@ -8,11 +8,13 @@ on:
       - 'apps/workout-app/**'
       - '.github/workflows/workout-app.yml'
       - 'tools/supabase-test/**'
+      - 'tools/check-globals.js'
   pull_request:
     paths:
       - 'apps/workout-app/**'
       - '.github/workflows/workout-app.yml'
       - 'tools/supabase-test/**'
+      - 'tools/check-globals.js'
 
 jobs:
   test:
@@ -37,3 +39,6 @@ jobs:
             sudo apt-get update && sudo apt-get install -y postgresql
           fi
           tools/supabase-test/run.sh apps/workout-app
+      # Plain <script> files share one global scope: a name declared in two of
+      # them breaks the page in the browser, even when the node tests pass.
+      - run: node ../../tools/check-globals.js index.html

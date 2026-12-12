@@ -8,10 +8,12 @@ on:
     paths:
       - 'apps/budget-app/**'
       - '.github/workflows/budget-app.yml'
+      - 'tools/check-globals.js'
   pull_request:
     paths:
       - 'apps/budget-app/**'
       - '.github/workflows/budget-app.yml'
+      - 'tools/check-globals.js'
 
 jobs:
   test:
@@ -28,3 +30,6 @@ jobs:
       # No npm install: the app has no packages. tests.js only uses Node's
       # built-in "assert", and it exits with an error code if a test fails.
       - run: node tests.js
+      # Plain <script> files share one global scope: a name declared in two of
+      # them breaks the page in the browser, even when the node tests pass.
+      - run: node ../../tools/check-globals.js index.html
