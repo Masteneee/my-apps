@@ -1,4 +1,4 @@
--- Rep Book (workout-app), task 5.1: routines people share with everyone.
+-- Rep Book (workout-app): routines people share with everyone.
 -- Run this AFTER 20261204200000_workout_tables.sql, in the same Supabase
 -- project (SQL Editor > New query > paste everything > Run).
 --

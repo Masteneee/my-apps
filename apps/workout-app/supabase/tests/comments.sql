@@ -1,11 +1,11 @@
--- Task 5.3: tests for comments. Files run in alphabetical order, so this one
+-- Tests for comments. Files run in alphabetical order, so this one
 -- runs first. Its own pretend people: Gus (1...) and Hana (2...).
 
 reset role;
 insert into auth.users (id, email) values
   ('11111111-0000-0000-0000-000000000007', 'gus@test.co'),
   ('22222222-0000-0000-0000-000000000008', 'hana@test.co');
--- Since task 5.5 the community is members-only (18+ confirmed).
+-- The community is members-only (18+ confirmed).
 insert into community_members (user_id) values ('11111111-0000-0000-0000-000000000007'), ('22222222-0000-0000-0000-000000000008');
 
 set role authenticated;

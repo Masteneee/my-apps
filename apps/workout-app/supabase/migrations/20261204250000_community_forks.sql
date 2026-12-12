@@ -1,4 +1,4 @@
--- Rep Book (workout-app), task 5.4: public forks (lineage).
+-- Rep Book (workout-app): public forks (lineage).
 -- Run this AFTER 20261204240000_community_comments.sql, same project.
 --
 -- When you save a copy of a community routine, change it and share it, your

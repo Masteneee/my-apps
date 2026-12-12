@@ -1,4 +1,4 @@
--- Rep Book (workout-app), task 5.5: moderation and the 18+ rule.
+-- Rep Book (workout-app): moderation and the 18+ rule.
 -- Run this AFTER 20261204250000_community_forks.sql, same project.
 --
 -- Three things:

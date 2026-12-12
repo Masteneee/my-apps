@@ -1,4 +1,4 @@
--- Rep Book (workout-app), task 5.3: comments on shared routines.
+-- Rep Book (workout-app): comments on shared routines.
 -- Run this AFTER 20261204230000_community_votes.sql, same project.
 
 create table public.community_comments (
@@ -54,7 +54,7 @@ grant select, delete on public.community_comments to authenticated;
 grant insert (post_id, author_name, body) on public.community_comments to authenticated;
 
 -- ---------- The count on each post ----------
--- Same idea as vote_count (task 5.2): a total kept by a trigger, so the list
+-- Same idea as vote_count: a total kept by a trigger, so the list
 -- can say "3 comments" without loading them. Not in the column grants, so
 -- nobody can change it by hand.
 alter table public.community_routines add column comment_count integer not null default 0 check (comment_count >= 0);

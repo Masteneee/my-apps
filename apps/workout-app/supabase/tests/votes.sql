@@ -1,11 +1,11 @@
--- Task 5.2: tests for upvotes. Runs after community.sql and rls.sql
+-- Tests for upvotes. Runs after community.sql and rls.sql
 -- (alphabetical order), with its own pretend people, Eve (e...) and Finn (f...).
 
 reset role;
 insert into auth.users (id, email) values
   ('eeeeeeee-0000-0000-0000-000000000005', 'eve@test.co'),
   ('ffffffff-0000-0000-0000-000000000006', 'finn@test.co');
--- Since task 5.5 the community is members-only (18+ confirmed).
+-- The community is members-only (18+ confirmed).
 insert into community_members (user_id) values ('eeeeeeee-0000-0000-0000-000000000005'), ('ffffffff-0000-0000-0000-000000000006');
 
 set role authenticated;

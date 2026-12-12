@@ -1,4 +1,4 @@
--- Rep Book: "Delete my account" (2026-12-11). Run AFTER the earlier files.
+-- Rep Book: "Delete my account". Run AFTER the earlier files.
 --
 -- The Account card calls this function. Normal users can never touch
 -- auth.users (the login table), and that's good. "security definer" makes

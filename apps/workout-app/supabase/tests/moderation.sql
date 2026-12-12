@@ -1,4 +1,4 @@
--- Task 5.5: tests for the 18+ rule, reports and admins. Its own pretend
+-- Tests for the 18+ rule, reports and admins. Its own pretend
 -- people: Kai (5..., the admin), Lou (6..., a member) and Max (7..., logged
 -- in but never joined the community).
 

@@ -1,4 +1,4 @@
--- Task 5.1: tests for the community table's security rules.
+-- Tests for the community table's security rules.
 -- Run from the repo root:  tools/supabase-test/run.sh apps/workout-app
 -- Files in supabase/tests run in alphabetical order, so this one runs before
 -- rls.sql: it uses its own pretend people, Cleo (c...) and Dan (d...).
@@ -7,15 +7,15 @@ reset role;
 insert into auth.users (id, email) values
   ('cccccccc-0000-0000-0000-000000000003', 'cleo@test.co'),
   ('dddddddd-0000-0000-0000-000000000004', 'dan@test.co');
--- Since task 5.5 the community is members-only (18+ confirmed).
+-- The community is members-only (18+ confirmed).
 insert into community_members (user_id) values ('cccccccc-0000-0000-0000-000000000003'), ('dddddddd-0000-0000-0000-000000000004');
 
 -- ---------- Cleo shares a routine ----------
 set role authenticated;
 select test_login('cccccccc-0000-0000-0000-000000000003');
 
--- Sending your own date (to stay on top of "New" forever) is refused: since
--- task 5.2 the app may only send the columns it really uses.
+-- Sending your own date (to stay on top of "New" forever) is refused: the
+-- app may only send the columns it really uses.
 do $$ begin
   insert into community_routines (source_id, title, author_name, routine, created_at)
   values ('r1', 'Push day for beginners', 'Cleo', '{"name": "Push", "exercises": []}', '2030-01-01');

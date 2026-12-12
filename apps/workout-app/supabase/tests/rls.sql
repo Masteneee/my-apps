@@ -1,4 +1,4 @@
--- Task 4.3: tests for the security rules, run on a real (local) Postgres.
+-- Tests for the security rules, run on a real (local) Postgres.
 -- Run from the repo root:  tools/supabase-test/run.sh apps/workout-app
 -- Each DO block raises an error (and stops the run) if a rule is broken.
 -- Two pretend people: Ana (a...) and Ben (b...).

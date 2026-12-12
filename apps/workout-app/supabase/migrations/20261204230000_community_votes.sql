@@ -1,4 +1,4 @@
--- Rep Book (workout-app), task 5.2: upvotes.
+-- Rep Book (workout-app): upvotes.
 -- Run this AFTER 20261204220000_community_routines.sql, same project.
 --
 -- One row in community_votes = one person upvoted one post. The primary key

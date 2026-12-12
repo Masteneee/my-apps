@@ -1,4 +1,4 @@
--- Rep Book (workout-app), tasks 4.2 and 4.3: the online tables.
+-- Rep Book (workout-app): the online tables.
 -- Run this in the SAME Supabase project as media-log: SQL Editor > New query >
 -- paste everything > Run. The "workout_" prefix keeps these tables apart from
 -- media-log's and study-tools' tables.
@@ -79,7 +79,7 @@ create trigger workout_routines_cap before insert on public.workout_routines
 create trigger workout_logs_cap before insert on public.workout_logs
   for each row execute function public.workout_row_cap(20000);
 
--- ---------- Row Level Security (task 4.3) ----------
+-- ---------- Row Level Security ----------
 -- With RLS on, Postgres hides every row unless a policy below allows it.
 -- auth.uid() is the id of whoever's token came with the request
 -- (null for someone who isn't logged in, so they match nothing).
