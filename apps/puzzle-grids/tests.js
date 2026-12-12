@@ -218,6 +218,23 @@ test('the history keeps at most HISTORY_LIMIT grids', () => {
   assert.strictEqual(history.past.length, logic.HISTORY_LIMIT);
 });
 
+test('a change that changes nothing gives back the same grid (no empty undo step)', () => {
+  let grid = logic.createGrid(3, 3);
+  assert.strictEqual(logic.setText(grid, 0, 0, ''), grid, 'erase an empty box');
+  grid = logic.setColor(grid, 0, 0, 'sun');
+  assert.strictEqual(logic.setColor(grid, 0, 0, 'sun'), grid, 'same colour twice');
+  grid = logic.setText(grid, 0, 1, 'C');
+  assert.strictEqual(logic.setText(grid, 0, 1, 'c'), grid, 'C typed over C');
+});
+
+test('isBlankGrid is true only for an untouched grid', () => {
+  const grid = logic.createGrid(3, 3);
+  assert.strictEqual(logic.isBlankGrid(grid), true);
+  assert.strictEqual(logic.isBlankGrid(logic.setText(grid, 1, 1, 'A')), false);
+  assert.strictEqual(logic.isBlankGrid(logic.toggleBlock(grid, 1, 1)), false);
+  assert.strictEqual(logic.isBlankGrid(logic.setColor(grid, 1, 1, 'sky')), false);
+});
+
 // ---------- share links ----------
 
 test('encodeGrid packs a grid into the documented format', () => {
@@ -244,6 +261,7 @@ test('decodeGrid refuses links that are cut short, from another version, or made
   assert.strictEqual(logic.decodeGrid('1.3.3.x'), null);
   assert.strictEqual(logic.decodeGrid('1.999.999.' + '_'.repeat(5) + '.0'), null, 'wrong counts');
   assert.strictEqual(logic.decodeGrid(undefined), null);
+  assert.strictEqual(logic.decodeGrid('1.3e0.3.' + Array(9).fill('_').join('-') + '.000000000'), null, 'odd number spelling');
 });
 
 test('decodeGrid cleans what is inside a box', () => {

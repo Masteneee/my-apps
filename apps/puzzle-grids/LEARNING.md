@@ -96,6 +96,9 @@ only contain plain ASCII characters.
 ### Decisions
 - A shared link replaces your grid, and Undo brings yours back (said on screen).
 - After opening, `#g=` is removed from the address, so a reload doesn't reopen the shared grid over your changes.
+- If your grid isn't empty, the page asks before a link replaces it, because Undo is lost when the tab closes.
+- A link opened in a tab that already has the app open is caught by the `hashchange` event (the page doesn't reload when only the part after # changes).
+- A change that changes nothing (Erase on an empty box, the same colour twice) returns the same grid, so it adds no empty Undo step.
 - While the page is only a file on your computer, the link starts with `file://` and won't open on a friend's phone. It works once the app is online (GitHub Pages, like workout-app).
 
 ### Try it yourself

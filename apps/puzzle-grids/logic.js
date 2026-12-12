@@ -59,10 +59,15 @@ function cleanText(typed) {
 
 // Returns a copy of the grid with one cell changed. "changes" is an object
 // with the fields to replace, for example { text: 'A' }.
+// If nothing would actually change (Erase on an empty box, the same colour
+// twice), it returns the SAME grid, so the page knows there's nothing to undo.
 function updateCell(grid, row, col, changes) {
-  const cells = grid.cells.slice(); // a copy of the list, so the old grid stays as it was
   const i = indexOf(grid, row, col);
-  cells[i] = { ...cells[i], ...changes };
+  const cell = grid.cells[i];
+  const differs = Object.keys(changes).some((key) => cell[key] !== changes[key]);
+  if (!differs) return grid;
+  const cells = grid.cells.slice(); // a copy of the list, so the old grid stays as it was
+  cells[i] = { ...cell, ...changes };
   return { ...grid, cells: cells };
 }
 
@@ -231,6 +236,8 @@ function decodeGrid(text) {
   if (typeof text !== 'string') return null;
   const parts = text.split('.');
   if (parts.length !== 5 || parts[0] !== SHARE_VERSION) return null;
+  // Only plain digits count as a size ("3e0" and "0x3" would also be 3 to Number()).
+  if (!/^[0-9]+$/.test(parts[1]) || !/^[0-9]+$/.test(parts[2])) return null;
   const rows = Number(parts[1]);
   const cols = Number(parts[2]);
   const boxes = parts[3].split('-');
@@ -243,6 +250,11 @@ function decodeGrid(text) {
     color: COLORS[Number(colors[i])] || '', // a digit past the list means "no colour"
   }));
   return cleanGrid({ rows: rows, cols: cols, cells: cells });
+}
+
+// True when nothing has been put in the grid yet: no text, no block, no colour.
+function isBlankGrid(grid) {
+  return grid.cells.every((cell) => cell.text === '' && !cell.block && cell.color === '');
 }
 
 // Checks a grid that came from storage. Never trust saved data: it may be
@@ -275,6 +287,6 @@ if (typeof module !== 'undefined') {
     createGrid, indexOf, inside, isWall, cleanText, setText, toggleBlock,
     setColor, clueNumbers, nextCell, previousCell, moveBy, cleanGrid,
     typeInto, wordCells, HISTORY_LIMIT, emptyHistory, record, undo, redo,
-    encodeGrid, decodeGrid,
+    encodeGrid, decodeGrid, isBlankGrid,
   };
 }

@@ -202,23 +202,11 @@ function backspace() {
     state.col = back.col;
   }
   commit(setText(state.grid, state.row, state.col, ''));
+  render(); // the cursor may have stepped back even when no box changed
 }
 
 // Arrow keys on a computer. On a phone these keys don't exist, so nothing happens.
 typing.addEventListener('keydown', (event) => {
-  // Ctrl+Z / Ctrl+Y (Cmd on a Mac), and Ctrl+Shift+Z for redo too.
-  const ctrl = event.ctrlKey || event.metaKey;
-  const key = event.key.toLowerCase();
-  if (ctrl && key === 'z' && !event.shiftKey) {
-    event.preventDefault();
-    stepHistory(undo);
-    return;
-  }
-  if (ctrl && (key === 'y' || (key === 'z' && event.shiftKey))) {
-    event.preventDefault();
-    stepHistory(redo);
-    return;
-  }
   const moves = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
   const step = moves[event.key];
   if (!step) return;
@@ -230,6 +218,21 @@ typing.addEventListener('keydown', (event) => {
     save(state);
   }
   moveTo(moveBy(state.grid, state.row, state.col, step[0], step[1]));
+});
+
+// Ctrl+Z / Ctrl+Y (Cmd on a Mac), and Ctrl+Shift+Z for redo too. Listened
+// for on the whole page, not just the hidden text box, so they still work
+// after pressing a button like Start over (which keeps the focus).
+document.addEventListener('keydown', (event) => {
+  if (!(event.ctrlKey || event.metaKey) || typeof event.key !== 'string') return;
+  const key = event.key.toLowerCase();
+  if (key === 'z' && !event.shiftKey) {
+    event.preventDefault();
+    stepHistory(undo);
+  } else if (key === 'y' || (key === 'z' && event.shiftKey)) {
+    event.preventDefault();
+    stepHistory(redo);
+  }
 });
 
 // Keep the space in the box even if something else changed it.
@@ -309,6 +312,12 @@ function openSharedLink() {
     statusLine.textContent = "That link doesn't hold a grid (maybe it was cut short). Here's yours.";
     return;
   }
+  // Undo only lasts until the tab is closed, so ask before replacing a grid
+  // you've worked on. An untouched grid is replaced without asking.
+  if (!isBlankGrid(state.grid) && !confirm('Open the shared grid? It replaces yours on this device (Undo brings yours back until you close the page).')) {
+    statusLine.textContent = 'Kept your grid.';
+    return;
+  }
   state.row = 0;
   state.col = 0;
   hasTapped = false;
@@ -362,3 +371,6 @@ document.getElementById('new').addEventListener('click', () => {
 
 render();
 openSharedLink();
+// A shared link opened in a tab where the app is already open doesn't reload
+// the page; it only changes the part after #. "hashchange" catches that.
+window.addEventListener('hashchange', openSharedLink);
