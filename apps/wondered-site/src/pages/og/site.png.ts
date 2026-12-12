@@ -5,7 +5,8 @@ import sharp from 'sharp';
 import { ogSvg } from '../../lib/og';
 
 export const GET: APIRoute = async () => {
-  const svg = ogSvg({ title: 'Short, sourced answers to everyday questions', label: 'STEM first' }) // same design as the questions;
+  // Same design as the question images, with a general title.
+  const svg = ogSvg({ title: 'Short, sourced answers to everyday questions', label: 'STEM first' });
   const png = await sharp(new TextEncoder().encode(svg)).png().toBuffer();
   return new Response(new Uint8Array(png), { headers: { 'Content-Type': 'image/png' } });
 };
