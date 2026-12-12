@@ -1,7 +1,7 @@
 // logic.js: the pure functions of Quadrillé. No page, no storage here.
 // Every function takes a grid and returns a NEW grid (or a value), and never
-// changes the one it was given. That makes them easy to test in tests.js and
-// means "undo" later is just keeping the old grid.
+// changes the one it was given. That makes them easy to test, and undo is
+// just keeping the old grid.
 //
 // A grid looks like this:
 //   { rows: 9, cols: 9, cells: [ { text: '', block: false, color: '' }, ... ] }
