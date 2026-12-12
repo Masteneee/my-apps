@@ -1,4 +1,4 @@
--- Révise, PLAN 5.7: explanation levels on your own cards.
+-- Révise: explanation levels on your own cards.
 -- Run this AFTER 20261205100000_study_slots.sql, in the same Supabase project.
 --
 -- Each card can hold an optional explanation in up to three versions:

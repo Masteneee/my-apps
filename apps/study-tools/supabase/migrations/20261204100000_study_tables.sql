@@ -1,4 +1,4 @@
--- study-tools, Stage 1: courses, decks, cards and reviews.
+-- study-tools: courses, decks, cards and reviews.
 -- Runs in the SAME Supabase project as media-log (tables start with study_
 -- so they never clash with media-log's). Paste it in SQL Editor and Run.
 --
@@ -44,7 +44,7 @@ create table if not exists public.study_reviews (
   card_id uuid not null references public.study_cards (id) on delete cascade,
   grade smallint not null check (grade between 1 and 4),
   reviewed_at timestamptz not null default now(),
-  -- Filled in by Stage 2 (spaced repetition).
+  -- Filled in by the spaced repetition (lib/study/sm2.ts).
   interval_days numeric check (interval_days >= 0),
   ease numeric check (ease between 1.3 and 5)
 );

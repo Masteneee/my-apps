@@ -1,4 +1,4 @@
--- PLAN 5.5: tests for the study slots' security rules.
+-- Tests for the study slots' security rules.
 -- Files run in alphabetical order (after rls.sql), with their own pretend
 -- people: Eve (e...) and Finn (f...).
 

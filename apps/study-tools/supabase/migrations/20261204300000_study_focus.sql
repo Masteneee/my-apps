@@ -1,4 +1,4 @@
--- Révise, Stage 3: focus sessions (the timer).
+-- Révise: focus sessions (the timer).
 -- Run this AFTER 20261204100000_study_tables.sql, in the same Supabase
 -- project (SQL Editor > New query > paste everything > Run).
 --

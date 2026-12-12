@@ -1,4 +1,4 @@
--- Stage 3: tests for the focus sessions' security rules.
+-- Tests for the focus sessions' security rules.
 -- Files run in alphabetical order, so this one runs before rls.sql, with its
 -- own pretend people: Cleo (c...) and Dan (d...).
 

@@ -1,4 +1,4 @@
--- Révise, PLAN 5.5: study slots ("mardi 16 h, bibliothèque").
+-- Révise: study slots ("mardi 16 h, bibliothèque").
 -- Run this AFTER 20261204300000_study_focus.sql, in the same Supabase project
 -- (SQL Editor > New query > paste everything > Run).
 --

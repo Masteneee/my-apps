@@ -1,4 +1,4 @@
--- PLAN 5.7: card explanations. Runs first (alphabetical), with its own
+-- Card explanations. Runs first (alphabetical), with its own
 -- pretend people: Gus (a1...) and Hana (a2...).
 reset role;
 insert into auth.users (id, email) values

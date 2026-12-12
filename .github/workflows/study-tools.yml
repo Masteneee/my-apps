@@ -33,9 +33,8 @@ jobs:
       - run: npm test
       # No Supabase keys on GitHub, so this builds the demo-mode version.
       - run: npm run build
-      # Task 4.3: run the SQL migration and the security-rule tests on a
-      # throwaway Postgres (GitHub's Ubuntu machines come with it; install
-      # it if not).
+      # Run the SQL migrations and the security-rule tests on a throwaway
+      # Postgres (GitHub's Ubuntu machines come with it; install it if not).
       - name: Database security rules
         working-directory: .
         run: |
