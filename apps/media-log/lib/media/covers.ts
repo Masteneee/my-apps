@@ -1,4 +1,4 @@
-// Stage 7 (performance): which cover images Next.js may optimize.
+// Which cover images Next.js may optimize.
 //
 // <Image> from next/image doesn't send the browser straight to TMDB's poster.
 // It asks OUR server (/_next/image?url=...&w=256), which downloads the poster

@@ -91,7 +91,7 @@ describe("tmdbTvToMediaResult", () => {
   });
 });
 
-describe("tmdbGenreNames (Stage 6)", () => {
+describe("tmdbGenreNames", () => {
   it("turns TMDB's genre numbers into names, skipping unknown ones", () => {
     expect(tmdbGenreNames([878, 18])).toEqual(["Science Fiction", "Drama"]);
     expect(tmdbGenreNames([10765, 123456])).toEqual(["Sci-Fi & Fantasy"]);

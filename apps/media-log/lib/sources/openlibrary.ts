@@ -35,7 +35,7 @@ export type OpenLibraryDoc = {
   cover_i?: number; // a cover image number, see coverUrl()
   number_of_pages_median?: number;
   edition_count?: number;
-  // Stage 6: free-text subjects typed by librarians, often dozens:
+  // Free-text subjects typed by librarians, often dozens:
   // "Science fiction", "Mars (Planet)", "Fiction, science fiction, general"...
   subject?: string[];
 };
@@ -67,7 +67,7 @@ export function workIdFromKey(key: string): string {
 }
 
 /**
- * Stage 6: only the subjects our shared tag map understands (lib/media/tags.ts).
+ * Only the subjects our shared tag map understands (lib/media/tags.ts).
  * A popular book can have 100+ subjects ("Arrakis (Imaginary place)", "Large type
  * books"...), so keeping all of them would fill the database with words nobody uses.
  */

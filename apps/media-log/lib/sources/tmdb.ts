@@ -1,6 +1,5 @@
 // TMDB adapter: movies AND series (TMDB calls series "tv").
-// It was lib/tmdb/ in Stage 2 (movies only). In Stage 3 the code moved here,
-// the parts every adapter needs moved to ./shared.ts, and series were added.
+// The parts every adapter needs are in ./shared.ts.
 //
 // Two versions behind the same SourceAdapter contract:
 // - createTmdbSource: the real API (when a TMDB key is set on the server)
@@ -78,7 +77,7 @@ export function posterUrl(posterPath: string | null | undefined, size: string = 
   return `${TMDB_IMAGE_BASE}${size}${posterPath.startsWith("/") ? "" : "/"}${posterPath}`;
 }
 
-// Stage 6: the search answer only gives genre NUMBERS (genre_ids: [12, 18, 878]).
+// The search answer only gives genre NUMBERS (genre_ids: [12, 18, 878]).
 // Their names come from TMDB's /genre/movie/list and /genre/tv/list, which never
 // change, so we copy them here instead of asking TMDB every time. Movies and
 // series share the numbers they have in common (16 is "Animation" in both).

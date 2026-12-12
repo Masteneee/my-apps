@@ -1,4 +1,4 @@
-// Stage 7 (performance): caching search answers, at two levels.
+// Caching search answers, at two levels.
 //
 // 1) Calls to the sources (TMDB, AniList, Open Library, IGDB).
 //    Next.js adds a `next: { revalidate: seconds }` option to fetch(). With it,

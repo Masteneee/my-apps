@@ -1,4 +1,4 @@
-// Checks supabase/seed/demo-account.sql (Stage 7) without a database.
+// Checks supabase/seed/demo-account.sql without a database.
 // We can't run SQL here, but we can read the file and check that:
 // 1) every media item is exactly what our search returns for it (same id,
 //    title, cover, genres as the saved samples), so it never creates a

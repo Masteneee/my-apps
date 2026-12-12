@@ -1,10 +1,10 @@
-// Pure checks for lists (Stage 5). Both stores call validateListInput(), and
-// the database checks the same limits again (the lists table, Stage 2 migration).
+// Pure checks for lists. Both stores call validateListInput(), and
+// the database checks the same limits again (the lists table in *_media_logs_lists_follows.sql).
 
 import type { NewListInput } from "./types";
 import type { Result } from "./validation";
 
-export const LIST_TITLE_MAX = 100; // KEEP IN SYNC with lists.title in the Stage 2 migration
+export const LIST_TITLE_MAX = 100; // KEEP IN SYNC with lists.title in *_media_logs_lists_follows.sql
 export const LIST_DESCRIPTION_MAX = 1000; // KEEP IN SYNC with lists.description
 
 /** The cleaned list fields, ready to be saved (snake_case like the database). */

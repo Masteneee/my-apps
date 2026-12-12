@@ -1,6 +1,6 @@
 "use client";
 // The /search page: ONE search box for every media type, filter chips, the
-// merged results, and the log form. (In Stage 2 this was MovieSearch.)
+// merged results, and the log form.
 // The search itself happens on OUR server (/api/search), which talks to TMDB,
 // AniList, Open Library and IGDB, so no key ever reaches the browser.
 

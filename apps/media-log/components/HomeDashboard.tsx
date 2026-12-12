@@ -5,7 +5,7 @@
 // 2. "Picked for you": one row per media type (movies, series, anime, manga,
 //    books, games). The choosing is in lib/media/home.ts; this file only loads
 //    the data and draws it.
-// 3. "Bridge picks" (Stage 6, <HomePicks />) stays at the bottom.
+// 3. "Bridge picks" (<HomePicks />) stays at the bottom.
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -59,7 +59,7 @@ async function loadHome(userId: string): Promise<Loaded> {
     store.listRatings(),
   ]);
   const catalog = sampleCatalog();
-  // Items cached before Stage 6 have no genres: borrow them from the samples.
+  // Older cached items have no genres: borrow them from the samples.
   const filledFeed = fillLogGenres(feed, catalog) as SocialLog[];
   const input = { myLogs: fillLogGenres(myLogs, catalog), feed: filledFeed, dbItems, catalog, me: userId, ratings };
   const rows = homeRows(input);
@@ -398,7 +398,7 @@ export function HomeDashboard() {
         )}
       </section>
 
-      {/* Stage 6: the cross-media "bridge" picks, the app's bigger mission. */}
+      {/* The cross-media "bridge" picks, the app's bigger mission. */}
       <HomePicks />
 
       <Explore rows={loaded.explore} onLog={setSelected} />

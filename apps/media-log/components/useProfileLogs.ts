@@ -29,7 +29,7 @@ async function loadProfileLogs(username: string): Promise<ProfileLookup> {
     const logs = await getMediaStore().getLogsForUser(profile.id);
     return { username, profile, logs, error: null, logsError: null };
   } catch (err) {
-    // e.g. the Stage 2 tables don't exist yet: still show the profile, plus the reason.
+    // e.g. the media tables don't exist yet: still show the profile, plus the reason.
     const message = err instanceof Error ? err.message : "Could not load the logs.";
     return { username, profile, logs: [], error: null, logsError: message };
   }

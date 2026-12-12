@@ -35,7 +35,7 @@ export type MockFollow = { follower_id: string; following_id: string; created_at
 export type MockMediaDatabase = {
   mediaItems: MediaItem[];
   logs: Log[];
-  // Stage 5. Saves from before Stage 5 don't have these: load() fills in [].
+  // Older saves don't have these: load() fills in [].
   follows: MockFollow[];
   likes: (ReviewLike & { created_at: string })[];
   lists: MediaList[];
@@ -58,10 +58,10 @@ export function loadMockMediaDatabase(storage: KeyValueStorage): MockMediaDataba
   try {
     const parsed = JSON.parse(raw) as Partial<MockMediaDatabase>;
     // `?? []` in case an older or hand-edited save is missing a part.
-    // Logs saved before Stage 4 have no `progress_unit`: give them null, like
+    // Older logs have no `progress_unit`: give them null, like
     // the database does for old rows when the new column is added.
     const logs = (parsed.logs ?? []).map((log) => ({ ...log, progress_unit: log.progress_unit ?? null }));
-    // Items cached before Stage 6 have no `genres`: give them [] ("unknown"),
+    // Older items have no `genres`: give them [] ("unknown"),
     // like the database's default '{}' for old rows when the column is added.
     const mediaItems = (parsed.mediaItems ?? []).map((item) => ({ ...item, genres: item.genres ?? [] }));
     return {
@@ -91,7 +91,7 @@ export type MockMediaStoreOptions = {
   /** The current time. Tests pass a fixed one. */
   now?: () => Date;
   /**
-   * Looks up someone's public profile (Stage 5: names on the feed, reviews and
+   * Looks up someone's public profile (names on the feed, reviews and
    * lists). Profiles live in the demo AUTH data, so lib/media/index.ts passes
    * the auth service. Tests can leave it out: everyone is then "@<their id>".
    */
@@ -276,7 +276,7 @@ export function createMockMediaStore({
       save(db);
     },
 
-    // ----- Stage 5: follows -----
+    // ----- follows -----
 
     async follow(userId) {
       const me = await requireUser("follow someone");
@@ -310,7 +310,7 @@ export function createMockMediaStore({
         .map((f) => f.follower_id);
     },
 
-    // ----- Stage 5: feed and review likes -----
+    // ----- feed and review likes -----
 
     async getFeed() {
       const me = await getCurrentUserId();
@@ -349,7 +349,7 @@ export function createMockMediaStore({
       save(db);
     },
 
-    // ----- Stage 5: lists -----
+    // ----- lists -----
 
     async createList(input) {
       const me = await requireUser("make a list");
@@ -423,7 +423,7 @@ export function createMockMediaStore({
       return reloadList(listId, me);
     },
 
-    // ----- Stage 6: recommendations -----
+    // ----- recommendations -----
 
     async listMediaItems() {
       // Newest first: items are pushed at the end, so reverse, then sort by date (stable).

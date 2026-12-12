@@ -50,7 +50,7 @@ export function getTitleDetails(ref: MediaItemRef): Promise<MediaDetails | null>
 export function getSourceEntries(): SourceEntry[] {
   return createSourceEntries(
     sourceEnv(),
-    // Stage 7: every search call to a source is cached by Next.js for 1 hour
+    // Every search call to a source is cached by Next.js for 1 hour
     // (see cache.ts). The same search twice = one call to TMDB, not two.
     { fetchFn: withRevalidate(fetch), igdbTokens: igdbTokenProviderFor },
   );

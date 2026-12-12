@@ -1,4 +1,4 @@
-// The address of an item page (Stage 4): /media/[type]/[id].
+// The address of an item page: /media/[type]/[id].
 //
 // The [id] part is "<source>-<source id>", e.g. /media/anime/anilist-16498 or
 // /media/book/openlibrary-OL893415W. We use the SOURCE's id rather than our

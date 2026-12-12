@@ -50,8 +50,8 @@ function redirectUrl(): string {
   return `${window.location.origin}/onboarding`;
 }
 
-// `supabase` is the shared client from lib/supabase/client.ts (Stage 2 moved
-// its creation there so the media store can use the same login session).
+// `supabase` is the shared client from lib/supabase/client.ts (it's created
+// there so the media store can use the same login session).
 export function createSupabaseAuthService(supabase: SupabaseClient): AuthService {
   return {
     mode: "supabase",

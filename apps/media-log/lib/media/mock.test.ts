@@ -153,7 +153,7 @@ describe("demo media store: reading logs", () => {
 });
 
 // ---------------------------------------------------------------------------
-// Stage 4: item page + progress tracker
+// Item page + progress tracker
 // ---------------------------------------------------------------------------
 const frieren: MediaResult = {
   ...result("154587", "Frieren"),
@@ -191,7 +191,7 @@ describe("demo media store: item page", () => {
     expect(log).toMatchObject({ progress: 7, progress_unit: "episode" });
   });
 
-  it("reads logs saved before Stage 4 (no progress_unit) as 'no unit'", async () => {
+  it("reads older logs with no progress_unit as 'no unit'", async () => {
     await store.addLog(logOf(interstellar));
     const saved = JSON.parse(storage.getItem(MOCK_MEDIA_STORAGE_KEY)!);
     delete saved.logs[0].progress_unit; // what an older save looks like
@@ -277,7 +277,7 @@ describe("demo media store: deleting a log", () => {
 });
 
 // ---------------------------------------------------------------------------
-// Stage 6: genres and the recommendation pool
+// Genres and the recommendation pool
 // ---------------------------------------------------------------------------
 
 describe("demo media store: genres and listMediaItems", () => {
@@ -287,7 +287,7 @@ describe("demo media store: genres and listMediaItems", () => {
     expect((await makeStore().getLogsForUser("user-1"))[0].media.genres).toEqual(["Science Fiction", "Drama"]);
   });
 
-  it("gives items saved before Stage 6 an empty genre list", async () => {
+  it("gives older items an empty genre list", async () => {
     await store.addLog(logOf(interstellar));
     const saved = JSON.parse(storage.getItem(MOCK_MEDIA_STORAGE_KEY)!);
     delete saved.mediaItems[0].genres; // what an old save looks like

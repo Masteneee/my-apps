@@ -68,7 +68,7 @@ describe("aniListMediaToMediaResult", () => {
   });
 });
 
-describe("aniListGenres (Stage 6)", () => {
+describe("aniListGenres", () => {
   const tag = (name: string, rank: number | null, isMediaSpoiler: boolean | null = false) => ({ name, rank, isMediaSpoiler });
 
   it("keeps every genre, then tags that are strong, not spoilers, and known to our tag map", () => {

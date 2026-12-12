@@ -1,4 +1,4 @@
-// Stage 6: rule-based, explainable cross-media recommendations, and "bridge picks".
+// Rule-based, explainable cross-media recommendations, and "bridge picks".
 // No AI model: every pick comes with the one rule that chose it, e.g.
 // "Because you rated Interstellar 5★: shares Sci-Fi, Adventure".
 // Pure functions (no store, no React), tested in recommend.test.ts.
@@ -51,7 +51,7 @@ export function mediaResultKey(result: MediaResult): string {
 }
 
 /**
- * Items cached before Stage 6 have no genres ([]). If the same item is in the
+ * Older cached items have no genres ([]). If the same item is in the
  * catalog (the saved samples), borrow its genres; otherwise keep it as it is.
  * Returns a NEW object, never changes the one it was given.
  */

@@ -1,5 +1,5 @@
 "use client";
-// The stats page /u/[username]/stats (Stage 6): how many of each media type,
+// The stats page /u/[username]/stats: how many of each media type,
 // how someone rates, their top genres, and a recap of one year.
 // Every number comes from the pure functions in lib/media/stats.ts; this file
 // only draws them. The bars are plain HTML: a box whose width is a percentage.
@@ -96,7 +96,7 @@ export function StatsView({ username }: { username: string }) {
     );
   }
 
-  // Items logged before Stage 6 have no genres yet: borrow them from the samples when possible.
+  // Older items have no genres yet: borrow them from the samples when possible.
   const logs = fillLogGenres(lookup.logs, sampleCatalog());
   const counts = countByType(logs);
   const typeRows = MEDIA_TYPES.map((type) => ({ type, count: counts[type] }));

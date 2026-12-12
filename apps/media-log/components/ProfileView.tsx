@@ -14,7 +14,7 @@ import { EmptyState } from "./EmptyState";
 import { SkeletonProfile } from "./Skeleton";
 import { TasteMatchCard } from "./TasteMatchCard";
 
-// Who follows this profile and whom it follows (Stage 5), for the counters and the button.
+// Who follows this profile and whom it follows, for the counters and the button.
 type Follows = { profileId: string; followers: string[]; following: string[] };
 
 /** Loads the follow lists of a profile. `reload` is called after you follow/unfollow. */
@@ -89,7 +89,7 @@ export function ProfileView({ username }: { username: string }) {
           <p className="mt-2 max-w-prose text-ink">
             {profile.bio || (isMe ? "No bio yet. You'll be able to add one later." : "No bio yet.")}
           </p>
-          {/* Stage 5: followers, following, and the follow button. */}
+          {/* Followers, following, and the follow button. */}
           <div className="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-sm text-muted sm:justify-start">
             {follows && (
               <>

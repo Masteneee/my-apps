@@ -100,7 +100,7 @@ describe("validateLogInput", () => {
         review_text: "Loved the docking scene.",
         finished_at: "2026-11-01",
         rewatch: true,
-        progress: null, // a movie has no progress (Stage 4)
+        progress: null, // a movie has no progress
         progress_unit: null,
       },
     });
@@ -161,7 +161,7 @@ describe("mediaItemFields", () => {
       cover_url: "https://image.tmdb.org/t/p/w342/poster.jpg",
       creators: [],
       total_units: null,
-      genres: ["Science Fiction"], // Stage 6: cached with the item
+      genres: ["Science Fiction"], // cached with the item
     });
   });
 });
@@ -173,7 +173,7 @@ describe("mediaItemToResult", () => {
   });
 });
 
-// Stage 4: progress in the "log this" form.
+// Progress in the "log this" form.
 const anime: MediaResult = { ...movie, type: "anime", source: "anilist", sourceId: "16498", totalUnits: 25 };
 
 describe("validateLogInput with progress", () => {

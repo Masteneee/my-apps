@@ -6,7 +6,7 @@ import type { Profile } from "../auth/types";
 
 // `as const` makes TypeScript remember the exact strings, so we can build a
 // type from the list below ("movie" | "series" | ...) AND loop over it at runtime.
-// KEEP IN SYNC with the `check` constraints in supabase/migrations/*_albums.sql (they replaced the Stage 2 ones).
+// KEEP IN SYNC with the `check` constraints in supabase/migrations/*_albums.sql (they replaced the original ones).
 export const MEDIA_TYPES = ["movie", "series", "anime", "manga", "book", "game", "album"] as const;
 export type MediaType = (typeof MEDIA_TYPES)[number];
 
@@ -16,7 +16,7 @@ export type MediaSource = (typeof MEDIA_SOURCES)[number];
 export const LOG_STATUSES = ["planned", "in_progress", "completed", "dropped", "paused"] as const;
 export type LogStatus = (typeof LOG_STATUSES)[number];
 
-// What `logs.progress` counts (Stage 4). Each media type allows some of them,
+// What `logs.progress` counts. Each media type allows some of them,
 // see progressUnitsFor() in ./progress.ts: episodes for series and anime,
 // chapters for manga, pages OR percent for books, hours for games, none for movies.
 // KEEP IN SYNC with the `check` on logs.progress_unit in supabase/migrations/*_progress_units.sql.
@@ -41,7 +41,7 @@ export type MediaResult = {
   totalUnits: number | null; // episodes (series, anime), chapters (manga), pages (books)
   overview: string | null; // short description, shown in search only (not stored)
   /**
-   * Stage 6: the source's OWN genre words ("Science Fiction", "Sci-Fi", "Space"...),
+   * The source's OWN genre words ("Science Fiction", "Sci-Fi", "Space"...),
    * at most GENRES_MAX. lib/media/tags.ts turns them into our shared tags. [] = unknown.
    */
   genres: string[];
@@ -58,7 +58,7 @@ export type MediaItem = {
   cover_url: string | null;
   creators: string[];
   total_units: number | null;
-  genres: string[]; // Stage 6 (see MediaResult.genres). '{}' in the database = unknown
+  genres: string[]; // see MediaResult.genres. '{}' in the database = unknown
   cached_at: string; // ISO date-time
 };
 
@@ -69,7 +69,7 @@ export type Log = {
   media_item_id: string;
   status: LogStatus;
   rating: number | null; // 0.5 to 5 in half steps, null = not rated
-  progress: number | null; // how far you are (Stage 4): 7 episodes, 120 chapters, 45 (%), 12.5 (hours)...
+  progress: number | null; // how far you are: 7 episodes, 120 chapters, 45 (%), 12.5 (hours)...
   progress_unit: ProgressUnit | null; // what `progress` counts; null exactly when progress is null
   review_text: string | null;
   started_at: string | null; // "YYYY-MM-DD"
@@ -89,7 +89,7 @@ export type NewLogInput = {
   reviewText: string;
   finishedAt: string | null; // "YYYY-MM-DD" or null
   rewatch: boolean;
-  /** How far you are (Stage 4). Optional so older code and tests can leave it out (= no progress). */
+  /** How far you are. Optional so older code and tests can leave it out (= no progress). */
   progress?: number | null;
   /** What `progress` counts. Null/missing = the default unit for the type (e.g. "episode"). */
   progressUnit?: ProgressUnit | null;
@@ -113,13 +113,13 @@ export type MediaItemRef = {
 };
 
 // ---------------------------------------------------------------------------
-// Stage 5: social (follows, feed, review likes, lists)
+// Social (follows, feed, review likes, lists)
 // ---------------------------------------------------------------------------
 
 /** The public part of a profile, shown next to someone's log, review or list. */
 export type PublicProfile = Pick<Profile, "id" | "username" | "display_name" | "avatar_url">;
 
-/** One row of `review_likes` (Stage 5 migration): "this user liked this review". */
+/** One row of `review_likes`: "this user liked this review". */
 export type ReviewLike = {
   user_id: string;
   log_id: string;
@@ -136,7 +136,7 @@ export type SocialLog = LogWithMedia & {
   likedByMe: boolean;
 };
 
-/** One row of `lists` (Stage 2 migration). */
+/** One row of `lists`. */
 export type MediaList = {
   id: string;
   user_id: string;
@@ -183,7 +183,7 @@ export interface MediaStore {
   /** Everything a user logged, newest first. */
   getLogsForUser(userId: string): Promise<LogWithMedia[]>;
 
-  /** The cached copy of an item, or null if nobody has logged it yet (Stage 4, item page). */
+  /** The cached copy of an item, or null if nobody has logged it yet (item page). */
   getMediaItem(ref: MediaItemRef): Promise<MediaItem | null>;
 
   /** EVERYONE's logs of one item, newest first (for "my log" and the average rating). */
@@ -201,7 +201,7 @@ export interface MediaStore {
    */
   deleteLog(logId: string): Promise<void>;
 
-  // ----- Stage 5: follows -----
+  // ----- follows -----
 
   /** The signed-in user starts following `userId`. Following twice is fine (nothing changes). */
   follow(userId: string): Promise<void>;
@@ -211,7 +211,7 @@ export interface MediaStore {
   /** The ids of the people who follow `userId`. */
   getFollowers(userId: string): Promise<string[]>;
 
-  // ----- Stage 5: feed and review likes -----
+  // ----- feed and review likes -----
 
   /** What the people YOU follow logged, newest first (at most FEED_LIMIT). Empty when signed out. */
   getFeed(): Promise<SocialLog[]>;
@@ -221,7 +221,7 @@ export interface MediaStore {
   likeReview(logId: string): Promise<void>;
   unlikeReview(logId: string): Promise<void>;
 
-  // ----- Stage 5: lists -----
+  // ----- lists -----
 
   createList(input: NewListInput): Promise<MediaList>;
   /** A user's lists, newest first. Other people only see the public ones. */
@@ -238,7 +238,7 @@ export interface MediaStore {
    */
   reorderList(listId: string, orderedMediaItemIds: string[]): Promise<ListWithItems>;
 
-  // ----- Stage 6: recommendations -----
+  // ----- recommendations -----
 
   /**
    * Cached media items (anyone's), newest first, at most MEDIA_POOL_LIMIT.

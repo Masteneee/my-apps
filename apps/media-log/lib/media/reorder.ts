@@ -1,4 +1,4 @@
-// Pure functions for ordering the items of a list (Stage 5): drag-to-reorder,
+// Pure functions for ordering the items of a list: drag-to-reorder,
 // the up/down buttons, and working out which positions to save.
 // Both stores use them, and reorder.test.ts checks them.
 

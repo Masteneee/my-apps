@@ -9,8 +9,8 @@
 //    the same type too this time), count the genres it shares with the item:
 //    1 point per genre, half a point for the very common ones (Drama, Action...).
 //    Multiply by (your rating − 3), so a 5★ counts twice as much as a 4★.
-//    The item keeps its BEST favorite. Same rule as Stage 6 (recommend.ts),
-//    except Stage 6 only ever crossed media types.
+//    The item keeps its BEST favorite. Same rule as recommend.ts,
+//    except recommend.ts only ever crosses media types.
 //
 // 2. YOUR FRIENDS. Every person you follow who rated the item 4★ or more adds
 //    (their rating − 3) × 2. Doubled because a friend actually finishing and

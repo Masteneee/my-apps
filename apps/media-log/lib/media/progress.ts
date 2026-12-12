@@ -1,4 +1,4 @@
-// Progress tracking (Stage 4): "Episode 7/24", "Chapter 120/?", "45%", "12.5 hours".
+// Progress tracking: "Episode 7/24", "Chapter 120/?", "45%", "12.5 hours".
 // Pure functions only (no React, no database), so every rule is easy to test
 // in progress.test.ts. Both stores and the pages use them.
 //

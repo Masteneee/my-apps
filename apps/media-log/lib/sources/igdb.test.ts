@@ -45,7 +45,7 @@ describe("igdbGameToMediaResult", () => {
     expect(result).toMatchObject({ year: null, coverUrl: null, overview: null, creators: ["Some Publisher"] });
   });
 
-  it("keeps genres and themes, without repeats (Stage 6)", () => {
+  it("keeps genres and themes, without repeats", () => {
     const result = igdbGameToMediaResult({
       id: 6,
       name: "Space Game",

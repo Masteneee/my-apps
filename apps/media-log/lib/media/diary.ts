@@ -1,4 +1,4 @@
-// The diary (Stage 4): every log as a timeline, grouped by month, newest first.
+// The diary: every log as a timeline, grouped by month, newest first.
 // Pure functions, tested in diary.test.ts. The page is components/DiaryView.tsx.
 
 import type { LogWithMedia } from "./types";

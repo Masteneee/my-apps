@@ -1,5 +1,5 @@
 // The "contract" every source adapter follows, plus the shape of a unified
-// search answer. See LEARNING.md (Stage 3) for the adapter pattern.
+// search answer. See LEARNING.md for the adapter pattern.
 //
 // An ADAPTER is a small piece of code that talks to ONE outside API (TMDB,
 // AniList, Open Library, IGDB) and converts its answers into OUR shape,

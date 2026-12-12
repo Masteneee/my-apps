@@ -68,7 +68,7 @@ export const DEMO_ITEMS = {
   hailMary: item({ type: "book", source: "openlibrary", source_id: "OL21745884W", title: "Project Hail Mary", year: 2021, cover_url: "https://covers.openlibrary.org/b/id/11200092-M.jpg", creators: ["Andy Weir"], total_units: 496, genres: ["Science fiction", "Space flight", "Astronauts", "Interstellar travel", "Fiction, science fiction, action & adventure", "Humorous fiction"] }),
   theMartian: item({ type: "book", source: "openlibrary", source_id: "OL17091839W", title: "The Martian", year: 2011, cover_url: "https://covers.openlibrary.org/b/id/11446816-M.jpg", creators: ["Andy Weir"], total_units: 384, genres: ["Science fiction", "Mars (Planet)", "Space flight", "Astronauts", "Survival", "Fiction, science fiction, general"] }),
   hollowKnight: item({ type: "game", source: "igdb", source_id: "14593", title: "Hollow Knight", year: 2017, cover_url: "https://images.igdb.com/igdb/image/upload/t_cover_big/co1rgi.jpg", creators: ["Team Cherry"], total_units: null, genres: ["Platform", "Adventure", "Indie", "Action", "Fantasy"] }),
-  // Stage 7: more for Leo, so his profile, diary and stats show what the app can do.
+  // More for Leo, so his profile, diary and stats show what the app can do.
   arrival: item({ type: "movie", source: "tmdb", source_id: "329865", title: "Arrival", year: 2016, cover_url: "https://image.tmdb.org/t/p/w342/x2FJsf1ElAgr63Y3PNPtJrcmpoe.jpg", creators: [], total_units: null, genres: ["Drama", "Science Fiction", "Mystery"] }),
   parasite: item({ type: "movie", source: "tmdb", source_id: "496243", title: "Parasite", year: 2019, cover_url: "https://image.tmdb.org/t/p/w342/7IiTTgloJzvGI1TAYymCfbfl3vT.jpg", creators: [], total_units: null, genres: ["Comedy", "Thriller", "Drama"] }),
   duneMovie: item({ type: "movie", source: "tmdb", source_id: "438631", title: "Dune", year: 2021, cover_url: "https://image.tmdb.org/t/p/w342/d5NXSklXo0qyIYkgV94XAgMIckC.jpg", creators: [], total_units: null, genres: ["Science Fiction", "Adventure"] }),
@@ -93,7 +93,7 @@ type DemoLog = {
   unit?: ProgressUnit;
   rewatch?: boolean;
   hoursAgo: number; // when it was logged, counted back from "now"
-  // Stage 7: "Watched on" date, counted back from today. Some are last year, so
+  // "Watched on" date, counted back from today. Some are last year, so
   // Leo's stats page has a year button and a recap for each year.
   finishedDaysAgo?: number;
 };
@@ -116,7 +116,7 @@ const DEMO_LOGS: DemoLog[] = [
   { id: "demo-log-11", user: "demo-user-sam", item: "hailMary", status: "completed", rating: 4.5, hoursAgo: 72,
     review: "Like The Martian, but with a friend. Funny science, big heart." },
   { id: "demo-log-12", user: "demo-user-sam", item: "theMartian", status: "planned", hoursAgo: 71 },
-  // Stage 7: Leo is the "mainstream" showcase. Log in as him (leo@demo.test) to see a full profile, a
+  // Leo is the "mainstream" showcase. Log in as him (leo@demo.test) to see a full profile, a
   // diary over two years, stats, and bridge picks (he logs mostly movies, series and books).
   { id: "demo-log-13", user: "demo-user-leo", item: "duneMovie", status: "completed", rating: 4, hoursAgo: 45 * 24, finishedDaysAgo: 45,
     review: "Huge, slow and loud in the best way. Now reading the book to understand the half I missed." },
@@ -158,7 +158,7 @@ const DEMO_LISTS = [
     hoursAgo: 48,
   },
   {
-    // Stage 7: the app's whole idea in one list, mixing 5 media types.
+    // The app's whole idea in one list, mixing 5 media types.
     id: "demo-list-2",
     user_id: "demo-user-leo",
     title: "Space, in every format",

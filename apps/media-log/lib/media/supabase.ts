@@ -1,6 +1,6 @@
 // The REAL media store, used when the Supabase keys are set. It reads and
-// writes the `media_items` and `logs` tables. Row Level Security (see the
-// Stage 2 migration) makes sure you can only write logs as yourself.
+// writes the `media_items` and `logs` tables. Row Level Security (see
+// *_media_logs_lists_follows.sql) makes sure you can only write logs as yourself.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { attachSocial, buildFeed, FEED_LIMIT, likeProblem } from "./feed";
@@ -24,7 +24,7 @@ import {
 } from "./types";
 import { localToday, mediaItemFields, planLogUpdate, validateLogInput } from "./validation";
 
-// `genres` since Stage 6: without that migration, every request that reads items fails (see friendlyMediaError).
+// `genres` needs the genres migration: without it, every request that reads items fails (see friendlyMediaError).
 const MEDIA_COLUMNS = "id, type, source, source_id, title, year, cover_url, creators, total_units, genres, cached_at";
 const LOG_COLUMNS =
   "id, user_id, media_item_id, status, rating, progress, progress_unit, review_text, started_at, finished_at, rewatch, created_at";
@@ -33,7 +33,7 @@ const LOG_COLUMNS =
 // One request instead of one per log.
 const LOG_WITH_MEDIA_COLUMNS = `${LOG_COLUMNS}, media:media_items(${MEDIA_COLUMNS})`;
 
-// Stage 5. "author:profiles(...)" works because logs.user_id and lists.user_id
+// "author:profiles(...)" works because logs.user_id and lists.user_id
 // point to profiles.id (a foreign key): Supabase follows it and puts the
 // profile under `author`, in the same request.
 const AUTHOR_COLUMNS = "id, username, display_name, avatar_url";
@@ -61,7 +61,7 @@ export function friendlyMediaError(error: { code?: string; message: string }): s
       return "The database refused one of the values (rating, review length or date).";
     case "42P01": // Postgres: table doesn't exist
     case "PGRST205": // Supabase API: table not found
-      // review_likes is the one table added by the Stage 5 migration.
+      // review_likes is the one table added by the likes migration (*_review_likes.sql).
       if (error.message?.includes("review_likes")) {
         return "The likes table doesn't exist yet. Run the Stage 5 migration in Supabase (see README.md).";
       }
@@ -80,8 +80,8 @@ export function friendlyMediaError(error: { code?: string; message: string }): s
 }
 
 // Supabase returns Postgres `numeric` values as numbers, but we convert with
-// Number() anyway in case one arrives as text ("3.5"). Since Stage 4,
-// `progress` is numeric too (12.5 hours).
+// Number() anyway in case one arrives as text ("3.5"). `progress` is
+// numeric too (12.5 hours).
 function toLogWithMedia(row: Log & { media: MediaItem }): LogWithMedia {
   return {
     ...row,
@@ -296,7 +296,7 @@ export function createSupabaseMediaStore(supabase: SupabaseClient): MediaStore {
 
     async getLogsForItem(mediaItemId) {
       // Everyone's logs of this item (logs are public, see the RLS policies).
-      // The index logs_media_item_id_idx from Stage 2 makes this lookup fast.
+      // The index logs_media_item_id_idx makes this lookup fast.
       // Paged (readAllPages), so a popular title's average counts every rating, not just the newest 1000.
       const rows = await readAllPages<Log & { media: MediaItem }>((from, to) =>
         supabase
@@ -345,7 +345,7 @@ export function createSupabaseMediaStore(supabase: SupabaseClient): MediaStore {
       if (error) throw new Error(friendlyMediaError(error));
     },
 
-    // ----- Stage 5: follows -----
+    // ----- follows -----
 
     async follow(userId) {
       const me = await requireUser("follow someone");
@@ -370,7 +370,7 @@ export function createSupabaseMediaStore(supabase: SupabaseClient): MediaStore {
       return (data as { follower_id: string }[]).map((row) => row.follower_id);
     },
 
-    // ----- Stage 5: feed and review likes -----
+    // ----- feed and review likes -----
 
     async getFeed() {
       const me = await currentUserId();
@@ -378,7 +378,7 @@ export function createSupabaseMediaStore(supabase: SupabaseClient): MediaStore {
       const following = await getFollowing(me);
       if (following.length === 0) return [];
       // The database does the heavy part: only these people, newest first, at most FEED_LIMIT.
-      // The index logs_user_id_created_at_idx (Stage 2) makes this fast.
+      // The index logs_user_id_created_at_idx makes this fast.
       const { data, error } = await supabase
         .from("logs")
         .select(SOCIAL_LOG_COLUMNS)
@@ -428,7 +428,7 @@ export function createSupabaseMediaStore(supabase: SupabaseClient): MediaStore {
       if (error) throw new Error(friendlyMediaError(error));
     },
 
-    // ----- Stage 5: lists -----
+    // ----- lists -----
 
     async createList(input) {
       const me = await requireUser("make a list");
@@ -497,7 +497,7 @@ export function createSupabaseMediaStore(supabase: SupabaseClient): MediaStore {
       // Only the rows whose position changes (throws if the list changed elsewhere).
       const changes = positionChanges(rows as { media_item_id: string; position: number }[], orderedMediaItemIds);
       // One small update per moved row, sent at the same time. (Not one atomic
-      // step: see "Decisions" in LEARNING.md, Stage 5.)
+      // step: see "Decisions" in LEARNING.md.)
       const results = await Promise.all(
         changes.map((change) =>
           supabase
@@ -512,10 +512,10 @@ export function createSupabaseMediaStore(supabase: SupabaseClient): MediaStore {
       return reloadList(listId);
     },
 
-    // ----- Stage 6: recommendations -----
+    // ----- recommendations -----
 
     async listMediaItems() {
-      // Media items are public facts (the Stage 2 select policy lets anyone read them).
+      // Media items are public facts (the select policy lets anyone read them).
       // Newest first, and a limit, so this stays one small request as the table grows.
       const { data, error } = await supabase
         .from("media_items")

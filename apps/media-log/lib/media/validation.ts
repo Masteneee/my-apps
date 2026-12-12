@@ -99,7 +99,7 @@ export function validateLogInput(input: NewLogInput, today: string): Result<Clea
     return { ok: false, error: PLANNED_RATING_ERROR };
   }
 
-  // Progress (Stage 4). "Want to watch" means you haven't started, so no progress.
+  // Progress. "Want to watch" means you haven't started, so no progress.
   const hasProgress = input.progress !== null && input.progress !== undefined;
   if (input.status === "planned" && hasProgress) {
     return { ok: false, error: "You haven't started it yet, so there's no progress to save. Clear it or change the status." };

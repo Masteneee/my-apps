@@ -87,7 +87,7 @@ describe("combine", () => {
     expect(combine(series, anime).totalUnits).toBeNull();
   });
 
-  it("keeps the winner's genres, or borrows them when it has none (Stage 6)", () => {
+  it("keeps the winner's genres, or borrows them when it has none", () => {
     const withGenres = r({ type: "movie", title: "Dune", sourceId: "A", genres: ["Science Fiction"] });
     const without = r({ type: "movie", title: "Dune", sourceId: "B" });
     expect(combine(without, withGenres).genres).toEqual(["Science Fiction"]);

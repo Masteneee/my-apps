@@ -62,7 +62,7 @@ describe("number helpers (they follow the database's rules)", () => {
   });
 });
 
-describe("cleanGenres (Stage 6)", () => {
+describe("cleanGenres", () => {
   it("trims, drops blanks and non-text, and repeats in any case", () => {
     expect(cleanGenres([" Drama ", "", null, 7, "drama", "Sci-Fi"])).toEqual(["Drama", "Sci-Fi"]);
   });

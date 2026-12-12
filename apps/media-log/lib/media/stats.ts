@@ -1,4 +1,4 @@
-// Stage 6: the numbers on the stats page /u/<username>/stats.
+// The numbers on the stats page /u/<username>/stats.
 // Pure functions (plain arrays in, plain objects out), tested in stats.test.ts.
 // The page just draws them as bars (components/StatsView.tsx).
 //

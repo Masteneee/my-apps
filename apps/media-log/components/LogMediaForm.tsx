@@ -1,5 +1,5 @@
 "use client";
-// The "log this" form: status, rating, progress (Stage 4), review, finished date, rewatch.
+// The "log this" form: status, rating, progress, review, finished date, rewatch.
 // It works for every media type; only the words change ("Watched" for a
 // movie, "Read" for a book, "Finished" for a game), see wordsFor().
 // The rules (rating in half steps, no rating for "Want to watch"...) live in

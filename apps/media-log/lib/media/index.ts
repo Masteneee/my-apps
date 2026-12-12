@@ -32,7 +32,7 @@ export function getMediaStore(): MediaStore {
       storage,
       // The demo auth knows who is signed in; the demo store just asks it.
       getCurrentUserId: async () => (await getAuthService().getCurrentUser())?.id ?? null,
-      // Stage 5: names on the feed, reviews and lists come from the demo profiles.
+      // Names on the feed, reviews and lists come from the demo profiles.
       getProfile: (userId) => getAuthService().getProfileForUser(userId),
     });
   }

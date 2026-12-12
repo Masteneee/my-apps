@@ -1,4 +1,4 @@
-// Stage 6: ONE small shared set of tags for every kind of media.
+// ONE small shared set of tags for every kind of media.
 //
 // Every source describes genres in its own words: TMDB says "Science Fiction",
 // AniList says "Sci-Fi", Open Library says "Fiction, science fiction, general",

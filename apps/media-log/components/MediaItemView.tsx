@@ -51,7 +51,7 @@ type Loaded = {
   item: MediaItem | null; // null = nobody has logged it yet, so it isn't in our database
   details: MediaDetails | null; // null = the source doesn't know it either (or is unreachable)
   logs: LogWithMedia[]; // everyone's, newest first
-  reviews: SocialLog[]; // everyone's logs WITH a review, with authors and likes (Stage 5)
+  reviews: SocialLog[]; // everyone's logs WITH a review, with authors and likes
   following: string[]; // ids of the people you follow (for "Friends")
   friendProfiles: Record<string, Profile>; // their names, by id
   pool: Candidate[]; // what "More like this" and "In other formats" pick from
@@ -202,7 +202,7 @@ export function MediaItemView({ itemRef }: { itemRef: MediaItemRef }) {
   const [current, ...earlier] = mine;
   const friends = friendsOnItem(logs, following);
   const canLog = status === "signed-in" && !profileLoading && profile !== null;
-  // Items cached before Stage 6 borrow genres from the samples.
+  // Older cached items borrow genres from the samples.
   const tags = genresToTags(media.genres.length ? media.genres : item ? fillGenres(item, sampleCatalog()).genres : []);
   const byline = [media.creators.join(", "), unitsLabel(media.type, media.totalUnits)].filter(Boolean).join(" · ");
   const facts = details?.facts ?? [];
@@ -461,7 +461,7 @@ export function MediaItemView({ itemRef }: { itemRef: MediaItemRef }) {
 
           <TitleNews title={media.title} type={media.type} />
 
-          {/* Stage 5: everyone's reviews, with likes. */}
+          {/* Everyone's reviews, with likes. */}
           <section className="mt-10">
             <h2 className="text-xl font-semibold">
               Reviews <span className="text-base font-normal text-muted">{reviews.length}</span>

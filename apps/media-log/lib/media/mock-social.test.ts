@@ -1,5 +1,5 @@
-// Tests for the Stage 5 methods of the demo store: follows, feed, review
-// likes and lists. (mock.test.ts covers the logs from Stages 2 to 4.)
+// Tests for the social methods of the demo store: follows, feed, review
+// likes and lists. (mock.test.ts covers the logs.)
 import { beforeEach, describe, expect, it } from "vitest";
 import { createMemoryStorage, type KeyValueStorage } from "../auth/mock";
 import { createMockMediaStore, MOCK_MEDIA_STORAGE_KEY } from "./mock";
@@ -222,7 +222,7 @@ describe("demo store: lists", () => {
 });
 
 describe("demo store: older saves", () => {
-  it("loads a save from before Stage 5 (no follows, likes or lists yet)", async () => {
+  it("loads an older save with no follows, likes or lists yet", async () => {
     storage.setItem(MOCK_MEDIA_STORAGE_KEY, JSON.stringify({ mediaItems: [], logs: [] }));
     expect(await store.getFollowing("me")).toEqual([]);
     expect(await store.getListsForUser("me")).toEqual([]);

@@ -38,7 +38,7 @@ export type IgdbGame = {
   summary?: string;
   cover?: { id: number; image_id: string };
   involved_companies?: { id: number; developer: boolean; company: { id: number; name: string } }[];
-  // Stage 6. Genres say how it PLAYS ("Shooter", "Role-playing (RPG)"); themes say
+  // Genres say how it PLAYS ("Shooter", "Role-playing (RPG)"); themes say
   // what it's ABOUT ("Science fiction", "Horror"). We keep both; lib/media/tags.ts
   // only gives a tag to the ones that mean something in other media too.
   genres?: { id: number; name: string }[];
@@ -81,7 +81,7 @@ export function igdbGameToMediaResult(game: IgdbGame): MediaResult {
     year: yearFromUnixSeconds(game.first_release_date),
     coverUrl: igdbCoverUrl(game.cover),
     creators: uniqueNames((developers.length ? developers : companies).map((c) => c.company?.name), 2),
-    totalUnits: null, // games have no episodes or pages; Stage 4 tracks hours instead
+    totalUnits: null, // games have no episodes or pages; progress tracks hours instead
     overview: cleanText(game.summary),
     genres: cleanGenres([...(game.genres ?? []), ...(game.themes ?? [])].map((g) => g?.name)),
   };

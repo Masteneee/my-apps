@@ -107,7 +107,7 @@ describe("mediaItemKey", () => {
 describe("fillGenres / fillLogGenres", () => {
   const catalog = [result("Interstellar", "movie", ["Science Fiction"])];
 
-  it("borrows the catalog's genres for an item cached before Stage 6", () => {
+  it("borrows the catalog's genres for an older cached item with no genres", () => {
     const old = { ...interstellar, genres: [] };
     expect(fillGenres(old, catalog).genres).toEqual(["Science Fiction"]);
     expect(old.genres).toEqual([]); // the original isn't changed

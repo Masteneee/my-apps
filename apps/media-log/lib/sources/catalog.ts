@@ -1,4 +1,4 @@
-// Stage 6: the saved samples as a small "catalog" for recommendations.
+// The saved samples as a small "catalog" for recommendations.
 //
 // We never copy a whole outside catalog (PLAN.md), and there's no internet
 // here. So recommendations pick from two places:

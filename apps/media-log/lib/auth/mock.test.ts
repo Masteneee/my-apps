@@ -105,7 +105,7 @@ describe("mock auth: profiles", () => {
     expect(profile.display_name).toBeNull();
   });
 
-  it("lists profiles newest first, up to a limit (Stage 5: people to follow)", async () => {
+  it("lists profiles newest first, up to a limit (people to follow)", async () => {
     expect(await auth.listProfiles()).toEqual([]);
     for (const name of ["first", "second", "third"]) {
       await auth.signUp(`${name}@example.com`, "secret1");

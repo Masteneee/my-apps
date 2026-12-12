@@ -1,4 +1,4 @@
-// Pure functions for the social side (Stage 5): building the home feed,
+// Pure functions for the social side: building the home feed,
 // counting review likes, and the rules for who may like what.
 // No React and no database here, so both stores (demo and Supabase) share
 // them and feed.test.ts can check every rule.

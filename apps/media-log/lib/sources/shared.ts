@@ -1,6 +1,5 @@
 // Small helpers that EVERY source adapter uses (TMDB, AniList, Open Library,
-// IGDB). Most of them were in lib/tmdb in Stage 2; they moved here so the
-// other adapters can reuse them instead of copying them.
+// IGDB). They live here so the other adapters can reuse them instead of copying them.
 // Nothing in here knows about one particular API.
 
 export const QUERY_MAX = 100;
@@ -40,7 +39,7 @@ export function yearFromDate(date: string | null | undefined): number | null {
   return match ? cleanYear(Number(match[1])) : null;
 }
 
-// KEEP IN SYNC with `media_items.year` in the Stage 2 migration (between 1800 and 2200).
+// KEEP IN SYNC with `media_items.year` in *_media_logs_lists_follows.sql (between 1800 and 2200).
 // A year the database would refuse becomes "unknown" (null) instead, so logging
 // an old book like Don Quixote (1605) still works.
 export const YEAR_MIN = 1800;
@@ -109,11 +108,11 @@ export function uniqueNames(names: unknown[], max: number): string[] {
   return result;
 }
 
-// KEEP IN SYNC with the check on media_items.genres in the Stage 6 migration.
+// KEEP IN SYNC with the check on media_items.genres in *_media_genres.sql.
 export const GENRES_MAX = 12;
 
 /**
- * Stage 6: a source's genre words, trimmed, without blanks or repeats (ignoring
+ * A source's genre words, trimmed, without blanks or repeats (ignoring
  * case: "Drama" and "drama" are one), at most GENRES_MAX, each at most 100 characters.
  */
 export function cleanGenres(names: unknown[]): string[] {

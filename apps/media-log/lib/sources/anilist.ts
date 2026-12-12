@@ -46,7 +46,7 @@ export type AniListMedia = {
   // Anime: the animation studio. Manga: the people who wrote/drew it.
   studios: { nodes: { name: string }[] } | null;
   staff: { edges: { role: string; node: { name: { full: string | null } } }[] } | null;
-  // Stage 6. `genres` is AniList's short fixed list ("Action", "Sci-Fi", "Slice of Life"...).
+  // `genres` is AniList's short fixed list ("Action", "Sci-Fi", "Slice of Life"...).
   // `tags` are hundreds of finer labels ("Space", "Iyashikei"...), each with a `rank`:
   // how strongly it applies, 0 to 100, voted by users. Some tags give away the
   // story, so AniList marks them `isMediaSpoiler`. Both may be missing in older saves.
@@ -70,7 +70,7 @@ export type AniListSearchResponse = {
 // Manga staff roles that count as "creators" (not translators, letterers...).
 const CREATOR_ROLE = /story|art|original creator/i;
 
-// Stage 6: a tag must apply at least this much (AniList's rank, out of 100) to count.
+// A tag must apply at least this much (AniList's rank, out of 100) to count.
 export const ANILIST_TAG_MIN_RANK = 60;
 
 /**
@@ -114,7 +114,7 @@ export function aniListMediaToMediaResult(media: AniListMedia): MediaResult {
     year: cleanYear(media.startDate?.year),
     coverUrl: cleanCoverUrl(media.coverImage?.large),
     creators,
-    // Anime are counted in episodes, manga in chapters (Stage 4 tracks progress).
+    // Anime are counted in episodes, manga in chapters.
     totalUnits: cleanTotalUnits(isAnime ? media.episodes : media.chapters),
     overview: stripHtml(media.description),
     genres: aniListGenres(media),

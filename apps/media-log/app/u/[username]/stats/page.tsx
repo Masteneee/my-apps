@@ -1,4 +1,4 @@
-// /u/<username>/stats (Stage 6): counts per media type, rating distribution,
+// /u/<username>/stats: counts per media type, rating distribution,
 // top genres and a yearly recap. Same pattern as the diary page next door.
 import type { Metadata } from "next";
 import { StatsView } from "@/components/StatsView";

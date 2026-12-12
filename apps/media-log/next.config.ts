@@ -26,7 +26,7 @@ const nextConfig: NextConfig = {
     return [{ source: "/:path*", headers: SECURITY_HEADERS }];
   },
   images: {
-    // Stage 7: <Image> (next/image) may resize and convert covers from these
+    // <Image> (next/image) may resize and convert covers from these
     // hosts only. Any other address gets "400 Bad Request" from /_next/image, so
     // nobody can use our server to resize their own pictures. The host list
     // lives in lib/media/covers.ts, shared with the Poster component.

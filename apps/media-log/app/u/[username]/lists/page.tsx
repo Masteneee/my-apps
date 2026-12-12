@@ -1,4 +1,4 @@
-// /u/<username>/lists: someone's lists (Stage 5). Same nested-route idea as the diary.
+// /u/<username>/lists: someone's lists. Same nested-route idea as the diary.
 import type { Metadata } from "next";
 import { ListsView } from "@/components/ListsView";
 

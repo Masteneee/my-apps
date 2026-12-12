@@ -2,7 +2,7 @@
 // A cover (movie poster, book cover...), with a fallback box showing the title
 // when there is no cover or the image fails to load (bad link, offline...).
 //
-// Stage 7: uses <Image> from next/image instead of a plain <img>. For covers from
+// Uses <Image> from next/image instead of a plain <img>. For covers from
 // our 4 sources (lib/media/covers.ts), Next.js then:
 // - sends a version sized for THIS spot on the page (the `sizes` prop below), in
 //   WebP/AVIF when the browser supports it: smaller downloads;

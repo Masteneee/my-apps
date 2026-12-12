@@ -109,7 +109,7 @@ describe("seedDemoPeople", () => {
     ]);
   });
 
-  it("makes Leo a full showcase profile (Stage 7)", async () => {
+  it("makes Leo a full showcase profile", async () => {
     seedDemoPeople(storage, NOW);
     const leo = await auth.getProfileByUsername("demo_leo");
     const logs = await store.getLogsForUser(leo!.id);

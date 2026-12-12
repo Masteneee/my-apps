@@ -34,7 +34,7 @@ describe("openLibraryDocToMediaResult", () => {
     });
   });
 
-  it("keeps only the subjects our tag map understands (Stage 6)", () => {
+  it("keeps only the subjects our tag map understands", () => {
     expect(openLibraryGenres(["Science fiction", "Arrakis (Imaginary place)", "Large type books", "Space flight -- Fiction"])).toEqual([
       "Science fiction",
       "Space flight -- Fiction",
