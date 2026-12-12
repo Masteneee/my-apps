@@ -1,0 +1,17 @@
+# Go under
+
+Pick two places in downtown Montreal and see the indoor route between them
+(walking inside or riding the métro), plus whether the next 3 hours are cold,
+rainy or snowy enough to stay underground.
+
+## Run it
+Open `index.html` in a browser. No install, no server, no API key.
+The forecast comes from Open-Meteo, so that part needs internet; the routes
+work without it. Your last From and To are remembered in this browser.
+
+The places and indoor links are in `data/reso.js`, each with the Wikipedia page
+it comes from. The weather thresholds (-15 °C feels-like, 0.5 mm rain,
+0.2 cm snow) are at the top of the weather part of `logic.js`.
+
+## Test it
+`node tests.js` checks the route search and the weather verdict in `logic.js`.
