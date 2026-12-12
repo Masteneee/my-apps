@@ -7,6 +7,7 @@ A Chrome extension that hides short-form video, with one on/off switch per site 
 - **TikTok:** the whole site is replaced by a friendly "go do something else" page.
 - **Facebook:** Reels in the feed and the Reels menu link are hidden; opening a Reel shows the friendly page.
 - **Snapchat (www.snapchat.com):** links to Spotlight are hidden; opening Spotlight shows the friendly page.
+- **1-minute cooldown:** turning a switch off (or picking a less strict mode) first shows a 60-second countdown while blocking stays on; after it, you have 2 minutes to switch things off. Turning blocking on is always instant.
 - **Focus mode (with Révise):** while a focus timer runs in the study app (apps/study-tools, `http://localhost:3002`), every site is blocked, even the ones switched off. See LEARNING.md for how the two talk.
 
 Plain JavaScript, Chrome Manifest V3, no build step. Vitest is used only to test the pure logic (URLs, settings, counter) and to check `manifest.json`. GitHub Actions runs the tests on every push that touches this folder (`.github/workflows/shorts-blocker.yml` at the repo root).
@@ -38,7 +39,7 @@ Other sites (log in first where needed):
 - Snapchat: opening `snapchat.com/spotlight` shows the friendly page.
 
 Switches:
-- Click the extension icon, turn off **Instagram Reels**: Reels reappear in the open Instagram tab right away. Turn it back on: they disappear again.
+- Click the extension icon, turn off **Instagram Reels**: a "Wait 1:00" countdown appears and the switch stays on. When it ends, turn it off again: Reels reappear in the open Instagram tab right away. Turn it back on: they disappear again.
 - Turn off **TikTok**, then open `tiktok.com` again: TikTok loads normally.
 - Turn one switch off, quit Chrome completely and reopen it: the popup still shows it off.
 - The switches are toggles: green with the knob on the right means "blocking on".
@@ -63,6 +64,7 @@ npm test
 - `background.js`: the background service worker; the only file that saves the blocked counter.
 - `src/counter.js`: pure "blocked today / all time" logic (local date, daily reset, adding). Tested.
 - `src/url-logic.js`: pure functions that recognise Shorts, Reels and Spotlight addresses and build redirect URLs. Tested.
+- `src/cooldown.js`: pure logic for the 60-second wait before blocking can be switched off. Tested.
 - `src/settings.js`: pure list of sites, their defaults (all on), and helpers to clean up saved settings. Tested.
 - `src/blocker-core.js`: shared engine for every site: reads the switch, reacts to changes, watches the page with a MutationObserver, and reports each block to `background.js`.
 - `sites/<site>.js` and `sites/<site>.css`: what to hide or redirect on one site (youtube, instagram, tiktok, facebook, snapchat).

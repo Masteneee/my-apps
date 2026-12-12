@@ -32,10 +32,14 @@
     <!-- Shown by popup.js while a Révise focus session runs (src/focus.js). -->
     <p class="focus-note" id="focus-note" hidden></p>
 
+    <!-- The 60-second wait before blocking can be switched off (src/cooldown.js).
+         popup.js shows it and redraws the countdown every second. -->
+    <p class="cooldown-note" id="cooldown-note" role="status" hidden></p>
+
     <h2>Block on</h2>
     <!-- popup.js fills this list with one switch per site from src/settings.js. -->
     <ul id="site-list"></ul>
-    <p class="hint">Changes apply right away and are saved.</p>
+    <p class="hint">On is instant. Off takes a 1-minute wait.</p>
 
     <!-- Strict / gentle / schedule (src/mode.js). Real radio buttons, drawn
          as three remote-control keys: arrow keys move between them. -->
@@ -58,6 +62,7 @@
     <script src="../src/counter.js"></script>
     <script src="../src/focus.js"></script>
     <script src="../src/mode.js"></script>
+    <script src="../src/cooldown.js"></script>
     <script src="popup.js"></script>
   </body>
 </html>

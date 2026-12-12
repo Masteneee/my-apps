@@ -416,3 +416,69 @@ into feeds stay hidden in every mode: the pause is for pages you open on purpose
 **Exercise:** add a fourth choice, **Weekdays**: strict on school days during
 the schedule hours, gentle all weekend. Start in `tests/mode.test.js` with
 `new Date(2026, 11, 12, 10)` (a Saturday) and `getDay()`.
+
+## A 1-minute wait before blocking can be switched off (2026-12-11)
+
+**What you can do now:** turning a switch off in the popup (or picking a less
+strict choice under "How strict", or giving a schedule fewer strict hours)
+no longer happens on the first click. It starts a countdown: "Wait 0:45
+before you can turn this off." Blocking stays on while you wait. When it
+reaches 0, you have 2 minutes to switch things off; after that it locks again
+and the next try starts a new countdown. Turning blocking ON (or stricter) is
+always instant. The urge to watch "just one" usually fades in that minute.
+
+**The concept: store a timestamp, not a timer.**
+
+A popup is a tiny web page that Chrome throws away the moment you click
+outside it. Everything inside dies with it, including a `setInterval` that was
+counting down. If the countdown lived only in a timer, closing and reopening
+the popup would start it over (annoying) or forget it (a way to cheat).
+
+So we save one number: the moment the countdown started (`Date.now()`, in
+milliseconds since 1970), in `chrome.storage.local` under `cooldownStartedAt`.
+Whenever we need to know where we are, we work it out from the clock:
+
+```js
+const elapsedMs = Date.now() - startedAt;              // how long since the start
+const secondsLeft = Math.ceil((60000 - elapsedMs) / 1000); // 44.2 s -> 45
+```
+
+The popup still has a `setInterval`, but it only redraws the text every
+second. If it dies, nothing is lost: the next popup reads the same saved
+number and gets the same answer. Same idea as the gentle-mode pause screen.
+
+A saved value we can't trust (missing, not a number, or in the future because
+the computer's clock was changed) counts as "locked". That's the safe side:
+it can make you start the wait again, but never lets you skip it.
+
+**Files changed**
+
+- `src/cooldown.js` (new): `cooldownStatus(startedAt, now)` returns
+  `{ state: 'locked' | 'waiting' | 'unlocked', secondsLeft }`, plus
+  `clockLabel(45)` -> `"0:45"`. `COOLDOWN_SECONDS` and `UNLOCK_SECONDS` are
+  at the top. No `chrome.*`, so it's tested.
+- `tests/cooldown.test.js` (new): each state, the edges, and the bad values.
+- `src/mode.js`: `isLessStrict(before, after)` says if a "How strict" change
+  blocks less (strict > schedule > gentle; for two schedules, it checks every
+  minute of the day). Tested in `tests/mode.test.js`.
+- `popup/popup.js`: `mayBlockLess()` is asked before any change that blocks
+  less; `showCooldown()` draws the note.
+- `popup/popup.html`, `popup/popup.css`: the note (same shape as the focus
+  note, in the soft tangerine) and the new hint under the switches.
+
+Not covered on purpose: a Révise focus session can't be stopped from the
+popup at all, and the gentle "Watch anyway" button already has its own
+10-second pause.
+
+**Try it by hand**
+
+1. `chrome://extensions`, reload Short-Form Blocker, open the popup.
+2. Turn off **YouTube Shorts**: the switch stays on and "Wait 1:00..." appears.
+3. Close the popup, wait 20 seconds, open it: it says about 0:40, not 1:00.
+4. When it says "You can turn blocking off for the next 1:59", turn it off: it works.
+5. Turn it back on: instant, no wait.
+
+**Exercise:** make the unlock window 5 minutes instead of 2. Change
+`UNLOCK_SECONDS` in `src/cooldown.js`, run `npm test`, and fix the tests that
+now fail in `tests/cooldown.test.js` (hint: the "2 minutes" numbers, 120 and
+180, become 300 and 360).

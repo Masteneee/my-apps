@@ -15,6 +15,42 @@
   const todayNumber = document.getElementById('count-today');
   const allTimeNumber = document.getElementById('count-all-time');
 
+  // ---------- The cooldown (src/cooldown.js) ----------
+  // Turning blocking off (or making it less strict) first needs a 60-second
+  // wait. We only keep the START time of the wait, in chrome.storage.local:
+  // the popup and its timers die when it closes, the saved time doesn't.
+  const { COOLDOWN_KEY, cooldownStatus, clockLabel } = globalThis.BlockerCooldown;
+  const cooldownNote = document.getElementById('cooldown-note');
+  let cooldownStartedAt = null;
+
+  // Draw the note from the saved start time and the clock. Called once per
+  // second by setInterval below, only to update the numbers on screen.
+  function showCooldown() {
+    const status = cooldownStatus(cooldownStartedAt, Date.now());
+    if (status.state === 'waiting') {
+      cooldownNote.textContent = `Wait ${clockLabel(status.secondsLeft)} before you can turn this off. Blocking stays on meanwhile.`;
+    } else if (status.state === 'unlocked') {
+      cooldownNote.textContent = `You can turn blocking off for the next ${clockLabel(status.secondsLeft)}.`;
+    } else {
+      cooldownNote.hidden = true;
+      return;
+    }
+    cooldownNote.hidden = false;
+  }
+
+  // Ask before any change that blocks less. Returns true if it may happen now.
+  // If not, the first try starts the countdown; later tries just show it.
+  function mayBlockLess() {
+    const status = cooldownStatus(cooldownStartedAt, Date.now());
+    if (status.state === 'unlocked') return true;
+    if (status.state === 'locked') {
+      cooldownStartedAt = Date.now();
+      chrome.storage.local.set({ [COOLDOWN_KEY]: cooldownStartedAt });
+    }
+    showCooldown();
+    return false;
+  }
+
   // Build one row per site: <li><label>YouTube Shorts <input class="switch"></label></li>
   function render(settings) {
     list.textContent = ''; // clear old rows
@@ -25,7 +61,15 @@
       checkbox.type = 'checkbox';
       checkbox.className = 'switch';
       checkbox.checked = settings[site.id];
-      checkbox.addEventListener('change', () => save(site.id, checkbox.checked));
+      checkbox.addEventListener('change', () => {
+        // Switching ON is instant. Switching OFF waits for the cooldown:
+        // until then we put the switch back on, so blocking never stops.
+        if (!checkbox.checked && !mayBlockLess()) {
+          checkbox.checked = true;
+          return;
+        }
+        save(site.id, checkbox.checked);
+      });
       label.append(site.label, checkbox);
       item.append(label);
       list.append(item);
@@ -65,7 +109,7 @@
   }
 
   // ---------- How strict (src/mode.js) ----------
-  const { MODE_KEY, cleanMode, modeSummary } = globalThis.BlockerMode;
+  const { MODE_KEY, cleanMode, isLessStrict, modeSummary } = globalThis.BlockerMode;
   const modeRadios = document.querySelectorAll('input[name="mode"]');
   const scheduleBox = document.getElementById('schedule-times');
   const strictFrom = document.getElementById('strict-from');
@@ -83,8 +127,15 @@
   }
 
   // cleanMode again before saving: an empty time box keeps the old time.
+  // A change that blocks less (strict -> gentle, fewer strict hours...) waits
+  // for the cooldown; showMode() then puts the keys and times back as saved.
   function saveMode(changes) {
-    modeSetting = cleanMode({ ...modeSetting, ...changes });
+    const next = cleanMode({ ...modeSetting, ...changes });
+    if (isLessStrict(modeSetting, next) && !mayBlockLess()) {
+      showMode();
+      return;
+    }
+    modeSetting = next;
     chrome.storage.sync.set({ [MODE_KEY]: modeSetting });
     showMode();
   }
@@ -112,6 +163,13 @@
   chrome.storage.local.get(FOCUS_KEY, (result) => showFocus(result[FOCUS_KEY]));
 
   chrome.storage.local.get(COUNTS_KEY, (result) => showCounts(result[COUNTS_KEY]));
+
+  chrome.storage.local.get(COOLDOWN_KEY, (result) => {
+    cooldownStartedAt = result[COOLDOWN_KEY];
+    showCooldown();
+  });
+  // Redraw only: the real state always comes from cooldownStartedAt and the clock.
+  setInterval(showCooldown, 1000);
 
   // Keep the numbers live if something gets blocked while the popup is open.
   chrome.storage.onChanged.addListener((changes, area) => {

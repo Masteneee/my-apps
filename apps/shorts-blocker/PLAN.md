@@ -35,6 +35,7 @@ Out: Firefox/Safari, accounts, syncing, Chrome Web Store publishing (do that by 
 - GitHub Actions running the tests.
 - A clean popup design and an icon.
 - LEARNING.md section: "What to do when a site changes its layout and the blocker breaks" (how to inspect elements and update a selector yourself).
+- Extra (marathon, Dec 11): 60-second cooldown before blocking can be switched off.
 
 ## Kickoff prompt
 ```
