@@ -159,7 +159,10 @@ function isValidEntry(entry) {
     typeof entry.id === 'string' && entry.id !== '' &&
     (entry.type === 'expense' || entry.type === 'income') &&
     Number.isInteger(entry.amountCents) && entry.amountCents > 0 &&
-    typeof entry.category === 'string' &&
+    // Only names from the category lists. A plain typeof check let saved text
+    // like 'constructor' through, and CATEGORY_ICONS['constructor'] is a
+    // built-in function, not undefined, so icons, colours and totals broke.
+    categoriesFor(entry.type).includes(entry.category) &&
     typeof entry.note === 'string' &&
     typeof entry.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(entry.date) &&
     typeof entry.createdAt === 'number'

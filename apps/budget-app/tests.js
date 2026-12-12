@@ -124,6 +124,17 @@ test('isValidEntry accepts a good entry and rejects broken ones', () => {
   assert.strictEqual(logic.isValidEntry(makeEntry({ id: '' })), false);
 });
 
+// Saved entries go through isValidEntry when the page loads (storage.js).
+// A category like 'constructor' used to pass, and then CATEGORY_COLORS['constructor']
+// gave back a function instead of a colour, and the totals added text to numbers.
+test('isValidEntry rejects categories that are not on the list (even built-in names)', () => {
+  for (const category of ['constructor', 'toString', '__proto__', 'Pizza']) {
+    assert.strictEqual(logic.isValidEntry(makeEntry({ category })), false, category);
+  }
+  assert.strictEqual(logic.isValidEntry(makeEntry({ type: 'income', category: 'Job' })), true);
+  assert.strictEqual(logic.isValidEntry(makeEntry({ type: 'expense', category: 'Job' })), false);
+});
+
 // ---------- 1.2 Showing the list ----------
 
 test('formatCents shows dollars and cents', () => {
