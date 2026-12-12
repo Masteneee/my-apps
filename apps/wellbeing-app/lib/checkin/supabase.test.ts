@@ -46,7 +46,7 @@ describe("rowToCheckin", () => {
   });
 });
 
-describe("fetchAllPages (Stage 3: long lists come in pages)", () => {
+describe("fetchAllPages (long lists come in pages)", () => {
   // A fake database with `total` numbered rows that answers like Supabase's .range().
   function fakeTable(total: number) {
     const asked: [number, number][] = [];

@@ -155,7 +155,7 @@ describe("validateEntryValue", () => {
   });
 });
 
-describe("validateDateRange (Stage 3)", () => {
+describe("validateDateRange", () => {
   it("accepts two real days in order (the same day twice is fine)", () => {
     expect(validateDateRange("2026-11-01", "2026-11-30")).toEqual({ ok: true, value: { from: "2026-11-01", to: "2026-11-30" } });
     expect(validateDateRange("2026-11-05", "2026-11-05").ok).toBe(true);

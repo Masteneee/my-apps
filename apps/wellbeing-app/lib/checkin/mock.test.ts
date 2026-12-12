@@ -178,7 +178,7 @@ describe("demo store: habit entries", () => {
   });
 });
 
-describe("demo store: ranges of days (Stage 3, streaks and calendars)", () => {
+describe("demo store: ranges of days (streaks and calendars)", () => {
   it("lists the check-in days in a range, oldest first, with only the date and mood", async () => {
     await store.saveCheckin("2026-11-06", { mood: 5, journal_text: "private" });
     await store.saveCheckin("2026-11-04", { mood: 2 });
@@ -225,7 +225,7 @@ describe("demo store: ranges of days (Stage 3, streaks and calendars)", () => {
   });
 });
 
-describe("demo store: whole check-ins for the export (Stage 5)", () => {
+describe("demo store: whole check-ins for the export", () => {
   it("lists YOUR full check-ins in a range, oldest first, journal included", async () => {
     await store.saveCheckin("2026-11-06", { mood: 5, journal_text: "my own words", gratitude: ["tea"] });
     await store.saveCheckin("2026-11-04", { mood: 2 });

@@ -15,7 +15,7 @@ describe("chooseStrategy", () => {
   it("opens pages network-first, with the offline page as a fallback", () => {
     expect(sw.chooseStrategy(req("/", { mode: "navigate" }), APP)).toBe("page");
     expect(sw.chooseStrategy(req("/profile", { mode: "navigate" }), APP)).toBe("page");
-    // The check-in page (Stage 2) is covered by the same rule:
+    // The check-in page is covered by the same rule:
     expect(sw.chooseStrategy(req("/checkin", { mode: "navigate" }), APP)).toBe("page");
   });
 
@@ -130,21 +130,21 @@ describe("app shell", () => {
     expect(sw.APP_SHELL).toContain("/");
   });
 
-  it("saves the daily check-in and the habits page in advance, so they open offline (Stage 2)", () => {
+  it("saves the daily check-in and the habits page in advance, so they open offline", () => {
     expect(sw.APP_SHELL).toContain("/checkin");
     expect(sw.APP_SHELL).toContain("/habits");
   });
 
-  it("saves the streaks and breathing pages in advance too (Stage 3)", () => {
+  it("saves the streaks and breathing pages in advance too", () => {
     expect(sw.APP_SHELL).toContain("/streaks");
     expect(sw.APP_SHELL).toContain("/breathe");
   });
 
-  it("saves the friends page in advance too (Stage 4)", () => {
+  it("saves the friends page in advance too", () => {
     expect(sw.APP_SHELL).toContain("/friends");
   });
 
-  it("saves the insights and privacy pages in advance too (Stage 5)", () => {
+  it("saves the insights and privacy pages in advance too", () => {
     expect(sw.APP_SHELL).toContain("/insights");
     expect(sw.APP_SHELL).toContain("/privacy");
   });

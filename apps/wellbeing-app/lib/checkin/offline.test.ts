@@ -234,7 +234,7 @@ describe("overlayEntries", () => {
   });
 });
 
-describe("offline-aware store: ranges of days (Stage 3)", () => {
+describe("offline-aware store: ranges of days", () => {
   it("online, it returns the server's days, plus changes still waiting on this device", async () => {
     await store.saveCheckin("2026-11-04", { mood: 2 });
     const water = await server.createHabit({ name: "Water", type: "number" });
@@ -307,7 +307,7 @@ describe("overlayCheckinDays and overlayEntryRange", () => {
   });
 });
 
-describe("offline-aware store: whole check-ins for the export (Stage 5)", () => {
+describe("offline-aware store: whole check-ins for the export", () => {
   it("online, it sends waiting changes first, then returns the server's full check-ins", async () => {
     await store.saveCheckin("2026-11-04", { mood: 2, journal_text: "online words" });
     goOffline();

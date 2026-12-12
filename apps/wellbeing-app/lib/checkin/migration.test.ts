@@ -1,4 +1,4 @@
-// Guards for the Stage 2 SQL file. We can't run Postgres in a test, but we can
+// Guards for the check-in SQL file. We can't run Postgres in a test, but we can
 // read the file and check the rules that matter most stay true, especially:
 // the journal (checkins table) is readable by its owner ONLY.
 
@@ -21,7 +21,7 @@ const policies = [...sql.matchAll(/create policy "([^"]+)"\s+on public\.(\w+)([\
   body: m[3],
 }));
 
-describe("Stage 2 migration", () => {
+describe("check-in migration", () => {
   it("creates the three tables and turns on Row Level Security for each", () => {
     for (const table of ["habits", "checkins", "habit_entries"]) {
       expect(sql).toContain(`create table if not exists public.${table}`);

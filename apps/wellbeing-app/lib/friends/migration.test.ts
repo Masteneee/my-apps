@@ -1,4 +1,4 @@
-// Guards for the Stage 4 SQL file (friends + shared streaks). Like
+// Guards for the friends SQL file (friends + shared streaks). Like
 // lib/checkin/migration.test.ts, we can't run Postgres in a test, but we can
 // read the file and check the privacy rules that matter most stay true:
 // friends never get the check-in (journal), never get whole habit entries,
@@ -22,7 +22,7 @@ const policies = [...sql.matchAll(/create policy "([^"]+)"\s+on public\.(\w+)([\
 // The function's body, between the two $$.
 const functionBody = /create or replace function public\.shared_streak_days[\s\S]*?\$\$([\s\S]*?)\$\$/.exec(sql)?.[1] ?? "";
 
-describe("Stage 4 migration", () => {
+describe("friends migration", () => {
   it("creates both tables with Row Level Security on", () => {
     for (const table of ["friendships", "shared_streaks"]) {
       expect(sql).toContain(`create table if not exists public.${table}`);
@@ -30,7 +30,7 @@ describe("Stage 4 migration", () => {
     }
   });
 
-  it("adds NO policy to checkins or habit_entries, in any migration but Stage 2's owner-only ones", () => {
+  it("adds NO policy to checkins or habit_entries, in any migration but the check-in file's owner-only ones", () => {
     expect(policies.every((p) => p.table === "friendships" || p.table === "shared_streaks")).toBe(true);
     // And no later migration file sneaks one in either.
     for (const file of readdirSync(dir).filter((f) => f > "20261105110000_checkins_habits.sql")) {
