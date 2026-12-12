@@ -1,4 +1,4 @@
--- Delete my account (2026-12-11). Run AFTER the earlier files.
+-- Delete my account. Run AFTER the earlier files.
 --
 -- Before this, the only way to delete an account was to ask whoever runs the
 -- app. Now the app's "Delete my account" button calls this function.

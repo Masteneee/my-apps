@@ -1,9 +1,9 @@
--- Stage 1: the profiles table (one row per account).
+-- The profiles table (one row per account).
 -- Same pattern as apps/media-log, with one difference: profiles can only be
 -- read by people who are logged in (this is a private wellbeing app, not a
 -- public site).
 -- How to use: Supabase dashboard > SQL Editor > New query > paste this whole file > Run.
--- Stage 2 adds the other tables (habits, checkins, ...) in new files.
+-- The other tables (habits, checkins, ...) are added in the later files.
 
 create table if not exists public.profiles (
   -- Same id as the login account in Supabase's own auth.users table.
@@ -27,8 +27,8 @@ create table if not exists public.profiles (
 -- policies are the real lock on the data, not the JavaScript code.
 alter table public.profiles enable row level security;
 
--- Logged-in users can read profiles (username + display name only), so that in
--- Stage 4 you can find a friend by username. Logged-out visitors see nothing.
+-- Logged-in users can read profiles (username + display name only), so that you
+-- can find a friend by username. Logged-out visitors see nothing.
 -- Personal data (check-ins, journal) will live in OTHER tables with stricter
 -- rules: the journal will be readable by its owner only.
 drop policy if exists "Profiles are readable by logged-in users" on public.profiles;

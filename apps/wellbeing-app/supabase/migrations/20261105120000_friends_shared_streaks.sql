@@ -1,7 +1,7 @@
--- Stage 4: friends and shared streaks. Two tables (friendships,
+-- Friends and shared streaks. Two tables (friendships,
 -- shared_streaks) and one function (shared_streak_days).
 -- How to use: Supabase dashboard > SQL Editor > New query > paste this whole
--- file > Run. Run it AFTER the Stage 1 and Stage 2 files. Safe to run twice.
+-- file > Run. Run it AFTER the profiles and check-in files. Safe to run twice.
 --
 -- PRIVACY DESIGN (follows the note in 20261105110000_checkins_habits.sql):
 --   * `checkins` (mood, screen time, gratitude, JOURNAL) is NOT touched here.
@@ -14,7 +14,7 @@
 --     It returns (user_id, day) pairs and nothing else. See the long comment
 --     above it for why it is "security definer" and why that's safe here.
 --   * Friends see your username and display name (profiles were already
---     readable by logged-in users since Stage 1, so you can be found).
+--     readable by logged-in users, so you can be found).
 -- A test (lib/friends/migration.test.ts) checks these rules stay true.
 --
 -- WHY NO current_count / best_count / last_both_date COLUMNS (they were in
@@ -70,7 +70,7 @@ create table if not exists public.shared_streaks (
   -- people, in either order, is checked by the insert policy below: a foreign
   -- key can't say "either order".)
   foreign key (friendship_id) references public.friendships (id) on delete cascade,
-  -- Composite foreign keys, like habit_entries in Stage 2: habit_a must be a
+  -- Composite foreign keys, like habit_entries in the check-in file: habit_a must be a
   -- habit OF user_a, habit_b a habit OF user_b. Nobody can attach someone
   -- else's habit, even by tampering with a request. (A null habit_b skips
   -- the check, which is what we want while pending.)

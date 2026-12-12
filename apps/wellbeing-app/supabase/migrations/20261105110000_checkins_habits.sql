@@ -1,16 +1,16 @@
--- Stage 2: the daily check-in. Three tables: habits, checkins, habit_entries.
+-- The daily check-in. Three tables: habits, checkins, habit_entries.
 -- How to use: Supabase dashboard > SQL Editor > New query > paste this whole
 -- file > Run. Run it AFTER 20261105100000_profiles.sql. Safe to run twice.
 --
--- PRIVACY DESIGN (read this before Stage 4, friends):
+-- PRIVACY DESIGN (read this before adding anything for friends):
 -- Row Level Security works on whole ROWS, not single columns. If we ever
 -- added a policy "friends can read my checkins", friends could read every
 -- column of those rows, journal_text included. So:
 --   * `checkins` (mood, screen time, gratitude, JOURNAL) stays OWNER-ONLY,
 --     forever. Never add a friends policy to it.
---   * What friends will need in Stage 4 (did you do habit X on day D, for a
---     shared streak) lives in `habit_entries`, a separate table with no text
---     in it. Stage 4 can open up just that, without touching this table.
+--   * What friends need (did you do habit X on day D, for a shared streak)
+--     lives in `habit_entries`, a separate table with no text in it. Shared
+--     streaks can use just that, without touching this table.
 -- A test (lib/checkin/migration.test.ts) checks these rules stay true.
 --
 -- KEEP IN SYNC: the limits below match lib/checkin/validation.ts, so the
@@ -31,7 +31,7 @@ create table if not exists public.habits (
   -- Optional goal per day ("8 glasses", "20 minutes"). Checkbox habits have none.
   target integer check (target between 1 and 100000),
   -- Archived habits disappear from the check-in but keep their history
-  -- (Stage 3 streaks and calendars still need it). We never delete habits.
+  -- (streaks and calendars still need it). We never delete habits.
   is_archived boolean not null default false,
   created_at timestamptz not null default now(),
   check (type <> 'checkbox' or target is null),
@@ -95,7 +95,7 @@ create table if not exists public.habit_entries (
   foreign key (habit_id, user_id) references public.habits (id, user_id) on delete cascade
 );
 
--- Loading "all my entries for this day" (the check-in) and later ranges (Stage 3).
+-- Loading "all my entries for this day" (the check-in) and ranges of days (streaks, calendars).
 create index if not exists habit_entries_user_date on public.habit_entries (user_id, date);
 
 -- ---------------------------------------------------------------------------
@@ -147,7 +147,7 @@ create policy "Owner can delete their checkins"
   on public.checkins for delete to authenticated
   using ((select auth.uid()) = user_id);
 
--- habit_entries (Stage 4 may add a narrow friends rule for shared streaks here)
+-- habit_entries (owner-only: friends only get shared_streak_days, in the friends file)
 drop policy if exists "Owner can read their habit entries" on public.habit_entries;
 create policy "Owner can read their habit entries"
   on public.habit_entries for select to authenticated
