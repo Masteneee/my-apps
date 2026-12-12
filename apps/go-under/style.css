@@ -1,0 +1,84 @@
+/* style.css: the shared navy-ink palette (copied from design/theme.css),
+   plus the two métro line colours, used only on route steps. */
+:root {
+  color-scheme: light dark;
+  --page: #ffffff;
+  --card: #f5f7fa;
+  --raised: #ebeff5;
+  --line: #dde2ea;
+  --line-strong: #c3cbd8;
+  --ink: #1f2f4a;
+  --muted: #55627a;
+  --accent: #1f2f4a;
+  --accent-ink: #ffffff;
+  --accent-soft: #e8edf5;
+  --warn: #8a5a00;
+  --ok: #1e7a46;
+  --green-line: #00a650;
+  --orange-line: #f58220;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #0b0c0f;
+    --card: #121722;
+    --raised: #1a2232;
+    --line: #222b3b;
+    --line-strong: #34405a;
+    --ink: #f2f4f8;
+    --muted: #a3adbf;
+    --accent: #a9bee0;
+    --accent-ink: #1f2f4a;
+    --accent-soft: #1a2540;
+    --warn: #f2c04e;
+    --ok: #6fd39a;
+  }
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font: 16px/1.45 system-ui, sans-serif;
+}
+main { max-width: 34rem; margin: 0 auto; padding: 1.25rem 1rem 3rem; }
+
+.kicker { margin: 0; color: var(--muted); font-size: 0.85rem; letter-spacing: 0.08em; text-transform: uppercase; }
+h1 { margin: 0 0 1rem; font-size: 2.4rem; line-height: 1; letter-spacing: -0.02em; }
+
+/* The weather verdict: a big sign, like the ones over a métro platform. */
+.weather { border-radius: 10px; padding: 0.9rem 1rem; background: var(--card); border: 1px solid var(--line); }
+.weather p { margin: 0.2rem 0 0; color: var(--muted); }
+.weather .weather-title { margin: 0; font-size: 1.3rem; font-weight: 700; color: var(--ink); }
+.weather.under { background: var(--accent); border-color: var(--accent); }
+.weather.under p, .weather.under .weather-title { color: var(--accent-ink); }
+.weather.outside .weather-title { color: var(--ok); }
+
+.pick { display: grid; grid-template-columns: 1fr 48px; gap: 0.5rem; margin: 1.25rem 0; }
+/* From and To stacked so long names fit on a phone; swap sits beside both. */
+.pick label:first-child { grid-column: 1; grid-row: 1; }
+.pick label:last-child { grid-column: 1; grid-row: 2; }
+#swap { grid-column: 2; grid-row: 1 / 3; align-self: center; }
+.pick label { display: grid; gap: 0.25rem; font-size: 0.85rem; color: var(--muted); min-width: 0; }
+select, button {
+  font: inherit; color: var(--ink); background: var(--raised);
+  border: 1px solid var(--line-strong); border-radius: 8px; min-height: 48px; padding: 0 0.5rem;
+  width: 100%; min-width: 0;
+}
+button { width: 48px; cursor: pointer; font-size: 1.2rem; }
+
+.summary { font-weight: 700; margin: 0 0 0.5rem; }
+
+/* The route drawn like a line diagram: a stripe on the left of each step,
+   dashed for walking, solid and coloured for a métro ride. */
+.route { list-style: none; margin: 0; padding: 0; }
+.route li { position: relative; padding: 0.55rem 0 0.55rem 1.4rem; border-left: 4px dashed var(--line-strong); margin-left: 0.5rem; }
+.route li::before {
+  content: ''; position: absolute; left: -9px; top: 0.85rem;
+  width: 10px; height: 10px; border-radius: 50%; background: var(--page); border: 2px solid var(--ink);
+}
+.route li.green-line { border-left: 4px solid var(--green-line); }
+.route li.orange-line { border-left: 4px solid var(--orange-line); }
+
+footer { margin-top: 2rem; color: var(--muted); font-size: 0.85rem; }
+footer a { color: inherit; }
