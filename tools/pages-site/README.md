@@ -1,8 +1,8 @@
 # pages-site: the plain apps on GitHub Pages
 
 `build.mjs` copies every app in `apps/` that has its own `index.html` (today:
-budget-app and workout-app; puzzle-grids, go-under and threshold-plans too once
-their patches are in) into `tools/pages-site/_site/`, and writes a home page
+budget-app, workout-app, puzzle-grids, go-under and threshold-plans) into
+`tools/pages-site/_site/`, and writes a home page
 with one card per app. The `pages` workflow publishes that folder.
 
 The Next.js and Astro apps (media-log, study-tools, wellbeing-app,
