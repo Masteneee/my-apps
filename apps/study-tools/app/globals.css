@@ -1,12 +1,11 @@
 /* Loads Tailwind. Every class like "px-4" or "rounded-2xl" comes from here. */
 @import "tailwindcss";
 
-/* Our palette, in ONE place: "cahier" (2026-12-11).
-   Révise used to share the navy theme with every other app. Now it has its
-   own look, taken from the school notebook: off-white paper with a faint
-   blue grid, graphite text, ballpoint-blue buttons, the red margin line and
-   a yellow highlighter for the numbers that matter. At night it becomes a
-   dark notebook page with the same blue ink, lighter.
+/* Our palette, in ONE place: "cahier", the look of a school notebook.
+   Off-white paper with a faint blue grid, graphite text, ballpoint-blue
+   buttons, the red margin line and a yellow highlighter for the numbers
+   that matter. At night it becomes a dark notebook page with the same blue
+   ink, lighter.
    Every text colour passes the WCAG AA contrast check (4.5:1) on the page,
    on cards and on accent-soft (checked with a small script, see LEARNING.md).
    Each colour is a CSS variable that changes in dark mode (below). The @theme

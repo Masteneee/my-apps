@@ -1,4 +1,4 @@
--- Révise: "Supprimer mon compte" (2026-12-11). Run AFTER the earlier files.
+-- Révise: "Supprimer mon compte". Run AFTER the earlier files.
 --
 -- The /compte page calls this function. Normal users can never touch
 -- auth.users (the login table), and that's good. "security definer" makes

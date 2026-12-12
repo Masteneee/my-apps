@@ -1,11 +1,11 @@
 // A FAKE login backend that keeps accounts in this browser's localStorage.
 // Used when no Supabase keys are set, so the app works with zero setup.
 //
-// Security note (2026-12-04 check): the other apps' demo mode kept passwords
-// as plain text. Here we keep only a SHA-256 "fingerprint" (hash) of the
-// password, mixed with a random "salt". Someone reading localStorage sees
-// gibberish instead of your password. It's still a demo: a real app lets
-// Supabase handle passwords, and the banner says not to use a real one.
+// Security note: the password itself is never kept, only a SHA-256
+// "fingerprint" (hash) of it, mixed with a random "salt". Someone reading
+// localStorage sees gibberish instead of your password. It's still a demo:
+// a real app lets Supabase handle passwords, and the banner says not to use
+// a real one.
 
 import type { AuthService, AuthUser, SignUpResult } from "./types";
 import { validateCredentials } from "./validation";
