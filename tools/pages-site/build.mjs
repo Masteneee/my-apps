@@ -156,7 +156,7 @@ export function isOldCopy(key, current) {
 // even with no internet. This one is "network first":
 //   online  -> fetch the newest file as usual, and save a copy
 //   offline -> hand back the last saved copy
-//   weak signal -> after 3 seconds, use the saved copy instead of waiting
+//   weak signal -> after 3 seconds, use the saved copies instead of waiting
 // So an update shows up the next time you're online, and the gym's dead zone
 // still opens the app.
 export function serviceWorkerJs(cacheName, files) {
@@ -184,6 +184,10 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+// After one answer that took over 3 seconds, use saved copies right away for
+// the next 10 seconds, so a weak signal costs 3 seconds once, not once per file.
+let slowUntil = 0;
+
 self.addEventListener('fetch', (event) => {
   const request = event.request;
   // Leave other websites (Supabase, CDNs) and non-GET requests alone.
@@ -198,12 +202,17 @@ self.addEventListener('fetch', (event) => {
     }
     return response;
   });
-  const threeSeconds = new Promise((resolve) => setTimeout(resolve, 3000));
+  const wait = Date.now() < slowUntil ? 0 : 3000;
+  const timer = new Promise((resolve) => setTimeout(resolve, wait));
 
   event.respondWith(
-    Promise.race([network, threeSeconds])
-      // Network answered in time: use it. Too slow: use the saved copy, or keep waiting if there is none.
-      .then(async (response) => response || (await saved()) || network)
+    Promise.race([network, timer])
+      .then(async (response) => {
+        if (response) return response; // the network answered in time
+        slowUntil = Date.now() + 10000;
+        // Too slow: the saved copy, or keep waiting for the network if there is none.
+        return (await saved()) || network;
+      })
       // No internet at all: the saved copy, or the browser's normal "offline" error.
       .catch(async () => (await saved()) || Response.error())
   );
