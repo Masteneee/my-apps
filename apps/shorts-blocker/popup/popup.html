@@ -55,9 +55,9 @@
     </div>
     <p class="hint" id="mode-summary" role="status"></p>
 
-    <!-- Order matters: popup.js uses BlockerSettings and BlockerCounter, created
-         by the two files before it. Extension pages can't run inline <script>
-         code (Chrome's security rule), so the code is always in separate files. -->
+    <!-- Order matters: popup.js uses the globals made by the files before it.
+         Extension pages can't run inline <script> code (Chrome's security
+         rule), so the code is always in separate files. -->
     <script src="../src/settings.js"></script>
     <script src="../src/counter.js"></script>
     <script src="../src/focus.js"></script>

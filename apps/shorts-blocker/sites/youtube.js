@@ -1,6 +1,5 @@
-// Content script for youtube.com.
-// Runs after src/url-logic.js, src/settings.js and src/blocker-core.js
-// (see manifest.json), so ShortsUrl and BlockerCore already exist.
+// Content script for youtube.com. Loaded after the shared files (manifest.json),
+// so ShortsUrl and BlockerCore already exist.
 //
 // Two jobs:
 //   1. Redirect /shorts/ID to /watch?v=ID (the normal player, no endless swipe).

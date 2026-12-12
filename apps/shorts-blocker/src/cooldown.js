@@ -1,21 +1,15 @@
-// The cooldown: a 60-second wait before blocking can be
-// switched off. Pure logic, tested in tests/cooldown.test.js.
+// The cooldown: a 60-second wait before blocking can be switched off.
+// One click is too easy when you're tempted; a minute gives the urge time to
+// pass. Turning blocking ON (or making it stricter) never waits.
 //
-// Why: when you're tempted, one click on a switch is too easy. Making you
-// wait a minute gives the urge time to pass. Turning blocking ON (or making
-// it stricter) never waits.
-//
-// How it works, in three states:
-//   locked   - nothing started yet. Your first try to switch something off
-//              starts the countdown (the popup saves the start time).
+// Three states:
+//   locked   - nothing started. The first try to switch something off
+//              starts the countdown.
 //   waiting  - the countdown runs. Blocking stays on.
-//   unlocked - the countdown is over: for UNLOCK_SECONDS you can switch
-//              things off. After that it's locked again.
+//   unlocked - for UNLOCK_SECONDS you can switch things off, then it locks again.
 //
-// We save WHEN the countdown started (chrome.storage.local, under
-// COOLDOWN_KEY), not a running timer: the popup dies every time it closes,
-// and its timers with it. From the start time and the clock, we can always
-// work out where we are, even after closing and reopening the popup.
+// We save WHEN the countdown started (chrome.storage.local), not a running
+// timer: the popup and its timers die every time it closes.
 // Same globalThis/module.exports trick as url-logic.js.
 
 (function () {
