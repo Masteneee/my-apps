@@ -95,7 +95,7 @@ body {
   }
 }
 
-/* Polish pass (2026-12): a calmer, "journal" look, shared by every app.
+/* A calmer, "journal" look, shared by every app.
    Cards lose their hard outline and get a very soft shadow and rounder
    corners instead, like Apple's Journal app. These rules are written outside
    Tailwind's layers on purpose: plain CSS outside a layer beats Tailwind's

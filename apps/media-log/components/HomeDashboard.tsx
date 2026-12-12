@@ -145,7 +145,7 @@ function PickCard({ pick, onLog }: { pick: HomePick; onLog: (media: MediaResult)
       </Link>
       <p className={`mt-1 line-clamp-2 text-xs leading-snug ${reasonClass}`}>{pick.reason}</p>
       {/* The start of the synopsis, so you know what it's about before you click. */}
-      {/* Polish pass: 2 lines, not 3. The full synopsis is on the title page. */}
+      {/* 2 lines, not 3. The full synopsis is on the title page. */}
       {synopsis && <p className="mt-1 line-clamp-2 text-xs leading-snug text-muted">{synopsis}</p>}
       <button
         type="button"
