@@ -39,7 +39,7 @@ function saveEntries(entries) {
   }
 }
 
-// ---------- Task 2.3: hourly wage ----------
+// ---------- Hourly wage ----------
 // Saved separately from the entries, in cents per hour (1575 = $15.75/h),
 // as a whole number like every amount in this app.
 const WAGE_KEY = 'budget-app.v1.hourlyWageCents';
@@ -69,7 +69,7 @@ function saveHourlyWageCents(wageCents) {
   }
 }
 
-// ---------- Task 3.1: savings goals ----------
+// ---------- Savings goals ----------
 // Saved under their own key, like the wage, so the entries list stays only entries.
 const GOALS_KEY = 'budget-app.v1.goals';
 
@@ -99,7 +99,7 @@ function saveGoals(goals) {
   }
 }
 
-// ---------- Task 3.2: monthly budget per category ----------
+// ---------- Monthly budget per category ----------
 // One object, category -> limit in cents: { "Food": 20000, "Fun": 5000 }.
 const BUDGETS_KEY = 'budget-app.v1.budgets';
 
@@ -127,7 +127,7 @@ function saveBudgets(budgets) {
   }
 }
 
-// ---------- Task 3.4: settings (budget style; rollover since 3.5) ----------
+// ---------- Settings (budget style and rollover) ----------
 const SETTINGS_KEY = 'budget-app.v1.settings';
 
 // Always returns a full settings object: cleanSettings (logic.js) fills in a
@@ -153,7 +153,7 @@ function saveSettings(settings) {
   }
 }
 
-// ---------- Practice investing (phase 4) ----------
+// ---------- Practice investing ----------
 
 const FINNHUB_KEY_KEY = 'budget-app.v1.finnhubKey';
 const PORTFOLIO_KEY = 'budget-app.v1.practicePortfolio';
@@ -226,7 +226,7 @@ function saveQuotes(quotes) {
   }
 }
 
-// ---------- Task 5.2: bills and subscriptions ----------
+// ---------- Bills and subscriptions ----------
 const BILLS_KEY = 'budget-app.v1.bills';
 
 // Returns the saved bills, or an empty list. cleanBills (logic.js) drops broken ones.
@@ -252,7 +252,7 @@ function saveBills(bills) {
   }
 }
 
-// ---------- Task 5.3: which month's recap you closed ----------
+// ---------- Which month's recap you closed ----------
 // Just a month key like "2026-11". Not in the backup: it only hides a card.
 const RECAP_KEY = 'budget-app.v1.recap-closed';
 
@@ -272,7 +272,7 @@ function saveRecapClosed(key) {
   }
 }
 
-// ---------- First steps (2026-12-11): "Hide" on the three-step card ----------
+// ---------- First steps: "Hide" on the three-step card ----------
 // Not in the backup: it only hides a card.
 const FIRST_STEPS_KEY = 'budget-app.v1.first-steps-hidden';
 
@@ -292,7 +292,7 @@ function saveFirstStepsHidden() {
   }
 }
 
-// Punch card (2026-12-11): which punches you've already seen, so a new one
+// Punch card: which punches you've already seen, so a new one
 // can be announced once. null = never saved (then we save the current ones
 // quietly, so someone with months of data isn't greeted by eight "new" punches).
 const PUNCHES_KEY = 'budget-app.v1.punches-seen';
@@ -316,7 +316,7 @@ function savePunchesSeen(ids) {
   }
 }
 
-// ---------- Price watcher (2026-12-11) ----------
+// ---------- Price watcher ----------
 // The ids of payments you said "not a price change" to, so that warning
 // doesn't come back. Not in the backup: it only hides a note.
 const PRICE_DISMISSED_KEY = 'budget-app.v1.price-dismissed';

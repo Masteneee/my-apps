@@ -1,4 +1,4 @@
-// charts.js: the four charts, drawn by hand with SVG (polish pass, 2026-12).
+// charts.js: the four charts, drawn by hand with SVG.
 //
 // SVG is a way to draw shapes (circles, lines, rectangles) with tags, like HTML
 // but for pictures. Drawing them ourselves means no library to download, so the

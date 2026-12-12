@@ -1,4 +1,4 @@
-// prices.js: asks Finnhub for a stock or ETF price (task 4.1).
+// prices.js: asks Finnhub for a stock or ETF price.
 // The only file in this app that talks to the internet.
 //
 // The key is YOURS: you type it in the Practice tab, storage.js keeps it in

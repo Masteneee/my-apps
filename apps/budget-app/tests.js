@@ -39,13 +39,13 @@ function makeEntry(overrides) {
   return entry;
 }
 
-// ---------- 0.1 Skeleton ----------
+// ---------- Skeleton ----------
 
 test('the test runner works (1 + 1 is 2)', () => {
   assert.strictEqual(1 + 1, 2);
 });
 
-// ---------- 1.1 Parsing amounts ----------
+// ---------- Parsing amounts ----------
 
 test('parseAmountToCents: whole dollars', () => {
   assert.strictEqual(logic.parseAmountToCents('12'), 1200);
@@ -99,7 +99,7 @@ test('parseAmountToCents: rejects amounts over $1,000,000', () => {
   assert.strictEqual(logic.parseAmountToCents('1000000.01'), null);
 });
 
-// ---------- 1.1 Dates ----------
+// ---------- Dates ----------
 
 test('todayISO uses local date and pads with zeros', () => {
   // Month numbers in JavaScript start at 0, so 10 means November.
@@ -135,7 +135,7 @@ test('isValidEntry rejects categories that are not on the list (even built-in na
   assert.strictEqual(logic.isValidEntry(makeEntry({ type: 'expense', category: 'Job' })), false);
 });
 
-// ---------- 1.2 Showing the list ----------
+// ---------- Showing the list ----------
 
 test('formatCents shows dollars and cents', () => {
   assert.strictEqual(logic.formatCents(1250), '$12.50');
@@ -186,7 +186,7 @@ test('sortNewestFirst: newest date first, then last added first', () => {
   assert.deepStrictEqual(original.map((e) => e.id), [a.id, b.id, c.id]);
 });
 
-// ---------- 1.3 Edit and delete ----------
+// ---------- Edit and delete ----------
 
 test('centsToInputValue gives text for the amount box', () => {
   assert.strictEqual(logic.centsToInputValue(1250), '12.50');
@@ -216,7 +216,7 @@ test('deleteEntry removes only the matching entry', () => {
   assert.strictEqual(logic.deleteEntry([a, b], 'nope').length, 2);
 });
 
-// ---------- 1.4 Income and totals ----------
+// ---------- Income and totals ----------
 
 test('monthTotals: money in, money out, left', () => {
   const entries = [
@@ -249,7 +249,7 @@ test('monthTotals: adding cents stays exact (no 0.1 + 0.2 problem)', () => {
   assert.strictEqual(logic.monthTotals(entries).outCents, 30);
 });
 
-// ---------- 1.5 Totals per category ----------
+// ---------- Totals per category ----------
 
 test('totalsByCategory: sums per category, biggest first', () => {
   const entries = [
@@ -290,7 +290,7 @@ test('totalsByCategory: empty list gives empty result', () => {
   assert.deepStrictEqual(logic.totalsByCategory([makeEntry({ type: 'income', category: 'Job' })]), []);
 });
 
-// ---------- 2.1 Category chart ----------
+// ---------- Category chart ----------
 
 test('every expense category has a colour', () => {
   for (const category of logic.EXPENSE_CATEGORIES) {
@@ -316,7 +316,7 @@ test('chartSlices: no spending gives empty lists, unknown category gets a colour
   assert.strictEqual(typeof slices.colors[0], 'string');
 });
 
-// ---------- Polish pass: chart data ----------
+// ---------- Chart data ----------
 
 test('donutArcs: slices add up to the full circle, in order', () => {
   const arcs = logic.donutArcs([
@@ -385,7 +385,7 @@ test('chartDescription: a sentence for screen readers', () => {
   assert.strictEqual(logic.chartDescription([]), 'Nothing spent yet.');
 });
 
-// ---------- 2.2 Month switcher and comparison ----------
+// ---------- Month switcher and comparison ----------
 
 test('shiftMonth moves across year boundaries', () => {
   assert.strictEqual(logic.shiftMonth('2026-11', -1), '2026-10');
@@ -460,7 +460,7 @@ test('comparisonText: calm sentences', () => {
   assert.strictEqual(logic.comparisonText(0, 'last month'), 'the same as last month');
 });
 
-// ---------- 2.3 Hours of work ----------
+// ---------- Hours of work ----------
 
 test('isValidHourlyWage: whole cents per hour, above zero, up to $1,000', () => {
   assert.strictEqual(logic.isValidHourlyWage(1575), true); // $15.75/h
@@ -490,7 +490,7 @@ test('workTimeText: no wage set gives empty text', () => {
   assert.strictEqual(logic.workTimeText(1000, 0), '');
 });
 
-// ---------- 2.4 Export and import ----------
+// ---------- Export and import ----------
 
 // A backup file's text, the way "Export backup" writes it.
 function backupText(entries, extra) {
@@ -501,14 +501,14 @@ test('buildBackup: app name, version, wage and entries', () => {
   const entries = [makeEntry({})];
   assert.deepStrictEqual(logic.buildBackup(entries, 1575, '2026-11-05T12:00:00.000Z'), {
     app: 'pocket-budget',
-    version: 2, // version 2 since task 3.1 (goals)
+    version: 2, // version 2 added goals
     exportedAt: '2026-11-05T12:00:00.000Z',
     hourlyWageCents: 1575,
     entries,
     goals: [],
-    budgets: {}, // task 3.2
-    settings: { budgetStyle: 'simple', rollover: false }, // tasks 3.4 and 3.5: the defaults
-    bills: [], // task 5.2
+    budgets: {},
+    settings: { budgetStyle: 'simple', rollover: false }, // the defaults
+    bills: [],
   });
   assert.strictEqual(logic.buildBackup([], null, 'x').hourlyWageCents, null);
   assert.strictEqual(logic.backupFileName('2026-11-05'), 'pocket-budget-backup-2026-11-05.json');
@@ -611,7 +611,7 @@ test('importSummary: friendly sentences with singular and plural', () => {
     'No new entries to add. 3 were already here. 2 entries didn\'t look right and were left out.');
 });
 
-// ---------- 3.1 Savings goals ----------
+// ---------- Savings goals ----------
 
 // Builds a goal for tests, with sensible defaults we can override.
 function makeGoal(overrides) {
@@ -762,7 +762,7 @@ test('importSummary mentions goals', () => {
     'No new entries to add. Added 2 goals. 1 goal didn\'t look right and was left out.');
 });
 
-// ---------- 3.2 Monthly budget per category ----------
+// ---------- Monthly budget per category ----------
 
 test('cleanBudgets: only real expense categories with whole cents', () => {
   assert.deepStrictEqual(logic.cleanBudgets({ Food: 20000, Fun: 5000 }), { Food: 20000, Fun: 5000 });
@@ -834,7 +834,7 @@ test('mergeBudgets: what is here wins, missing categories are filled in', () => 
   assert.strictEqual(logic.importSummary(0, 0, 0, false, { budgetsRestored: 2 }), 'No new entries to add. Restored 2 budgets.');
 });
 
-// ---------- 3.3 Safe to spend ----------
+// ---------- Safe to spend ----------
 
 test('daysInMonth: 28, 29, 30 and 31', () => {
   assert.strictEqual(logic.daysInMonth('2026-02'), 28);
@@ -968,7 +968,7 @@ test('goalPlanText: plan this month, past date, or nothing', () => {
   assert.strictEqual(logic.goalPlanText(makeGoal({}), '2026-11'), '');
 });
 
-// ---------- 3.4 Budget styles ----------
+// ---------- Budget styles ----------
 
 test('every expense category is either a need or a want, never both', () => {
   for (const category of logic.EXPENSE_CATEGORIES) {
@@ -1047,13 +1047,13 @@ test('mergeSettings: the file is used only if the settings here were never chang
   assert.ok(/settings were restored/.test(logic.importSummary(0, 0, 0, false, { settingsRestored: true })));
 });
 
-// ---------- 3.5 Rollover ----------
+// ---------- Rollover ----------
 
 test('cleanSettings: rollover is off unless it is really true', () => {
   assert.strictEqual(logic.cleanSettings({}).rollover, false);
   assert.strictEqual(logic.cleanSettings({ rollover: true }).rollover, true);
   for (const value of ['true', 1, 'yes', null]) assert.strictEqual(logic.cleanSettings({ rollover: value }).rollover, false);
-  // A backup from before 3.5 (style only) still gives full settings.
+  // An older backup (style only, no rollover) still gives full settings.
   assert.deepStrictEqual(logic.cleanSettings({ budgetStyle: '503020' }), { budgetStyle: '503020', rollover: false });
 });
 
@@ -1109,7 +1109,7 @@ test('backup: the rollover setting goes out and comes back', () => {
   assert.strictEqual(logic.mergeSettings(logic.cleanSettings({}), { budgetStyle: 'simple', rollover: true }).restored, true);
 });
 
-// ---------- Practice investing (phase 4) ----------
+// ---------- Practice investing ----------
 
 const buy = (symbol, shares, priceCents) => ({ id: 't' + symbol + shares + priceCents, side: 'buy', symbol, shares, priceCents, at: '2026-12-04T10:00:00.000Z' });
 const sell = (symbol, shares, priceCents) => ({ ...buy(symbol, shares, priceCents), id: 's' + symbol + shares, side: 'sell' });
@@ -1318,7 +1318,7 @@ const priceTests = [
   }],
 ];
 
-// ---------- Task 5.1: fair vs last month ----------
+// ---------- Fair vs last month ----------
 test('entriesUpToDay keeps day 1 to N, and a whole shorter month', () => {
   const nov = [
     makeEntry({ date: '2026-11-01' }), makeEntry({ date: '2026-11-04' }),
@@ -1335,7 +1335,7 @@ test('fairCompareTitle', () => {
   assert.strictEqual(logic.fairCompareTitle('in September', null), 'vs September');
 });
 
-// ---------- Task 5.2: bills and subscriptions ----------
+// ---------- Bills and subscriptions ----------
 function makeBill(overrides) {
   return { id: 'b1', name: 'Phone', amountCents: 3500, period: 'month', firstDue: '2026-12-15', createdAt: 1, ...overrides };
 }
@@ -1387,7 +1387,7 @@ test('bills go into the backup and come back out', () => {
   assert.deepStrictEqual(old.bills, []);
 });
 
-// ---------- Task 5.3: calm month recap ----------
+// ---------- Calm month recap ----------
 test('showRecap: first week only, last month had entries, not closed', () => {
   const some = [makeEntry({ date: '2026-11-05' })];
   assert.strictEqual(logic.showRecap('2026-12-03', some, null), true);
@@ -1421,7 +1421,7 @@ test('monthRecap: a hard month still gets one kind, true sentence', () => {
   assert.deepStrictEqual(recap.wins, ['You logged 1 entry. Keeping track is the hard part.']);
 });
 
-// ---------- Task 5.4: bank CSV import ----------
+// ---------- Bank CSV import ----------
 test('parseCsv: quotes, ; separator, CRLF and empty lines', () => {
   assert.deepStrictEqual(logic.parseCsv('a,b\r\n"x, y","say ""hi"""\n\n'), [['a', 'b'], ['x, y', 'say "hi"']]);
   assert.deepStrictEqual(logic.parseCsv('Date;Montant\n2026-12-01;-12,50'), [['Date', 'Montant'], ['2026-12-01', '-12,50']]);
@@ -1487,7 +1487,7 @@ test('onlyNewItems: same file twice adds nothing; two real coffees both count on
   assert.deepStrictEqual([again.fresh.length, again.alreadyHere], [1, 2]);
 });
 
-// ---------- Task 5.5: quick add from recent ----------
+// ---------- Quick add from recent ----------
 test('recentExpenses: newest first, no repeats, expenses only, max 4', () => {
   const list = [
     makeEntry({ note: 'Coffee', amountCents: 325, category: 'Food', date: '2026-12-09' }),
@@ -1502,7 +1502,7 @@ test('recentExpenses: newest first, no repeats, expenses only, max 4', () => {
   assert.deepStrictEqual(recents.map(logic.recentLabel), ['Bus $3.75', 'Coffee $3.25', 'Fun $10', 'A $1']);
 });
 
-// ---------- First steps (2026-12-11) ----------
+// ---------- First steps ----------
 
 test('first steps tick themselves from what is saved', () => {
   const done = (counts) => logic.firstSteps(counts).filter((step) => step.done).map((step) => step.id);
@@ -1519,7 +1519,7 @@ test('the first steps card shows until all done or hidden', () => {
   assert.strictEqual(logic.showFirstSteps(finished, false), false);
 });
 
-// ---------- Punch card (2026-12-11) ----------
+// ---------- Punch card ----------
 
 let punchId = 0;
 function spend(date, cents, category = 'Food') {

@@ -1,4 +1,4 @@
-// practice.js: the "Practice investing" tab (phase 4).
+// practice.js: the "Practice investing" tab.
 // It's its own file so app.js (the budget) stays the same size. Same rules:
 // math in logic.js, saving in storage.js, internet in prices.js. Text goes
 // in with textContent, never innerHTML.
@@ -89,7 +89,7 @@ byId('quote-form').addEventListener('submit', async (event) => {
   renderPractice();
 });
 
-// ---------- Buy and sell (task 4.2) ----------
+// ---------- Buy and sell ----------
 function trade(side) {
   const quote = practice.shown;
   if (!quote) return;
@@ -186,7 +186,7 @@ byId('remove-key').addEventListener('click', () => {
   byId('key-message').textContent = 'Key removed. Sample prices only from now on.';
 });
 
-// ---------- What could it become? (task 4.4) ----------
+// ---------- What could it become? ----------
 // A savings goal's "Practice investing this amount" button calls this.
 let whatIf = null; // { label, cents } while the card is open
 

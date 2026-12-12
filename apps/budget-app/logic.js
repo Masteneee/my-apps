@@ -11,7 +11,7 @@
 // Expense categories, in the order the buttons appear on the page.
 const EXPENSE_CATEGORIES = ['Food', 'Transport', 'Fun', 'School', 'Bills', 'Other'];
 
-// Income categories (task 1.4): job pay, gifts, anything else.
+// Income categories: job pay, gifts, anything else.
 const INCOME_CATEGORIES = ['Job', 'Gift', 'Other'];
 
 // A small picture for each category, so the list is easy to scan.
@@ -26,7 +26,7 @@ const CATEGORY_ICONS = {
   Gift: '🎁',
 };
 
-// One calm colour per expense category (task 2.1), used by the chart AND by
+// One calm colour per expense category, used by the chart AND by
 // the bars in the "Where it went" list, so the list works as the chart's legend.
 // No red on purpose: spending isn't an emergency.
 // All blues and blue-greys to match the navy theme (design/theme.css). They
@@ -243,7 +243,7 @@ function categoryOrder(category) {
   return index === -1 ? EXPENSE_CATEGORIES.length : index;
 }
 
-// ---------- 2.1 Chart ----------
+// ---------- Chart ----------
 
 // Turns the rows from totalsByCategory into the three lists a chart needs:
 // names, amounts and colours, all in the same order (item 0 of each list
@@ -264,7 +264,7 @@ function chartDescription(rows) {
   return 'Spending by category: ' + parts.join(', ') + '.';
 }
 
-// ---------- Polish pass (2026-12): data for the hand-drawn SVG charts ----------
+// ---------- Data for the hand-drawn SVG charts ----------
 // The charts used to come from Chart.js on a CDN. They're now drawn by
 // charts.js with plain SVG, so they work offline and need no library.
 // These functions only prepare the numbers; charts.js turns them into shapes.
@@ -327,7 +327,7 @@ function heatLevel(cents, maxCents) {
   return Math.max(1, Math.ceil((cents / maxCents) * 4));
 }
 
-// ---------- 2.2 Month switcher and comparison ----------
+// ---------- Month switcher and comparison ----------
 
 // Moves a month key by some months: shiftMonth("2026-01", -1) -> "2025-12".
 // Like addDays, new Date(year, monthIndex, 1) fixes overflow for us
@@ -406,7 +406,7 @@ function compareCategories(monthEntries, previousEntries) {
   return rows;
 }
 
-// Task 5.1: a fair comparison. On Dec 4 you've only had 4 days to spend, so
+// A fair comparison. On Dec 4 you've only had 4 days to spend, so
 // comparing with ALL of November makes December always look small. This
 // keeps only the entries from day 1 to `dayNumber` of the other month
 // (Nov 1 to 4). If that month is shorter (Mar 31 vs Feb), all of it counts.
@@ -431,7 +431,7 @@ function comparisonText(diffCents, otherMonthName) {
   return formatCentsShort(Math.abs(diffCents)) + word + otherMonthName;
 }
 
-// ---------- 5.2 Bills and subscriptions ----------
+// ---------- Bills and subscriptions ----------
 // A bill looks like:
 // { id: 'b1', name: 'Phone', amountCents: 3500, period: 'month' (or 'year'),
 //   firstDue: '2026-12-15', createdAt: 1793900000000 }
@@ -545,7 +545,7 @@ function cleanBills(raw) {
   return { bills, skipped };
 }
 
-// ---------- Subscription price watcher (2026-12-11) ----------
+// ---------- Subscription price watcher ----------
 // Netflix, Spotify, phone plans: prices go up quietly. A bill keeps the amount
 // you typed, and your entries (typed or imported from the bank) show what was
 // really paid. When the newest payment that matches a bill is HIGHER than the
@@ -607,7 +607,7 @@ function billWithAmount(bill, amountCents) {
   return { ...bill, amountCents };
 }
 
-// ---------- 5.3 Calm month recap ----------
+// ---------- Calm month recap ----------
 // The recap shows during the first week of a month, about the month before.
 const RECAP_DAYS = 7;
 
@@ -653,7 +653,7 @@ function monthRecap(lastEntries, beforeEntries, goals, limits, lastKey) {
   return { topCategory, wins };
 }
 
-// ---------- 5.4 Bank CSV import ----------
+// ---------- Bank CSV import ----------
 // Your bank's website can download your transactions as a CSV file: plain
 // text, one line per transaction, values separated by commas (or ; or tabs).
 // You pick which column is the date, the amount and the description, check
@@ -821,7 +821,7 @@ function onlyNewItems(existingEntries, items) {
   return { fresh, alreadyHere };
 }
 
-// ---------- 5.5 Quick add from recent ----------
+// ---------- Quick add from recent ----------
 // Your last few DIFFERENT expenses (same category, note and amount count as
 // one), newest first. Tapping one logs it again today: a coffee in one tap.
 const RECENT_COUNT = 4;
@@ -845,7 +845,7 @@ function recentLabel(recent) {
   return (recent.note || recent.category) + ' ' + formatCentsShort(recent.amountCents);
 }
 
-// ---------- 2.3 Hours of work ----------
+// ---------- Hours of work ----------
 
 // The biggest hourly wage we accept: $1,000 an hour (in cents per hour).
 // More is almost surely a typo, like an extra zero.
@@ -872,12 +872,12 @@ function workTimeText(amountCents, wageCents) {
   return wholeHours.toLocaleString('en-US') + (tenth === 0 ? '' : '.' + tenth) + ' h';
 }
 
-// ---------- 2.4 Export and import (version 2 since task 3.1) ----------
+// ---------- Export and import ----------
 // A backup file is JSON text shaped like:
 // { "app": "pocket-budget", "version": 2, "exportedAt": "2026-11-05T14:03:00.000Z",
 //   "hourlyWageCents": 1575, "entries": [ ...entries... ], "goals": [ ...goals... ] }
 // "app" and "version" let us recognise our own files and refuse anything else.
-// Version 1 files (from Phase 2) had no goals. We still read them: a missing
+// Version 1 files (older backups) had no goals. We still read them: a missing
 // part is simply treated as empty. That's called "backward compatible".
 
 const BACKUP_APP = 'pocket-budget';
@@ -889,7 +889,7 @@ const MAX_BACKUP_BYTES = 5 * 1024 * 1024; // 5 MB: tens of thousands of entries
 
 // The object we turn into the backup file. exportedAt is passed in (instead of
 // calling new Date() here) so the function stays pure and easy to test.
-// "extras" holds the Phase 3 data: { goals, budgets, settings }. Leaving it out gives empty parts.
+// "extras" holds the rest: { goals, budgets, settings, bills }. Leaving it out gives empty parts.
 function buildBackup(entries, hourlyWageCents, exportedAt, extras = {}) {
   return {
     app: BACKUP_APP,
@@ -899,8 +899,8 @@ function buildBackup(entries, hourlyWageCents, exportedAt, extras = {}) {
     entries,
     goals: extras.goals || [],
     budgets: extras.budgets || {},
-    settings: cleanSettings(extras.settings), // task 3.4
-    bills: extras.bills || [], // task 5.2
+    settings: cleanSettings(extras.settings),
+    bills: extras.bills || [],
   };
 }
 
@@ -942,7 +942,7 @@ function cleanImportedEntry(raw) {
 // Reads the text of a backup file. Never throws.
 // Returns { ok: false, message } when the file can't be used (nothing changes),
 // or { ok: true, entries, skippedCount, hourlyWageCents, goals, skippedGoalCount,
-// budgets, settings } when it can (goals 3.1, budgets 3.2, settings 3.4).
+// budgets, settings, bills } when it can.
 // skippedCount = entries in the file that didn't look right (or were repeated).
 function parseBackup(text) {
   let data;
@@ -984,7 +984,7 @@ function parseBackup(text) {
     entries.push(entry);
   }
 
-  // Task 3.1: goals. A version 1 file has none, so "missing" means "empty list".
+  // Goals. A version 1 file has none, so "missing" means "empty list".
   const goals = [];
   const seenGoalIds = new Set();
   let skippedGoalCount = 0;
@@ -1006,10 +1006,10 @@ function parseBackup(text) {
     hourlyWageCents: isValidHourlyWage(data.hourlyWageCents) ? data.hourlyWageCents : null,
     goals,
     skippedGoalCount,
-    budgets: cleanBudgets(data.budgets), // task 3.2; missing or broken gives {}
-    // Task 3.4: null means "this file has no settings" (so nothing is restored).
+    budgets: cleanBudgets(data.budgets), // missing or broken gives {}
+    // null means "this file has no settings" (so nothing is restored).
     settings: data.settings === undefined ? null : cleanSettings(data.settings),
-    // Task 5.2: an older backup has no bills, so missing means none.
+    // An older backup has no bills, so missing means none.
     bills: cleanBills(data.bills).bills,
     skippedBillCount: cleanBills(data.bills).skipped,
   };
@@ -1024,7 +1024,7 @@ function mergeEntries(currentEntries, importedEntries) {
 }
 
 // The same "add, never delete, what's here wins" rule for any list of things
-// that have an id. Task 3.1 uses it for goals too.
+// that have an id (entries, goals, bills).
 function mergeById(currentItems, importedItems) {
   const idsHere = new Set(currentItems.map((item) => item.id));
   const newOnes = importedItems.filter((item) => !idsHere.has(item.id));
@@ -1046,8 +1046,8 @@ function countGoals(count) {
 }
 
 // The calm message shown after loading a backup.
-// "extras" (task 3.1+) tells what else came back:
-// { goalsAdded, goalsSkipped, budgetsRestored, settingsRestored }.
+// "extras" tells what else came back:
+// { goalsAdded, goalsSkipped, budgetsRestored, settingsRestored, billsAdded }.
 function importSummary(addedCount, alreadyHereCount, skippedCount, wageRestored, extras = {}) {
   const parts = [];
   if (addedCount > 0) parts.push('Added ' + countEntries(addedCount) + ' from the backup.');
@@ -1071,12 +1071,12 @@ function importSummary(addedCount, alreadyHereCount, skippedCount, wageRestored,
   return parts.join(' ');
 }
 
-// ---------- 3.1 Savings goals ----------
+// ---------- Savings goals ----------
 // A goal looks like:
 // { id: 'g1', name: 'New bike', targetCents: 30000, targetDate: '2027-03-31' (or null),
 //   deposits: [{ amountCents: 2500, date: '2026-11-05' }], createdAt: 1793900000000 }
 // We keep every deposit (not just a running total) so we can tell how much was
-// added in a given month. "Safe to spend" (3.3) and 50/30/20 (3.4) need that.
+// added in a given month. "Safe to spend" and 50/30/20 need that.
 
 const MAX_GOAL_NAME_LENGTH = 40; // same as maxlength on the goal name box
 
@@ -1169,7 +1169,7 @@ function cleanGoal(raw) {
   };
 }
 
-// ---------- Goal pictures (2026-12-11) ----------
+// ---------- Goal pictures ----------
 // Each goal can show a small drawing (a suitcase, a laptop...) that fills up
 // from the bottom as you save. The drawings are SVG paths on a 24 x 24 grid,
 // drawn by hand: no image files, no uploads, nothing to load.
@@ -1234,7 +1234,7 @@ function goalFillHeight(percent) {
   return Math.min(23, Math.max(2, Math.round((24 * percent) / 100)));
 }
 
-// ---------- 3.2 Monthly budget per category ----------
+// ---------- Monthly budget per category ----------
 // Budgets are one object: category name -> monthly limit in cents.
 // { Food: 20000, Fun: 5000 } means "$200 a month for Food, $50 for Fun".
 // A category that isn't in the object simply has no budget.
@@ -1263,7 +1263,7 @@ function setBudget(budgets, category, cents) {
 
 // One row per category that has a budget, in the same order as the buttons:
 // [{ category, limitCents, spentCents, leftCents, percent, isOver, rolledOverCents }]
-// rolledOver (task 3.5) says how much of each limit came from last month.
+// rolledOver says how much of each limit came from last month.
 // leftCents can go below zero (spent more than planned); the UI words it calmly.
 // percent is how full the bar is: 0 to 100, rounded down, never more than 100.
 function budgetRows(monthEntries, limits, rolledOver = {}) {
@@ -1311,7 +1311,7 @@ function mergeBudgets(currentBudgets, importedBudgets) {
   return { budgets, restoredCount };
 }
 
-// ---------- 3.3 Safe to spend ----------
+// ---------- Safe to spend ----------
 // safe to spend per day = (left this month - set aside for goals - bills still to pay)
 //                         / days left in the month (today included)
 
@@ -1415,7 +1415,7 @@ function safeToSpend(monthEntries, goals, limits, todayIsoDate) {
 
 // The calm sentence under the big number.
 function safeToSpendDetail(safe) {
-  // Polish pass (2026-12): shorter lines. People glance at this, they don't read it.
+  // Shorter lines. People glance at this, they don't read it.
   if (safe.inCents === 0) return 'Add money in to see this.';
   if (safe.availableCents <= 0) {
     if (safe.goalsCents + safe.billsCents > 0 && safe.leftCents > 0) {
@@ -1442,8 +1442,8 @@ function goalPlanText(goal, key) {
   return formatCents(planCents) + ' this month' + (addedCents > 0 ? ' (' + formatCents(addedCents) + ' added)' : '');
 }
 
-// ---------- 3.4 Budget styles ----------
-// Settings are one small object. Task 3.4 adds the style; 3.5 adds rollover.
+// ---------- Budget styles ----------
+// Settings are one small object: the budget style and rollover on/off.
 
 const BUDGET_STYLES = ['simple', '503020'];
 const DEFAULT_SETTINGS = { budgetStyle: 'simple', rollover: false };
@@ -1455,7 +1455,7 @@ function cleanSettings(raw) {
   const data = isObject ? raw : {};
   return {
     budgetStyle: BUDGET_STYLES.includes(data.budgetStyle) ? data.budgetStyle : DEFAULT_SETTINGS.budgetStyle,
-    rollover: data.rollover === true, // task 3.5: only a real true turns it on
+    rollover: data.rollover === true, // only a real true turns it on
   };
 }
 
@@ -1533,7 +1533,7 @@ function splitRowText(row) {
   return actual + ' of ' + target;
 }
 
-// ---------- 3.5 Rollover ----------
+// ---------- Rollover ----------
 // With rollover on, what you didn't spend of a budget last month is added to
 // the same budget this month. Example: Fun is $50 a month, you spent $30 in
 // October, so November's Fun budget is $50 + $20 = $70.
@@ -1571,11 +1571,11 @@ function rolloverText(rolledOverCents, previousKey) {
   return 'Includes ' + formatCentsShort(rolledOverCents) + ' not spent in ' + monthName;
 }
 
-// ---------- Practice investing (phase 4) ----------
+// ---------- Practice investing ----------
 // Fake money only. These functions never fetch anything: prices.js gets the
 // price, and these do the math, so every rule here is tested in tests.js.
 
-const PRACTICE_START_CENTS = 100000; // $1,000 of pretend money (task 4.1)
+const PRACTICE_START_CENTS = 100000; // $1,000 of pretend money
 const QUOTE_MAX_AGE_MS = 5 * 60 * 1000; // reuse a price for 5 minutes (gentle on the free limit)
 const MAX_SHARES_PER_TRADE = 100000;
 
@@ -1640,7 +1640,7 @@ function changeText(changePercent) {
   return (changePercent > 0 ? '+' : '') + changePercent + '% today';
 }
 
-// deposits (task 4.4): pretend money added from a savings goal. The
+// deposits: pretend money added from a savings goal. The
 // starting amount is always $1,000 plus those deposits, never a saved number.
 function newPortfolio() {
   return { cashCents: PRACTICE_START_CENTS, startCents: PRACTICE_START_CENTS, trades: [], deposits: [] };
@@ -1654,7 +1654,7 @@ function isValidPracticeDeposit(deposit) {
   );
 }
 
-// Task 4.4: adds pretend money (from a savings goal) to the wallet.
+// Adds pretend money (from a savings goal) to the wallet.
 // Returns a NEW portfolio; the "since you started" number counts it as money
 // you put in, not as a gain.
 function addPracticeMoney(portfolio, deposit) {
@@ -1800,7 +1800,7 @@ function portfolioTotals(portfolio, quotes) {
   };
 }
 
-// ---------- What could it become? (task 4.4) ----------
+// ---------- What could it become? ----------
 // Two example yearly growth rates, NOT predictions: 3% is roughly a
 // high-interest savings account, 6% a cautious long-run guess for a broad
 // stock fund after inflation.
@@ -1831,8 +1831,8 @@ function gainText(gainCents, gainPercent) {
   return (gainCents > 0 ? '+' : '') + formatCents(gainCents) + percent;
 }
 
-// ---------- What if you set this month's leftover aside? (extra, Dec 11) ----------
-// Same idea as task 4.4, but the money goes in EVERY month instead of once.
+// ---------- What if you set this month's leftover aside? ----------
+// Same idea as "What could it become?", but the money goes in EVERY month instead of once.
 // Same two example rates and the same years (PROJECTION_RATES and
 // PROJECTION_YEARS above): examples, not predictions.
 
@@ -1867,7 +1867,7 @@ function leftoverRows(monthlyCents) {
 
 
 // ---------- Sharing with Node ----------
-// ---------- Punch card (2026-12-11) ----------
+// ---------- Punch card ----------
 // Eight small habits, punched like a loyalty card at a café. Nothing is
 // saved: each punch is worked out again from your entries, goals and budgets
 // every time, so it can't get out of step with what's really there.
@@ -1937,7 +1937,7 @@ function newPunches(punches, seenIds) {
 
 // In the browser, the functions above are simply global: app.js can call them
 // because logic.js is loaded first. In Node (tests.js), each file is a "module"
-// ---------- First steps (2026-12-11) ----------
+// ---------- First steps ----------
 // "Three things to start" for new people, under the hero card. Each step
 // ticks itself from what's saved; the card goes away once all three are done
 // (or on Hide).

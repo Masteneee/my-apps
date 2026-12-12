@@ -2,13 +2,13 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <!-- Tells phones to use the real screen width instead of pretending to be a
-       980px-wide desktop and zooming out (see LEARNING.md, task 1.6). -->
-  <!-- Security (2026-12-04): Content-Security-Policy. It tells the browser
-       which places this page may load code and data from. If someone ever
-       sneaked a <script> into a note or an imported file, the browser would
-       refuse to run it, because inline scripts aren't on the list. -->
+  <!-- Security: the Content-Security-Policy tells the browser which places this
+       page may load code and data from. If someone ever sneaked a <script>
+       into a note or an imported file, the browser would refuse to run it,
+       because inline scripts aren't on the list. -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://finnhub.io; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <!-- Tells phones to use the real screen width instead of pretending to be a
+       980px-wide desktop and zooming out (see LEARNING.md, "Phone-friendly layout"). -->
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Pocket Budget</title>
   <link rel="stylesheet" href="style.css">
@@ -20,7 +20,7 @@
 <body>
   <header class="app-header">
     <h1>Pocket Budget</h1>
-    <!-- Task 4.1: two tabs. practice.js shows one panel and hides the other. -->
+    <!-- Two tabs. practice.js shows one panel and hides the other. -->
     <nav class="tabs" role="tablist" aria-label="Sections">
       <button type="button" role="tab" id="tab-budget" aria-controls="panel-budget" aria-selected="true">Budget</button>
       <button type="button" role="tab" id="tab-practice" aria-controls="panel-practice" aria-selected="false">Invest</button>
@@ -29,7 +29,7 @@
 
   <main>
     <div id="panel-budget" role="tabpanel" aria-labelledby="tab-budget">
-    <!-- Polish pass (2026-12): one calm "hero" card at the top, like the
+    <!-- One calm "hero" card at the top, like the
          Journal app. The month switcher is two small arrows around the name. -->
     <section id="this-month" class="card hero" aria-labelledby="month-title">
       <div class="month-switcher" role="group" aria-label="Choose a month">
@@ -38,7 +38,7 @@
         <button type="button" id="next-month" class="icon-button" aria-label="Next month">&rsaquo;</button>
       </div>
       <button type="button" id="back-to-today" class="quiet-button" hidden>Back to today</button>
-      <!-- Task 3.3: the one number that matters. -->
+      <!-- The one number that matters. -->
       <div id="safe-box" class="safe-box">
         <span class="summary-label">Safe to spend</span>
         <p id="safe-line" class="safe-line"><span id="safe-per-day" class="safe-value">$0.00</span> <span id="safe-unit" class="muted">a day</span></p>
@@ -61,7 +61,7 @@
       <p id="left-note" class="gentle-note" hidden></p>
     </section>
 
-    <!-- Extra (Dec 11): only shows when this month's "Left" is above zero. -->
+    <!-- Only shows when this month's "Left" is above zero. -->
     <section id="leftover-card" class="card" aria-labelledby="leftover-title" hidden>
       <h2 id="leftover-title">What if you set <span id="leftover-amount"></span> aside every month?</h2>
       <table class="whatif-table">
@@ -71,7 +71,7 @@
       <p class="muted small">Examples, not predictions, in CAD. Real years go up and down (some drop 30%+), and past results don't predict the future.</p>
     </section>
 
-    <!-- First steps (2026-12-11): app.js fills it, and hides it when all
+    <!-- First steps: app.js fills it, and hides it when all
          three are done or after Hide. -->
     <section id="first-steps" class="card first-steps" aria-labelledby="first-steps-title" hidden>
       <h2 id="first-steps-title">Three things to start</h2>
@@ -80,7 +80,7 @@
       <button type="button" id="first-steps-hide" class="quiet-button">Hide</button>
     </section>
 
-    <!-- Task 5.3: a calm recap of last month, during the first week. -->
+    <!-- A calm recap of last month, during the first week. -->
     <section id="recap-card" class="card" aria-labelledby="recap-title" hidden>
       <h2 id="recap-title"></h2>
       <p id="recap-top" class="goal-detail"></p>
@@ -88,7 +88,7 @@
       <button type="button" id="recap-close" class="quiet-button">Got it</button>
     </section>
 
-    <!-- Polish pass: four hand-drawn charts (charts.js). -->
+    <!-- Four hand-drawn charts (charts.js). -->
     <section class="card" aria-labelledby="categories-title">
       <h2 id="categories-title">Where it went</h2>
       <div id="donut-box" class="donut-box"></div>
@@ -113,25 +113,25 @@
       <p class="chart-key"><span class="key-dot is-in"></span> In <span class="key-dot is-out"></span> Out</p>
     </section>
 
-    <!-- Task 2.2: each category compared with the month before. -->
+    <!-- Each category compared with the month before. -->
     <section class="card" aria-labelledby="compare-title">
       <h2 id="compare-title">vs last month</h2>
       <ul id="compare-list" class="compare-list"></ul>
       <p id="compare-empty" class="empty-message"></p>
     </section>
 
-    <!-- Task 1.2: this month's entries, newest first. Tap one to edit it. -->
+    <!-- This month's entries, newest first. Tap one to edit it. -->
     <section class="card" aria-labelledby="list-title">
       <h2 id="list-title">Entries</h2>
       <ul id="entry-list" class="entry-list"></ul>
       <p id="list-empty" class="empty-message">Nothing yet. Tap + to add.</p>
     </section>
 
-    <!-- Task 3.2: a monthly budget per category. -->
+    <!-- A monthly budget per category. -->
     <section class="card" aria-labelledby="plan-title">
       <h2 id="plan-title">Plan <span id="plan-month" class="muted"></span></h2>
 
-      <!-- Task 3.4: budget style. -->
+      <!-- Budget style. -->
       <div class="type-toggle" role="group" aria-label="Budget style">
         <button type="button" class="type-button style-button" data-style="simple" aria-pressed="true">Simple</button>
         <button type="button" class="type-button style-button" data-style="503020" aria-pressed="false">50/30/20</button>
@@ -145,7 +145,7 @@
       <ul id="budget-list" class="budget-list"></ul>
       <p id="budgets-empty" class="empty-message">No budgets yet.</p>
 
-      <!-- Task 3.5: rollover on/off. -->
+      <!-- Rollover on/off. -->
       <label class="check-row" for="rollover-toggle">
         <input type="checkbox" id="rollover-toggle">
         <span>Carry unspent budget to next month</span>
@@ -168,7 +168,7 @@
       </details>
     </section>
 
-    <!-- Task 3.1: savings goals. -->
+    <!-- Savings goals. -->
     <section class="card" aria-labelledby="goals-title">
       <h2 id="goals-title">Goals</h2>
       <ul id="goal-list" class="goal-list"></ul>
@@ -195,7 +195,7 @@
       </details>
     </section>
 
-    <!-- 2026-12-11: the punch card. app.js fills #punch-grid. -->
+    <!-- The punch card. app.js fills #punch-grid. -->
     <section id="punch-card" class="card punch-card" aria-labelledby="punch-title">
       <h2 id="punch-title">Punch card</h2>
       <p id="punch-count" class="goal-detail"></p>
@@ -203,7 +203,7 @@
       <ol id="punch-grid" class="punch-grid"></ol>
     </section>
 
-    <!-- Task 5.2: what comes back every month or year. -->
+    <!-- What comes back every month or year. -->
     <section class="card" aria-labelledby="bills-title">
       <h2 id="bills-title">Bills</h2>
       <p id="bills-total" class="goal-detail"></p>
@@ -235,7 +235,7 @@
       </details>
     </section>
 
-    <!-- Tasks 2.3 + 2.4: settings and backup, tucked away in one box. -->
+    <!-- Settings and backup, tucked away in one box. -->
     <details class="card more-card">
       <summary><h2 class="inline-title">Settings</h2></summary>
       <form id="wage-form" novalidate>
@@ -256,7 +256,7 @@
       <input type="file" id="import-file" accept=".json,application/json" hidden>
       <p id="backup-message" class="form-message" role="status" aria-live="polite"></p>
 
-      <!-- Task 5.4: a CSV file downloaded from your bank's website. -->
+      <!-- A CSV file downloaded from your bank's website. -->
       <h3 class="sub-title">From your bank</h3>
       <p class="muted small">A CSV file from your bank's website. It stays in this browser.</p>
       <label for="bank-file" class="field-label">File</label>
@@ -291,7 +291,7 @@
       <p id="bank-message" class="form-message" role="status" aria-live="polite"></p>
     </details>
 
-    <!-- Polish pass: the add form lives in a "sheet" that slides up from the
+    <!-- The add form lives in a "sheet" that slides up from the
          bottom, opened by the round + button. <dialog> is built into browsers:
          showModal() opens it on top of the page, close() hides it, and the
          Escape key closes it for free. -->
@@ -305,7 +305,7 @@
           <button type="button" class="type-button" data-type="expense" aria-pressed="true">Out</button>
           <button type="button" class="type-button" data-type="income" aria-pressed="false">In</button>
         </div>
-        <!-- Task 5.5: tap a recent expense to log it again today. -->
+        <!-- Tap a recent expense to log it again today. -->
         <div id="recent-row" class="recent-row" role="group" aria-label="Log again today" hidden></div>
 
         <label for="amount" class="visually-hidden">Amount</label>
@@ -331,7 +331,7 @@
           <button type="submit" id="save-button" class="primary-button wide">Save</button>
         </div>
 
-        <!-- Task 1.3: only shown while editing. Two steps so a slip of the
+        <!-- Only shown while editing. Two steps so a slip of the
              thumb can't delete anything. -->
         <div id="delete-area" class="delete-area" hidden>
           <button type="button" id="delete-button" class="quiet-button">Delete</button>
@@ -349,9 +349,9 @@
     <p id="toast" class="toast" role="status" aria-live="polite"></p>
     </div>
 
-    <!-- Phase 4: practice investing with fake money. -->
+    <!-- Practice investing with fake money. -->
     <div id="panel-practice" role="tabpanel" aria-labelledby="tab-practice" hidden>
-      <!-- Task 4.4: opened from a savings goal's "Practice investing this amount". -->
+      <!-- Opened from a savings goal's "Practice investing this amount". -->
       <section id="whatif-card" class="card" aria-labelledby="whatif-title" hidden>
         <h2 id="whatif-title">What could <span id="whatif-amount"></span> become?</h2>
         <p id="whatif-goal" class="muted small"></p>
@@ -391,7 +391,7 @@
         <div id="quote-result" class="quote-result" hidden>
           <p class="quote-line"><strong id="quote-symbol"></strong> <span id="quote-price"></span> <span id="quote-change" class="muted"></span></p>
           <p id="quote-source" class="muted hint"></p>
-          <!-- Task 4.2: buy or sell the ticker shown above. -->
+          <!-- Buy or sell the ticker shown above. -->
           <form id="trade-form" novalidate>
             <label for="shares" class="field-label">Shares</label>
             <input id="shares" type="text" inputmode="numeric" autocomplete="off" maxlength="6">
@@ -425,7 +425,7 @@
         </div>
       </section>
 
-      <!-- Task 4.3: six short lessons, max 80 words each (tests.js checks). -->
+      <!-- Six short lessons, max 80 words each (tests.js checks). -->
       <section class="card" aria-labelledby="lessons-title">
         <h2 id="lessons-title">Lessons</h2>
         <details class="lesson">
@@ -470,7 +470,7 @@
     </div>
   </main>
 
-  <!-- Polish pass (2026-12): Chart.js from the CDN is gone. charts.js draws
+  <!-- Chart.js from the CDN is gone. charts.js draws
        the charts with plain SVG, so they work offline too. -->
 
   <!-- Plain scripts, loaded in this order (no modules, so it works from file://).

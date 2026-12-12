@@ -88,14 +88,14 @@ let currentType = 'expense'; // which toggle is on: 'expense' or 'income'
 let selectedCategory = null; // the category button that's pressed, or null
 let editingId = null; // id of the entry being edited, or null when adding
 let messageTimer = null; // used to clear the "Saved" message after a moment
-let viewedMonth = monthKey(todayISO()); // the month on screen, like "2026-11" (task 2.2)
-let hourlyWageCents = loadHourlyWageCents(); // cents per hour, or null if not set (task 2.3)
-let goals = loadGoals(); // savings goals (task 3.1)
-let bills = loadBills(); // bills and subscriptions (task 5.2)
+let viewedMonth = monthKey(todayISO()); // the month on screen, like "2026-11"
+let hourlyWageCents = loadHourlyWageCents(); // cents per hour, or null if not set
+let goals = loadGoals(); // savings goals
+let bills = loadBills(); // bills and subscriptions
 let goalNotice = null; // { id, text }: a short message under one goal, like "Added $20."
 let confirmingGoalId = null; // the goal showing "Delete this goal?", or null
-let budgets = loadBudgets(); // { Food: 20000, ... } monthly limits in cents (task 3.2)
-let settings = loadSettings(); // { budgetStyle: 'simple' or '503020', rollover: true/false } (3.4, 3.5)
+let budgets = loadBudgets(); // { Food: 20000, ... } monthly limits in cents
+let settings = loadSettings(); // { budgetStyle: 'simple' or '503020', rollover: true/false }
 
 // A unique-enough id for a new entry: the time in base 36 plus random letters.
 function makeId() {
@@ -104,8 +104,8 @@ function makeId() {
 
 // ---------- Small helpers ----------
 
-// Polish pass: success messages show in a small "toast" at the bottom of the
-// screen (the form is in the sheet, which is closed by then).
+// Success messages show in a small "toast" at the bottom of the screen
+// (the form is in the sheet, which is closed by then).
 const toast = document.getElementById('toast');
 function showMessage(text) {
   toast.textContent = text;
@@ -155,7 +155,7 @@ function resetForm() {
   setType(currentType); // keep the toggle where it was: handy for several expenses in a row
 }
 
-// Polish pass: the add/edit form lives in a bottom sheet (a <dialog>).
+// The add/edit form lives in a bottom sheet (a <dialog>).
 function openSheet() {
   if (!entrySheet.open) entrySheet.showModal();
   amountInput.focus();
@@ -195,7 +195,7 @@ function render() {
   renderPriceAlerts(today);
 }
 
-// ---------- Punch card (2026-12-11) ----------
+// ---------- Punch card ----------
 // Eight holes; a punched one shows a real hole in the card (CSS), the others
 // say how to earn them. A punch earned since last time is announced once.
 function renderPunchCard(today) {
@@ -231,7 +231,7 @@ function renderPunchCard(today) {
   });
 }
 
-// Task 2.2: the month name, and which switcher buttons make sense right now.
+// The month name, and which switcher buttons make sense right now.
 function renderMonthSwitcher(range, isThisMonth) {
   monthHeading.textContent = isThisMonth ? 'This month' : 'Looking back';
   monthLabelText.textContent = monthLabel(viewedMonth);
@@ -241,7 +241,7 @@ function renderMonthSwitcher(range, isThisMonth) {
   backToTodayButton.hidden = isThisMonth;
 }
 
-// Task 3.3: "Safe to spend: $12.34 a day". All the math is in logic.js.
+// "Safe to spend: $12.34 a day". All the math is in logic.js.
 // When nothing extra is available we never show $0.00 or a minus sign:
 // the big number is hidden and only the calm sentence stays.
 function renderSafeToSpend(monthEntries, today, isThisMonth) {
@@ -278,7 +278,7 @@ function renderSummary(monthEntries, isThisMonth) {
   renderLeftoverCard(totals.leftCents);
 }
 
-// Extra (Dec 11): what this month's leftover could add up to if you put it
+// What this month's leftover could add up to if you put it
 // aside every month. Zero or below: the card just stays hidden, no message.
 function renderLeftoverCard(leftCents) {
   const rows = leftoverRows(leftCents); // empty list when leftCents <= 0
@@ -337,7 +337,7 @@ function renderCategoryTotals(monthEntries, isThisMonth) {
   }
 }
 
-// Polish pass: the pace line, the spending calendar and the six-month bars.
+// The pace line, the spending calendar and the six-month bars.
 function renderCharts(monthEntries, previousEntries, today, isThisMonth) {
   const previousKey = shiftMonth(viewedMonth, -1);
   const thisDays = dailySpending(monthEntries, viewedMonth);
@@ -357,8 +357,8 @@ function renderCharts(monthEntries, previousEntries, today, isThisMonth) {
   drawTrend(trendBox, monthlyTrend(entries, viewedMonth, 6), 'Money in and out over the last six months');
 }
 
-// Task 2.2: "Food: $40 less than last month", one line per category.
-// Task 5.1: this month is compared with the SAME days of last month
+// "Food: $40 less than last month", one line per category.
+// This month is compared with the SAME days of last month
 // (dayNumber = today's day), a past month with the whole month before.
 function renderComparison(monthEntries, allPreviousEntries, todayKey, dayNumber) {
   const otherMonthName = previousMonthName(viewedMonth, todayKey);
@@ -389,7 +389,7 @@ function renderComparison(monthEntries, allPreviousEntries, todayKey, dayNumber)
   }
 }
 
-// Polish pass: "▲ $12" or "▼ $8" instead of a full sentence. Same colour
+// "▲ $12" or "▼ $8" instead of a full sentence. Same colour
 // either way: spending more isn't an emergency.
 function makeCompareRow(name, diffCents, isTotal) {
   const item = document.createElement('li');
@@ -444,7 +444,7 @@ function renderEntryList(monthEntries, today, isThisMonth) {
       note.textContent = entry.note;
       middle.appendChild(note);
     }
-    // Task 2.3: "1.5 h of work", only for money out and only if a wage is set.
+    // "1.5 h of work", only for money out and only if a wage is set.
     const workText = entry.type === 'expense' ? workTimeText(entry.amountCents, hourlyWageCents) : '';
     if (workText !== '') {
       const work = document.createElement('span');
@@ -614,7 +614,7 @@ keepEntryButton.addEventListener('click', () => {
 
 confirmDeleteButton.addEventListener('click', handleDeleteConfirmed);
 
-// Task 2.2: month switcher. Change which month is on screen, then redraw.
+// Month switcher. Change which month is on screen, then redraw.
 // If you were editing an entry, stop: it may not be in the new month's list.
 function showMonth(key) {
   if (editingId !== null) resetForm();
@@ -626,7 +626,7 @@ prevMonthButton.addEventListener('click', () => showMonth(shiftMonth(viewedMonth
 nextMonthButton.addEventListener('click', () => showMonth(shiftMonth(viewedMonth, 1)));
 backToTodayButton.addEventListener('click', () => showMonth(monthKey(todayISO())));
 
-// ---------- Task 2.3: hourly wage setting ----------
+// ---------- Hourly wage setting ----------
 
 // Shows the saved wage in the box ("15.75"), or an empty box if none.
 function renderWage() {
@@ -656,7 +656,7 @@ wageForm.addEventListener('submit', (event) => {
 
 clearWageButton.addEventListener('click', () => setWage(null, 'Wage cleared. Hours of work are hidden.'));
 
-// ---------- Task 3.2: monthly budget per category ----------
+// ---------- Monthly budget per category ----------
 
 // The category menu in "Set a budget": one <option> per expense category.
 function renderBudgetOptions() {
@@ -676,7 +676,7 @@ function fillBudgetAmount() {
 }
 
 // One row per budget: "Food  $120.00 of $200.00", a bar, and a calm sentence.
-// Task 3.5: with rollover on, limits include last month's unspent part.
+// With rollover on, limits include last month's unspent part.
 function renderBudgets(monthEntries, previousEntries) {
   planMonth.textContent = monthLabel(viewedMonth);
   rolloverToggle.checked = settings.rollover;
@@ -729,7 +729,7 @@ function renderBudgets(monthEntries, previousEntries) {
 
     item.append(top, bar);
 
-    // Task 3.5: "Includes $20 not spent in October", right under the bar.
+    // "Includes $20 not spent in October", right under the bar.
     const rolloverLine = rolloverText(row.rolledOverCents, shiftMonth(viewedMonth, -1));
     if (rolloverLine !== '') {
       const note = document.createElement('p');
@@ -779,7 +779,7 @@ budgetList.addEventListener('click', (event) => {
   budgetMessage.textContent = category + ' budget removed.';
 });
 
-// ---------- Task 3.5: rollover ----------
+// ---------- Rollover ----------
 
 // "change" fires when the box is ticked or unticked (by tap, click or keyboard).
 rolloverToggle.addEventListener('change', () => {
@@ -791,7 +791,7 @@ rolloverToggle.addEventListener('change', () => {
   else rolloverMessage.textContent = 'Rollover off.';
 });
 
-// ---------- Task 3.4: budget styles ----------
+// ---------- Budget styles ----------
 
 // The Simple / 50/30/20 switch, and the split rows when 50/30/20 is picked.
 function renderBudgetStyle(monthEntries) {
@@ -850,7 +850,7 @@ for (const button of styleButtons) {
   button.addEventListener('click', () => setBudgetStyle(button.dataset.style));
 }
 
-// ---------- Task 3.1: savings goals ----------
+// ---------- Savings goals ----------
 
 // One list item per goal: name, "$X of $Y", a progress bar, an "Add money"
 // box and a delete button (with a confirm step, like entries).
@@ -896,7 +896,7 @@ function renderGoals() {
     if (goal.targetDate !== null) parts.push('by ' + formatLongDate(goal.targetDate));
     detail.textContent = parts.join(' · ');
 
-    // Task 3.3: what this goal needs this month (it's part of "safe to spend").
+    // What this goal needs this month (it's part of "safe to spend").
     const plan = document.createElement('p');
     plan.className = 'goal-detail';
     plan.textContent = goalPlanText(goal, monthKey(todayISO()));
@@ -912,7 +912,7 @@ function renderGoals() {
     item.appendChild(row);
     item.appendChild(makeDepositForm(goal));
 
-    // Task 4.4: openPracticeFor lives in practice.js (loaded after this file).
+    // openPracticeFor lives in practice.js (loaded after this file).
     const practiceButton = document.createElement('button');
     practiceButton.type = 'button';
     practiceButton.className = 'quiet-button';
@@ -936,8 +936,8 @@ function renderGoals() {
 // "clipped" (cut) to a box rising from the bottom. The box's height is the
 // progress, so the drawing looks like it's filling with copper.
 // SVG_NS comes from charts.js, which index.html loads before this file. Plain
-// <script> files share one global space, so declaring it a second time here
-// was a SyntaxError that stopped all of app.js (fixed Dec 11).
+// <script> files share one global space, so declaring it again here would be
+// a SyntaxError that stops all of app.js.
 function makeGoalPicture(goal, percent) {
   const picture = GOAL_PICTURES[goalPictureFor(goal)];
   const height = goalFillHeight(percent);
@@ -1106,7 +1106,7 @@ goalList.addEventListener('click', (event) => {
   }
 });
 
-// ---------- Task 2.4: export and import ----------
+// ---------- Export and import ----------
 
 // Builds the backup as text and makes the browser download it as a file.
 function handleExport() {
@@ -1171,23 +1171,23 @@ async function handleImportFile() {
     wageRestored = true;
   }
 
-  // Task 3.1: goals follow the same rule as entries (add, never delete).
+  // Goals follow the same rule as entries (add, never delete).
   const mergedGoals = mergeById(goals, result.goals);
   goals = mergedGoals.items;
   const goalsOk = saveGoals(goals);
 
-  // Task 3.2: budgets only fill categories that have none here.
+  // Budgets only fill categories that have none here.
   const mergedBudgets = mergeBudgets(budgets, result.budgets);
   budgets = mergedBudgets.budgets;
   const budgetsOk = saveBudgets(budgets);
   fillBudgetAmount();
 
-  // Task 3.4: settings from the file only if the ones here were never changed.
+  // Settings from the file only if the ones here were never changed.
   const mergedSettings = mergeSettings(settings, result.settings);
   settings = mergedSettings.settings;
   const settingsOk = saveSettings(settings);
 
-  // Task 5.2: bills follow the same rule as goals (add, never delete).
+  // Bills follow the same rule as goals (add, never delete).
   const mergedBills = mergeById(bills, result.bills);
   bills = mergedBills.items;
   const billsOk = saveBills(bills);
@@ -1205,7 +1205,7 @@ async function handleImportFile() {
     : 'Loaded for now, but this browser would not save it. It may be in private mode.';
 }
 
-// ---------- Task 5.5: quick add from recent ----------
+// ---------- Quick add from recent ----------
 const recentRow = document.getElementById('recent-row');
 
 // Only when adding a new expense (not when editing, not for income).
@@ -1238,7 +1238,7 @@ recentRow.addEventListener('click', (event) => {
   showMessage(ok ? 'Saved ' + formatCents(recent.amountCents) + '.' : 'Added for now, but this browser would not save it. It may be in private mode.');
 });
 
-// ---------- Task 5.4: bank CSV import ----------
+// ---------- Bank CSV import ----------
 let bankRows = []; // the file's rows, kept until you import or pick another file
 const bankFile = document.getElementById('bank-file');
 const bankSetup = document.getElementById('bank-setup');
@@ -1334,7 +1334,7 @@ document.getElementById('bank-import').addEventListener('click', () => {
     : 'Loaded for now, but this browser would not save it. It may be in private mode.';
 });
 
-// ---------- Task 5.3: calm month recap ----------
+// ---------- Calm month recap ----------
 const recapCard = document.getElementById('recap-card');
 
 function renderRecap(today, isThisMonth) {
@@ -1362,7 +1362,7 @@ document.getElementById('recap-close').addEventListener('click', () => {
   recapCard.hidden = true;
 });
 
-// ---------- First steps (2026-12-11) ----------
+// ---------- First steps ----------
 // The rules are in logic.js (firstSteps); this draws the card. Built with
 // createElement + textContent, like the rest of the page.
 const firstStepsCard = document.getElementById('first-steps');
@@ -1423,7 +1423,7 @@ document.getElementById('first-steps-hide').addEventListener('click', () => {
   firstStepsCard.hidden = true;
 });
 
-// ---------- Task 5.2: bills and subscriptions ----------
+// ---------- Bills and subscriptions ----------
 const billList = document.getElementById('bill-list');
 const billsEmpty = document.getElementById('bills-empty');
 const billsTotal = document.getElementById('bills-total');
@@ -1465,7 +1465,7 @@ function renderBills(today) {
   }
 }
 
-// ---------- Price watcher (2026-12-11) ----------
+// ---------- Price watcher ----------
 // A slip for each bill whose newest matching payment was higher than the bill.
 // Built with textContent only, so a bank note can never inject HTML.
 const priceAlerts = document.getElementById('price-alerts');
