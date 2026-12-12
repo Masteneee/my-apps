@@ -6,11 +6,8 @@
 // All the timing is in lib/breathing.ts (tested). This screen asks for the
 // real time 10 times a second, and breathingState() says which phase we're in.
 //
-// The animation itself is done by the browser with a CSS transition (see
-// .breath-circle in app/globals.css): when a phase starts we set the circle's
-// TARGET size and how long it should take to get there (the phase length),
-// and the browser draws the smooth growing. If the phone is set to "reduce
-// motion", the CSS turns the movement off and the words and countdown guide you.
+// The browser animates the circle with a CSS transition (.breath-circle in
+// app/globals.css): each phase we only set the target size and the duration.
 
 import Link from "next/link";
 import { useEffect, useState } from "react";

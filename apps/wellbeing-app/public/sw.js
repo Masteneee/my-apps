@@ -7,12 +7,6 @@
 // This file is NOT processed by Next.js. The browser downloads /sw.js exactly
 // as written, so it is plain JavaScript (no TypeScript, no imports).
 //
-// Layout of this file:
-//   1. Settings (cache names, the pages to save in advance)
-//   2. Pure decision functions: no network, no cache, easy to test.
-//      lib/pwa/service-worker.test.ts runs this file in a sandbox and tests them.
-//   3. The event listeners that actually touch the network and the cache.
-//
 // Rule of thumb: we only cache things that are the SAME for every user (page
 // shells, JavaScript, icons). Personal data (profiles, check-ins, journal) is
 // never stored here. It goes straight to Supabase, protected by RLS.

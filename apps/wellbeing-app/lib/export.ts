@@ -3,11 +3,9 @@
 // store for your data and starts the download is components/ExportCard.tsx.
 //
 // Two formats, for two uses:
-// - JSON: everything, exactly as stored (habits, check-ins, habit entries).
-//   Good for keeping a backup or moving to another app. A program can read it
-//   back without guessing anything.
-// - CSV: one row per day, one column per answer and per habit. Opens in
-//   Excel, Numbers or Google Sheets, for making your own charts.
+// - JSON: everything, exactly as stored. Good for a backup or another app.
+// - CSV: one row per day, one column per answer and per habit, for Excel or
+//   Google Sheets.
 //
 // Only YOUR data goes in: your account, your habits, your check-ins (journal
 // and gratitude included, they're yours) and your habit entries. Friends and

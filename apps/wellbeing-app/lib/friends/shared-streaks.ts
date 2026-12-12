@@ -15,12 +15,8 @@
 //   days), separate from your own personal streak's freeze.
 // - Like personal freezes, nothing is stored: it's recomputed every time.
 //
-// WHY COUNTS ARE NOT STORED: PLAN.md listed current_count / best_count /
-// last_both_date columns. We left them out: they would be a copy (a "cache")
-// of something we can compute from the facts (who did what on which day), and
-// a copy can go stale (an old day synced late from offline, a habit entry
-// removed, a freeze that moves). Each person can't even write the other's
-// numbers safely. Store the facts, compute the rest.
+// WHY COUNTS ARE NOT STORED: a stored count is a copy that can go stale (a
+// day synced late, an entry removed). Store the facts, compute the rest.
 //
 // TIME ZONES: each person's days are THEIR local days (date keys made on their
 // own phone, see lib/checkin/date.ts). "Both did it on Nov 5" means each of

@@ -1,6 +1,6 @@
 // The CALENDAR HEATMAP: a grid of little squares, one per day, coloured by how
 // the day went (your mood, or how much of a habit you did). Pure functions,
-// tested in calendar.test.ts. The drawing is in components/CalendarHeatmap.tsx.
+// tested in calendar.test.ts. The drawing is in components/streaks/CalendarHeatmap.tsx.
 //
 // Layout: one ROW per week (Monday to Sunday by default), the most recent week
 // at the bottom, like a paper calendar. That fits a phone screen better than

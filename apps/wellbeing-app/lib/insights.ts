@@ -15,9 +15,8 @@
 //   EACH side (done and not done). Two good days prove nothing.
 // - Small differences (under SAME_BAND, on a 1 to 5 scale) are called "about
 //   the same": with this few days, a 0.1 gap is just noise.
-// - This is CORRELATION, NOT CAUSE. Maybe stretching lifts your mood. Maybe
-//   you only stretch on days you already feel good. Maybe both happen on
-//   weekends. The numbers can't tell these apart, and the app says so.
+// - This is CORRELATION, NOT CAUSE (maybe you only stretch on days you
+//   already feel good). The app says so.
 //
 // WEEKS use date keys ("2026-11-05"), the LOCAL day in your time zone
 // (America/Toronto by default), like streaks. A week runs Monday to Sunday,

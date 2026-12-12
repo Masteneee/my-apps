@@ -2,10 +2,8 @@
 // database, no clock, no browser), tested in streaks.test.ts.
 //
 // Everything works on DATE KEYS ("2026-11-05"), never on timestamps. The key
-// was already worked out in your time zone when you checked in
-// (lib/checkin/date.ts), so 11:58 pm in Toronto belongs to that day even
-// though UTC says it's tomorrow. From then on we only count calendar days,
-// with addDays/daysBetween, which can't be fooled by daylight saving time.
+// is made in your time zone when you check in (lib/checkin/date.ts), so after
+// that we only count calendar days, which daylight saving can't mess up.
 //
 // THE RULES (also in README.md and LEARNING.md):
 // 1. A streak = the number of DONE days in a row.

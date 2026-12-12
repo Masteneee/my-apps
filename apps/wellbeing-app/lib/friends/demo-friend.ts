@@ -8,8 +8,7 @@
 //     "did" the habit on most of the last 2 weeks (and today), so you see a
 //     streak and the "your turn" nudge at once. A "Sam checks in today"
 //     button adds today again on a later day.
-//  2. The real way: sign up a second account in the same browser, log out,
-//     log in as the other one... It works (both are demo accounts), it's just slower.
+//  2. The slow way: sign up a second demo account in the same browser.
 // You can also log in AS Sam (email below) to see the other side.
 //
 // Nothing here runs in Supabase mode: lib/friends/index.ts only hands these

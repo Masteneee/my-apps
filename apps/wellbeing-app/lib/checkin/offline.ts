@@ -12,10 +12,8 @@
 // What's in the queue is YOUR data (it can include journal text), so it is
 // stored per account and deleted as soon as it reaches Supabase.
 //
-// Kept simple on purpose: if a waiting change is refused by the database (not
-// a network problem), it is dropped with a console warning, so one bad change
-// can't block the queue forever. Changes are checked before they are queued,
-// so that should not happen.
+// Kept simple: if the database refuses a waiting change (not a network
+// problem), it's dropped with a warning so it can't block the queue forever.
 
 import { isDateKey } from "./date";
 import { applyPatch, mergePatches } from "./merge";
