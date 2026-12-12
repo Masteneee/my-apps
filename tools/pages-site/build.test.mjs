@@ -7,9 +7,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { findStaticApps, readTitle, escapeHtml, homePageHtml, buildSite } from './build.mjs';
 
-// Make a fake repo: two plain apps (one with an icon) and one Next.js-style app.
+// Make a fake repo: two plain apps (one with an icon), one Next.js-style app
+// and one hidden folder. The temp folder is deleted when the tests finish.
 function makeFakeApps() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pages-site-'));
+  test.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const apps = path.join(root, 'apps');
   const write = (file, text) => {
     fs.mkdirSync(path.dirname(path.join(apps, file)), { recursive: true });
@@ -22,10 +24,11 @@ function makeFakeApps() {
   write('alpha-app/node_modules/big/index.js', 'junk');
   write('alpha-app/.env.local', 'SECRET=1');
   write('next-app/app/page.tsx', 'export default function Page() {}');
+  write('.hidden-app/index.html', '<title>Hidden</title>');
   return { root, apps, out: path.join(root, '_site') };
 }
 
-test('findStaticApps keeps only folders with an index.html, sorted', () => {
+test('findStaticApps keeps only visible folders with an index.html, sorted', () => {
   const { apps } = makeFakeApps();
   assert.deepEqual(findStaticApps(apps), ['alpha-app', 'zeta-app']);
 });
@@ -34,6 +37,13 @@ test('readTitle trims the title and falls back to the folder name', () => {
   assert.equal(readTitle('<title> Gym log </title>', 'x'), 'Gym log');
   assert.equal(readTitle('<p>no title here</p>', 'workout-app'), 'workout-app');
   assert.equal(readTitle('<title></title>', 'budget-app'), 'budget-app');
+});
+
+test('a title already written as HTML is escaped only once on the home page', () => {
+  const title = readTitle('<title>Sets &amp; reps</title>', 'x');
+  assert.equal(title, 'Sets & reps');
+  const html = homePageHtml([{ name: 'a', title, hasIcon: true }]);
+  assert.match(html, /<span>Sets &amp; reps<\/span>/);
 });
 
 test('escapeHtml stops a title from breaking the page', () => {

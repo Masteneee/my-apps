@@ -22,14 +22,24 @@ export function findStaticApps(appsDir) {
     .readdirSync(appsDir, { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name)
+    .filter((name) => !name.startsWith('.')) // hidden folders are never copied, so no card either
     .filter((name) => fs.existsSync(path.join(appsDir, name, 'index.html')))
     .sort();
 }
 
 // Pull the text between <title> and </title>. If there's none, use the folder name.
+// A title may already be written as HTML ("Sets &amp; reps"), so turn it back
+// into plain text here; homePageHtml escapes it again exactly once.
 export function readTitle(html, fallback) {
   const match = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
-  const title = match ? match[1].trim() : '';
+  const title = match
+    ? match[1]
+        .trim()
+        .replaceAll('&lt;', '<')
+        .replaceAll('&gt;', '>')
+        .replaceAll('&quot;', '"')
+        .replaceAll('&amp;', '&') // last, so "&amp;lt;" becomes "&lt;" and not "<"
+    : '';
   return title || fallback;
 }
 
@@ -125,7 +135,9 @@ export function buildSite(appsDir, outDir) {
 }
 
 // Only build when this file is run directly (the tests import it without building).
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+// realpathSync turns a shortcut-style path (symlink) into the real one, so the
+// comparison still matches when the repo is opened through one.
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const here = path.dirname(fileURLToPath(import.meta.url));
   const appsDir = path.join(here, '..', '..', 'apps');
   const outDir = path.join(here, '_site');

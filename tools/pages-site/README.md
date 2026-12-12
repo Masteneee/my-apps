@@ -7,7 +7,11 @@ with one card per app. The `pages` workflow publishes that folder.
 
 The Next.js and Astro apps (media-log, study-tools, wellbeing-app,
 wondered-site) are skipped: they need a server or a build with its own
-settings, and their plan is Vercel.
+settings, and their plan is Vercel. shorts-blocker is a Chrome extension, so
+it's skipped too.
+
+Each app folder is copied whole, notes and tests included. The repo is public,
+so that shows nothing new.
 
 ## Try it on your computer
 
@@ -21,12 +25,12 @@ Then open the address `serve` prints.
 
 ## Put it online (your call, about 5 minutes)
 
-1. Merge `marathon` into `main` (Pages only deploys from the main branch).
+1. Merge `marathon` into `main`. Two reasons: the **Run workflow** button only
+   shows once the workflow file is on main, and GitHub only lets main deploy
+   to Pages.
 2. On GitHub: Settings > Pages > Build and deployment > Source: **GitHub Actions**.
 3. Actions tab > **pages** > **Run workflow** (branch: main).
 4. When it's green, the site is at `https://masteneee.github.io/my-apps/`.
-5. For workout-app accounts: in Supabase, Authentication > URL Configuration,
-   add `https://masteneee.github.io/my-apps/workout-app/` to Redirect URLs.
 
 The repo is public, so the site is public too. To publish again after a
 change, press Run workflow again.
