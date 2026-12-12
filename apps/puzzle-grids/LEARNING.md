@@ -144,3 +144,20 @@ PDF" already saves a file.
 ### Try it yourself
 In the print rules, make the clue numbers bigger on paper (the `.num` font
 size), then press Print blank and look at the preview.
+
+## Task 3.1 (2026-12-11): rectangular grids
+
+### Concept
+**Code that never assumed a square.** Every function in logic.js already used
+`grid.rows` and `grid.cols` separately (`r * cols + c`, the mirror twin, the
+share link), so a 5 × 13 grid needed no logic change at all: only the page
+got a second menu. Writing the general case from the start is what made this
+task five minutes long.
+
+### Files
+- `index.html`, `app.js`: two menus (rows × columns) instead of one; `showSize()` keeps them in step after Undo or a shared link.
+
+### Try it yourself
+Find every place in logic.js that uses `grid.cols`. For each one, ask: would
+it still be right if I swapped rows and columns by mistake? `mirrorOf` is a
+good one to check with a 5 × 13 grid on paper.

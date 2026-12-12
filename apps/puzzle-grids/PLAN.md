@@ -26,7 +26,7 @@ See CLAUDE.md in this folder for the file rules.
 - [x] 2.4 Print or save as a picture, with clue numbers and without letters (a blank puzzle to hand out). *(Done 2026-12-11, marathon: Print and Print blank; saving goes through the print window's "Save as PDF", no picture export.)*
 
 ## Stage 3: More kinds of grids
-- [ ] 3.1 Rectangular grids (rows and columns picked separately).
+- [x] 3.1 Rectangular grids (rows and columns picked separately). *(Done 2026-12-11, marathon.)*
 - [x] 3.2 Symmetry helper: placing a block also places its mirror, like real crosswords. *(Done 2026-12-11, marathon: the "Mirror blocks" box.)*
 - [ ] 3.3 Thick region borders (sudoku boxes, killer cages) and small pencil marks in a corner.
 - [ ] 3.4 A clue list (Across / Down) typed next to the grid, using the same numbers.

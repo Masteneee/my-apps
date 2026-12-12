@@ -64,8 +64,11 @@
       </div>
 
       <div class="tool-row new-grid">
-        <label for="size">New grid</label>
-        <select id="size"></select>
+        <span class="label">New grid</span>
+        <!-- Rows and columns are picked separately, so a grid can be 5 x 13. -->
+        <select id="rows" aria-label="Rows"></select>
+        <span aria-hidden="true">×</span>
+        <select id="cols" aria-label="Columns"></select>
         <button type="button" id="new" class="tool">Start over</button>
       </div>
     </section>

@@ -18,7 +18,8 @@ const statusLine = document.getElementById('status');
 const directionButton = document.getElementById('direction');
 const numbersBox = document.getElementById('numbers');
 const mirrorBox = document.getElementById('mirror');
-const sizeSelect = document.getElementById('size');
+const rowsSelect = document.getElementById('rows');
+const colsSelect = document.getElementById('cols');
 const swatches = document.querySelectorAll('.swatch');
 const undoButton = document.getElementById('undo');
 const redoButton = document.getElementById('redo');
@@ -255,7 +256,7 @@ function stepHistory(step) {
   state.row = Math.min(state.row, state.grid.rows - 1);
   state.col = Math.min(state.col, state.grid.cols - 1);
   lastDigitBox = -1;
-  sizeSelect.value = SIZES.includes(state.grid.cols) ? state.grid.cols : sizeSelect.value;
+  showSize(state.grid);
   save(state);
   render();
   keepTyping();
@@ -339,7 +340,7 @@ function openSharedLink() {
   state.col = 0;
   hasTapped = false;
   commit(shared); // commit() puts your own grid in the undo list first
-  sizeSelect.value = SIZES.includes(shared.cols) ? shared.cols : sizeSelect.value;
+  showSize(shared);
   statusLine.textContent = 'Opened a shared grid. Undo brings yours back.';
 }
 
@@ -373,24 +374,36 @@ numbersBox.addEventListener('change', () => {
   render();
 });
 
-// Fill the size menu from SIZES in logic.js, with the current size picked.
-SIZES.forEach((size) => {
-  const option = document.createElement('option');
-  option.value = size;
-  option.textContent = size + ' × ' + size;
-  sizeSelect.appendChild(option);
+// Fill the two size menus (rows and columns) from SIZES in logic.js.
+[rowsSelect, colsSelect].forEach((select) => {
+  SIZES.forEach((size) => {
+    const option = document.createElement('option');
+    option.value = size;
+    option.textContent = size;
+    select.appendChild(option);
+  });
 });
-sizeSelect.value = SIZES.includes(state.grid.cols) ? state.grid.cols : 9;
+
+// Shows a grid's size in the menus. A size that isn't in the list (a shared
+// 4 x 20, say) leaves that menu as it was.
+function showSize(grid) {
+  if (SIZES.includes(grid.rows)) rowsSelect.value = grid.rows;
+  if (SIZES.includes(grid.cols)) colsSelect.value = grid.cols;
+}
+rowsSelect.value = 9;
+colsSelect.value = 9;
+showSize(state.grid);
 
 document.getElementById('new').addEventListener('click', () => {
-  const size = Number(sizeSelect.value);
-  // confirm() shows the browser's own yes/no box. Starting over can't be undone.
-  if (!confirm('Start over with an empty ' + size + ' × ' + size + ' grid? Undo brings this one back until you reload.')) return;
+  const rows = Number(rowsSelect.value);
+  const cols = Number(colsSelect.value);
+  // confirm() shows the browser's own yes/no box.
+  if (!confirm('Start over with an empty ' + rows + ' × ' + cols + ' grid? Undo brings this one back until you reload.')) return;
   state.row = 0;
   state.col = 0;
   state.direction = 'across';
   hasTapped = false; // so tapping the top-left box to begin doesn't flip to down
-  commit(createGrid(size, size));
+  commit(createGrid(rows, cols));
 });
 
 render();
