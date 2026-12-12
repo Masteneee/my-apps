@@ -459,3 +459,28 @@ Each question page can end with one multiple-choice question ("Did it stick?"), 
 ### Try it yourself
 
 In `why-is-the-sky-blue.mdx`, change `answer: 1` to `answer: 5` and run `npm run build`. Read the error, then put it back. Why is it better for this to fail at build time than in the reader's browser?
+
+## Script to page (2026-12-11)
+
+One command turns a video script into a draft question page, so a new page starts from the voiceover instead of a blank template: `npm run script-to-page -- my-script.md --category physics`.
+
+### New concepts
+
+**Reading text line by line.** The script is one long piece of text. `split(/\r?\n/)` cuts it into an array of lines, and then each question is a simple search: "which line starts with `## `?" (the title), "which line mentions Voiceover, and where is the next line of three backticks?" (the voiceover block), "which line starts with Sources?" (the links).
+
+**Regular expressions.** A regular expression (regex) is a small pattern that describes text. `/https?:\/\/[^\s()<>[\]"]+/g` reads as: "http", maybe an "s", then "://", then as many characters as possible that are not a space, a bracket or a quote. In `[Royal Society](https://royalsociety.org/blog)` the `)` is not allowed, so the match stops right at the end of the address. The `g` at the end means "find every match, not just the first", and `.match()` returns them all as an array.
+
+**Escaping.** Some characters mean something special in the file we write. In the frontmatter, a `"` inside the title would end the text too early, so `JSON.stringify` writes it as `\"` (a JSON string is also a valid YAML string). In MDX, `{` starts code and `<` starts a component, so they are written as `&#123;` and `&lt;`: the reader still sees `{` and `<`.
+
+**Pure logic vs. the outside world.** `scriptToPage.ts` only turns text into text, so tests can feed it a script and check the result. The command file does the risky parts (reading and writing files) and stays tiny. Node 22 can run a `.ts` file directly, which is why the command can import it without a build step.
+
+### Files added
+
+- `src/lib/scriptToPage.ts`: finds the title, voiceover and source links, makes the slug, cleans the "..." pauses, escapes YAML and MDX, and builds the page text.
+- `src/lib/scriptToPage.test.ts`: the popcorn script as a test fixture, plus missing sources, missing code block, a title with quotes, and bad category or slug.
+- `scripts/script-to-page.mjs`: reads the file you give it, refuses to overwrite a page, writes the draft and prints the to-do list (short answer, spelled-out numbers).
+- `package.json`: the `script-to-page` line.
+
+### Try it yourself
+
+The tool only finds links that start with `http`. Add a test in `scriptToPage.test.ts` where the Sources line is `**Sources:** see www.nasa.gov` and predict what happens before you run `npm test`. Then change the `LINK` pattern so `www.` addresses are found too (hint: `(https?:\/\/|www\.)`), and think about why the schema would still reject them.
