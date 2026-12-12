@@ -104,7 +104,7 @@
   }
 
   const BlockerMode = {
-    MODE_KEY, MODES, DEFAULT_MODE, WAIT_SECONDS, PASS_MINUTES,
+    MODE_KEY, WAIT_SECONDS, PASS_MINUTES,
     minutesOf, cleanMode, inRange, effectiveMode, passIsValid, isLessStrict, timeLabel, modeSummary,
   };
 

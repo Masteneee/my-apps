@@ -327,5 +327,5 @@
     return { scheduleCheck };
   }
 
-  globalThis.BlockerCore = { start, hideLinks, redirectTo, blockedPageUrl, HIDDEN_ATTR };
+  globalThis.BlockerCore = { start, hideLinks, redirectTo, blockedPageUrl };
 })();

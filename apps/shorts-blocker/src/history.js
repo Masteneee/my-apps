@@ -121,7 +121,7 @@
     return `${label(hour)} to ${label((hour + 1) % 24)}`;
   }
 
-  const BlockerHistory = { HISTORY_KEY, KEEP_DAYS, siteFromUrl, cleanHistory, addToHistory, lastDays, summary, hourRange, dayBefore };
+  const BlockerHistory = { HISTORY_KEY, siteFromUrl, cleanHistory, addToHistory, lastDays, summary, hourRange, dayBefore };
 
   globalThis.BlockerHistory = BlockerHistory;
   if (typeof module !== 'undefined' && module.exports) {
