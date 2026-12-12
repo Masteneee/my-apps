@@ -186,6 +186,19 @@ h2 {
   font-size: 13px;
 }
 
+/* The cooldown countdown (src/cooldown.js): same shape as the focus note, in
+   the soft tangerine. Calm, not a warning. Digits all the same width, so the
+   text doesn't jiggle as the seconds tick. */
+.cooldown-note {
+  margin: 0 0 12px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: var(--text);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
 /* ---------- "The remote" (2026-12-11) ----------
    Written after the older rules on purpose: when two rules match the same
    thing with the same strength, the LATER one wins. */

@@ -1831,6 +1831,40 @@ function gainText(gainCents, gainPercent) {
   return (gainCents > 0 ? '+' : '') + formatCents(gainCents) + percent;
 }
 
+// ---------- What if you set this month's leftover aside? (extra, Dec 11) ----------
+// Same idea as task 4.4, but the money goes in EVERY month instead of once.
+// Same two example rates and the same years (PROJECTION_RATES and
+// PROJECTION_YEARS above): examples, not predictions.
+
+// What putting the same amount aside at the end of every month adds up to.
+// The yearly rate is turned into a monthly one with (1 + r)^(1/12) - 1, not
+// r / 12: twelve months at this rate grow exactly as much as one year at r,
+// so 6% a year really means 6% a year. A month-by-month loop, so you can
+// follow the money: grow what's there, then add this month's amount.
+// Bad input (negative, NaN, not a number) gives 0.
+function monthlyGrowth(monthlyCents, ratePercent, years) {
+  const ok = (n) => typeof n === 'number' && Number.isFinite(n) && n >= 0;
+  if (!ok(monthlyCents) || !ok(ratePercent) || !ok(years)) return 0;
+  const monthlyRate = Math.pow(1 + ratePercent / 100, 1 / 12) - 1;
+  let balance = 0; // not rounded yet: rounding every month would add tiny errors
+  for (let month = 1; month <= years * 12; month += 1) {
+    balance = balance * (1 + monthlyRate) + monthlyCents;
+  }
+  return Math.round(balance); // round to cents only once, at the end
+}
+
+// [{ years: 1, putInCents: plain total with no growth, values: [cents at 3%, cents at 6%] }, ...]
+// putInCents is shown next to the values so the growth part is visible.
+// Nothing to show (0, negative, NaN) gives an empty list.
+function leftoverRows(monthlyCents) {
+  if (!(Number.isFinite(monthlyCents) && monthlyCents > 0)) return [];
+  return PROJECTION_YEARS.map((years) => ({
+    years,
+    putInCents: Math.round(monthlyCents * 12 * years),
+    values: PROJECTION_RATES.map((rate) => monthlyGrowth(monthlyCents, rate, years)),
+  }));
+}
+
 
 // ---------- Sharing with Node ----------
 // ---------- Punch card (2026-12-11) ----------
@@ -1943,6 +1977,8 @@ if (typeof module !== 'undefined' && module.exports) {
     PROJECTION_YEARS,
     projectGrowth,
     projectionRows,
+    monthlyGrowth,
+    leftoverRows,
     PRACTICE_START_CENTS,
     QUOTE_MAX_AGE_MS,
     SAMPLE_PRICES_CENTS,

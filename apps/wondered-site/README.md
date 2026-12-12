@@ -29,6 +29,23 @@ npm run preview  # serves dist/ locally to see the real build
 5. **Publish (30 s).** Commit and push. GitHub Actions re-runs the checks, and Vercel rebuilds the site, so the page,
    its share image and its sitemap entry all appear on their own.
 
+## Turn a script into a page
+
+Export the script doc as Markdown, save one script section (from its `## Script N: ...` heading to its
+**Sources:** line) as a file, then from this folder run:
+
+```bash
+npm run script-to-page -- path/to/script.md --category physics --slug why-does-popcorn-pop
+```
+
+It needs Node 22.18 or newer, because it runs a `.ts` file directly (check with `node --version`).
+`--category` (default `everyday`) and `--slug` (default: made from the title) are optional. It writes a
+DRAFT `src/content/questions/<slug>.mdx` with the title, the source links, today's date and the voiceover
+split under the template headings. It never replaces an existing page, and it stops if the script has no
+source links. Then follow what it prints: rewrite `short_answer`, write the spelled-out numbers it lists
+as digits, delete the DRAFT comment, and run `npm test && npm run build`. In the voiceover, a "..." at the
+end of a line becomes a period and a "..." in the middle becomes "…".
+
 ## Videos, interactive demos and the suggest form
 
 - **Video:** put the video's 11 character ID in `youtube_id` (the part after `v=` in
@@ -91,6 +108,8 @@ After that, every push to `main` that touches the site redeploys it automaticall
 - `src/lib/formspree.ts` turns the form ID into the Formspree URL (or null), tested in `formspree.test.ts`
 - `src/lib/seo.ts` site address, descriptions, titles and the sitemap XML, tested in `seo.test.ts`
 - `src/lib/og.ts` draws the share image as SVG (title wrapping, layout), tested in `og.test.ts`
+- `src/lib/scriptToPage.ts` reads a video script and builds a draft page, tested in `scriptToPage.test.ts`
+- `scripts/script-to-page.mjs` the `npm run script-to-page` command (reads the script, writes the page)
 - `src/lib/theme.ts` reads/saves the theme choice (wrapped in try/catch in case storage is blocked)
 - `src/layouts/Base.astro` shared page frame (head, header with Search/Random/theme buttons, footer)
 - `src/components/RandomButton.astro`, `src/components/ThemeToggle.astro` the header buttons

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import BlockerMode from '../src/mode.js';
 
-const { cleanMode, inRange, effectiveMode, passIsValid, timeLabel, modeSummary, minutesOf } = BlockerMode;
+const { cleanMode, inRange, effectiveMode, passIsValid, isLessStrict, timeLabel, modeSummary, minutesOf } = BlockerMode;
 
 // A local date at a given hour and minute (the tests don't care which day).
 const at = (h, m = 0) => new Date(2026, 11, 11, h, m);
@@ -67,5 +67,32 @@ describe('words for the popup', () => {
     expect(modeSummary(schedule, at(10), false)).toBe('Strict right now, gentle after 9:00 PM.');
     expect(modeSummary(schedule, at(22), false)).toBe('Gentle right now, strict from 8:00 AM.');
     expect(modeSummary({ mode: 'gentle' }, at(22), true)).toBe('Focus session: strict for every site.');
+  });
+});
+
+// Used by the popup to decide if a change must wait for the cooldown.
+describe('isLessStrict', () => {
+  const schedule = (strictFrom, strictTo) => ({ mode: 'schedule', strictFrom, strictTo });
+
+  it('says strict -> schedule -> gentle is less strict', () => {
+    expect(isLessStrict({ mode: 'strict' }, { mode: 'gentle' })).toBe(true);
+    expect(isLessStrict({ mode: 'strict' }, { mode: 'schedule' })).toBe(true);
+    expect(isLessStrict({ mode: 'schedule' }, { mode: 'gentle' })).toBe(true);
+  });
+  it('says going stricter, or not changing, is not', () => {
+    expect(isLessStrict({ mode: 'gentle' }, { mode: 'strict' })).toBe(false);
+    expect(isLessStrict({ mode: 'gentle' }, { mode: 'schedule' })).toBe(false);
+    expect(isLessStrict({ mode: 'schedule' }, { mode: 'strict' })).toBe(false);
+    expect(isLessStrict({ mode: 'strict' }, { mode: 'strict', strictTo: '10:00' })).toBe(false);
+  });
+  it('checks the hours of a schedule', () => {
+    // Fewer strict hours: less strict.
+    expect(isLessStrict(schedule('08:00', '21:00'), schedule('08:00', '20:00'))).toBe(true);
+    expect(isLessStrict(schedule('08:00', '21:00'), schedule('09:00', '21:00'))).toBe(true);
+    // More strict hours: not.
+    expect(isLessStrict(schedule('08:00', '21:00'), schedule('07:00', '22:00'))).toBe(false);
+    // Crossing midnight: 22:00-06:00 inside 20:00-08:00 is less strict.
+    expect(isLessStrict(schedule('20:00', '08:00'), schedule('22:00', '06:00'))).toBe(true);
+    expect(isLessStrict(schedule('22:00', '06:00'), schedule('20:00', '08:00'))).toBe(false);
   });
 });

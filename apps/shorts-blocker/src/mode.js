@@ -57,6 +57,31 @@
     return typeof until === 'number' && until > nowMs && until <= nowMs + PASS_MINUTES * 60000;
   }
 
+  // How strict each choice is: a higher number blocks more.
+  const STRICTNESS = { gentle: 0, schedule: 1, strict: 2 };
+
+  // True if going from `before` to `after` blocks LESS at some moment of the
+  // day. The popup uses it to decide if a change must wait for the cooldown
+  // (src/cooldown.js). Making things stricter never waits.
+  function isLessStrict(before, after) {
+    const oldSetting = cleanMode(before);
+    const newSetting = cleanMode(after);
+    if (oldSetting.mode !== newSetting.mode) {
+      return STRICTNESS[newSetting.mode] < STRICTNESS[oldSetting.mode];
+    }
+    // Same choice. Only a schedule's hours matter (strict and gentle ignore them).
+    if (newSetting.mode !== 'schedule') return false;
+    // Check every minute of the day: was it strict before and not anymore?
+    const oldFrom = minutesOf(oldSetting.strictFrom);
+    const oldTo = minutesOf(oldSetting.strictTo);
+    const newFrom = minutesOf(newSetting.strictFrom);
+    const newTo = minutesOf(newSetting.strictTo);
+    for (let minute = 0; minute < 24 * 60; minute++) {
+      if (inRange(minute, oldFrom, oldTo) && !inRange(minute, newFrom, newTo)) return true;
+    }
+    return false;
+  }
+
   // "21:00" -> "9:00 PM" for the popup.
   function timeLabel(time) {
     const minutes = minutesOf(time);
@@ -80,7 +105,7 @@
 
   const BlockerMode = {
     MODE_KEY, MODES, DEFAULT_MODE, WAIT_SECONDS, PASS_MINUTES,
-    minutesOf, cleanMode, inRange, effectiveMode, passIsValid, timeLabel, modeSummary,
+    minutesOf, cleanMode, inRange, effectiveMode, passIsValid, isLessStrict, timeLabel, modeSummary,
   };
 
   globalThis.BlockerMode = BlockerMode;

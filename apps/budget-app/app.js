@@ -275,6 +275,32 @@ function renderSummary(monthEntries, isThisMonth) {
   } else {
     leftNote.hidden = true;
   }
+  renderLeftoverCard(totals.leftCents);
+}
+
+// Extra (Dec 11): what this month's leftover could add up to if you put it
+// aside every month. Zero or below: the card just stays hidden, no message.
+function renderLeftoverCard(leftCents) {
+  const rows = leftoverRows(leftCents); // empty list when leftCents <= 0
+  const card = document.getElementById('leftover-card');
+  card.hidden = rows.length === 0;
+  if (card.hidden) return;
+  document.getElementById('leftover-amount').textContent = formatCents(leftCents);
+  const body = document.getElementById('leftover-rows');
+  body.textContent = '';
+  for (const row of rows) {
+    const tr = document.createElement('tr');
+    const when = document.createElement('th');
+    when.scope = 'row';
+    when.textContent = row.years + (row.years === 1 ? ' year' : ' years');
+    tr.append(when);
+    for (const cents of [row.putInCents, ...row.values]) {
+      const cell = document.createElement('td');
+      cell.textContent = formatCents(cents);
+      tr.append(cell);
+    }
+    body.append(tr);
+  }
 }
 
 function renderCategoryTotals(monthEntries, isThisMonth) {
@@ -909,7 +935,9 @@ function renderGoals() {
 // Two copies of the same path: a faint outline, and a filled copy that is
 // "clipped" (cut) to a box rising from the bottom. The box's height is the
 // progress, so the drawing looks like it's filling with copper.
-const SVG_NS = 'http://www.w3.org/2000/svg';
+// SVG_NS comes from charts.js, which index.html loads before this file. Plain
+// <script> files share one global space, so declaring it a second time here
+// was a SyntaxError that stopped all of app.js (fixed Dec 11).
 function makeGoalPicture(goal, percent) {
   const picture = GOAL_PICTURES[goalPictureFor(goal)];
   const height = goalFillHeight(percent);

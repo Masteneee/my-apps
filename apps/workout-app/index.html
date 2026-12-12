@@ -45,12 +45,23 @@
           <p id="first-steps-left" class="muted small"></p>
           <ol id="first-steps-list" class="first-steps-list"></ol>
         </section>
+        <!-- Extra (Dec 11): shown when the page opens with a "#routine=..." link
+             from a friend. app.js fills the text. -->
+        <section id="link-card" class="card" aria-label="Shared routine" hidden>
+          <p id="link-card-text"></p>
+          <div class="button-row">
+            <button type="button" id="link-add" class="primary">Add</button>
+            <button type="button" id="link-dismiss" class="secondary">Dismiss</button>
+          </div>
+        </section>
         <div class="section-head">
           <h2>My routines</h2>
           <button type="button" id="new-routine" class="primary">New routine</button>
         </div>
         <p id="routines-empty" class="empty-note">No routines yet. Make one, or copy a starter split below.</p>
         <p id="routines-message" class="form-message" role="status"></p>
+        <!-- Only shown if the browser can't copy for us: the link to copy by hand. -->
+        <input type="text" id="routine-link-box" aria-label="Routine link" readonly hidden>
         <ul id="routine-list" class="stack"></ul>
 
         <!-- Tasks 3.1 and 3.2: starter splits with a short "why" card each. -->

@@ -125,6 +125,8 @@ function renderRoutines() {
         el('button', { type: 'button', class: 'primary', 'data-action': 'start' }, 'Start'),
         el('button', { type: 'button', class: 'secondary', 'data-action': 'edit' }, 'Edit'),
         el('button', { type: 'button', class: 'secondary', 'data-action': 'fork' }, 'Make a copy'),
+        // Extra (Dec 11): works with or without accounts, no server needed.
+        el('button', { type: 'button', class: 'secondary', 'data-action': 'link' }, 'Copy link'),
         // Task 5.1: only when online accounts exist in this copy of the app.
         cloudIsOn() ? el('button', { type: 'button', class: 'secondary', 'data-action': 'share' }, 'Share') : null,
         el('button', { type: 'button', class: 'quiet', 'data-action': 'delete' }, 'Delete'),
@@ -162,6 +164,7 @@ $('routine-list').addEventListener('click', (event) => {
   if (action === 'edit') openEditor(routine);
   if (action === 'start') startWorkoutFor(routine);
   if (action === 'share') openShareForm(routine);
+  if (action === 'link') copyRoutineLink(routine);
   if (action === 'fork') {
     const copy = forkRoutine(routine, makeId('r'), new Date().toISOString());
     // Put the copy right under the original so you can see it appear.
@@ -185,6 +188,63 @@ $('routine-list').addEventListener('click', (event) => {
     renderRoutines();
   }
 });
+
+// ---------- Share a routine by link (extra, marathon Dec 11) ----------
+// The routine rides inside the link (logic.js routineToLink), so a friend
+// can copy it with no account and no server.
+
+async function copyRoutineLink(routine) {
+  const link = routineToLink(routine, location.href);
+  const box = $('routine-link-box');
+  try {
+    // The clipboard can say no (old browser, permission refused), which
+    // lands in catch below.
+    await navigator.clipboard.writeText(link);
+    box.hidden = true;
+    $('routines-message').textContent = 'Link to "' + routine.name + '" copied. Send it to a friend.';
+  } catch (error) {
+    box.value = link;
+    box.hidden = false;
+    box.select();
+    $('routines-message').textContent = 'Copy this link by hand and send it to a friend:';
+  }
+}
+
+let linkedRoutine = null; // the routine from a "#routine=" link, waiting for Add or Dismiss
+
+// Runs when the page opens (and if the hash changes): is there a shared routine?
+function checkRoutineLink() {
+  const result = routineFromHash(location.hash);
+  if (!result) return; // a normal visit
+  if (result.error) {
+    $('routines-message').textContent = result.error; // calm message, nothing saved
+    return;
+  }
+  linkedRoutine = result.routine;
+  $('link-card-text').textContent = linkedRoutine.name + ': ' +
+    plural(linkedRoutine.exercises.length, 'exercise') + '. Add to my routines?';
+  $('link-card').hidden = false;
+  showTab($('tab-routines'));
+}
+
+// Takes "#routine=..." out of the address bar, so a reload doesn't ask again.
+function forgetRoutineLink() {
+  history.replaceState(null, '', location.pathname + location.search);
+  linkedRoutine = null;
+  $('link-card').hidden = true;
+}
+
+$('link-add').addEventListener('click', () => {
+  // Fresh id and a free name, like any other copy.
+  const routine = routineFromLink(linkedRoutine, state.routines, makeId('r'), new Date().toISOString());
+  state.routines.push(routine);
+  saveAllRoutines();
+  renderRoutines();
+  $('routines-message').textContent = 'Added "' + routine.name + '" to your routines.';
+  forgetRoutineLink();
+});
+$('link-dismiss').addEventListener('click', forgetRoutineLink);
+window.addEventListener('hashchange', checkRoutineLink);
 
 // ---------- Editor (tasks 1.2 and 1.3) ----------
 
@@ -1862,3 +1922,4 @@ renderLog();
 renderAccount();
 // If a workout was going when the page was closed, open straight on it.
 if (state.active) showTab($('tab-log'));
+checkRoutineLink(); // opened from a friend's "#routine=..." link?

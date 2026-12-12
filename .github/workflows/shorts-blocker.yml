@@ -7,10 +7,12 @@ on:
     paths:
       - 'apps/shorts-blocker/**'
       - '.github/workflows/shorts-blocker.yml'
+      - 'tools/check-globals.js'
   pull_request:
     paths:
       - 'apps/shorts-blocker/**'
       - '.github/workflows/shorts-blocker.yml'
+      - 'tools/check-globals.js'
 
 jobs:
   test:
@@ -29,3 +31,6 @@ jobs:
       # npm ci installs exactly what package-lock.json says (faster and stricter than npm install).
       - run: npm ci
       - run: npm test
+      # Plain <script> files share one global scope: a name declared in two of
+      # them breaks the page in the browser, even when the node tests pass.
+      - run: node ../../tools/check-globals.js popup/popup.html stats/stats.html blocked/blocked.html

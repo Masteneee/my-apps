@@ -72,6 +72,7 @@ Educational only. Fake money. No "buy this" advice anywhere.
 - [x] **4.4 Savings link.** On a savings goal: "Practice investing this amount"
   copies the goal's amount into the simulator as fake money, and shows what it
   would be worth over time. Clear label: past results don't predict the future.
+- [x] **Extra (marathon, Dec 11): leftover growth card.** When this month's "Left" is above zero, a small card shows what setting that same amount aside every month could add up to after 1, 5, 10 and 20 years at 3% and 6%, next to the plain total put in. Same "examples, not predictions" label as 4.4.
 
 ## Phase 5: The must-haves (approved 2026-12-04)
 

@@ -1850,3 +1850,23 @@ Change `tierFromRating` so 4.5★ counts as S. Which test breaks? Update it, the
 **How to test:** `npm test` (581 pass). In `npm run dev`, /import > Goodreads > "Try a demo list": Dune, Project Hail Mary, The Hobbit (Reading) and The Last Wish (Want to read) match; the made-up book doesn't.
 
 **Exercise:** Goodreads has a "Read Count" column. When it's 2 or more, the book was reread. Add `reread: boolean` to `GoodreadsRow` and pass it as `rewatch` in `goodreadsEntry`, with a test.
+
+## "Liked this? Try these" on the title page (2026-12-11)
+
+**What you see:** under "More movies like this", a new strip "Liked this movie? Try these": up to 6 titles of OTHER media types (manga, games, anime, books...) that share the most genres with this one. Each card says why, e.g. "Manga · Also Sci-Fi, Mystery". It hides itself when there's nothing to show.
+
+### New concepts
+
+**Reusing a scoring rule.** `crossMediaPicks` scores with the same `tagPoints` as "More like this" (broad genres like Drama count half, a pick needs at least 1 point). One rule in one place means the two strips never disagree about what "similar" means.
+
+**Round-robin.** Sorting by score alone could give six manga. So the picks go into one queue per type (each queue best first), then we take the front of each queue in turn: the best manga, the best anime, the best game, then the second manga, and so on, until we have 6. It's how you deal cards around a table so everyone gets one before anyone gets two.
+
+**Excluding with a Set.** The page passes the keys of what "In other formats" and "More like this" already show. A `Set` answers "is this key in there?" instantly, so the same title never appears twice on the page.
+
+### Files changed
+- `lib/media/title.ts`: `crossMediaPicks(media, pool, exclude, limit)` and the `CrossMediaPick` type.
+- `lib/media/title.test.ts`: 6 tests (ranking, other types only, spread over types, excludes, limit, no genres, and a sample title: Interstellar gets picks in demo mode).
+- `components/MediaItemView.tsx`: the new `<Strip>`, same `TitleCard` as its neighbour.
+
+### Exercise
+Change the reason so it reads "Also Sci-Fi and Mystery" instead of "Also Sci-Fi, Mystery" (hint: a small `andList` helper in `tags.ts`, with a test for 1, 2 and 3 tags).
