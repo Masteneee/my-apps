@@ -1,0 +1,304 @@
+// app.js: the page. It keeps the current state, draws the grid, and turns
+// taps and key presses into calls to the functions in logic.js.
+
+// Everything the page needs to remember, in one object.
+const saved = loadSaved();
+const state = {
+  grid: saved ? saved.grid : createGrid(9, 9),
+  row: 0,
+  col: 0,
+  direction: saved ? saved.direction : 'across',
+  showNumbers: saved ? saved.showNumbers : true,
+};
+
+const board = document.getElementById('board');
+const typing = document.getElementById('typing');
+const statusLine = document.getElementById('status');
+const directionButton = document.getElementById('direction');
+const numbersBox = document.getElementById('numbers');
+const sizeSelect = document.getElementById('size');
+const swatches = document.querySelectorAll('.swatch');
+const undoButton = document.getElementById('undo');
+const redoButton = document.getElementById('redo');
+
+// Undo and redo (see the history functions in logic.js). Kept in memory only:
+// a reload starts a fresh history, but the grid itself is saved.
+let history = emptyHistory();
+
+// The hidden text box always holds one space. Phones don't tell us reliably
+// which key was pressed, but they do change the text box: if the space is
+// gone, that was a backspace; if there's more than the space, that's what
+// was typed. This trick works the same on Android, iPhone and a computer.
+const SENTINEL = ' ';
+
+// ---------- drawing ----------
+
+// Rebuilds the grid's boxes. At most 25 x 25 = 625 buttons, which a phone
+// redraws faster than you can see, so there's no need for anything cleverer.
+function render() {
+  const grid = state.grid;
+  const numbers = clueNumbers(grid);
+  const word = wordCells(grid, state.row, state.col, state.direction);
+  const selected = indexOf(grid, state.row, state.col);
+
+  // The CSS uses --cols to size the columns and the letters.
+  board.style.setProperty('--cols', grid.cols);
+  board.replaceChildren(); // empties the board
+
+  grid.cells.forEach((cell, i) => {
+    const box = document.createElement('button');
+    box.type = 'button';
+    box.className = 'cell';
+    box.dataset.index = i;
+    if (cell.block) box.classList.add('is-block');
+    if (cell.color) box.classList.add('color-' + cell.color);
+    if (word.includes(i)) box.classList.add('in-word');
+    if (i === selected) box.classList.add('is-selected');
+
+    if (state.showNumbers && numbers[i] > 0) {
+      const number = document.createElement('span');
+      number.className = 'num';
+      number.textContent = numbers[i];
+      box.appendChild(number);
+    }
+    const letter = document.createElement('span');
+    letter.className = 'letter';
+    // textContent, never innerHTML: whatever is in a box is shown as plain text.
+    letter.textContent = cell.text;
+    box.appendChild(letter);
+
+    // What a screen reader says for this box, e.g. "Row 2, column 5, A".
+    const row = Math.floor(i / grid.cols) + 1;
+    const col = (i % grid.cols) + 1;
+    box.setAttribute('aria-label', 'Row ' + row + ', column ' + col + ', ' + (cell.block ? 'block' : cell.text || 'empty'));
+    board.appendChild(box);
+  });
+
+  directionButton.textContent = state.direction === 'down' ? 'Down ↓' : 'Across →';
+  numbersBox.checked = state.showNumbers;
+  undoButton.disabled = history.past.length === 0;
+  redoButton.disabled = history.future.length === 0;
+
+  // Ring the swatch that matches the selected box's colour.
+  const selectedColor = grid.cells[selected].color;
+  swatches.forEach((swatch) => {
+    swatch.setAttribute('aria-pressed', swatch.dataset.color === selectedColor ? 'true' : 'false');
+  });
+}
+
+// Every change goes through here: remember the old grid for undo, keep the
+// new one, save it, redraw. If nothing changed (a symbol typed, Erase on an
+// empty box), there's nothing to undo, so the history is left alone.
+function commit(newGrid) {
+  if (newGrid === state.grid) return;
+  history = record(history, state.grid);
+  state.grid = newGrid;
+  if (save(state)) {
+    statusLine.textContent = '';
+  } else {
+    statusLine.textContent = "This browser won't let the page save. Your grid is gone if you close it.";
+  }
+  render();
+  keepTyping();
+}
+
+// Pressing a tool button moves the focus to that button, so the next key
+// would go nowhere and a phone would close its keyboard. This hands the focus
+// back to the hidden text box, once you've started using the grid.
+function keepTyping() {
+  if (hasTapped) typing.focus({ preventScroll: true });
+}
+
+function moveTo(position) {
+  state.row = position.row;
+  state.col = position.col;
+  lastDigitBox = -1;
+  render();
+}
+
+// ---------- tapping the grid ----------
+
+let hasTapped = false; // becomes true after the first tap on a box
+
+// The box where a digit was JUST typed (-1 for none). A second digit joins it
+// only there, so typing 7 in a box that already says 5 gives 7, not 57.
+let lastDigitBox = -1;
+
+board.addEventListener('click', (event) => {
+  // The tap may land on the small number or letter inside a box, so climb up
+  // to the box itself. closest() finds the nearest parent that matches.
+  const box = event.target.closest('.cell');
+  if (!box) return;
+  const i = Number(box.dataset.index);
+  const row = Math.floor(i / state.grid.cols);
+  const col = i % state.grid.cols;
+
+  // Tapping the box that's already selected flips across/down. Not on the very
+  // first tap, though: the cursor starts on the top-left box, and tapping it
+  // to begin shouldn't secretly switch you to "down".
+  const sameBox = row === state.row && col === state.col;
+  if (sameBox && hasTapped && !state.grid.cells[i].block) {
+    toggleDirection();
+  } else {
+    moveTo({ row: row, col: col });
+  }
+  hasTapped = true;
+  // Focus the hidden text box so the phone opens its keyboard.
+  typing.value = SENTINEL;
+  typing.focus({ preventScroll: true });
+});
+
+function toggleDirection() {
+  state.direction = state.direction === 'down' ? 'across' : 'down';
+  save(state);
+  render();
+  keepTyping();
+}
+
+// ---------- typing ----------
+
+typing.addEventListener('input', () => {
+  const value = typing.value;
+  typing.value = SENTINEL; // put the space back for the next key
+
+  if (value.length < SENTINEL.length) {
+    backspace();
+    return;
+  }
+  // replace() rather than slice(): on a computer the text cursor can end up
+  // before the space (after the Home key), and the letter would be lost.
+  const typed = value.replace(SENTINEL, '');
+  const i = indexOf(state.grid, state.row, state.col);
+  if (state.grid.cells[i].block) return;
+
+  // Phones sometimes send a whole word at once (autocomplete): use each character.
+  // The changes go into a local copy first, and commit() keeps it at the end,
+  // so one burst of typing is one step to undo.
+  let grid = state.grid;
+  for (const ch of typed) {
+    const cellIndex = indexOf(grid, state.row, state.col);
+    const oldText = cellIndex === lastDigitBox ? grid.cells[cellIndex].text : '';
+    const result = typeInto(oldText, ch);
+    if (result.text === oldText && !result.advance && oldText === '') continue; // a symbol: ignore it
+    grid = setText(grid, state.row, state.col, result.text);
+    lastDigitBox = result.advance ? -1 : cellIndex;
+    if (result.advance) {
+      const next = nextCell(grid, state.row, state.col, state.direction);
+      state.row = next.row;
+      state.col = next.col;
+    }
+  }
+  commit(grid);
+  render(); // the cursor may have moved even when nothing was written
+});
+
+// Backspace: empty this box, or if it's already empty, step back and empty that one.
+function backspace() {
+  lastDigitBox = -1;
+  const i = indexOf(state.grid, state.row, state.col);
+  if (state.grid.cells[i].text === '') {
+    const back = previousCell(state.grid, state.row, state.col, state.direction);
+    state.row = back.row;
+    state.col = back.col;
+  }
+  commit(setText(state.grid, state.row, state.col, ''));
+}
+
+// Arrow keys on a computer. On a phone these keys don't exist, so nothing happens.
+typing.addEventListener('keydown', (event) => {
+  // Ctrl+Z / Ctrl+Y (Cmd on a Mac), and Ctrl+Shift+Z for redo too.
+  const ctrl = event.ctrlKey || event.metaKey;
+  const key = event.key.toLowerCase();
+  if (ctrl && key === 'z' && !event.shiftKey) {
+    event.preventDefault();
+    stepHistory(undo);
+    return;
+  }
+  if (ctrl && (key === 'y' || (key === 'z' && event.shiftKey))) {
+    event.preventDefault();
+    stepHistory(redo);
+    return;
+  }
+  const moves = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
+  const step = moves[event.key];
+  if (!step) return;
+  event.preventDefault(); // stop the arrow from moving the text cursor instead
+  // An arrow along the other direction also switches direction, like most crossword apps.
+  const wantsDown = step[0] !== 0;
+  if (wantsDown !== (state.direction === 'down')) {
+    state.direction = wantsDown ? 'down' : 'across';
+    save(state);
+  }
+  moveTo(moveBy(state.grid, state.row, state.col, step[0], step[1]));
+});
+
+// Keep the space in the box even if something else changed it.
+typing.addEventListener('focus', () => {
+  typing.value = SENTINEL;
+});
+
+// ---------- tools ----------
+
+// Undo or redo: "step" is the undo or redo function from logic.js.
+function stepHistory(step) {
+  const result = step(history, state.grid);
+  if (!result) return;
+  history = result.history;
+  state.grid = result.grid;
+  // The grid we went back to may be smaller (after Start over): keep the cursor inside.
+  state.row = Math.min(state.row, state.grid.rows - 1);
+  state.col = Math.min(state.col, state.grid.cols - 1);
+  lastDigitBox = -1;
+  sizeSelect.value = SIZES.includes(state.grid.cols) ? state.grid.cols : sizeSelect.value;
+  save(state);
+  render();
+  keepTyping();
+}
+
+undoButton.addEventListener('click', () => stepHistory(undo));
+redoButton.addEventListener('click', () => stepHistory(redo));
+
+directionButton.addEventListener('click', toggleDirection);
+
+document.getElementById('block').addEventListener('click', () => {
+  commit(toggleBlock(state.grid, state.row, state.col));
+});
+
+document.getElementById('erase').addEventListener('click', () => {
+  const cleared = setText(state.grid, state.row, state.col, '');
+  commit(setColor(cleared, state.row, state.col, ''));
+});
+
+swatches.forEach((swatch) => {
+  swatch.addEventListener('click', () => {
+    commit(setColor(state.grid, state.row, state.col, swatch.dataset.color));
+  });
+});
+
+numbersBox.addEventListener('change', () => {
+  state.showNumbers = numbersBox.checked;
+  save(state);
+  render();
+});
+
+// Fill the size menu from SIZES in logic.js, with the current size picked.
+SIZES.forEach((size) => {
+  const option = document.createElement('option');
+  option.value = size;
+  option.textContent = size + ' × ' + size;
+  sizeSelect.appendChild(option);
+});
+sizeSelect.value = SIZES.includes(state.grid.cols) ? state.grid.cols : 9;
+
+document.getElementById('new').addEventListener('click', () => {
+  const size = Number(sizeSelect.value);
+  // confirm() shows the browser's own yes/no box. Starting over can't be undone.
+  if (!confirm('Start over with an empty ' + size + ' × ' + size + ' grid? Undo brings this one back until you reload.')) return;
+  state.row = 0;
+  state.col = 0;
+  state.direction = 'across';
+  hasTapped = false; // so tapping the top-left box to begin doesn't flip to down
+  commit(createGrid(size, size));
+});
+
+render();

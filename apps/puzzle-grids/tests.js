@@ -1,0 +1,255 @@
+// tests.js: checks the pure functions in logic.js.
+// Run it with: node tests.js
+// No test library: Node's built-in "assert" throws an error when something
+// isn't what we expected, and the little runner below counts the results.
+
+const assert = require('assert');
+const logic = require('./logic.js');
+
+let passed = 0;
+let failed = 0;
+
+function test(name, fn) {
+  try {
+    fn();
+    passed += 1;
+  } catch (error) {
+    failed += 1;
+    console.log('FAIL: ' + name);
+    console.log('   ' + error.message.split('\n').join('\n   '));
+  }
+}
+
+// Builds a grid from a picture: '#' is a block, '.' is a white cell.
+// Much easier to read in a test than a list of 25 objects.
+function gridFrom(lines) {
+  let grid = logic.createGrid(lines.length, lines[0].length);
+  lines.forEach((line, row) => {
+    [...line].forEach((ch, col) => {
+      if (ch === '#') grid = logic.toggleBlock(grid, row, col);
+    });
+  });
+  return grid;
+}
+
+// ---------- createGrid ----------
+
+test('createGrid makes rows x cols empty white cells', () => {
+  const grid = logic.createGrid(3, 4);
+  assert.strictEqual(grid.cells.length, 12);
+  assert.deepStrictEqual(grid.cells[11], { text: '', block: false, color: '' });
+});
+
+// ---------- cleanText ----------
+
+test('cleanText: uppercase, accents kept', () => {
+  assert.strictEqual(logic.cleanText('a'), 'A');
+  assert.strictEqual(logic.cleanText('é'), 'É');
+});
+
+test('cleanText: numbers up to 2 characters', () => {
+  assert.strictEqual(logic.cleanText('12'), '12');
+  assert.strictEqual(logic.cleanText('123'), '12');
+});
+
+test('cleanText: drops spaces, symbols and non-strings', () => {
+  assert.strictEqual(logic.cleanText(' <b> '), 'B');
+  assert.strictEqual(logic.cleanText('!?'), '');
+  assert.strictEqual(logic.cleanText(42), '');
+  assert.strictEqual(logic.cleanText(undefined), '');
+});
+
+// ---------- setText, toggleBlock, setColor ----------
+
+test('setText writes in a cell and leaves the old grid alone', () => {
+  const before = logic.createGrid(3, 3);
+  const after = logic.setText(before, 1, 2, 'x');
+  assert.strictEqual(after.cells[5].text, 'X');
+  assert.strictEqual(before.cells[5].text, '', 'the original grid must not change');
+});
+
+test('setText on a block does nothing', () => {
+  const grid = gridFrom(['#..', '...', '...']);
+  assert.strictEqual(logic.setText(grid, 0, 0, 'A').cells[0].text, '');
+});
+
+test('toggleBlock clears text and colour, and toggles back to white', () => {
+  let grid = logic.createGrid(3, 3);
+  grid = logic.setText(grid, 0, 0, 'A');
+  grid = logic.setColor(grid, 0, 0, 'mint');
+  grid = logic.toggleBlock(grid, 0, 0);
+  assert.deepStrictEqual(grid.cells[0], { text: '', block: true, color: '' });
+  grid = logic.toggleBlock(grid, 0, 0);
+  assert.strictEqual(grid.cells[0].block, false);
+});
+
+test('setColor accepts known colours, refuses unknown ones and blocks', () => {
+  let grid = logic.createGrid(3, 3);
+  grid = logic.setColor(grid, 0, 1, 'sky');
+  assert.strictEqual(grid.cells[1].color, 'sky');
+  assert.strictEqual(logic.setColor(grid, 0, 1, 'red; background:url(x)'), grid);
+  grid = logic.setColor(grid, 0, 1, ''); // '' means "no colour"
+  assert.strictEqual(grid.cells[1].color, '');
+  const blocked = gridFrom(['#..', '...', '...']);
+  assert.strictEqual(logic.setColor(blocked, 0, 0, 'sun').cells[0].color, '');
+});
+
+// ---------- clueNumbers ----------
+
+test('clueNumbers: an open 3x3 grid numbers the top row and left column', () => {
+  const numbers = logic.clueNumbers(logic.createGrid(3, 3));
+  // 1 2 3
+  // 4 . .
+  // 5 . .
+  assert.deepStrictEqual(numbers, [1, 2, 3, 4, 0, 0, 5, 0, 0]);
+});
+
+test('clueNumbers: blocks start new words, single white cells get no number', () => {
+  const grid = gridFrom([
+    '..#..',
+    '.....',
+    '#.#.#',
+  ]);
+  // Row 0: (0,0) across+down = 1, (0,1) down = 2, (0,3) across+down = 3, (0,4) down = 4
+  // Row 1: (1,0) across = 5; (1,2) starts down? above is a block, below is a block -> no
+  // Row 2: (2,1) and (2,3) are single cells between blocks -> no number
+  assert.deepStrictEqual(logic.clueNumbers(grid), [
+    1, 2, 0, 3, 4,
+    5, 0, 0, 0, 0,
+    0, 0, 0, 0, 0,
+  ]);
+});
+
+test('clueNumbers: a cell below a block starts a down word', () => {
+  const grid = gridFrom([
+    '.#.',
+    '...',
+    '...',
+  ]);
+  // (1,1) has a block above and white below, so it starts a down word.
+  const numbers = logic.clueNumbers(grid);
+  assert.strictEqual(numbers[logic.indexOf(grid, 1, 1)], 4);
+});
+
+// ---------- moving the cursor ----------
+
+test('nextCell moves across or down, and stays put at a block or the edge', () => {
+  const grid = gridFrom(['..#', '...', '...']);
+  assert.deepStrictEqual(logic.nextCell(grid, 0, 0, 'across'), { row: 0, col: 1 });
+  assert.deepStrictEqual(logic.nextCell(grid, 0, 1, 'across'), { row: 0, col: 1 }, 'block on the right');
+  assert.deepStrictEqual(logic.nextCell(grid, 1, 2, 'across'), { row: 1, col: 2 }, 'right edge');
+  assert.deepStrictEqual(logic.nextCell(grid, 0, 0, 'down'), { row: 1, col: 0 });
+  assert.deepStrictEqual(logic.nextCell(grid, 2, 0, 'down'), { row: 2, col: 0 }, 'bottom edge');
+});
+
+test('previousCell steps back the same way', () => {
+  const grid = gridFrom(['#..', '...', '...']);
+  assert.deepStrictEqual(logic.previousCell(grid, 0, 2, 'across'), { row: 0, col: 1 });
+  assert.deepStrictEqual(logic.previousCell(grid, 0, 1, 'across'), { row: 0, col: 1 }, 'block on the left');
+  assert.deepStrictEqual(logic.previousCell(grid, 2, 1, 'down'), { row: 1, col: 1 });
+});
+
+test('moveBy can land on a block but never leaves the grid', () => {
+  const grid = gridFrom(['#..', '...', '...']);
+  assert.deepStrictEqual(logic.moveBy(grid, 0, 1, 0, -1), { row: 0, col: 0 });
+  assert.deepStrictEqual(logic.moveBy(grid, 0, 0, -1, 0), { row: 0, col: 0 });
+});
+
+// ---------- typeInto and wordCells ----------
+
+test('typeInto: a letter replaces the box and moves on', () => {
+  assert.deepStrictEqual(logic.typeInto('B', 'a'), { text: 'A', advance: true });
+});
+
+test('typeInto: digits stay and build up to 2 digits, a third starts over', () => {
+  assert.deepStrictEqual(logic.typeInto('', '1'), { text: '1', advance: false });
+  assert.deepStrictEqual(logic.typeInto('1', '2'), { text: '12', advance: false });
+  assert.deepStrictEqual(logic.typeInto('12', '3'), { text: '3', advance: false });
+  assert.deepStrictEqual(logic.typeInto('A', '7'), { text: '7', advance: false });
+});
+
+test('typeInto: a symbol changes nothing', () => {
+  assert.deepStrictEqual(logic.typeInto('A', '?'), { text: 'A', advance: false });
+});
+
+test('wordCells finds the whole run of white cells around the cursor', () => {
+  const grid = gridFrom([
+    '.#...',
+    '.....',
+    '..#..',
+  ]);
+  assert.deepStrictEqual(logic.wordCells(grid, 0, 3, 'across'), [2, 3, 4]);
+  assert.deepStrictEqual(logic.wordCells(grid, 1, 2, 'down'), [2, 7]);
+  assert.deepStrictEqual(logic.wordCells(grid, 0, 1, 'across'), [], 'on a block');
+});
+
+// ---------- undo and redo ----------
+
+test('undo brings back the grid before a change, redo goes forward again', () => {
+  const g0 = logic.createGrid(3, 3);
+  const g1 = logic.setText(g0, 0, 0, 'A');
+  const g2 = logic.setText(g1, 0, 1, 'B');
+  let history = logic.record(logic.emptyHistory(), g0);
+  history = logic.record(history, g1);
+
+  const back = logic.undo(history, g2);
+  assert.strictEqual(back.grid, g1);
+  const back2 = logic.undo(back.history, back.grid);
+  assert.strictEqual(back2.grid, g0);
+  assert.strictEqual(logic.undo(back2.history, back2.grid), null, 'nothing left to undo');
+
+  const forward = logic.redo(back2.history, back2.grid);
+  assert.strictEqual(forward.grid, g1);
+  assert.strictEqual(logic.redo(forward.history, forward.grid).grid, g2);
+});
+
+test('a new change after an undo wipes the redo list', () => {
+  const g0 = logic.createGrid(3, 3);
+  const g1 = logic.setText(g0, 0, 0, 'A');
+  const back = logic.undo(logic.record(logic.emptyHistory(), g0), g1);
+  const history = logic.record(back.history, back.grid);
+  assert.strictEqual(logic.redo(history, g1), null);
+});
+
+test('the history keeps at most HISTORY_LIMIT grids', () => {
+  let history = logic.emptyHistory();
+  const grid = logic.createGrid(3, 3);
+  for (let i = 0; i < logic.HISTORY_LIMIT + 20; i += 1) history = logic.record(history, grid);
+  assert.strictEqual(history.past.length, logic.HISTORY_LIMIT);
+});
+
+// ---------- cleanGrid (data coming back from storage) ----------
+
+test('cleanGrid keeps a good grid as it was', () => {
+  let grid = logic.createGrid(5, 5);
+  grid = logic.setText(grid, 0, 0, 'Q');
+  grid = logic.setColor(grid, 0, 0, 'rose');
+  grid = logic.toggleBlock(grid, 4, 4);
+  assert.deepStrictEqual(logic.cleanGrid(JSON.parse(JSON.stringify(grid))), grid);
+});
+
+test('cleanGrid refuses broken sizes and wrong cell counts', () => {
+  assert.strictEqual(logic.cleanGrid(null), null);
+  assert.strictEqual(logic.cleanGrid('nope'), null);
+  assert.strictEqual(logic.cleanGrid({ rows: 2, cols: 2, cells: [{}, {}, {}, {}] }), null, 'too small');
+  assert.strictEqual(logic.cleanGrid({ rows: 5, cols: 5, cells: [] }), null, 'wrong count');
+  assert.strictEqual(logic.cleanGrid({ rows: 5.5, cols: 5, cells: [] }), null, 'not a whole number');
+});
+
+test('cleanGrid fixes bad cells instead of throwing the grid away', () => {
+  const raw = logic.createGrid(3, 3);
+  raw.cells[0] = { text: '<script>', block: false, color: 'mint' };
+  raw.cells[1] = { text: 'A', block: true, color: 'sun' }; // a block can't keep text or colour
+  raw.cells[2] = { text: 'b', block: 'yes', color: 'purple' }; // "yes" is not true; purple is unknown
+  raw.cells[3] = null;
+  const clean = logic.cleanGrid(raw);
+  assert.deepStrictEqual(clean.cells[0], { text: 'SC', block: false, color: 'mint' });
+  assert.deepStrictEqual(clean.cells[1], { text: '', block: true, color: '' });
+  assert.deepStrictEqual(clean.cells[2], { text: 'B', block: false, color: '' });
+  assert.deepStrictEqual(clean.cells[3], { text: '', block: false, color: '' });
+});
+
+// ---------- results ----------
+
+console.log(passed + ' passed, ' + failed + ' failed');
+if (failed > 0) process.exit(1);

@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <!-- Only this page's own files may run or style it (same rule as the other apps). -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Quadrillé</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <meta name="theme-color" content="#f4f1ea" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#16181b" media="(prefers-color-scheme: dark)">
+</head>
+<body>
+  <header class="masthead">
+    <h1>Quadrillé</h1>
+    <p class="tagline">Draw a grid. Fill it in.</p>
+  </header>
+
+  <main>
+    <!-- The grid itself. app.js builds one button per cell inside it. -->
+    <div id="board" class="board" role="grid" aria-label="Puzzle grid"></div>
+
+    <!-- An invisible text box. Focusing it is what opens the keyboard on a
+         phone; app.js reads what you type from it and puts it in the cell. -->
+    <input id="typing" class="typing" type="text" autocomplete="off" autocapitalize="characters"
+           autocorrect="off" spellcheck="false" aria-label="Type a letter or number">
+
+    <section class="tools" aria-label="Tools">
+      <div class="tool-row">
+        <button type="button" id="direction" class="tool">Across →</button>
+        <button type="button" id="block" class="tool">Block ■</button>
+        <button type="button" id="erase" class="tool">Erase</button>
+      </div>
+
+      <div class="tool-row">
+        <button type="button" id="undo" class="tool" disabled>↶ Undo</button>
+        <button type="button" id="redo" class="tool" disabled>Redo ↷</button>
+      </div>
+
+      <div class="tool-row swatches" role="group" aria-label="Cell colour">
+        <!-- data-color matches COLORS in logic.js; '' is "no colour". -->
+        <button type="button" class="swatch" data-color="" aria-label="No colour"></button>
+        <button type="button" class="swatch" data-color="sun" aria-label="Sun yellow"></button>
+        <button type="button" class="swatch" data-color="mint" aria-label="Mint"></button>
+        <button type="button" class="swatch" data-color="sky" aria-label="Sky blue"></button>
+        <button type="button" class="swatch" data-color="rose" aria-label="Rose"></button>
+        <button type="button" class="swatch" data-color="lilac" aria-label="Lilac"></button>
+      </div>
+
+      <div class="tool-row">
+        <label class="check">
+          <input type="checkbox" id="numbers" checked> Clue numbers
+        </label>
+      </div>
+
+      <div class="tool-row new-grid">
+        <label for="size">New grid</label>
+        <select id="size"></select>
+        <button type="button" id="new" class="tool">Start over</button>
+      </div>
+    </section>
+
+    <p id="status" class="status" role="status" aria-live="polite"></p>
+
+    <details class="help">
+      <summary>How it works</summary>
+      <p>Tap a box, then type. Tap the same box again to switch between across and down.
+         Block turns a box black; the numbers follow the newspaper rule and move by themselves.
+         Your grid stays on this device.</p>
+    </details>
+  </main>
+
+  <!-- Order matters: logic first (the functions), then storage, then the page. -->
+  <script src="logic.js"></script>
+  <script src="storage.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

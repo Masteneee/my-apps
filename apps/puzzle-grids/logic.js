@@ -1,0 +1,238 @@
+// logic.js: the pure functions of Quadrillé. No page, no storage here.
+// Every function takes a grid and returns a NEW grid (or a value), and never
+// changes the one it was given. That makes them easy to test in tests.js and
+// means "undo" later is just keeping the old grid.
+//
+// A grid looks like this:
+//   { rows: 9, cols: 9, cells: [ { text: '', block: false, color: '' }, ... ] }
+// The cells are stored in one flat list, row after row (like reading a page):
+// the cell at row r, column c is cells[r * cols + c].
+
+// The sizes you can pick, and the colours a cell can have. Colours are saved
+// by NAME, not by hex code, so style.css decides what "mint" looks like and a
+// dark mode can change it without touching saved grids.
+const SIZES = [5, 7, 9, 11, 13, 15];
+const COLORS = ['', 'sun', 'mint', 'sky', 'rose', 'lilac'];
+const MIN_SIZE = 3;
+const MAX_SIZE = 25;
+
+// Makes an empty grid: every cell white, no text, no colour.
+function createGrid(rows, cols) {
+  const cells = [];
+  for (let i = 0; i < rows * cols; i += 1) {
+    cells.push(emptyCell());
+  }
+  return { rows: rows, cols: cols, cells: cells };
+}
+
+function emptyCell() {
+  return { text: '', block: false, color: '' };
+}
+
+// Turns a row and column into the position in the flat list.
+function indexOf(grid, row, col) {
+  return row * grid.cols + col;
+}
+
+// True when (row, col) is inside the grid.
+function inside(grid, row, col) {
+  return row >= 0 && row < grid.rows && col >= 0 && col < grid.cols;
+}
+
+// True when (row, col) is outside the grid OR a black block. Both stop a word,
+// which is what the numbering rule below needs.
+function isWall(grid, row, col) {
+  if (!inside(grid, row, col)) return true;
+  return grid.cells[indexOf(grid, row, col)].block;
+}
+
+// Cleans what was typed into a box: keeps letters (accents too, so É works)
+// and digits, makes letters uppercase, and keeps at most 2 characters, so a
+// box can hold "A", "É" or "12". Anything else (spaces, emoji, "<") is dropped.
+// \p{L} means "any letter in any language"; the u flag turns that on.
+function cleanText(typed) {
+  if (typeof typed !== 'string') return '';
+  const kept = typed.toUpperCase().match(/[\p{L}0-9]/gu);
+  if (!kept) return '';
+  return kept.slice(0, 2).join('');
+}
+
+// Returns a copy of the grid with one cell changed. "changes" is an object
+// with the fields to replace, for example { text: 'A' }.
+function updateCell(grid, row, col, changes) {
+  const cells = grid.cells.slice(); // a copy of the list, so the old grid stays as it was
+  const i = indexOf(grid, row, col);
+  cells[i] = { ...cells[i], ...changes };
+  return { ...grid, cells: cells };
+}
+
+// Writes text in a cell. A block can't hold text, so typing on one does nothing.
+function setText(grid, row, col, typed) {
+  if (isWall(grid, row, col)) return grid;
+  return updateCell(grid, row, col, { text: cleanText(typed) });
+}
+
+// Turns a white cell into a black block, or a block back into a white cell.
+// A new block loses its text and colour: you can't see them on black anyway,
+// and leaving them would bring back surprise letters when it turns white.
+function toggleBlock(grid, row, col) {
+  const cell = grid.cells[indexOf(grid, row, col)];
+  if (cell.block) return updateCell(grid, row, col, { block: false });
+  return updateCell(grid, row, col, { block: true, text: '', color: '' });
+}
+
+// Paints a cell. Unknown colour names are refused (the grid comes back unchanged).
+function setColor(grid, row, col, color) {
+  if (!COLORS.includes(color)) return grid;
+  if (isWall(grid, row, col)) return grid;
+  return updateCell(grid, row, col, { color: color });
+}
+
+// The crossword numbering rule, the same one newspapers use:
+// a white cell gets the next number if a word STARTS there, going across
+// (wall on its left, white cell on its right) or going down (wall above,
+// white cell below). Numbers go in reading order: left to right, top to bottom.
+// Returns a list as long as cells: the number, or 0 for "no number".
+function clueNumbers(grid) {
+  const numbers = [];
+  let next = 1;
+  for (let row = 0; row < grid.rows; row += 1) {
+    for (let col = 0; col < grid.cols; col += 1) {
+      const startsAcross = !isWall(grid, row, col) && isWall(grid, row, col - 1) && !isWall(grid, row, col + 1);
+      const startsDown = !isWall(grid, row, col) && isWall(grid, row - 1, col) && !isWall(grid, row + 1, col);
+      if (startsAcross || startsDown) {
+        numbers.push(next);
+        next += 1;
+      } else {
+        numbers.push(0);
+      }
+    }
+  }
+  return numbers;
+}
+
+// Where the cursor goes after typing: one step across or down. If that step
+// leaves the grid or lands on a block, it stays put, like in a newspaper app.
+function nextCell(grid, row, col, direction) {
+  const step = direction === 'down' ? { row: row + 1, col: col } : { row: row, col: col + 1 };
+  if (isWall(grid, step.row, step.col)) return { row: row, col: col };
+  return step;
+}
+
+// Where the cursor goes after a backspace: one step back, same rule.
+function previousCell(grid, row, col, direction) {
+  const step = direction === 'down' ? { row: row - 1, col: col } : { row: row, col: col - 1 };
+  if (isWall(grid, step.row, step.col)) return { row: row, col: col };
+  return step;
+}
+
+// What typing one key does to a box. Letters replace the box and move on.
+// Digits stay in the same box so you can type "1" then "2" to get 12 (kakuro
+// and sudoku-style puzzles need 2-digit numbers); a third digit starts over.
+// Returns the new text and whether the cursor should move on.
+function typeInto(oldText, typed) {
+  const clean = cleanText(typed).slice(0, 1); // one key = one character
+  if (clean === '') return { text: oldText, advance: false };
+  const isDigit = clean >= '0' && clean <= '9';
+  if (!isDigit) return { text: clean, advance: true };
+  const oldIsOneDigit = /^[0-9]$/.test(oldText);
+  return { text: oldIsOneDigit ? oldText + clean : clean, advance: false };
+}
+
+// The cells of the word the cursor is in: walk back to the start of the run
+// of white cells, then forward to its end. Used to highlight the word.
+// Returns a list of indexes (empty when the cursor is on a block).
+function wordCells(grid, row, col, direction) {
+  if (isWall(grid, row, col)) return [];
+  const rowStep = direction === 'down' ? 1 : 0;
+  const colStep = direction === 'down' ? 0 : 1;
+  let r = row;
+  let c = col;
+  while (!isWall(grid, r - rowStep, c - colStep)) {
+    r -= rowStep;
+    c -= colStep;
+  }
+  const cells = [];
+  while (!isWall(grid, r, c)) {
+    cells.push(indexOf(grid, r, c));
+    r += rowStep;
+    c += colStep;
+  }
+  return cells;
+}
+
+// Arrow keys: move one cell, blocks included (so you can select a block to
+// turn it white again). Stops at the edge.
+function moveBy(grid, row, col, rowStep, colStep) {
+  const target = { row: row + rowStep, col: col + colStep };
+  if (!inside(grid, target.row, target.col)) return { row: row, col: col };
+  return target;
+}
+
+// ---------- undo and redo ----------
+// The history is two lists of whole grids: "past" (what undo brings back,
+// newest last) and "future" (what redo brings back, newest first). This only
+// works because every function above returns a NEW grid: the old ones in the
+// lists never change behind our back.
+const HISTORY_LIMIT = 100; // enough for a long session, small enough for a phone
+
+function emptyHistory() {
+  return { past: [], future: [] };
+}
+
+// Call this with the grid as it was BEFORE a change. A new change wipes the
+// redo list, like in every editor: you've gone a different way.
+function record(history, oldGrid) {
+  return { past: history.past.concat([oldGrid]).slice(-HISTORY_LIMIT), future: [] };
+}
+
+// Returns { grid, history } with the previous grid, or null if there's none.
+function undo(history, currentGrid) {
+  if (history.past.length === 0) return null;
+  return {
+    grid: history.past[history.past.length - 1],
+    history: { past: history.past.slice(0, -1), future: [currentGrid].concat(history.future) },
+  };
+}
+
+// The mirror of undo.
+function redo(history, currentGrid) {
+  if (history.future.length === 0) return null;
+  return {
+    grid: history.future[0],
+    history: { past: history.past.concat([currentGrid]), future: history.future.slice(1) },
+  };
+}
+
+// Checks a grid that came from storage. Never trust saved data: it may be
+// from an older version, half-written, or edited by hand. Returns a clean
+// grid, or null if it can't be used at all.
+function cleanGrid(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const rows = raw.rows;
+  const cols = raw.cols;
+  const sizeOk = (n) => Number.isInteger(n) && n >= MIN_SIZE && n <= MAX_SIZE;
+  if (!sizeOk(rows) || !sizeOk(cols)) return null;
+  if (!Array.isArray(raw.cells) || raw.cells.length !== rows * cols) return null;
+  const cells = raw.cells.map((cell) => {
+    if (!cell || typeof cell !== 'object') return emptyCell();
+    const block = cell.block === true;
+    return {
+      text: block ? '' : cleanText(cell.text),
+      block: block,
+      color: !block && COLORS.includes(cell.color) ? cell.color : '',
+    };
+  });
+  return { rows: rows, cols: cols, cells: cells };
+}
+
+// Makes these functions usable from tests.js (Node) and from the page.
+// In the browser "module" doesn't exist, so the functions are just global.
+if (typeof module !== 'undefined') {
+  module.exports = {
+    SIZES, COLORS, MIN_SIZE, MAX_SIZE,
+    createGrid, indexOf, inside, isWall, cleanText, setText, toggleBlock,
+    setColor, clueNumbers, nextCell, previousCell, moveBy, cleanGrid,
+    typeInto, wordCells, HISTORY_LIMIT, emptyHistory, record, undo, redo,
+  };
+}
