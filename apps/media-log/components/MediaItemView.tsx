@@ -29,7 +29,7 @@ import { shortName } from "@/lib/media/home";
 import { mediaItemPath } from "@/lib/media/links";
 import { buildCandidatePool, fillGenres, mediaResultKey, type Candidate } from "@/lib/media/recommend";
 import { genresToTags, TAG_LABELS } from "@/lib/media/tags";
-import { friendsOnItem, otherFormats, similarTitles } from "@/lib/media/title";
+import { crossMediaPicks, friendsOnItem, otherFormats, similarTitles } from "@/lib/media/title";
 import type { MediaItem, MediaItemRef, MediaResult } from "@/lib/media/types";
 import { mediaItemToResult } from "@/lib/media/validation";
 import { sampleCatalog } from "@/lib/sources/catalog";
@@ -208,6 +208,8 @@ export function MediaItemView({ itemRef }: { itemRef: MediaItemRef }) {
   const facts = details?.facts ?? [];
   const formats = otherFormats(media, pool);
   const similar = similarTitles(media, pool);
+  // Other media types with the same genres, minus what the two strips above already show.
+  const crossPicks = crossMediaPicks(media, pool, [...formats, ...similar].map((c) => mediaResultKey(c.media)));
 
   // "Delete with Undo": hide the log now, delete it for real only when the
   // message's time runs out. Undo just shows it again; nothing was deleted.
@@ -529,6 +531,18 @@ export function MediaItemView({ itemRef }: { itemRef: MediaItemRef }) {
         <Strip id="similar" title={`More ${TYPE_LABELS[media.type].many.toLowerCase()} like this`}>
           {similar.map((c) => (
             <TitleCard key={mediaResultKey(c.media)} media={c.media} />
+          ))}
+        </Strip>
+      )}
+
+      {crossPicks.length > 0 && (
+        <Strip id="cross-media" title={`Liked this ${TYPE_LABELS[media.type].one.toLowerCase()}? Try these`}>
+          {crossPicks.map((pick) => (
+            <TitleCard
+              key={mediaResultKey(pick.candidate.media)}
+              media={pick.candidate.media}
+              note={`${TYPE_LABELS[pick.candidate.media.type].one} · ${pick.reason}`}
+            />
           ))}
         </Strip>
       )}

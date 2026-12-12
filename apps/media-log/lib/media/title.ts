@@ -3,8 +3,8 @@
 
 import { normalizeText } from "../sources/shared";
 import { mediaResultKey, tagPoints, type Candidate } from "./recommend";
-import { genresToTags } from "./tags";
-import type { LogWithMedia, MediaResult } from "./types";
+import { genresToTags, tagListLabel, type Tag } from "./tags";
+import type { LogWithMedia, MediaResult, MediaType } from "./types";
 
 // What albums add after the name of the movie or game they come from:
 // ": Original Motion Picture Soundtrack", " (Original Score)", " OST"...
@@ -59,6 +59,66 @@ export function similarTitles(media: MediaResult, pool: readonly Candidate[], li
     .sort((a, b) => b.points - a.points || a.c.media.title.localeCompare(b.c.media.title))
     .slice(0, limit)
     .map((x) => x.c);
+}
+
+/** One "Liked this? Try it in another medium" pick, with the short reason we show. */
+export type CrossMediaPick = {
+  candidate: Candidate;
+  /** The genres it shares with the title, most specific first. */
+  sharedTags: Tag[];
+  /** "Also Sci-Fi, Mystery": the two most specific shared genres. */
+  reason: string;
+};
+
+/**
+ * "Liked this movie? Try these": titles of OTHER media types that share the
+ * most genres with this one (same points as similarTitles), spread over the
+ * types: the best manga, the best game, the best anime... then a second of
+ * each, and so on (round-robin). `exclude` holds the keys (mediaResultKey) of
+ * items already shown in the other strips, so nothing appears twice.
+ */
+export function crossMediaPicks(
+  media: MediaResult,
+  pool: readonly Candidate[],
+  exclude: readonly string[] = [],
+  limit = 6,
+): CrossMediaPick[] {
+  const mine = genresToTags(media.genres);
+  if (mine.length === 0) return []; // no genres = nothing to match on
+  const skip = new Set([mediaResultKey(media), ...exclude]);
+
+  // 1. Score every candidate of another type, best first (ties: A to Z).
+  const ranked = pool
+    .filter((c) => c.media.type !== media.type && !skip.has(mediaResultKey(c.media)))
+    .map((c) => {
+      // Specific genres (1 point) before broad ones like drama (0.5), so the reason names the telling ones.
+      const sharedTags = c.tags.filter((tag) => mine.includes(tag)).sort((a, b) => tagPoints(b) - tagPoints(a));
+      const points = sharedTags.reduce((sum, tag) => sum + tagPoints(tag), 0);
+      return { c, sharedTags, points };
+    })
+    .filter((x) => x.points >= 1) // same bar as "More like this"
+    .sort((a, b) => b.points - a.points || a.c.media.title.localeCompare(b.c.media.title));
+
+  // 2. Put them in one queue per type. The queues stay best first, and the
+  //    types are in the order of their best pick.
+  const queues = new Map<MediaType, typeof ranked>();
+  for (const x of ranked) {
+    const queue = queues.get(x.c.media.type) ?? [];
+    queue.push(x);
+    queues.set(x.c.media.type, queue);
+  }
+
+  // 3. Round-robin: take the front of each queue in turn until we have enough.
+  const picks: CrossMediaPick[] = [];
+  while (picks.length < limit && queues.size > 0) {
+    for (const [type, queue] of queues) {
+      if (picks.length === limit) break;
+      const next = queue.shift();
+      if (next) picks.push({ candidate: next.c, sharedTags: next.sharedTags, reason: `Also ${tagListLabel(next.sharedTags.slice(0, 2))}` });
+      if (queue.length === 0) queues.delete(type); // this type has nothing left
+    }
+  }
+  return picks;
 }
 
 /** Your friends' newest log of this item, one per friend, best rating first (no rating last). */
