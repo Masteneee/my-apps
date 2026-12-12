@@ -1,4 +1,4 @@
-// PLAN 5.4: mixed review of a course. ?paquets=a,b picks the decks (all of
+// Mixed review of a course. ?paquets=a,b picks the decks (all of
 // them if missing); ?tout=1 reviews every card, not only today's.
 // ?cartes=a,b (the mistake notebook) reviews just those cards.
 import { ReviewView } from "@/components/ReviewView";

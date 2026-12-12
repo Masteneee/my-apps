@@ -1,5 +1,5 @@
 "use client";
-// Home screen, PLAN 5.3: what to review today in every course, soonest exam
+// Home screen: what to review today in every course, soonest exam
 // first, never more than DAILY_CAP cards. Each line opens that deck's review
 // with ?max=N so the session stops at its share of the day.
 
@@ -66,7 +66,7 @@ export function TodayPlan({ store, courses, decks }: { store: StudyStore; course
           })}
         </ul>
       )}
-      {/* 5.5: today's planned study slots, as a reminder of the plan you made. */}
+      {/* Today's planned study slots, as a reminder of the plan you made. */}
       {slots.length > 0 && (
         <p className="text-sm">
           <span className="text-muted">Prévu aujourd&apos;hui : </span>

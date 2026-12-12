@@ -1,6 +1,6 @@
 // In Next.js 16, params and searchParams are Promises: "await" them.
 // ?tout=1 reviews every card instead of only the ones due today.
-// ?max=12 stops after 12 cards (the home screen's plan for today, PLAN 5.3).
+// ?max=12 stops after 12 cards (the home screen's plan for today).
 import { ReviewView } from "@/components/ReviewView";
 export default async function Page({
   params,

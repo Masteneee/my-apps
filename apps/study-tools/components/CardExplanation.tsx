@@ -1,5 +1,5 @@
 "use client";
-// The explanation of one of YOUR cards (PLAN 5.7), shown after the flip.
+// The explanation of one of YOUR cards, shown after the flip.
 // Same rules as the practice solutions (lib/practice/levels.ts):
 // - the labels describe the explanation, never the reader;
 // - "Je n'ai pas compris" opens the next, more detailed version you wrote,

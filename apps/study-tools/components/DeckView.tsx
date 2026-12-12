@@ -23,7 +23,7 @@ export function DeckView({ deckId }: { deckId: string }) {
   const [editing, setEditing] = useState<Card | null>(null); // null = writing a new card
   const [front, setFront] = useState("");
   const [back, setBack] = useState("");
-  // 5.7: up to three versions of the explanation, all optional.
+  // Up to three versions of the explanation, all optional.
   const [explain, setExplain] = useState<Explanations>(NO_EXPLANATIONS);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -95,7 +95,7 @@ export function DeckView({ deckId }: { deckId: string }) {
     await reload();
   }
 
-  // Stage 2 import: preview first, then add.
+  // CSV import: preview first, then add.
   const preview = importText ? parseCardsCsv(importText) : null;
 
   async function readFile(file: File | undefined) {

@@ -1,5 +1,5 @@
 "use client";
-// The focus page (Stage 3): a timer linked to a course, then stats.
+// The focus page: a timer linked to a course, then stats.
 //
 // Where things live:
 // - The running timer is kept in localStorage, so a page refresh (or closing

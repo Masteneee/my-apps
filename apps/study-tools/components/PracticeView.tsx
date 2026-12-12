@@ -1,5 +1,5 @@
 "use client";
-// One practice exercise (Stage 4). The exercise comes from the generator and
+// One practice exercise. The exercise comes from the generator and
 // the seed in the address (?graine=123), so a refresh shows the same one and
 // "Nouvel exercice" just picks a new seed.
 
@@ -93,7 +93,7 @@ function ExerciseCard({ exercise, subject }: { exercise: Exercise; subject: stri
 
 function Explanation({ exercise, subject }: { exercise: Exercise; subject: string }) {
   // The level is remembered per subject, only in this browser. Nothing counts
-  // how often someone switches (Mastene's rule, see lib/practice/levels.ts).
+  // how often someone switches (see the rules in lib/practice/levels.ts).
   // Read once when the solution opens (only ever in the browser: it opens on
   // a click, so the server never renders this part).
   const [level, setLevel] = useState<Level>(() => {

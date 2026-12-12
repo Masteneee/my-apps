@@ -2,9 +2,9 @@
 // Review mode: one card at a time. Space/Enter flips, 1-4 grades.
 // The session logic is pure (lib/study/review.ts) and so is the schedule
 // (lib/study/sm2.ts); this file only shows them.
-// Stage 2: by default only the cards due today (+ up to 20 new ones);
+// By default only the cards due today (+ up to 20 new ones);
 // "all" reviews every card of the deck.
-// PLAN 5.4: a "mixed" review takes several decks of one course and shuffles
+// A "mixed" review takes several decks of one course and shuffles
 // their cards together (interleaving), instead of one deck at a time.
 
 import Link from "next/link";
@@ -21,7 +21,7 @@ import { SkeletonPage } from "./Skeleton";
 
 const GRADES: Grade[] = [1, 2, 3, 4];
 
-/** One deck, or several decks of one course mixed together (5.4). */
+/** One deck, or several decks of one course mixed together. */
 export type ReviewSource =
   | { kind: "deck"; deckId: string }
   // cardIds (the mistake notebook): only these cards, all of them, whatever their schedule.
@@ -29,7 +29,7 @@ export type ReviewSource =
 
 /**
  * What the page needs to know about what it reviews: a name, where "back"
- * goes, and the course (5.7: the explanation level is remembered per course).
+ * goes, and the course (the explanation level is remembered per course).
  */
 type Target = { name: string; backHref: string; againHref: string; courseId: string; againLabel?: string };
 
@@ -39,9 +39,9 @@ export function ReviewView({ source, all = false, max = null }: { source: Review
   const [cards, setCards] = useState<Map<string, Card>>(new Map());
   const [session, setSession] = useState<Session | null>(null);
   const [flipped, setFlipped] = useState(false);
-  // 5.1: what you typed before flipping (optional), shown next to the answer.
+  // What you typed before flipping (optional), shown next to the answer.
   const [attempt, setAttempt] = useState("");
-  // 5.7: the card's explanation (if you wrote one) opens on demand after the flip.
+  // The card's explanation (if you wrote one) opens on demand after the flip.
   const [showExplain, setShowExplain] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Each card's SM-2 state, updated as you answer (a card answered twice in
@@ -171,7 +171,7 @@ export function ReviewView({ source, all = false, max = null }: { source: Review
         <button type="button" className={buttonSecondary} onClick={() => setShowExplain(true)}>Voir l&apos;explication</button>
       )}
       {!flipped ? (
-        // 5.1: commit to an answer first (in your head, or typed), then flip.
+        // Commit to an answer first (in your head, or typed), then flip.
         <form
           className="space-y-2"
           onSubmit={(e) => {

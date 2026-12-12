@@ -40,7 +40,7 @@ export function CourseView({ courseId }: { courseId: string }) {
     if (!store) return null;
     const found = await store.getCourse(courseId);
     if (!found) return { found, decks: [], focus: 0, mastery: new Map<string, DeckMastery>(), mistakes: 0, reviews: [] as Review[] };
-    // Stage 3: this week's focus minutes for this course (from Monday).
+    // This week's focus minutes for this course (from Monday).
     const today = localDate(new Date().toISOString());
     const sessions = await store.listFocusSessions(new Date(`${weekStart(today)}T00:00:00`).toISOString());
     const mine = minutesThisWeek(sessions, today).find((w) => w.courseId === courseId);
@@ -105,7 +105,7 @@ export function CourseView({ courseId }: { courseId: string }) {
     }
   }
 
-  // Stage 2: exam dates. The review scheduler makes sure every card gets one
+  // Exam dates. The review scheduler makes sure every card gets one
   // last look before the next exam (see dueDate in lib/study/sm2.ts).
   async function saveExamDates(dates: string[]) {
     if (!store) return;
@@ -276,7 +276,7 @@ function ExamDates(props: {
 }
 
 /**
- * PLAN 5.4: review several decks of this course mixed together. Shown only
+ * Review several decks of this course mixed together. Shown only
  * when there are at least 2 decks with cards. All checked by default.
  */
 function MixedReview({ courseId, decks }: { courseId: string; decks: DeckWithCount[] }) {

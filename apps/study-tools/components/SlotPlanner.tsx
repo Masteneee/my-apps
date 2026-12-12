@@ -1,5 +1,5 @@
 "use client";
-// PLAN 5.5: plan WHEN and WHERE you'll study, every week.
+// Plan WHEN and WHERE you'll study, every week.
 // Shown on the Concentration page. Each slot has a "Juste 5 minutes" link
 // that starts the timer on its course.
 
@@ -54,7 +54,7 @@ export function SlotPlanner({ store, courses, footer }: { store: StudyStore; cou
 
   const courseName = (id: string | null) => (id ? courses.find((c) => c.id === id)?.name ?? "" : "");
 
-  // 5.6: one .ics file with every slot, repeating weekly until your last
+  // One .ics file with every slot, repeating weekly until your last
   // exam (or 15 weeks). Made in the browser: nothing is sent anywhere.
   function download() {
     if (!slots) return;
