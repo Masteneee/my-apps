@@ -279,6 +279,14 @@ test('addToShelf puts the newest first and replaces a grid with the same name', 
   assert.strictEqual(shelf[0].grid, b);
 });
 
+test('addToShelf keeps a copy of the clues, not the live object', () => {
+  const clues = { across: { 0: 'Feline pet' }, down: {} };
+  const shelf = logic.addToShelf([], 'A', logic.createGrid(5, 5), 'a', clues);
+  clues.across[0] = 'changed later';
+  assert.strictEqual(shelf[0].clues.across[0], 'Feline pet');
+  assert.deepStrictEqual(logic.addToShelf([], 'B', logic.createGrid(5, 5), 'b')[0].clues, { across: {}, down: {} });
+});
+
 test('cleanName: empty names get a number, long names are cut', () => {
   assert.strictEqual(logic.cleanName('   ', [{ name: 'Grid 1' }, { name: 'Monday' }]), 'Grid 2');
   assert.strictEqual(logic.cleanName('', [{ name: 'Grid 2' }]), 'Grid 1', 'a free number, not the count + 1');
@@ -304,6 +312,7 @@ test('cleanShelf drops broken entries and keeps good ones', () => {
   const good = { id: 'ok', name: 'Good', grid: logic.createGrid(5, 5) };
   const clean = logic.cleanShelf([good, null, { id: 1, name: 'x', grid: good.grid }, { id: 'b', name: 'Bad', grid: { rows: 2 } }]);
   assert.deepStrictEqual(clean.map((e) => e.id), ['ok']);
+  assert.deepStrictEqual(clean[0].clues, { across: {}, down: {} }, 'older saves without clues still load');
   assert.deepStrictEqual(logic.cleanShelf('nope'), []);
 });
 

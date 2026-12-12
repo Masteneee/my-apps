@@ -339,10 +339,13 @@ function cleanName(typed, shelf) {
 // Saves a grid on the shelf. A grid with the same name (ignoring capitals)
 // is replaced, so saving "Monday" twice keeps one "Monday", the newest.
 // Newest first, and at most SHELF_LIMIT grids (the oldest drop off).
-function addToShelf(shelf, typedName, grid, id) {
+// The clues are saved with it (copied, so editing a clue later doesn't
+// change the saved copy).
+function addToShelf(shelf, typedName, grid, id, clues) {
   const name = cleanName(typedName, shelf);
   const others = shelf.filter((entry) => entry.name.toLowerCase() !== name.toLowerCase());
-  return [{ id: id, name: name, grid: grid }].concat(others).slice(0, SHELF_LIMIT);
+  const entry = { id: id, name: name, grid: grid, clues: cleanClues(clues) };
+  return [entry].concat(others).slice(0, SHELF_LIMIT);
 }
 
 function removeFromShelf(shelf, id) {
@@ -358,7 +361,7 @@ function cleanShelf(raw) {
     if (!entry || typeof entry.id !== 'string' || typeof entry.name !== 'string') return;
     const grid = cleanGrid(entry.grid);
     if (!grid) return;
-    shelf.push({ id: entry.id.slice(0, 40), name: cleanName(entry.name, shelf), grid: grid });
+    shelf.push({ id: entry.id.slice(0, 40), name: cleanName(entry.name, shelf), grid: grid, clues: cleanClues(entry.clues) });
   });
   return shelf.slice(0, SHELF_LIMIT);
 }

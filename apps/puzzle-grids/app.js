@@ -390,6 +390,8 @@ function openSharedLink() {
   state.row = 0;
   state.col = 0;
   hasTapped = false;
+  state.clues = { across: {}, down: {} }; // links don't carry clues yet
+  cluesShape = '';
   commit(shared); // commit() puts your own grid in the undo list first
   showSize(shared);
   statusLine.textContent = 'Opened a shared grid. Undo brings yours back.';
@@ -455,6 +457,7 @@ document.getElementById('new').addEventListener('click', () => {
   state.direction = 'across';
   hasTapped = false; // so tapping the top-left box to begin doesn't flip to down
   state.clues = { across: {}, down: {} }; // new grid, new clues
+  cluesShape = '';
   commit(createGrid(rows, cols));
 });
 
@@ -513,7 +516,7 @@ document.getElementById('save-grid').addEventListener('click', () => {
   if (typed === null) return;
   // A short random id, so two grids with similar names never get mixed up.
   const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-  if (storeShelf(addToShelf(shelf, typed, state.grid, id))) {
+  if (storeShelf(addToShelf(shelf, typed, state.grid, id, state.clues))) {
     statusLine.textContent = 'Saved as "' + shelf[0].name + '".';
   }
 });
@@ -524,6 +527,8 @@ function openFromShelf(entry) {
   state.row = 0;
   state.col = 0;
   hasTapped = false;
+  state.clues = cleanClues(entry.clues); // a fresh copy, so typing a clue doesn't change the saved one
+  cluesShape = ''; // rebuild the clue boxes even if the words look the same
   commit(entry.grid);
   render(); // commit() skips the redraw when it's the grid you just saved, but the cursor moved
   showSize(entry.grid);
