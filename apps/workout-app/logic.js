@@ -381,7 +381,6 @@ function bestWeightHistory(workouts, exerciseId) {
 
 const BACKUP_APP = 'rep-book';
 const BACKUP_VERSION = 1;
-const DEFAULT_SETTINGS = { unit: 'kg' };
 
 function cleanSettings(settings) {
   const unit = settings && settings.unit === 'lb' ? 'lb' : 'kg';
@@ -1231,7 +1230,6 @@ if (typeof module !== 'undefined') {
     workoutMinutes,
     shareCardData,
     estimatedMax,
-    bestSets,
     newRecords,
     recordText,
     recordsByWorkout,
@@ -1240,7 +1238,6 @@ if (typeof module !== 'undefined') {
     firstSteps,
     showFirstSteps,
     appName,
-    simplify,
     searchExercises,
     LIMITS,
     makeRoutineExercise,
@@ -1257,7 +1254,6 @@ if (typeof module !== 'undefined') {
     routineSummary,
     plural,
     formatSeconds,
-    KG_PER_LB,
     kgToUnit,
     unitToKg,
     formatWeight,
@@ -1275,7 +1271,6 @@ if (typeof module !== 'undefined') {
     secondsLeft,
     loggedExercises,
     bestWeightHistory,
-    DEFAULT_SETTINGS,
     cleanSettings,
     makeBackup,
     readBackup,
@@ -1286,10 +1281,8 @@ if (typeof module !== 'undefined') {
     routineFromHash,
     freeName,
     routineFromLink,
-    splitDayToRoutine,
     copySplit,
     wordCount,
-    hitAllTargets,
     progressionHint,
     progressionText,
     isSyncableId,
@@ -1318,7 +1311,6 @@ if (typeof module !== 'undefined') {
     weeklyMuscleSets,
     muscleShade,
     setsText,
-    RECENT_FADE_DAYS,
     recentMuscles,
     daysAgoText,
   };
