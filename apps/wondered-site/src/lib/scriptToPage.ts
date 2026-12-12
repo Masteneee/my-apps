@@ -35,7 +35,9 @@ export const TEMPLATE_HEADINGS = [
 
 // A link is "http://" or "https://" followed by anything that is not a space, a bracket or a quote.
 // In [Royal Society](https://royalsociety.org/blog) the ")" ends the link, so we get just the address.
-const LINK = /https?:\/\/[^\s()<>[\]"]+/g;
+// A matched pair like "(engineer)" is allowed inside, because Wikipedia addresses look like
+// https://en.wikipedia.org/wiki/James_Thomson_(engineer). A lone ")" still ends the link.
+const LINK = /https?:\/\/(?:[^\s()<>[\]"]|\([^\s()<>[\]"]*\))+/g;
 
 // A code block starts and ends with a line of three backticks (or three tildes).
 const FENCE = /^\s*(```|~~~)/;

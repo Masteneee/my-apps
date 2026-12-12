@@ -79,6 +79,23 @@ describe('parseScript', () => {
     const listed = POPCORN.replace(/\*\*Sources:\*\*.*\n/, '**Sources**\n- https://a.org/one.\n- [B](https://b.org/two)\n');
     expect(parseScript(listed).sources).toEqual(['https://a.org/one', 'https://b.org/two']);
   });
+
+  const withSources = (line: string) => POPCORN.replace(/\*\*Sources:\*\*.*\n/, `**Sources:** ${line}\n`);
+  const THOMSON = 'https://en.wikipedia.org/wiki/James_Thomson_(engineer)';
+
+  it('keeps (engineer) in a link written with angle brackets', () => {
+    const line = `[James Thomson, engineer (Wikipedia)](<${THOMSON}>)`;
+    expect(parseScript(withSources(line)).sources).toEqual([THOMSON]);
+  });
+
+  it('keeps (engineer) in a plain Markdown link', () => {
+    expect(parseScript(withSources(`[James Thomson](${THOMSON})`)).sources).toEqual([THOMSON]);
+  });
+
+  it('still stops a normal link before its closing ")"', () => {
+    const line = `[Name](https://x.org/a) · [Other](https://y.org/b).`;
+    expect(parseScript(withSources(line)).sources).toEqual(['https://x.org/a', 'https://y.org/b']);
+  });
 });
 
 describe('cleanTitle and slugify', () => {
