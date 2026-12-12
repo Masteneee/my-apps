@@ -209,7 +209,7 @@ function monthTotals(entries) {
 
 // How much went to each expense category, biggest first.
 // Returns [{ category: 'Food', cents: 4200, percent: 60 }, ...]
-// percent = share of all spending, rounded, used to draw a small bar.
+// percent = share of all spending, rounded, shown in the chart legend.
 // Categories with nothing spent are left out.
 function totalsByCategory(entries) {
   const sums = {};

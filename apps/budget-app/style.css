@@ -740,7 +740,7 @@ select:focus {
 .tabs button[aria-selected="true"] {
   background: var(--accent);
   border-color: var(--accent);
-  /* --accent-ink comes with the navy theme (PR 1); white until then. */
+  /* Falls back to white if --accent-ink isn't set. */
   color: var(--accent-ink, #fff);
 }
 
@@ -978,7 +978,7 @@ h2 { font-size: 1.05rem; font-weight: 650; margin-bottom: 14px; }
   background: var(--background);
 }
 /* Darker copper = more spent. Mixing the accent with the card colour gives
-   four steps of the same ink, so the theme stays navy-only. */
+   four steps of the same ink. */
 .heat-1 { background: color-mix(in srgb, var(--accent) 18%, var(--card)); }
 .heat-2 { background: color-mix(in srgb, var(--accent) 38%, var(--card)); }
 .heat-3 { background: color-mix(in srgb, var(--accent) 62%, var(--card)); color: var(--accent-ink); }
