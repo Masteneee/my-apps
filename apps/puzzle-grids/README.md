@@ -13,6 +13,7 @@ Your grid is saved in this browser on this device.
 - **Block** turns the box black (or back to white). **Erase** empties it.
 - Tap a colour to paint the selected box; the crossed-out circle removes the colour.
 - **Undo** and **Redo** step through your changes (Ctrl+Z and Ctrl+Y on a computer), Start over included.
+- **Share link** packs the grid into a link (share sheet on a phone, copied on a computer). Opening it replaces your grid; Undo brings yours back. Links only work for others once the page is online.
 - **Start over** makes a new empty grid of the size you pick (5 × 5 to 15 × 15).
 - On a computer, the arrow keys move the cursor.
 

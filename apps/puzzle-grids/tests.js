@@ -218,6 +218,40 @@ test('the history keeps at most HISTORY_LIMIT grids', () => {
   assert.strictEqual(history.past.length, logic.HISTORY_LIMIT);
 });
 
+// ---------- share links ----------
+
+test('encodeGrid packs a grid into the documented format', () => {
+  let grid = logic.createGrid(3, 3);
+  grid = logic.setText(grid, 0, 0, 'A');
+  grid = logic.toggleBlock(grid, 0, 2);
+  grid = logic.setColor(grid, 1, 0, 'sun');
+  assert.strictEqual(logic.encodeGrid(grid), '1.3.3.A-_-*-_-_-_-_-_-_.000100000');
+});
+
+test('decodeGrid gives back the same grid (accents and 2-digit numbers too)', () => {
+  let grid = logic.createGrid(5, 5);
+  grid = logic.setText(grid, 0, 0, 'É');
+  grid = logic.setText(grid, 2, 3, '12');
+  grid = logic.setColor(grid, 4, 4, 'lilac');
+  grid = logic.toggleBlock(grid, 1, 1);
+  assert.deepStrictEqual(logic.decodeGrid(logic.encodeGrid(grid)), grid);
+});
+
+test('decodeGrid refuses links that are cut short, from another version, or made up', () => {
+  const good = logic.encodeGrid(logic.createGrid(3, 3));
+  assert.strictEqual(logic.decodeGrid(good.slice(0, -3)), null, 'cut short');
+  assert.strictEqual(logic.decodeGrid('2' + good.slice(1)), null, 'unknown version');
+  assert.strictEqual(logic.decodeGrid('1.3.3.x'), null);
+  assert.strictEqual(logic.decodeGrid('1.999.999.' + '_'.repeat(5) + '.0'), null, 'wrong counts');
+  assert.strictEqual(logic.decodeGrid(undefined), null);
+});
+
+test('decodeGrid cleans what is inside a box', () => {
+  const grid = logic.decodeGrid('1.3.3.<b>-_-_-_-_-_-_-_-_.900000000');
+  assert.strictEqual(grid.cells[0].text, 'B');
+  assert.strictEqual(grid.cells[0].color, '', 'colour 9 does not exist');
+});
+
 // ---------- cleanGrid (data coming back from storage) ----------
 
 test('cleanGrid keeps a good grid as it was', () => {

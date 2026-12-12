@@ -23,7 +23,7 @@ const redoButton = document.getElementById('redo');
 
 // Undo and redo (see the history functions in logic.js). Kept in memory only:
 // a reload starts a fresh history, but the grid itself is saved.
-let history = emptyHistory();
+let undoHistory = emptyHistory();
 
 // The hidden text box always holds one space. Phones don't tell us reliably
 // which key was pressed, but they do change the text box: if the space is
@@ -76,8 +76,8 @@ function render() {
 
   directionButton.textContent = state.direction === 'down' ? 'Down ↓' : 'Across →';
   numbersBox.checked = state.showNumbers;
-  undoButton.disabled = history.past.length === 0;
-  redoButton.disabled = history.future.length === 0;
+  undoButton.disabled = undoHistory.past.length === 0;
+  redoButton.disabled = undoHistory.future.length === 0;
 
   // Ring the swatch that matches the selected box's colour.
   const selectedColor = grid.cells[selected].color;
@@ -91,7 +91,7 @@ function render() {
 // empty box), there's nothing to undo, so the history is left alone.
 function commit(newGrid) {
   if (newGrid === state.grid) return;
-  history = record(history, state.grid);
+  undoHistory = record(undoHistory, state.grid);
   state.grid = newGrid;
   if (save(state)) {
     statusLine.textContent = '';
@@ -241,9 +241,9 @@ typing.addEventListener('focus', () => {
 
 // Undo or redo: "step" is the undo or redo function from logic.js.
 function stepHistory(step) {
-  const result = step(history, state.grid);
+  const result = step(undoHistory, state.grid);
   if (!result) return;
-  history = result.history;
+  undoHistory = result.history;
   state.grid = result.grid;
   // The grid we went back to may be smaller (after Start over): keep the cursor inside.
   state.row = Math.min(state.row, state.grid.rows - 1);
@@ -257,6 +257,65 @@ function stepHistory(step) {
 
 undoButton.addEventListener('click', () => stepHistory(undo));
 redoButton.addEventListener('click', () => stepHistory(redo));
+
+// ---------- share links ----------
+
+// Builds a link with the whole grid after "#g=". The part after # never
+// leaves the phone when the page loads (browsers don't send it to the
+// server), so the grid isn't stored anywhere but in the link itself.
+function shareLink() {
+  const page = location.href.split('#')[0];
+  // encodeURIComponent turns É and other special letters into %C3%89 so the link stays valid.
+  return page + '#g=' + encodeURIComponent(encodeGrid(state.grid));
+}
+
+document.getElementById('share').addEventListener('click', async () => {
+  const link = shareLink();
+  // On a phone, open the share sheet (Messages, WhatsApp...). On a computer,
+  // copy the link. If both are refused, show the link so it can be copied by hand.
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: 'Quadrillé', url: link });
+      return;
+    } catch (error) {
+      if (error.name === 'AbortError') return; // closed the share sheet: fine
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(link);
+    statusLine.textContent = 'Link copied. Whoever opens it gets a copy of this grid.';
+  } catch (error) {
+    statusLine.textContent = 'Copy this link: ' + link;
+  }
+});
+
+// Opening a shared link: the grid in the link replaces yours, and Undo brings
+// yours back. Then the #g= part is removed from the address, so a reload
+// doesn't open the shared grid again on top of your edits.
+function openSharedLink() {
+  if (!location.hash.startsWith('#g=')) return;
+  let shared = null;
+  try {
+    shared = decodeGrid(decodeURIComponent(location.hash.slice(3)));
+  } catch (error) {
+    shared = null; // a broken %-code makes decodeURIComponent throw
+  }
+  try {
+    window.history.replaceState(null, '', location.pathname + location.search);
+  } catch (error) {
+    // Some browsers refuse this on a file opened from disk: harmless.
+  }
+  if (!shared) {
+    statusLine.textContent = "That link doesn't hold a grid (maybe it was cut short). Here's yours.";
+    return;
+  }
+  state.row = 0;
+  state.col = 0;
+  hasTapped = false;
+  commit(shared); // commit() puts your own grid in the undo list first
+  sizeSelect.value = SIZES.includes(shared.cols) ? shared.cols : sizeSelect.value;
+  statusLine.textContent = 'Opened a shared grid. Undo brings yours back.';
+}
 
 directionButton.addEventListener('click', toggleDirection);
 
@@ -302,3 +361,4 @@ document.getElementById('new').addEventListener('click', () => {
 });
 
 render();
+openSharedLink();

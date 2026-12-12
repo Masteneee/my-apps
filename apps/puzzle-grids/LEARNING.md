@@ -71,3 +71,34 @@ a fresh history (the grid itself is still saved).
 Change `HISTORY_LIMIT` in logic.js to 3, run `node tests.js` (the limit test
 still passes: why?), then open the page, make 5 changes and count how many
 times Undo works.
+
+## Task 2.3 (2026-12-11): share by link
+
+### Concept
+**Putting data in the link itself.** The Share button packs the whole grid
+into a short line of text (`encodeGrid`) and adds it to the address after
+`#g=`. Whoever opens the link gets the grid, with no server and no account.
+The part after `#` (the "fragment") is never sent to the web server when the
+page loads, so the grid lives only in the link. `decodeGrid` reads it back
+and checks every piece, because anyone can type or cut a link.
+
+The format is `1.rows.cols.boxes.colours`, for example
+`1.3.3.A-_-*-_-_-_-_-_-_.000100000`. The first `1` is a version number: if the
+format ever changes, version 2 links can be told apart from old ones.
+`encodeURIComponent` turns letters like É into `%C3%89`, because a link may
+only contain plain ASCII characters.
+
+### Files
+- `logic.js`: `encodeGrid`, `decodeGrid` (4 new tests, 28 in all).
+- `app.js`: the Share button (phone share sheet, or copy on a computer, or the link shown on screen) and `openSharedLink()` when the page opens.
+- `index.html`: the Share link button.
+
+### Decisions
+- A shared link replaces your grid, and Undo brings yours back (said on screen).
+- After opening, `#g=` is removed from the address, so a reload doesn't reopen the shared grid over your changes.
+- While the page is only a file on your computer, the link starts with `file://` and won't open on a friend's phone. It works once the app is online (GitHub Pages, like workout-app).
+
+### Try it yourself
+Make a 5 × 5 grid with one letter, press Share link, and paste the link into
+a text file. Find your letter inside it. Then change one colour digit near the
+end by hand, open the edited link, and see which box changed colour.

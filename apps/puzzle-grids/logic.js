@@ -204,6 +204,47 @@ function redo(history, currentGrid) {
   };
 }
 
+// ---------- share links ----------
+// A grid packed into a short line of text, so it fits in a link after "#g=".
+// Example for a 3 x 3 with "A" in the corner, a block, and a yellow box:
+//   1.3.3.A-_-*-_-_-_-_-_-_.000100000
+// "1" is the format version (so a later format can still read old links),
+// then rows, columns, the boxes ("_" empty, "*" block, otherwise the text,
+// separated by "-") and one digit per box for its colour (its place in COLORS).
+// Box text is only letters and digits (cleanText), so "-", "_", "*" and "."
+// can never be confused with what's in a box.
+const SHARE_VERSION = '1';
+
+function encodeGrid(grid) {
+  const boxes = grid.cells.map((cell) => {
+    if (cell.block) return '*';
+    return cell.text === '' ? '_' : cell.text;
+  });
+  const colors = grid.cells.map((cell) => COLORS.indexOf(cell.color)).join('');
+  return [SHARE_VERSION, grid.rows, grid.cols, boxes.join('-'), colors].join('.');
+}
+
+// The reverse. A link can be typed, cut short or made up by anyone, so it's
+// checked piece by piece and the result goes through cleanGrid like saved data.
+// Returns a grid, or null if the text isn't a grid.
+function decodeGrid(text) {
+  if (typeof text !== 'string') return null;
+  const parts = text.split('.');
+  if (parts.length !== 5 || parts[0] !== SHARE_VERSION) return null;
+  const rows = Number(parts[1]);
+  const cols = Number(parts[2]);
+  const boxes = parts[3].split('-');
+  const colors = parts[4];
+  if (!Number.isInteger(rows) || !Number.isInteger(cols)) return null;
+  if (boxes.length !== rows * cols || colors.length !== rows * cols) return null;
+  const cells = boxes.map((box, i) => ({
+    text: box === '_' || box === '*' ? '' : box,
+    block: box === '*',
+    color: COLORS[Number(colors[i])] || '', // a digit past the list means "no colour"
+  }));
+  return cleanGrid({ rows: rows, cols: cols, cells: cells });
+}
+
 // Checks a grid that came from storage. Never trust saved data: it may be
 // from an older version, half-written, or edited by hand. Returns a clean
 // grid, or null if it can't be used at all.
@@ -234,5 +275,6 @@ if (typeof module !== 'undefined') {
     createGrid, indexOf, inside, isWall, cleanText, setText, toggleBlock,
     setColor, clueNumbers, nextCell, previousCell, moveBy, cleanGrid,
     typeInto, wordCells, HISTORY_LIMIT, emptyHistory, record, undo, redo,
+    encodeGrid, decodeGrid,
   };
 }
