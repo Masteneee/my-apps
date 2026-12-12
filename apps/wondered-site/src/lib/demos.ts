@@ -22,7 +22,7 @@ export type SliderDemoConfig = {
 
 // Rayleigh scattering: scattered intensity is proportional to 1 / wavelength^4.
 // We compare to red light at 700 nm so the number is easy to read ("x times more than red").
-export const RED_NM = 700;
+const RED_NM = 700;
 export function rayleighRelativeToRed(wavelengthNm: number): number {
   return (RED_NM / wavelengthNm) ** 4;
 }

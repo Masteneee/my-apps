@@ -3,8 +3,8 @@
 // The build turns this SVG into a PNG (see src/pages/og/[slug].png.ts), because social sites don't accept SVG.
 import { escapeXml } from './seo';
 
-export const OG_WIDTH = 1200; // 1200 x 630 is the size Facebook, X, LinkedIn and Discord all expect
-export const OG_HEIGHT = 630;
+const OG_WIDTH = 1200; // 1200 x 630 is the size Facebook, X, LinkedIn and Discord all expect
+const OG_HEIGHT = 630;
 
 // SVG has no automatic line wrapping, so we split the title into lines ourselves.
 // Words stay whole; a single word longer than a line gets its own line.

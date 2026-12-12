@@ -27,7 +27,7 @@ export type DraftPage = {
 };
 
 // The three headings of QUESTION_TEMPLATE.mdx. If you change the template, change these too.
-export const TEMPLATE_HEADINGS = [
+const TEMPLATE_HEADINGS = [
   'The everyday observation',
   'What is really going on',
   'Why it matters (or a fun consequence)',
@@ -143,7 +143,7 @@ export function slugify(title: string): string {
     .replace(/^-+|-+$/g, ''); // no dash at the start or end
 }
 
-export function isValidSlug(slug: string): boolean {
+function isValidSlug(slug: string): boolean {
   return /^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug);
 }
 
@@ -167,7 +167,7 @@ export function escapeMdx(text: string): string {
 
 // A JSON string is also a valid YAML string: JSON.stringify adds the quotes and puts a \ before
 // any quote inside, so a title like Why do we say "cheese"? can't break the frontmatter.
-export function yamlString(text: string): string {
+function yamlString(text: string): string {
   return JSON.stringify(text);
 }
 
@@ -190,7 +190,7 @@ export function draftShortAnswer(paragraphs: string[], maxLength = 160): string 
   return answer !== '' ? answer : metaDescription(paragraphs[0] ?? '', maxLength);
 }
 
-export function linesWithNumberWords(paragraphs: string[]): string[] {
+function linesWithNumberWords(paragraphs: string[]): string[] {
   return paragraphs.filter((paragraph) => NUMBER_WORD.test(paragraph));
 }
 

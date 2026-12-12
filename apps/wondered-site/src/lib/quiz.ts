@@ -12,8 +12,8 @@
 
 export type Quiz = { question: string; choices: string[]; answer: number; why: string };
 
-export const MIN_CHOICES = 2;
-export const MAX_CHOICES = 4;
+const MIN_CHOICES = 2;
+const MAX_CHOICES = 4;
 
 /** What's wrong with a quiz, or null when it's fine. */
 export function quizProblem(quiz: Quiz): string | null {
