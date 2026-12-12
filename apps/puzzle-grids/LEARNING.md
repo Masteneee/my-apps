@@ -105,3 +105,23 @@ only contain plain ASCII characters.
 Make a 5 × 5 grid with one letter, press Share link, and paste the link into
 a text file. Find your letter inside it. Then change one colour digit near the
 end by hand, open the edited link, and see which box changed colour.
+
+## Task 3.2 (2026-12-11): mirror blocks
+
+### Concept
+**Rotational symmetry.** Most newspaper crosswords look the same when you
+turn the page upside down. Each box has a twin through the centre: in a 9 × 9
+grid, the twin of row 0, column 2 is row 8, column 6, because 8 − 0 = 8 and
+8 − 2 = 6. With "Mirror blocks" ticked, Block sets the box AND its twin to the
+same state, both black or both white. In an odd-sized grid the centre box is
+its own twin.
+
+### Files
+- `logic.js`: `setBlock`, `mirrorOf`, `toggleBlockMirrored` (3 new tests, 33 in all).
+- `app.js`, `index.html`: the "Mirror blocks" box; Block uses the mirrored version when it's ticked.
+- `storage.js`: remembers whether the box is ticked (off by default).
+
+### Try it yourself
+Mirror symmetry (left to right, like a face) is another kind. Write
+`mirrorLeftRight(grid, row, col)` in logic.js that returns `{ row: row, col: grid.cols - 1 - col }`,
+and a test for it, then run `node tests.js`.

@@ -9,6 +9,7 @@ const state = {
   col: 0,
   direction: saved ? saved.direction : 'across',
   showNumbers: saved ? saved.showNumbers : true,
+  mirror: saved ? saved.mirror : false, // "Mirror blocks": a block also places its twin
 };
 
 const board = document.getElementById('board');
@@ -16,6 +17,7 @@ const typing = document.getElementById('typing');
 const statusLine = document.getElementById('status');
 const directionButton = document.getElementById('direction');
 const numbersBox = document.getElementById('numbers');
+const mirrorBox = document.getElementById('mirror');
 const sizeSelect = document.getElementById('size');
 const swatches = document.querySelectorAll('.swatch');
 const undoButton = document.getElementById('undo');
@@ -76,6 +78,7 @@ function render() {
 
   directionButton.textContent = state.direction === 'down' ? 'Down ↓' : 'Across →';
   numbersBox.checked = state.showNumbers;
+  mirrorBox.checked = state.mirror;
   undoButton.disabled = undoHistory.past.length === 0;
   redoButton.disabled = undoHistory.future.length === 0;
 
@@ -329,7 +332,8 @@ function openSharedLink() {
 directionButton.addEventListener('click', toggleDirection);
 
 document.getElementById('block').addEventListener('click', () => {
-  commit(toggleBlock(state.grid, state.row, state.col));
+  const flip = state.mirror ? toggleBlockMirrored : toggleBlock;
+  commit(flip(state.grid, state.row, state.col));
 });
 
 document.getElementById('erase').addEventListener('click', () => {
@@ -341,6 +345,12 @@ swatches.forEach((swatch) => {
   swatch.addEventListener('click', () => {
     commit(setColor(state.grid, state.row, state.col, swatch.dataset.color));
   });
+});
+
+mirrorBox.addEventListener('change', () => {
+  state.mirror = mirrorBox.checked;
+  save(state);
+  render();
 });
 
 numbersBox.addEventListener('change', () => {

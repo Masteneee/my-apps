@@ -82,8 +82,29 @@ function setText(grid, row, col, typed) {
 // and leaving them would bring back surprise letters when it turns white.
 function toggleBlock(grid, row, col) {
   const cell = grid.cells[indexOf(grid, row, col)];
-  if (cell.block) return updateCell(grid, row, col, { block: false });
+  return setBlock(grid, row, col, !cell.block);
+}
+
+// Makes a box a block (on = true) or white (on = false).
+function setBlock(grid, row, col, on) {
+  if (!on) return updateCell(grid, row, col, { block: false });
   return updateCell(grid, row, col, { block: true, text: '', color: '' });
+}
+
+// Real crosswords look the same when you turn the page upside down: every
+// block has a twin on the opposite side, through the centre. The twin of
+// (row, col) is (last row - row, last column - col).
+function mirrorOf(grid, row, col) {
+  return { row: grid.rows - 1 - row, col: grid.cols - 1 - col };
+}
+
+// Like toggleBlock, but the twin gets the SAME state (both black or both
+// white), even if it didn't match before. In the centre of an odd grid the
+// box is its own twin, which works out fine.
+function toggleBlockMirrored(grid, row, col) {
+  const on = !grid.cells[indexOf(grid, row, col)].block;
+  const twin = mirrorOf(grid, row, col);
+  return setBlock(setBlock(grid, row, col, on), twin.row, twin.col, on);
 }
 
 // Paints a cell. Unknown colour names are refused (the grid comes back unchanged).
@@ -287,6 +308,6 @@ if (typeof module !== 'undefined') {
     createGrid, indexOf, inside, isWall, cleanText, setText, toggleBlock,
     setColor, clueNumbers, nextCell, previousCell, moveBy, cleanGrid,
     typeInto, wordCells, HISTORY_LIMIT, emptyHistory, record, undo, redo,
-    encodeGrid, decodeGrid, isBlankGrid,
+    encodeGrid, decodeGrid, isBlankGrid, mirrorOf, toggleBlockMirrored,
   };
 }

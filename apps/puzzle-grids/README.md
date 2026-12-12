@@ -14,6 +14,7 @@ Your grid is saved in this browser on this device.
 - Tap a colour to paint the selected box; the crossed-out circle removes the colour.
 - **Undo** and **Redo** step through your changes (Ctrl+Z and Ctrl+Y on a computer), Start over included.
 - **Share link** packs the grid into a link (share sheet on a phone, copied on a computer). Opening it replaces your grid; Undo brings yours back. Links only work for others once the page is online.
+- Tick **Mirror blocks** and each block also places its twin on the opposite side, like a newspaper crossword.
 - **Start over** makes a new empty grid of the size you pick (5 × 5 to 15 × 15).
 - On a computer, the arrow keys move the cursor.
 

@@ -235,6 +235,31 @@ test('isBlankGrid is true only for an untouched grid', () => {
   assert.strictEqual(logic.isBlankGrid(logic.setColor(grid, 1, 1, 'sky')), false);
 });
 
+test('mirrorOf finds the twin through the centre', () => {
+  const grid = logic.createGrid(5, 5);
+  assert.deepStrictEqual(logic.mirrorOf(grid, 0, 1), { row: 4, col: 3 });
+  assert.deepStrictEqual(logic.mirrorOf(grid, 2, 2), { row: 2, col: 2 }, 'the centre is its own twin');
+});
+
+test('toggleBlockMirrored places and removes both twins together', () => {
+  let grid = logic.createGrid(5, 5);
+  grid = logic.toggleBlockMirrored(grid, 0, 1);
+  assert.strictEqual(grid.cells[logic.indexOf(grid, 0, 1)].block, true);
+  assert.strictEqual(grid.cells[logic.indexOf(grid, 4, 3)].block, true);
+  grid = logic.toggleBlockMirrored(grid, 4, 3);
+  assert.strictEqual(grid.cells[logic.indexOf(grid, 0, 1)].block, false);
+  assert.strictEqual(grid.cells[logic.indexOf(grid, 4, 3)].block, false);
+  grid = logic.toggleBlockMirrored(grid, 2, 2);
+  assert.strictEqual(grid.cells[logic.indexOf(grid, 2, 2)].block, true, 'centre box');
+});
+
+test('toggleBlockMirrored makes the twin match even if it did not before', () => {
+  let grid = logic.toggleBlock(logic.createGrid(5, 5), 4, 4); // only the twin is black
+  grid = logic.toggleBlockMirrored(grid, 0, 0); // (0,0) turns black, so the twin stays black
+  assert.strictEqual(grid.cells[0].block, true);
+  assert.strictEqual(grid.cells[24].block, true);
+});
+
 // ---------- share links ----------
 
 test('encodeGrid packs a grid into the documented format', () => {
