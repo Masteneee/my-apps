@@ -47,5 +47,20 @@ export function reminderIcs(time: string, today: string, appUrl: string, nowMs: 
     "END:VEVENT",
     "END:VCALENDAR",
   ];
-  return lines.join("\r\n") + "\r\n";
+  return lines.map(foldLine).join("\r\n") + "\r\n";
+}
+
+/**
+ * The calendar standard says a line should be at most 75 characters. A longer
+ * one (a long app address in URL:) is cut into pieces, and every extra piece
+ * starts with "\r\n " (a line break plus one space). Calendar apps glue the
+ * pieces back together, so the URL still works. Everything in this file is
+ * plain ASCII (1 character = 1 byte), so counting characters is enough.
+ */
+function foldLine(line: string): string {
+  if (line.length <= 75) return line;
+  const pieces = [line.slice(0, 75)];
+  // 74, not 75: the space at the start of each extra piece counts too.
+  for (let i = 75; i < line.length; i += 74) pieces.push(" " + line.slice(i, i + 74));
+  return pieces.join("\r\n");
 }

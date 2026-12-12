@@ -28,3 +28,17 @@ describe("reminderIcs", () => {
     expect(text.replace(/\r\n/g, "")).not.toMatch(/\n/);
   });
 });
+
+describe("reminderIcs long lines", () => {
+  // A long preview address (like a Vercel branch URL) makes the URL line longer than 75.
+  const longUrl = "https://wellbeing-app-git-marathon-someone-projects-abc123.vercel.app/checkin";
+  const text = reminderIcs("21:30", "2026-12-11", longUrl, Date.UTC(2026, 11, 11, 7, 0, 0));
+
+  it("folds lines so none is longer than 75 characters (RFC 5545)", () => {
+    for (const line of text.split("\r\n")) expect(line.length).toBeLessThanOrEqual(75);
+  });
+
+  it("unfolds back to the same URL (a calendar removes \\r\\n + space)", () => {
+    expect(text.replace(/\r\n /g, "")).toContain(`URL:${longUrl}\r\n`);
+  });
+});
