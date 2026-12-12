@@ -226,13 +226,28 @@ export function createSupabaseMediaStore(supabase: SupabaseClient): MediaStore {
     },
 
     async getLogsForUser(userId) {
-      const { data, error } = await supabase
-        .from("logs")
-        .select(LOG_WITH_MEDIA_COLUMNS)
-        .eq("user_id", userId)
-        .order("created_at", { ascending: false });
-      if (error) throw new Error(friendlyMediaError(error));
-      return (data as unknown as (Log & { media: MediaItem })[]).map(toLogWithMedia);
+      // Supabase sends at most 1000 rows per request, and one Letterboxd import
+      // can add 3000. So we ask page by page (rows 0-999, then 1000-1999...)
+      // until a page comes back short, which means there's nothing left.
+      // Ordering by id as well as created_at matters: rows imported together
+      // share the same created_at, and without a second key two requests could
+      // list them in a different order, so a page could skip or repeat a log.
+      const PAGE = 1000;
+      const rows: (Log & { media: MediaItem })[] = [];
+      for (let from = 0; ; from += PAGE) {
+        const { data, error } = await supabase
+          .from("logs")
+          .select(LOG_WITH_MEDIA_COLUMNS)
+          .eq("user_id", userId)
+          .order("created_at", { ascending: false })
+          .order("id", { ascending: false })
+          .range(from, from + PAGE - 1);
+        if (error) throw new Error(friendlyMediaError(error));
+        const page = data as unknown as (Log & { media: MediaItem })[];
+        rows.push(...page);
+        if (page.length < PAGE) break;
+      }
+      return rows.map(toLogWithMedia);
     },
 
     async getMediaItem({ type, source, sourceId }) {
