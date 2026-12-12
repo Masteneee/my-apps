@@ -111,6 +111,7 @@ ${cards}
 
 // The file types a browser needs to run an app. Tests and notes are left out.
 const WEB_FILE = /\.(html|js|css|svg|png|jpe?g|webp|ico|json|woff2?)$/i;
+const TEST_FILE = /^tests?\.js$|\.test\./i; // tests.js, logic.test.js
 
 // List an app's web files as paths relative to its folder ("data/splits.js").
 export function listWebFiles(dir, prefix = '') {
@@ -119,7 +120,7 @@ export function listWebFiles(dir, prefix = '') {
     .flatMap((entry) => {
       const rel = prefix + entry.name;
       if (entry.isDirectory()) return listWebFiles(path.join(dir, entry.name), rel + '/');
-      return WEB_FILE.test(entry.name) && !/test/i.test(entry.name) ? [rel] : [];
+      return WEB_FILE.test(entry.name) && !TEST_FILE.test(entry.name) ? [rel] : [];
     })
     .sort();
 }
@@ -141,24 +142,36 @@ export function manifestJson(app) {
   return JSON.stringify(manifest, null, 2) + '\n';
 }
 
+// Each build saves its copies under a name like "my-apps-workout-app-1765500000000".
+// Every app on the website shares one storage area, so a new build may only
+// delete caches of the SAME app: same prefix, then only a build number.
+// ("my-apps-budget-1" must not delete "my-apps-budget-app-1".)
+// The service worker gets this exact function, copied in as text.
+export function isOldCopy(key, current) {
+  const prefix = current.slice(0, current.lastIndexOf('-') + 1);
+  return key !== current && key.startsWith(prefix) && /^\d+$/.test(key.slice(prefix.length));
+}
+
 // A service worker is a small script the browser keeps running for the app,
 // even with no internet. This one is "network first":
 //   online  -> fetch the newest file as usual, and save a copy
 //   offline -> hand back the last saved copy
+//   weak signal -> after 3 seconds, use the saved copy instead of waiting
 // So an update shows up the next time you're online, and the gym's dead zone
 // still opens the app.
 export function serviceWorkerJs(cacheName, files) {
+  // "%" or "#" in a file name would break the download, so encode each part.
+  const urls = ['./', ...files.map((f) => f.split('/').map(encodeURIComponent).join('/'))];
   return `// Made by tools/pages-site/build.mjs. Edit that file, not this one.
 const CACHE = ${JSON.stringify(cacheName)};
-const FILES = ${JSON.stringify(['./', ...files])};
-// Every app on this website shares one storage area, so only touch caches
-// named like this app's: its prefix, then a build number.
-const PREFIX = CACHE.slice(0, CACHE.lastIndexOf('-') + 1);
-const isOldCopy = (key) => key !== CACHE && key.startsWith(PREFIX) && /^\\d+$/.test(key.slice(PREFIX.length));
+const FILES = ${JSON.stringify(urls)};
+${isOldCopy.toString()}
 
 self.addEventListener('install', (event) => {
   // Save every file now, so the app opens offline even before you've used every screen.
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(FILES)));
+  // cache: 'reload' skips the browser's own short-term copy and gets the newest file.
+  const requests = FILES.map((url) => new Request(url, { cache: 'reload' }));
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(requests)));
   self.skipWaiting();
 });
 
@@ -166,7 +179,7 @@ self.addEventListener('activate', (event) => {
   // Delete this app's copies from older builds.
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter(isOldCopy).map((k) => caches.delete(k)))
+      Promise.all(keys.filter((key) => isOldCopy(key, CACHE)).map((key) => caches.delete(key)))
     )
   );
 });
@@ -175,16 +188,24 @@ self.addEventListener('fetch', (event) => {
   const request = event.request;
   // Leave other websites (Supabase, CDNs) and non-GET requests alone.
   if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
+
+  const saved = () => caches.match(request, { ignoreSearch: true });
+  const network = fetch(request, { cache: 'no-cache' }).then((response) => {
+    if (response.ok) {
+      // Save a copy for next time. If saving fails (phone storage full), carry on.
+      const copy = response.clone();
+      event.waitUntil(caches.open(CACHE).then((cache) => cache.put(request, copy)).catch(() => {}));
+    }
+    return response;
+  });
+  const threeSeconds = new Promise((resolve) => setTimeout(resolve, 3000));
+
   event.respondWith(
-    fetch(request)
-      .then((response) => {
-        if (response.ok) {
-          const copy = response.clone();
-          caches.open(CACHE).then((cache) => cache.put(request, copy));
-        }
-        return response;
-      })
-      .catch(() => caches.match(request, { ignoreSearch: true }))
+    Promise.race([network, threeSeconds])
+      // Network answered in time: use it. Too slow: use the saved copy, or keep waiting if there is none.
+      .then(async (response) => response || (await saved()) || network)
+      // No internet at all: the saved copy, or the browser's normal "offline" error.
+      .catch(async () => (await saved()) || Response.error())
   );
 });
 `;
@@ -197,13 +218,15 @@ export const REGISTER_JS = `// Made by tools/pages-site/build.mjs: starts sw.js 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 `;
 
-// Add the manifest link and the service worker to a copied index.html.
-// An app that already has its own manifest is left as it is.
+// Add the manifest link and the worker's starter script to a copied index.html,
+// both just before </head> ("defer" runs the script once the page has loaded).
+// An app that already has its own manifest, or has no </head>, is left as it is.
 export function addOfflineTags(html) {
-  if (/rel=["']?manifest/i.test(html)) return html;
-  const link = '  <link rel="manifest" href="manifest.webmanifest">\n';
-  const script = '  <script src="sw-register.js"></script>\n';
-  return html.replace(/<\/head>/i, link + '</head>').replace(/<\/body>/i, script + '</body>');
+  if (/rel=["']?manifest/i.test(html) || !/<\/head>/i.test(html)) return html;
+  const tags =
+    '  <link rel="manifest" href="manifest.webmanifest">\n' +
+    '  <script src="sw-register.js" defer></script>\n';
+  return html.replace(/<\/head>/i, (end) => tags + end); // keeps </head> as it was written
 }
 
 // Copy every app and write the home page. Returns the list of apps it published.

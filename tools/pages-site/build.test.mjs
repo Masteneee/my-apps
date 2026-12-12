@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {
   findStaticApps, readTitle, escapeHtml, homePageHtml, buildSite,
-  listWebFiles, manifestJson, serviceWorkerJs, addOfflineTags,
+  listWebFiles, manifestJson, serviceWorkerJs, addOfflineTags, isOldCopy,
 } from './build.mjs';
 
 // Make a fake repo: two plain apps (one with an icon), one Next.js-style app
@@ -91,10 +91,13 @@ test('listWebFiles keeps the files a browser needs and leaves out tests and note
   const { apps } = makeFakeApps();
   fs.writeFileSync(path.join(apps, 'alpha-app', 'tests.js'), '');
   fs.writeFileSync(path.join(apps, 'alpha-app', 'PLAN.md'), '');
+  fs.writeFileSync(path.join(apps, 'alpha-app', 'logic.test.js'), '');
+  fs.writeFileSync(path.join(apps, 'alpha-app', 'latest.js'), '');
   assert.deepEqual(listWebFiles(path.join(apps, 'zeta-app')), ['index.html']);
   const alpha = listWebFiles(path.join(apps, 'alpha-app'));
   assert.ok(alpha.includes('data/list.js'), 'files in sub-folders keep their folder');
-  assert.ok(!alpha.includes('tests.js') && !alpha.includes('PLAN.md'));
+  assert.ok(!alpha.includes('tests.js') && !alpha.includes('logic.test.js') && !alpha.includes('PLAN.md'));
+  assert.ok(alpha.includes('latest.js'), 'a name that merely contains "test" is kept');
 });
 
 test('manifestJson names the app and adds the icon only when there is one', () => {
@@ -107,21 +110,32 @@ test('manifestJson names the app and adds the icon only when there is one', () =
 });
 
 test('serviceWorkerJs is valid JavaScript that lists the page and its files', () => {
-  const js = serviceWorkerJs('my-apps-rep-1', ['app.js']);
+  const js = serviceWorkerJs('my-apps-rep-1', ['app.js', 'data/50% off.js']);
   new Function(js); // throws if the generated code has a syntax error
-  assert.match(js, /const FILES = \["\.\/","app\.js"\];/);
+  assert.match(js, /const FILES = \["\.\/","app\.js","data\/50%25%20off\.js"\];/, 'odd names are encoded');
   assert.match(js, /\/\^\\d\+\$\//, 'the build-number check keeps its backslash');
 });
 
+test('isOldCopy deletes only older builds of the same app', () => {
+  const current = 'my-apps-budget-app-200';
+  assert.equal(isOldCopy('my-apps-budget-app-100', current), true);
+  assert.equal(isOldCopy(current, current), false, 'never the one in use');
+  assert.equal(isOldCopy('my-apps-budget-app-x-100', current), false, 'another app whose name starts the same');
+  assert.equal(isOldCopy('my-apps-budget-100', 'my-apps-budget-200'), true);
+  assert.equal(isOldCopy('my-apps-budget-app-100', 'my-apps-budget-200'), false, 'budget must not delete budget-app');
+  assert.equal(isOldCopy('someone-else-1', current), false);
+});
+
 test('addOfflineTags adds the manifest and the worker once, and respects an own manifest', () => {
-  const html = '<html><head><title>A</title></head><body><p>hi</p></body></html>';
+  const html = '<html><HEAD><title>A</title></HEAD><body><p>hi</p></body></html>';
   const tagged = addOfflineTags(html);
-  assert.match(tagged, /<link rel="manifest" href="manifest.webmanifest">\n<\/head>/);
+  assert.match(tagged, /<link rel="manifest" href="manifest.webmanifest">\n/);
   // An outside file, not inline code, because the apps' CSP blocks inline scripts.
-  assert.match(tagged, /<script src="sw-register.js"><\/script>\n<\/body>/);
+  assert.match(tagged, /<script src="sw-register.js" defer><\/script>\n<\/HEAD>/);
   assert.equal(addOfflineTags(tagged), tagged, 'running it twice changes nothing');
   const own = '<head><link rel="manifest" href="my.json"></head><body></body>';
   assert.equal(addOfflineTags(own), own);
+  assert.equal(addOfflineTags('<title>no head end</title>'), '<title>no head end</title>');
 });
 
 test('buildSite writes the manifest and worker into the copies, never into apps/', () => {
@@ -132,7 +146,8 @@ test('buildSite writes the manifest and worker into the copies, never into apps/
   assert.match(sw, /const CACHE = "my-apps-zeta-app-42";/);
   assert.ok(fs.existsSync(path.join(out, 'zeta-app', 'manifest.webmanifest')));
   assert.ok(fs.existsSync(path.join(out, 'zeta-app', 'sw-register.js')));
-  assert.ok(listWebFiles(path.join(out, 'zeta-app')).length > 0);
+  // The worker saves exactly the page and the web files of the copy (not sw.js itself).
+  assert.match(sw, /const FILES = \["\.\/","index\.html","sw-register\.js"\];/);
   assert.match(fs.readFileSync(path.join(out, 'zeta-app', 'index.html'), 'utf8'), /rel="manifest"/);
   assert.ok(!fs.existsSync(path.join(apps, 'zeta-app', 'sw.js')), 'the source app is untouched');
   assert.doesNotMatch(fs.readFileSync(path.join(apps, 'zeta-app', 'index.html'), 'utf8'), /manifest/);
