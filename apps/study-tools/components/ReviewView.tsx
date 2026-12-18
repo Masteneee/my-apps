@@ -126,7 +126,7 @@ export function ReviewView({ source, all = false, max = null }: { source: Review
               {/* pop: a small bounce when the session ends (off with reduce motion). */}
               <h1 className="pop text-2xl font-bold">Terminé !</h1>
               <p className="mt-2 text-muted">
-                <span className="mark text-ink">{session.seen} réponse{session.seen === 1 ? "" : "s"}</span> aujourd&apos;hui.
+                <span className="mark text-ink tabular-nums">{session.seen} réponse{session.seen === 1 ? "" : "s"}</span> aujourd&apos;hui.
               </p>
               <ul className="mt-3 space-y-1 text-sm">
                 {GRADES.map((g) => <li key={g}>{GRADE_LABELS[g]} : {session.counts[g]}</li>)}
@@ -148,24 +148,41 @@ export function ReviewView({ source, all = false, max = null }: { source: Review
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         {back}
-        <span className="text-sm text-muted">{session.queue.length} restante{session.queue.length === 1 ? "" : "s"}</span>
+        <span className="text-sm text-muted tabular-nums">{session.queue.length} restante{session.queue.length === 1 ? "" : "s"}</span>
       </div>
-      <div className={`${card} min-h-48 text-lg`} aria-live="polite">
-        {shown && <RichText text={shown.front} />}
-        {flipped && shown && (
-          <div className="mt-4 space-y-3 border-t border-line pt-4">
-            {attempt.trim() && (
-              <p className="text-base">
-                <span className="text-sm text-muted">Ta réponse : </span>
-                {attempt}
-                {sameAnswer(attempt, shown.back) && <span className="ml-2 text-sm font-semibold">· Même réponse que la carte</span>}
-              </p>
-            )}
-            <RichText text={shown.back} />
+      {/* The card has two faces stacked in one spot; data-flipped turns it
+          over (the 3D turn and the reduce-motion swap are in globals.css).
+          key on the inner part: each new card starts face up, without turning
+          back first (the outer part stays, so aria-live still reads new cards). */}
+      <div className="flip" data-flipped={flipped} aria-live="polite">
+        <div className="flip-inner" key={session.seen}>
+          {/* Front: the question, and a nudge to answer before looking. */}
+          <div className={`${card} flip-face flip-front flex min-h-48 flex-col text-lg`} aria-hidden={flipped}>
+            {shown && <RichText text={shown.front} />}
+            <p className="mt-auto pt-4 text-sm text-muted">Devine d&apos;abord, puis retourne la carte.</p>
           </div>
-        )}
-        {/* key: a new card starts again from your remembered level. */}
-        {flipped && shown && showExplain && <CardExplanation key={shown.id} explain={shown.explain} courseId={target.courseId} />}
+          {/* Back: the question again (small, so you keep the context), then
+              the answer. Only drawn once flipped, so the answer can't be read early. */}
+          {flipped && shown && (
+            <div className={`${card} flip-face flip-back min-h-48 text-lg`}>
+              <div className="text-base text-muted">
+                <RichText text={shown.front} />
+              </div>
+              <div className="mt-4 space-y-3 border-t border-line pt-4">
+                {attempt.trim() && (
+                  <p className="text-base">
+                    <span className="text-sm text-muted">Ta réponse : </span>
+                    {attempt}
+                    {sameAnswer(attempt, shown.back) && <span className="ml-2 text-sm font-semibold">· Même réponse que la carte</span>}
+                  </p>
+                )}
+                <RichText text={shown.back} />
+              </div>
+              {/* key: a new card starts again from your remembered level. */}
+              {showExplain && <CardExplanation key={shown.id} explain={shown.explain} courseId={target.courseId} />}
+            </div>
+          )}
+        </div>
       </div>
       {flipped && shown && !showExplain && availableLevels(shown.explain).length > 0 && (
         <button type="button" className={buttonSecondary} onClick={() => setShowExplain(true)}>Voir l&apos;explication</button>
@@ -195,7 +212,7 @@ export function ReviewView({ source, all = false, max = null }: { source: Review
       ) : (
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {GRADES.map((g) => (
-            <button key={g} type="button" onClick={() => grade(g)} className="min-h-12 rounded-xl border border-line px-3 font-medium hover:bg-accent-soft">
+            <button key={g} type="button" onClick={() => grade(g)} className="min-h-12 rounded-xl border border-line px-3 font-medium motion-safe:transition hover:bg-accent-soft">
               {GRADE_LABELS[g]} <span className="text-xs text-muted">({g})</span>
             </button>
           ))}

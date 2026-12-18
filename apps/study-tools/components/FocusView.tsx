@@ -22,6 +22,7 @@ import {
   isOver,
   minutesThisWeek,
   msLeft,
+  progressFraction,
   sessionFrom,
   startTimer,
   type FocusTimer,
@@ -196,8 +197,15 @@ function Running(props: { timer: FocusTimer; now: number; courseName: string; on
   return (
     <section className={`${card} space-y-4 text-center`} aria-labelledby="clock">
       <p className="text-sm text-muted">{props.courseName}</p>
-      {/* tabular-nums: every digit has the same width, so the clock doesn't wobble. */}
-      <p id="clock" className="text-6xl font-semibold tabular-nums" aria-live="off">{formatClock(left)}</p>
+      {/* Very large digits in Bitter (font-display), readable from across the desk.
+          tabular-nums: every digit has the same width, so the clock doesn't wobble.
+          leading-none: no extra space above and below such big text. */}
+      <p id="clock" className="font-display text-7xl leading-none font-semibold tabular-nums sm:text-8xl" aria-live="off">{formatClock(left)}</p>
+      {/* The red margin line, used as a progress line: it fills as the time passes.
+          Decoration only (the digits say the same), so screen readers skip it. */}
+      <div className="timer-bar" aria-hidden="true">
+        <span style={{ transform: `scaleX(${progressFraction(props.timer, props.now)})` }} />
+      </div>
       <p className="text-sm text-muted">Téléphone loin, un seul onglet. Le temps s&apos;enregistre tout seul.</p>
       <button type="button" className={buttonSecondary} onClick={props.onStop}>Arrêter</button>
     </section>
@@ -243,7 +251,7 @@ function Stats({ sessions, today, courseName }: { sessions: FocusSession[]; toda
       <p>
         {streak.current > 0 ? (
           <>
-            <span className="font-semibold">{streak.current} jour{streak.current === 1 ? "" : "s"} de suite</span>
+            <span className="font-semibold tabular-nums">{streak.current} jour{streak.current === 1 ? "" : "s"} de suite</span>
             {!streak.today && <span className="text-muted"> · une session aujourd&apos;hui garde la série</span>}
           </>
         ) : (

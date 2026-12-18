@@ -25,6 +25,12 @@
   --margin: #d9534f; /* the red margin line (decoration only, never text) */
   --mark: #fff09a; /* highlighter yellow, BEHIND ink text */
   --grid: rgb(35 71 163 / 0.07); /* the faint blue squares on the page */
+  /* Motion tokens: every animation uses these, so the whole app moves at one
+     speed. --dur-fast for a button press, --dur for a panel or a card flip.
+     --ease starts fast and lands softly (no bounce). */
+  --dur-fast: 120ms;
+  --dur: 200ms;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
 }
 
 /* The phone or computer is set to dark mode: a notebook read at night. */
@@ -136,12 +142,22 @@ main {
       scale: 0.97;
     }
   }
+  /* The sink above takes --dur-fast instead of jumping. In the base layer,
+     so a button that has Tailwind's own "transition" class keeps it. */
+  @layer base {
+    button,
+    a[class*="bg-accent"] {
+      transition: scale var(--dur-fast) var(--ease);
+    }
+  }
   /* Each page settles in instead of popping. */
   main > * {
     animation: page-in 220ms ease-out both;
   }
+  /* A title that settles in at the end of a session. --ease lands softly,
+     with no overshoot (a bounce reads as a toy, not a notebook). */
   .pop {
-    animation: pop 360ms cubic-bezier(0.3, 1.5, 0.5, 1) both;
+    animation: pop 360ms var(--ease) both;
   }
   /* The progress ring draws itself from empty to its value (ProgressRing.tsx). */
   .ring-fill {
@@ -161,7 +177,7 @@ main {
 }
 @keyframes pop {
   0% {
-    scale: 0.85;
+    scale: 0.94;
     opacity: 0;
   }
 }
@@ -251,4 +267,83 @@ main {
   display: block;
   height: 100%;
   background: var(--accent);
+}
+
+/* ---------------------------------------------------------------------------
+   Keyboard focus: a ballpoint-blue ring around whatever Tab lands on.
+   :focus-visible only shows it for the keyboard (a mouse click or a tap
+   doesn't), so it never gets in the way, but you always know where you are.
+   Written outside Tailwind's layers, so it beats the "outline-none" on inputs.
+   The 2px gap (offset) keeps the ring off the button's own colour.
+   --------------------------------------------------------------------------- */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ---------------------------------------------------------------------------
+   The flashcard flip (components/ReviewView.tsx).
+   The card is two faces stacked in the same spot (a 1-cell grid, so the
+   box is as tall as the taller face). The back face is turned 180deg, so it
+   faces away. Flipping turns the whole thing 180deg: the front goes away
+   and the back comes round. backface-visibility: hidden stops you seeing a
+   face through the paper when it's turned away.
+   Default (and with "reduce motion"): no 3D at all, the faces just swap.
+   The 3D turn is only added when the phone is fine with motion.
+   --------------------------------------------------------------------------- */
+.flip-inner {
+  display: grid;
+}
+.flip-face {
+  grid-area: 1 / 1; /* both faces in the same cell, on top of each other */
+}
+.flip[data-flipped="true"] .flip-front,
+.flip:not([data-flipped="true"]) .flip-back {
+  visibility: hidden; /* the face you're not on is hidden (also for screen readers) */
+}
+@media (prefers-reduced-motion: no-preference) {
+  .flip {
+    perspective: 1200px; /* how far away your eye is: smaller = more dramatic 3D */
+  }
+  .flip-inner {
+    transform-style: preserve-3d; /* the faces keep their own 3D turn inside it */
+    transition: transform var(--dur) var(--ease);
+  }
+  .flip-face {
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden; /* Safari still wants the prefix */
+  }
+  .flip-back {
+    transform: rotateY(180deg);
+  }
+  .flip[data-flipped="true"] .flip-inner {
+    transform: rotateY(180deg);
+  }
+  /* visibility waits until the turn is half done, so both faces are there
+     while the card turns. */
+  .flip-face {
+    transition: visibility 0s linear calc(var(--dur) / 2);
+  }
+}
+
+/* The focus timer's progress line, in the red of the notebook margin.
+   It grows with transform: scaleX (0 = empty, 1 = full) from the left edge,
+   because transform is cheap for the browser to animate (width is not). */
+.timer-bar {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+}
+.timer-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--margin);
+  transform-origin: left;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .timer-bar > span {
+    /* The value changes once a second; a 1s linear slide makes it smooth. */
+    transition: transform 1s linear;
+  }
 }

@@ -10,6 +10,7 @@ import {
   minutesDone,
   minutesThisWeek,
   msLeft,
+  progressFraction,
   sessionFrom,
   startTimer,
   weekStart,
@@ -40,6 +41,14 @@ describe("the timer", () => {
     expect(msLeft(t, T0 + 10 * MIN)).toBe(0);
     expect(isOver(t, T0 + 5 * MIN)).toBe(true);
     expect(formatClock(0)).toBe("0:00");
+  });
+
+  it("tells how much of the timer is done, from 0 to 1", () => {
+    const t = startTimer("pomodoro", "c1", T0);
+    expect(progressFraction(t, T0)).toBe(0);
+    expect(progressFraction(t, T0 + 12.5 * MIN)).toBe(0.5);
+    expect(progressFraction(t, T0 + 90 * MIN)).toBe(1); // never past full
+    expect(progressFraction(t, T0 - MIN)).toBe(0); // a clock that went back: never below empty
   });
 
   it("saves whole minutes, never more than the timer, and nothing under a minute", () => {

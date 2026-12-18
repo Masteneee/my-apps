@@ -54,6 +54,17 @@ export function isOver(timer: FocusTimer, nowMs: number): boolean {
   return nowMs >= timer.endsAt;
 }
 
+/**
+ * How much of the timer is done, from 0 (just started) to 1 (finished).
+ * Drives the red progress line under the clock. Clamped, so a clock that
+ * jumps (a sleeping laptop) never draws a bar past either end.
+ */
+export function progressFraction(timer: FocusTimer, nowMs: number): number {
+  const length = timer.endsAt - timer.startedAt;
+  if (length <= 0) return 1;
+  return Math.min(1, Math.max(0, (nowMs - timer.startedAt) / length));
+}
+
 /** 754_000 ms -> "12:34". Rounds UP, so the clock shows 0:00 only at the very end. */
 export function formatClock(ms: number): string {
   const total = Math.ceil(Math.max(0, ms) / 1000);

@@ -627,3 +627,29 @@ In your last chem lab, take one result you computed by hand and enter it in /lab
 ### Try it yourself
 
 In the browser console, type `"\;".length` and then `"\;".length`. Why are they different?
+
+## UI pass (Dec 2026)
+
+**What you see:** revealing an answer now turns the flashcard over like a real card, with a short "Devine d'abord, puis retourne la carte." under the question. The focus timer shows huge Bitter digits and a thin red line (the notebook margin colour) that fills as the time passes. Pressing Tab now draws a blue ring around whatever has the keyboard.
+
+### New concepts
+
+**A 3D card flip in CSS.** The card has two faces stacked in the same grid cell. The back face starts turned 180deg (`rotateY`), and `backface-visibility: hidden` hides a face when it points away from you. Flipping turns the parent 180deg, so the front goes away and the back comes round. `perspective` on the outer box is how far your eye is from the card.
+
+**Motion off by default.** The flip, the press and every fade live inside `@media (prefers-reduced-motion: no-preference)`. Without that, the faces just swap. Someone who gets dizzy from motion (and turns on "Reduce motion") never sees the turn, and nothing breaks for them.
+
+**`:focus-visible`.** Shows a focus ring only when you move with the keyboard, not when you tap or click. It's written outside Tailwind's layers, so it wins over the `outline-none` on inputs.
+
+**Animating `transform`, not `width`.** The timer bar grows with `transform: scaleX(0.4)` instead of `width: 40%`. The browser can move or scale a layer without redrawing the page, so it stays smooth even on an old phone.
+
+**Motion tokens.** `--dur-fast`, `--dur` and `--ease` in `:root` set the speed and feel of every animation in one place. The end-of-session title no longer bounces: it uses `--ease`, which lands softly.
+
+### Files changed
+- `app/globals.css`: motion tokens, focus ring, the flip, the timer bar, no-bounce `.pop`.
+- `components/ReviewView.tsx`: the card's two faces and the hint line.
+- `components/FocusView.tsx`: big Bitter digits and the progress line.
+- `lib/study/focus.ts` + `focus.test.ts`: `progressFraction` (0 to 1, clamped), with a test.
+- `components/ui.ts`: hover fades only with motion allowed.
+
+### Exercise
+In `globals.css`, change `perspective: 1200px` to `300px` and flip a card. What changes, and why? Then put it back.

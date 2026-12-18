@@ -7,11 +7,13 @@ export const card = "rounded-2xl border border-line bg-card p-5";
 
 // min-h-12 = 48px tall: a comfortable tap target for a thumb.
 // text-base (16px) on inputs stops iPhones from zooming in when you tap them.
+// motion-safe:transition: the colour fades on hover only if the phone is fine
+// with motion (Settings > Accessibility > Reduce motion turns it off).
 export const buttonPrimary =
-  "inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-accent px-4 text-base font-medium text-accent-ink transition hover:opacity-90 disabled:opacity-60";
+  "inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-accent px-4 text-base font-medium text-accent-ink motion-safe:transition hover:opacity-90 disabled:opacity-60";
 
 export const buttonSecondary =
-  "inline-flex min-h-12 w-full items-center justify-center rounded-xl border border-line px-4 text-base font-medium text-ink transition hover:bg-accent-soft disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent";
+  "inline-flex min-h-12 w-full items-center justify-center rounded-xl border border-line px-4 text-base font-medium text-ink motion-safe:transition hover:bg-accent-soft disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent";
 
 export const input =
   "mt-1 min-h-12 w-full rounded-xl border border-line bg-page px-3 text-base text-ink outline-none placeholder:text-muted focus:border-accent";
