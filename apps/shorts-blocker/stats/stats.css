@@ -115,6 +115,7 @@ main {
 
 .channel-count {
   font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
 }
 
 .channel-bar {
@@ -132,6 +133,7 @@ main {
 .peak {
   margin: 4px 0 0;
   font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
   font-size: 20px;
   color: var(--accent);
 }

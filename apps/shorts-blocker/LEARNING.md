@@ -482,3 +482,46 @@ popup at all, and the gentle "Watch anyway" button already has its own
 `UNLOCK_SECONDS` in `src/cooldown.js`, run `npm test`, and fix the tests that
 now fail in `tests/cooldown.test.js` (hint: the "2 minutes" numbers, 120 and
 180, become 300 and 360).
+
+## UI pass (Dec 2026)
+
+### Concepts
+**A one-time CSS animation.** The block page's circle uses
+`animation: breathe 4s ease-in-out 1 both`. The `1` means "play once" (the old
+pause sign pulsed forever), and `both` keeps the first frame before it starts
+and the last frame after it ends, so nothing jumps. No JavaScript is needed,
+which also means nothing to worry about with Chrome's no-inline-script rule.
+
+**Two words in the same spot.** "Breathe in…" and "breathe out." are put in
+the same grid cell (`grid-area: 1 / 1`), so they sit on top of each other. One
+fades out at the halfway point while the other fades in, in time with the
+circle. With "reduce motion" on, they're shown side by side and nothing moves.
+
+**Motion tokens.** `--dur-fast`, `--dur` and `--ease` at the top of popup.css
+set the pace of every movement (the switch knob, the keys, the display turning
+on). All movement sits in `@media (prefers-reduced-motion: no-preference)`
+and moves only `transform` or `opacity`, which the browser can animate
+smoothly without redrawing the page.
+
+**Hover only where there's a mouse.** `@media (hover: hover)` wraps the hover
+styles, so a touch screen doesn't keep a key looking lit after a tap.
+
+### Files
+- `blocked/blocked.html`: the breath block (circle + two words) above the title.
+- `blocked/blocked.css`: the circle with the pause sign inside it, the one-time
+  breath, the reduce-motion version; the old forever-pulsing pause sign is gone.
+- `popup/popup.css`: motion tokens; switch and key movement only with motion on;
+  the display fades in with opacity only (no brightness filter); press state
+  (scale 0.97); hover in `(hover: hover)`; site rows and "How strict" keys are
+  44px tall; focus ring and tabular digits on the time boxes.
+- `stats/stats.css`: tabular digits for the per-site counts and the peak.
+- `README.md`: a hand test for the breath.
+
+Not changed: the popup's dark display already showed "blocked today", and the
+block page has no "continue anyway" button, so the breath is only a calm
+pause, not a lock.
+
+### Try it yourself
+In blocked.css, change `--breath: 4s` to `8s` and reload the block page
+(open `tiktok.com`). Then try a 3-part breath: in, hold, out. Hint: in the
+`breathe` keyframes, keep `scale(1.15)` from 33% to 66%.

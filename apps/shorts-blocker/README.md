@@ -35,6 +35,7 @@ YouTube:
 Other sites (log in first where needed):
 - Instagram: no Reels button in the menu, no Reels posts in the feed; opening `instagram.com/reels/` lands on the home feed; a Reel link a friend sends opens as a normal post.
 - TikTok: opening `tiktok.com` shows the "Nothing to swipe here." page.
+- On that page the circle grows and shrinks once in 4 seconds ("Breathe in… breathe out."). With "reduce motion" on in your computer's settings it stays still and shows both words.
 - Facebook: no Reels shelf or Reels posts in the feed, no Reels link in the menu; opening `facebook.com/reel/` shows the friendly page.
 - Snapchat: opening `snapchat.com/spotlight` shows the friendly page.
 

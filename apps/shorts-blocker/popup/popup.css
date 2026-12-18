@@ -19,6 +19,11 @@
   --green: #1f5f3c;        /* focus mode note */
   --green-soft: #dcefe2;
   --mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
+  /* Motion tokens (UI pass, Dec 2026): every movement uses these, so the
+     whole extension moves at the same pace. --ease starts fast, lands soft. */
+  --dur-fast: 120ms;       /* buttons and switches */
+  --dur: 200ms;            /* panels, the display turning on */
+  --ease: cubic-bezier(0.2, 0, 0, 1);
 }
 
 /* The computer is set to dark mode: same names, darker values. */
@@ -119,7 +124,8 @@ h2 {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 9px 0;
+  min-height: 44px;        /* a comfortable target for a finger or a quick click */
+  padding: 4px 0;
   cursor: pointer;
   font-size: 14px;
 }
@@ -141,7 +147,6 @@ h2 {
   border-radius: 999px;
   background: var(--switch-off);
   cursor: pointer;
-  transition: background 0.15s;
 }
 
 .switch::before {
@@ -154,7 +159,6 @@ h2 {
   border-radius: 50%;
   background: white;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
-  transition: transform 0.15s;
 }
 
 .switch:checked {
@@ -266,11 +270,12 @@ h1 {
    asked their computer for less motion. */
 @media (prefers-reduced-motion: no-preference) {
   .stats {
-    animation: screen-on 0.35s ease-out;
+    animation: screen-on var(--dur) var(--ease);
   }
+  /* Opacity only: the browser can fade without redrawing the whole popup. */
   @keyframes screen-on {
-    from { opacity: 0.2; filter: brightness(2); }
-    to   { opacity: 1;   filter: none; }
+    from { opacity: 0.2; }
+    to   { opacity: 1; }
   }
 }
 
@@ -317,8 +322,11 @@ h1 {
 }
 
 .mode-keys span {
-  display: block;
-  padding: 8px 0;
+  display: flex;           /* flex, so the word sits in the middle of 44px */
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0;
   border-radius: 8px;
   text-align: center;
   font-size: 12px;
@@ -356,6 +364,7 @@ h1 {
 .schedule-times input {
   font: inherit;
   font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
   color: var(--text);
   background: var(--card);
   border: 1px solid var(--line);
@@ -365,4 +374,37 @@ h1 {
 
 #mode-summary {
   margin-top: 6px;
+}
+
+.schedule-times input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ---------- hover and motion (UI pass, Dec 2026) ---------- */
+
+/* Hover only on devices with a real pointer that hovers (a mouse), so a
+   touch screen doesn't leave a key looking "lit" after a tap. */
+@media (hover: hover) {
+  .stats-link:hover { text-decoration-thickness: 2px; }
+  .mode-keys input:not(:checked) + span:hover { border-color: var(--switch-off); }
+}
+
+/* Movement only when the person hasn't asked for less motion. Only
+   transform moves (the knob slides, keys sink), never colours or sizes. */
+@media (prefers-reduced-motion: no-preference) {
+  .switch::before,
+  .mode-keys span,
+  .stats-link {
+    transition: transform var(--dur-fast) var(--ease);
+  }
+  /* Press state: a key sinks a little under the click. */
+  .stats-link:active,
+  .mode-keys span:active {
+    transform: scale(0.97);
+  }
+  /* The chosen key is already pushed down 2px; keep that while pressing. */
+  .mode-keys input:checked + span:active {
+    transform: translateY(2px) scale(0.97);
+  }
 }
