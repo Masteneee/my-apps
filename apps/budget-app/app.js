@@ -863,8 +863,13 @@ function renderGoals() {
     const percent = goalPercent(savedCents, goal.targetCents);
     const reached = percent === 100;
 
+    // One of four states (logic.js goalStatus). The class colours the bar and
+    // the stamp; the stamp also prints the word, so colour is never the only clue.
+    const createdKey = monthKey(todayISO(new Date(goal.createdAt)));
+    const state = goalStatus(goal, monthKey(todayISO()), createdKey);
+
     const item = document.createElement('li');
-    item.className = 'goal';
+    item.className = 'goal is-' + state;
 
     const top = document.createElement('div');
     top.className = 'goal-top';
@@ -892,9 +897,14 @@ function renderGoals() {
 
     const detail = document.createElement('p');
     detail.className = 'goal-detail';
-    const parts = [reached ? 'Reached! Nice work.' : percent + '%'];
+    const parts = [reached ? 'Nice work.' : percent + '%']; // the stamp already says "Reached"
     if (goal.targetDate !== null) parts.push('by ' + formatLongDate(goal.targetDate));
     detail.textContent = parts.join(' · ');
+    // The stamp goes first on the line: "ON TRACK  42% · by Mar 31, 2027".
+    const stamp = document.createElement('span');
+    stamp.className = 'goal-stamp';
+    stamp.textContent = GOAL_STATUS_WORDS[state];
+    detail.prepend(stamp, ' ');
 
     // What this goal needs this month (it's part of "safe to spend").
     const plan = document.createElement('p');

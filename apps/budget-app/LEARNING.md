@@ -1791,3 +1791,24 @@ That's the test `monthlyGrowth(10000, 12, 1) === 126465`.
 
 Change the loop so the money goes in at the START of each month (add it first, then grow). Will $100 a month at 12% for 1 year come out a little more or a little less than $1,264.65? Guess, then check with a test.
 
+
+## UI pass (Dec 2026)
+
+A look-and-feel pass: no money maths changed. The month card now has one number that clearly wins, each savings goal shows a stamped word for where it stands, and buttons and motion got small craft fixes.
+
+### New concepts
+- **Visual hierarchy.** The eye goes to the biggest, darkest thing first. "Safe to spend" grew (`clamp(2.8rem, 13vw, 4rem)`) and In / Out / Left lost their grey boxes, so they read as the small print under the total, like on a real receipt. `clamp(min, preferred, max)` picks a size from the screen width but never goes past the two limits.
+- **A state computed in logic.js, drawn in CSS.** `goalStatus(goal, key, createdKey)` returns one of four words: `'reached'`, `'empty'` (not started), `'behind'` or `'on-track'`. It only reads the existing goal maths (`goalMonthlyPlanCents`, `goalAddedInMonth`). It judges LAST month, because on the 1st of every month nobody has added money yet and every goal would look behind. app.js puts `is-<state>` on the goal's `<li>`, and CSS sets one variable, `--state`, that colours both the stamp and the bar.
+- **Never colour alone.** Each stamp also prints its word ("On track", "Catching up", "Reached", "Not started"), so someone who can't tell green from amber still knows. Amber (`--behind`) is new: #7d5a00 on paper (6.2:1) and #e6bf55 in dark mode (9.9:1). Still no red anywhere.
+- **Motion tokens and `prefers-reduced-motion`.** `--dur-fast`, `--dur` and `--ease` live in `:root`, so every movement in the app has the same speed and feel. All transitions now sit inside `@media (prefers-reduced-motion: no-preference)`, so people who asked their phone for less motion get none. The bouncy punch-card easing was swapped for the calm one, and the receipt "print in" now only animates transform and opacity (the two cheap things to animate).
+- **`@media (hover: hover)`.** Hover colours only apply on devices with a real mouse. On a phone, `:hover` sticks after a tap, so a row stayed highlighted.
+
+### Files changed
+- `logic.js`: `goalStatus` and `GOAL_STATUS_WORDS` (exported for tests).
+- `tests.js`: 3 tests for the four goal states.
+- `app.js`: `renderGoals` adds the state class and the stamp; "Reached! Nice work." became "Nice work." since the stamp already says Reached.
+- `style.css`: amber token, motion tokens, bigger total, goal stamps, hover gating, focus rings on `summary` and links, 44px tabs / month arrows / recent chips.
+- `index.html`: clearer empty messages for goals and budgets (they now say what to tap).
+
+### Try it yourself
+Make a goal of $300 due in three months and add nothing: it says NOT STARTED. Add $1: it says ON TRACK (it was made this month, so there's no full month to judge yet). Then, in `tests.js`, write a test for a goal made in September that got only $5 in October, seen in November. Which stamp do you expect?

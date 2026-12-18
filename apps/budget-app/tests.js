@@ -883,6 +883,39 @@ test('goalMonthlyPlanCents: 0 with no date, a past date, or when reached', () =>
   assert.strictEqual(logic.goalMonthlyPlanCents(reached, '2026-11'), 0);
 });
 
+test('goalStatus: reached, not started, no date, date passed', () => {
+  const reached = makeGoal({ targetDate: '2027-03-31', deposits: [{ amountCents: 30000, date: '2026-10-01' }] });
+  assert.strictEqual(logic.goalStatus(reached, '2026-11', '2026-01'), 'reached');
+  // Nothing saved yet: "not started", even with a date or a past date.
+  assert.strictEqual(logic.goalStatus(makeGoal({ targetDate: '2027-03-31' }), '2026-11', '2026-01'), 'empty');
+  assert.strictEqual(logic.goalStatus(makeGoal({ targetDate: '2026-10-31' }), '2026-11', '2026-01'), 'empty');
+  // No date: no plan, so always on track once started.
+  const noDate = makeGoal({ deposits: [{ amountCents: 100, date: '2026-01-05' }] });
+  assert.strictEqual(logic.goalStatus(noDate, '2026-11', '2026-01'), 'on-track');
+  // The date passed before the target was reached: catching up.
+  const passed = makeGoal({ targetDate: '2026-10-31', deposits: [{ amountCents: 100, date: '2026-09-05' }] });
+  assert.strictEqual(logic.goalStatus(passed, '2026-11', '2026-01'), 'behind');
+});
+
+test('goalStatus: judges LAST month, or this month once its share is in', () => {
+  // $300 by March 2027. In October the plan was $50 a month (Oct..Mar = 6 months: 30000 / 6 = 5000).
+  const met = makeGoal({ targetDate: '2027-03-31', deposits: [{ amountCents: 5000, date: '2026-10-10' }] });
+  assert.strictEqual(logic.goalStatus(met, '2026-11', '2026-01'), 'on-track');
+  const short = makeGoal({ targetDate: '2027-03-31', deposits: [{ amountCents: 1000, date: '2026-10-10' }] });
+  assert.strictEqual(logic.goalStatus(short, '2026-11', '2026-01'), 'behind');
+  // Short last month, but this month's share ((30000-1000)/5 = 5800) is already added: on track again.
+  const caughtUp = makeGoal({ targetDate: '2027-03-31', deposits: [{ amountCents: 1000, date: '2026-10-10' }, { amountCents: 5800, date: '2026-11-02' }] });
+  assert.strictEqual(logic.goalStatus(caughtUp, '2026-11', '2026-01'), 'on-track');
+  // Made last month: too new to judge, so never "behind" yet.
+  assert.strictEqual(logic.goalStatus(short, '2026-11', '2026-10'), 'on-track');
+});
+
+test('GOAL_STATUS_WORDS has a calm word for every state', () => {
+  for (const state of ['on-track', 'behind', 'reached', 'empty']) {
+    assert.strictEqual(typeof logic.GOAL_STATUS_WORDS[state], 'string');
+  }
+});
+
 test('goalsSetAsideCents: the plan or what was added, whichever is bigger', () => {
   const planned = makeGoal({ targetDate: '2027-03-31' }); // plan 6000
   const partly = { ...planned, id: 'p2', deposits: [{ amountCents: 2000, date: '2026-11-02' }] }; // plan 6000, added 2000

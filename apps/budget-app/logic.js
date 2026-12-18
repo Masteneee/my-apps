@@ -1434,6 +1434,43 @@ function goalPlanText(goal, key) {
   return formatCents(planCents) + ' this month' + (addedCents > 0 ? ' (' + formatCents(addedCents) + ' added)' : '');
 }
 
+// Which of four states a goal is in, for the small stamp beside it (UI pass,
+// Dec 2026). It only READS the existing goal maths above; it changes none of it.
+//   'reached'  saved the whole target
+//   'empty'    nothing saved yet (not started)
+//   'behind'   the date passed, or LAST month's plan wasn't met
+//   'on-track' everything else (also every goal without a date: no plan, no pressure)
+// Why last month and not this month? On the 1st of every month nobody has
+// added money yet, so judging "this month" would call every goal behind.
+// A finished month is a fair thing to look at.
+// key: this month ("2026-12"). createdKey: the month the goal was made, so a
+// goal made last month (only part of a month to save) is never called behind.
+function goalStatus(goal, key, createdKey) {
+  const savedCents = goalSavedCents(goal);
+  if (savedCents >= goal.targetCents) return 'reached';
+  if (savedCents === 0) return 'empty';
+  if (goal.targetDate === null) return 'on-track';
+  if (monthKey(goal.targetDate) < key) return 'behind';
+
+  // Already added this month's share: on track whatever happened before.
+  const planNow = goalMonthlyPlanCents(goal, key);
+  if (goalAddedInMonth(goal, key) >= planNow) return 'on-track';
+
+  const lastKey = shiftMonth(key, -1);
+  if (createdKey >= lastKey) return 'on-track'; // too new to judge a full month
+  const lastPlan = goalMonthlyPlanCents(goal, lastKey);
+  return goalAddedInMonth(goal, lastKey) >= lastPlan ? 'on-track' : 'behind';
+}
+
+// The word printed on each state's stamp. Calm words: "Catching up", not
+// "Late" or "Failed" (the app's rule: no guilt language).
+const GOAL_STATUS_WORDS = {
+  'on-track': 'On track',
+  behind: 'Catching up',
+  reached: 'Reached',
+  empty: 'Not started',
+};
+
 // ---------- Budget styles ----------
 // Settings are one small object: the budget style and rollover on/off.
 
@@ -1947,6 +1984,8 @@ function showFirstSteps(steps, hidden) {
 // variable, so this check makes the same file work in both places.
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
+    goalStatus,
+    GOAL_STATUS_WORDS,
     GOAL_PICTURES,
     guessGoalPicture,
     goalPictureFor,
