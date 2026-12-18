@@ -3,7 +3,7 @@
 Legend: `[ ]` to do, `[x]` done, `[?]` needs my choice, `[!]` failed (reason noted)
 
 ## Status
-Done: shorts-blocker (3/3), wondered-site (4/4), media-log (7/7), wellbeing-app (5/5), budget-app phases 0 to 5, workout-app phases 0 to 5, study-tools stages 1 to 5. Nothing is deployed, and media-log and wellbeing-app run in demo mode with sample data until Supabase/TMDB/IGDB keys exist.
+Done: shorts-blocker (3/3), wondered-site (4/4), media-log (7/7), wellbeing-app (5/5), budget-app phases 0 to 5, workout-app phases 0 to 5, study-tools stages 1 to 5, puzzle-grids (3/3), go-under stage 1, threshold-plans stages 1 and 2. All builds checked in the cloud on Dec 18. Nothing is deployed, and media-log and wellbeing-app run in demo mode with sample data until Supabase/TMDB/IGDB keys exist.
 Waiting on me: allow Health Canada sites (food diary data) and pick how PR 4 lands. Optional: a free Finnhub key for live prices in budget-app's Practice tab.
 Best next thing for me to do: create one Supabase project and run the media-log migrations (SETUP-NEEDED.md), so the flagship app can be tested for real before deploying.
 
@@ -135,6 +135,28 @@ Group small tasks: one subagent per phase is fine for phases 0 to 3.
   Rounds ± to 1 significant figure (or 2) and the value to the same decimal place. No account needed; nothing is saved.
   Logic in lib/lab/uncertainty.ts with 8 tests; the page is components/LabView.tsx; a "Labo" link is in the top bar.
   Concept worth understanding: sums add absolute uncertainties, products add relative ones (times the power). Check it matches your teacher's rule.
+
+## 8. puzzle-grids (Quadrillé, plain HTML/JS)
+- [x] Stage 1: one grid you can fill in
+- [x] Stage 2: several grids, undo/redo, share by link, print
+- [x] Stage 3: rectangles, mirror blocks, clue list, and (Dec 18) 3.3 thick lines, sudoku boxes and pencil marks. 60 tests.
+
+## 9. go-under (plain HTML/JS)
+- [x] Stage 1: indoor route between 39 downtown places + "go under" weather sign (Open-Meteo). 17 tests.
+- [ ] Stage 2: check the map against the city's RÉSO PDF (needs the PDF sent in a chat).
+- [ ] Stage 3: your own thresholds after a real walk.
+
+## 10. threshold-plans (plain HTML/JS)
+- [x] Stage 1: the rules (create, respond, cancel, who sees what, who to notify). 22 tests.
+- [x] Stage 2: one-device prototype page.
+- [?] Stage 3 and 4: sharing by link and notifications wait on your backend choice (Convex Free is the pick in the App Ideas doc).
+
+## Usage run (Dec 18 to 19)
+- [x] Checked in the cloud on Dec 18: `npm run build` passes for media-log, study-tools, wellbeing-app and wondered-site (Google Fonts is reachable now), so the "build it once on your PC" step is no longer needed. Every app's tests and lint pass, and GitHub Actions is green.
+- [x] Every app's Supabase migrations run cleanly on a throwaway local Postgres, alone and all together in one database (the "one shared Supabase project" setup), with each app's RLS tests passing.
+- [x] puzzle-grids 3.3 (see above).
+- [x] budget-app: the bank import now guesses right on files shaped like Tangerine (Name, not Memo), TD and Desjardins (no column names: money out/in pair found, branch numbers no longer read as $815), and picks the minus/no-minus and date order guesses. Made-up test files, so check with a real (faked) export from your bank.
+- [!] Live API checks (AniList, Google News, Open Library, MusicBrainz) and the Health Canada food data are still blocked from the cloud, so those stay for your PC or a deployed site.
 
 ## Review pass (marathon, Dec 11, 05:35 run)
 Every app's tests pass (media-log 583, study-tools 144, wellbeing-app 381, wondered-site 55, budget-app 166, workout-app 136, shorts-blocker 85) and lint is clean. The three Next.js builds stop at next/font here because Google Fonts is blocked in the cloud; `tsc --noEmit` is clean, so run `npm run build` once on your PC.
