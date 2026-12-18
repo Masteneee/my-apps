@@ -11,6 +11,10 @@ const state = {
   showNumbers: saved ? saved.showNumbers : true,
   mirror: saved ? saved.mirror : false, // "Mirror blocks": a block also places its twin
   clues: saved ? saved.clues : { across: {}, down: {} }, // kept by start box, see wordStarts
+  // The two modes for logic puzzles. Not saved: a reload starts with both off,
+  // so nobody opens the app and wonders why their letters come out tiny.
+  pencil: false, // typing goes into the box's corner marks
+  lines: false, // tapping near a box's side draws a thick line
 };
 
 const board = document.getElementById('board');
@@ -24,6 +28,9 @@ const colsSelect = document.getElementById('cols');
 const swatches = document.querySelectorAll('.swatch');
 const undoButton = document.getElementById('undo');
 const redoButton = document.getElementById('redo');
+const pencilButton = document.getElementById('pencil');
+const linesButton = document.getElementById('lines');
+const sudokuButton = document.getElementById('sudoku');
 
 // Undo and redo (see the history functions in logic.js). Kept in memory only:
 // a reload starts a fresh history, but the grid itself is saved.
@@ -59,6 +66,13 @@ function render() {
     if (cell.color) box.classList.add('color-' + cell.color);
     if (word.includes(i)) box.classList.add('in-word');
     if (i === selected) box.classList.add('is-selected');
+    // Thick lines on each side (style.css draws them). A line between two
+    // boxes is drawn by both, so it looks the same from either side.
+    const row = Math.floor(i / grid.cols);
+    const col = i % grid.cols;
+    ['top', 'right', 'bottom', 'left'].forEach((side) => {
+      if (hasEdge(grid, row, col, side)) box.classList.add('edge-' + side);
+    });
 
     if (state.showNumbers && numbers[i] > 0) {
       const number = document.createElement('span');
@@ -72,10 +86,16 @@ function render() {
     letter.textContent = cell.text;
     box.appendChild(letter);
 
-    // What a screen reader says for this box, e.g. "Row 2, column 5, A".
-    const row = Math.floor(i / grid.cols) + 1;
-    const col = (i % grid.cols) + 1;
-    box.setAttribute('aria-label', 'Row ' + row + ', column ' + col + ', ' + (cell.block ? 'block' : cell.text || 'empty'));
+    if (cell.marks) {
+      const marks = document.createElement('span');
+      marks.className = 'marks';
+      marks.textContent = cell.marks;
+      box.appendChild(marks);
+    }
+
+    // What a screen reader says for this box, e.g. "Row 2, column 5, A, notes 1 4".
+    const notes = cell.marks ? ', notes ' + cell.marks.split('').join(' ') : '';
+    box.setAttribute('aria-label', 'Row ' + (row + 1) + ', column ' + (col + 1) + ', ' + (cell.block ? 'block' : cell.text || 'empty') + notes);
     board.appendChild(box);
   });
 
@@ -84,6 +104,11 @@ function render() {
   mirrorBox.checked = state.mirror;
   undoButton.disabled = undoHistory.past.length === 0;
   redoButton.disabled = undoHistory.future.length === 0;
+  pencilButton.setAttribute('aria-pressed', state.pencil ? 'true' : 'false');
+  linesButton.setAttribute('aria-pressed', state.lines ? 'true' : 'false');
+  // The same button adds the boxes, or takes them away once they're there.
+  sudokuButton.textContent = hasSudokuBoxes(grid) ? 'Remove boxes' : 'Sudoku boxes';
+  board.classList.toggle('drawing-lines', state.lines);
 
   renderClues();
 
@@ -194,6 +219,23 @@ board.addEventListener('click', (event) => {
   const row = Math.floor(i / state.grid.cols);
   const col = i % state.grid.cols;
 
+  // Lines mode: a tap near a side of the box draws (or removes) a thick line
+  // there. We work out WHERE in the box the tap landed, as a share of its
+  // width and height (0 = left/top, 1 = right/bottom). event.detail is 0 when
+  // the "click" came from the keyboard (Enter), which has no position.
+  if (state.lines && event.detail > 0) {
+    const rect = box.getBoundingClientRect();
+    const side = edgeFromTap((event.clientX - rect.left) / rect.width, (event.clientY - rect.top) / rect.height);
+    if (side) {
+      state.row = row;
+      state.col = col;
+      hasTapped = true;
+      commit(toggleEdge(state.grid, row, col, side));
+      render(); // the cursor moved even if the tap was on the frame (no change)
+      return;
+    }
+  }
+
   // Tapping the box that's already selected flips across/down. Not on the very
   // first tap, though: the cursor starts on the top-left box, and tapping it
   // to begin shouldn't secretly switch you to "down".
@@ -232,6 +274,15 @@ typing.addEventListener('input', () => {
   const i = indexOf(state.grid, state.row, state.col);
   if (state.grid.cells[i].block) return;
 
+  // Pencil mode: each character is added to (or taken from) the corner
+  // marks, and the cursor stays put, because you jot several in one box.
+  if (state.pencil) {
+    let marked = state.grid;
+    for (const ch of typed) marked = toggleMark(marked, state.row, state.col, ch);
+    commit(marked);
+    return;
+  }
+
   // Phones sometimes send a whole word at once (autocomplete): use each character.
   // The changes go into a local copy first, and commit() keeps it at the end,
   // so one burst of typing is one step to undo.
@@ -256,6 +307,11 @@ typing.addEventListener('input', () => {
 // Backspace: empty this box, or if it's already empty, step back and empty that one.
 function backspace() {
   lastDigitBox = -1;
+  // In pencil mode, Backspace clears this box's marks and stays here.
+  if (state.pencil) {
+    commit(clearMarks(state.grid, state.row, state.col));
+    return;
+  }
   const i = indexOf(state.grid, state.row, state.col);
   if (state.grid.cells[i].text === '') {
     const back = previousCell(state.grid, state.row, state.col, state.direction);
@@ -336,9 +392,37 @@ document.getElementById('block').addEventListener('click', () => {
   commit(flip(state.grid, state.row, state.col));
 });
 
+// Erase empties the box: text, colour and marks. Thick lines stay, because
+// they belong to the shape of the puzzle (Lines mode takes them off).
 document.getElementById('erase').addEventListener('click', () => {
-  const cleared = setText(state.grid, state.row, state.col, '');
+  const cleared = clearMarks(setText(state.grid, state.row, state.col, ''), state.row, state.col);
   commit(setColor(cleared, state.row, state.col, ''));
+});
+
+pencilButton.addEventListener('click', () => {
+  state.pencil = !state.pencil;
+  statusLine.textContent = state.pencil ? 'Pencil on: what you type goes in the corner. Type it again to take it away.' : '';
+  render();
+  keepTyping();
+});
+
+linesButton.addEventListener('click', () => {
+  state.lines = !state.lines;
+  statusLine.textContent = state.lines ? 'Lines on: tap near the side of a box to draw or remove a thick line.' : '';
+  render();
+  keepTyping();
+});
+
+sudokuButton.addEventListener('click', () => {
+  if (hasSudokuBoxes(state.grid)) {
+    commit(clearEdges(state.grid));
+    return;
+  }
+  if (!sudokuBox(state.grid)) {
+    statusLine.textContent = 'Sudoku boxes need a square grid that splits evenly, like 4, 6, 8 or 9. Pick one under New grid.';
+    return;
+  }
+  commit(setSudokuBoxes(state.grid));
 });
 
 swatches.forEach((swatch) => {

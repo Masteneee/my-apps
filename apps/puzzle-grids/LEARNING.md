@@ -235,3 +235,44 @@ Make a 5 × 5 grid with one clue, press Share link and paste the link
 somewhere. Find the `2.` at the start and the clue near the end (it looks
 odd because of the %-codes). Delete the clue and share again: the link
 starts with `1.` and is shorter.
+
+## Lines and pencil marks (2026-12-18): stage 3.3
+
+### Concepts
+**Storing a line once.** A thick line sits BETWEEN two boxes, so if both
+boxes kept it, they could disagree (one says yes, one says no). Instead each
+box only keeps its right and bottom lines. The line on a box's left is really
+its left neighbour's right line. `edgeOwner` does that translation, and
+returns nothing for the outside frame, which is always thick anyway.
+
+**Bit flags.** The two lines are packed in one small number: 1 means "right",
+2 means "bottom", 3 means both (1 + 2). `edges & 1` asks "is the right bit on?"
+and `edges ^ 1` flips only that bit. It's the same idea as file permissions on
+a computer (read = 4, write = 2, run = 1, so 7 = all three).
+
+**Where in the box did you tap?** In Lines mode the page measures the tap
+with `getBoundingClientRect()` and turns it into a share of the box, from 0
+to 1 across and down. `edgeFromTap` (pure, so it has tests) picks the closest
+side, or nothing when the tap is in the middle, so you can still select.
+
+**A Set removes repeats.** Pencil marks go through `new Set(...)`, which keeps
+each value once, then get sorted, so "7 1 7" is always stored as "17".
+
+**Version 3 links.** Like version 2 before it: old links still open, and a
+grid with no lines or marks still makes a short version 1 or 2 link.
+
+### Files
+- `logic.js`: `hasEdge`, `toggleEdge`, `edgeFromTap`, `sudokuBox`, `setSudokuBoxes`, `clearEdges`, `hasSudokuBoxes`, `cleanMarks`, `toggleMark`, `clearMarks`; cells gain `edges` and `marks`; `cleanGrid` fills them in for old saves; share links version 3; sizes 4, 6 and 8 (15 new tests, 60 in all).
+- `app.js`: the Pencil, Lines and Sudoku boxes buttons; typing in pencil mode; tapping near a side in lines mode; Erase also clears notes.
+- `index.html`: the new tool row and a paragraph in "How it works".
+- `style.css`: `.marks` in the top-right corner, thick lines drawn with `::after`, pressed mode buttons filled in ink, notes hidden in Print blank.
+
+### Decisions
+- Pencil and Lines are not saved: a reload starts with both off, so nobody wonders why their letters come out tiny.
+- Erase keeps the lines (they're the puzzle's shape, not what you wrote).
+- A block wipes its notes but keeps its lines.
+
+### Try it yourself
+On a 15 × 15, "Sudoku boxes" makes boxes 3 tall and 5 wide. Change
+`sudokuBox` so they come out 5 tall and 3 wide instead (which number is the
+width?), run `node tests.js`, and decide which looks better on a phone.

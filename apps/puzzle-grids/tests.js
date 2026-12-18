@@ -37,7 +37,7 @@ function gridFrom(lines) {
 test('createGrid makes rows x cols empty white cells', () => {
   const grid = logic.createGrid(3, 4);
   assert.strictEqual(grid.cells.length, 12);
-  assert.deepStrictEqual(grid.cells[11], { text: '', block: false, color: '' });
+  assert.deepStrictEqual(grid.cells[11], { text: '', block: false, color: '', edges: 0, marks: '' });
 });
 
 // ---------- cleanText ----------
@@ -78,7 +78,7 @@ test('toggleBlock clears text and colour, and toggles back to white', () => {
   grid = logic.setText(grid, 0, 0, 'A');
   grid = logic.setColor(grid, 0, 0, 'mint');
   grid = logic.toggleBlock(grid, 0, 0);
-  assert.deepStrictEqual(grid.cells[0], { text: '', block: true, color: '' });
+  assert.deepStrictEqual(grid.cells[0], { text: '', block: true, color: '', edges: 0, marks: '' });
   grid = logic.toggleBlock(grid, 0, 0);
   assert.strictEqual(grid.cells[0].block, false);
 });
@@ -432,10 +432,155 @@ test('cleanGrid fixes bad cells instead of throwing the grid away', () => {
   raw.cells[2] = { text: 'b', block: 'yes', color: 'purple' }; // "yes" is not true; purple is unknown
   raw.cells[3] = null;
   const clean = logic.cleanGrid(raw);
-  assert.deepStrictEqual(clean.cells[0], { text: 'SC', block: false, color: 'mint' });
-  assert.deepStrictEqual(clean.cells[1], { text: '', block: true, color: '' });
-  assert.deepStrictEqual(clean.cells[2], { text: 'B', block: false, color: '' });
-  assert.deepStrictEqual(clean.cells[3], { text: '', block: false, color: '' });
+  assert.deepStrictEqual(clean.cells[0], { text: 'SC', block: false, color: 'mint', edges: 0, marks: '' });
+  assert.deepStrictEqual(clean.cells[1], { text: '', block: true, color: '', edges: 0, marks: '' });
+  assert.deepStrictEqual(clean.cells[2], { text: 'B', block: false, color: '', edges: 0, marks: '' });
+  assert.deepStrictEqual(clean.cells[3], { text: '', block: false, color: '', edges: 0, marks: '' });
+});
+
+// ---------- regions and pencil marks (stage 3.3) ----------
+
+test('toggleEdge stores a line once, whichever side you tap', () => {
+  let grid = logic.createGrid(3, 3);
+  grid = logic.toggleEdge(grid, 0, 1, 'left'); // the line between (0,0) and (0,1)
+  assert.strictEqual(grid.cells[0].edges, logic.EDGE_RIGHT, 'kept by the box on the left');
+  assert.strictEqual(logic.hasEdge(grid, 0, 0, 'right'), true);
+  assert.strictEqual(logic.hasEdge(grid, 0, 1, 'left'), true, 'same line seen from the other box');
+  grid = logic.toggleEdge(grid, 0, 0, 'right'); // tapping it from the other side takes it away
+  assert.strictEqual(grid.cells[0].edges, 0);
+});
+
+test('toggleEdge: top and bottom share the same bit, and both bits can be on', () => {
+  let grid = logic.createGrid(3, 3);
+  grid = logic.toggleEdge(grid, 1, 1, 'top');
+  assert.strictEqual(grid.cells[1].edges, logic.EDGE_BOTTOM, 'the box above keeps it');
+  grid = logic.toggleEdge(grid, 0, 1, 'right');
+  assert.strictEqual(grid.cells[1].edges, 3, 'right (1) + bottom (2)');
+});
+
+test('toggleEdge ignores the outside frame and never changes the old grid', () => {
+  const grid = logic.createGrid(3, 3);
+  assert.strictEqual(logic.toggleEdge(grid, 0, 0, 'top'), grid);
+  assert.strictEqual(logic.toggleEdge(grid, 0, 0, 'left'), grid);
+  assert.strictEqual(logic.toggleEdge(grid, 2, 2, 'right'), grid);
+  assert.strictEqual(logic.toggleEdge(grid, 2, 2, 'bottom'), grid);
+  const changed = logic.toggleEdge(grid, 1, 1, 'right');
+  assert.notStrictEqual(changed, grid);
+  assert.strictEqual(grid.cells[4].edges, 0, 'the old grid kept its value');
+});
+
+test('edgeFromTap picks the closest side, and the middle selects', () => {
+  assert.strictEqual(logic.edgeFromTap(0.05, 0.5), 'left');
+  assert.strictEqual(logic.edgeFromTap(0.95, 0.4), 'right');
+  assert.strictEqual(logic.edgeFromTap(0.5, 0.1), 'top');
+  assert.strictEqual(logic.edgeFromTap(0.6, 0.85), 'bottom');
+  assert.strictEqual(logic.edgeFromTap(0.5, 0.5), null, 'middle of the box');
+  assert.strictEqual(logic.edgeFromTap(0.35, 0.65), null, 'just outside the 0.3 reach');
+});
+
+test('sudokuBox finds the box size, or null when there is none', () => {
+  assert.deepStrictEqual(logic.sudokuBox(logic.createGrid(9, 9)), { boxRows: 3, boxCols: 3 });
+  assert.deepStrictEqual(logic.sudokuBox(logic.createGrid(6, 6)), { boxRows: 2, boxCols: 3 });
+  assert.deepStrictEqual(logic.sudokuBox(logic.createGrid(8, 8)), { boxRows: 2, boxCols: 4 });
+  assert.deepStrictEqual(logic.sudokuBox(logic.createGrid(4, 4)), { boxRows: 2, boxCols: 2 });
+  assert.strictEqual(logic.sudokuBox(logic.createGrid(7, 7)), null, 'prime size');
+  assert.strictEqual(logic.sudokuBox(logic.createGrid(6, 9)), null, 'not square');
+});
+
+test('setSudokuBoxes draws the 3 x 3 boxes of a 9 x 9, and clearEdges removes them', () => {
+  const grid = logic.setSudokuBoxes(logic.createGrid(9, 9));
+  assert.strictEqual(logic.hasEdge(grid, 0, 2, 'right'), true, 'after column 3');
+  assert.strictEqual(logic.hasEdge(grid, 0, 1, 'right'), false);
+  assert.strictEqual(logic.hasEdge(grid, 2, 4, 'bottom'), true, 'under row 3');
+  assert.strictEqual(logic.hasEdge(grid, 8, 8, 'right'), false, 'nothing stored on the frame');
+  assert.strictEqual(logic.hasSudokuBoxes(grid), true);
+  assert.strictEqual(logic.setSudokuBoxes(grid), grid, 'already boxed: nothing to undo');
+  const cleared = logic.clearEdges(grid);
+  assert.ok(cleared.cells.every((cell) => cell.edges === 0));
+  assert.strictEqual(logic.hasSudokuBoxes(cleared), false);
+});
+
+test('a hand-drawn line breaks the "already boxed" check', () => {
+  const grid = logic.toggleEdge(logic.setSudokuBoxes(logic.createGrid(4, 4)), 0, 0, 'right');
+  assert.strictEqual(logic.hasSudokuBoxes(grid), false);
+});
+
+test('toggleMark adds, sorts and removes pencil marks', () => {
+  let grid = logic.createGrid(3, 3);
+  grid = logic.toggleMark(grid, 0, 0, '7');
+  grid = logic.toggleMark(grid, 0, 0, '1');
+  grid = logic.toggleMark(grid, 0, 0, 'a');
+  assert.strictEqual(grid.cells[0].marks, '17A', 'sorted, digits first, uppercase');
+  grid = logic.toggleMark(grid, 0, 0, '7');
+  assert.strictEqual(grid.cells[0].marks, '1A', 'typing it again takes it away');
+  assert.strictEqual(logic.toggleMark(grid, 0, 0, '?'), grid, 'a symbol does nothing');
+  assert.strictEqual(logic.clearMarks(grid, 0, 0).cells[0].marks, '');
+});
+
+test('toggleMark: at most 9 marks, none on a block, and a block wipes them', () => {
+  let grid = logic.createGrid(3, 3);
+  '123456789'.split('').forEach((digit) => { grid = logic.toggleMark(grid, 1, 1, digit); });
+  assert.strictEqual(grid.cells[4].marks, '123456789');
+  assert.strictEqual(logic.toggleMark(grid, 1, 1, 'X'), grid, 'a full box ignores a tenth mark');
+  const blocked = logic.toggleBlock(grid, 1, 1);
+  assert.strictEqual(blocked.cells[4].marks, '');
+  assert.strictEqual(logic.toggleMark(blocked, 1, 1, '5'), blocked);
+});
+
+test('cleanGrid: old saves get no lines or marks, bad values are dropped', () => {
+  const raw = { rows: 3, cols: 3, cells: [] };
+  for (let i = 0; i < 9; i += 1) raw.cells.push({ text: '', block: false, color: '' }); // an old save
+  raw.cells[0] = { text: '', block: false, color: '', edges: 3, marks: '9 1 1 <b>' };
+  raw.cells[1] = { text: '', block: false, color: '', edges: 7, marks: 42 };
+  raw.cells[2] = { text: '', block: false, color: '', edges: 3, marks: '' }; // last column: no right line
+  raw.cells[8] = { text: '', block: false, color: '', edges: 3, marks: '' }; // corner: neither
+  const clean = logic.cleanGrid(raw);
+  assert.strictEqual(clean.cells[0].edges, 3);
+  assert.strictEqual(clean.cells[0].marks, '19B', 'repeats and symbols dropped, sorted');
+  assert.strictEqual(clean.cells[1].edges, 0, '7 is not a valid value');
+  assert.strictEqual(clean.cells[1].marks, '');
+  assert.strictEqual(clean.cells[2].edges, logic.EDGE_BOTTOM);
+  assert.strictEqual(clean.cells[8].edges, 0);
+  assert.strictEqual(clean.cells[5].edges, 0, 'an old cell');
+  assert.strictEqual(clean.cells[5].marks, '');
+});
+
+test('share links: lines and marks travel as version 3, and come back', () => {
+  let grid = logic.setSudokuBoxes(logic.createGrid(4, 4));
+  grid = logic.setText(grid, 0, 0, '3');
+  grid = logic.toggleMark(grid, 1, 1, '2');
+  grid = logic.toggleMark(grid, 1, 1, '4');
+  const text = logic.encodeGrid(grid, { across: {}, down: {} });
+  assert.ok(text.startsWith('3.'), text);
+  assert.deepStrictEqual(logic.decodeGrid(text), grid);
+  assert.deepStrictEqual(logic.decodeClues(text), { across: {}, down: {} }, 'no clue part');
+});
+
+test('share links: version 3 keeps clues with dots, and plain grids stay version 1', () => {
+  const grid = logic.toggleEdge(logic.createGrid(5, 5), 0, 0, 'right');
+  const clues = { across: { 0: 'Dr. Who' }, down: {} };
+  const text = logic.encodeGrid(grid, clues);
+  assert.ok(text.startsWith('3.'));
+  assert.deepStrictEqual(logic.decodeClues(text), { across: { 0: 'Dr. Who' }, down: {} });
+  assert.ok(logic.encodeGrid(logic.createGrid(5, 5)).startsWith('1.'), 'nothing new in it');
+});
+
+test('share links: a broken version 3 link is refused', () => {
+  const text = logic.encodeGrid(logic.toggleEdge(logic.createGrid(3, 3), 0, 0, 'right'));
+  const parts = text.split('.');
+  assert.strictEqual(logic.decodeGrid(parts.slice(0, 6).join('.')), null, 'cut short');
+  parts[5] = '00';
+  assert.strictEqual(logic.decodeGrid(parts.join('.')), null, 'too few edge digits');
+});
+
+test('isBlankGrid notices lines and marks', () => {
+  const grid = logic.createGrid(4, 4);
+  assert.strictEqual(logic.isBlankGrid(logic.setSudokuBoxes(grid)), false);
+  assert.strictEqual(logic.isBlankGrid(logic.toggleMark(grid, 0, 0, '1')), false);
+});
+
+test('SIZES has the sudoku sizes 4, 6 and 8', () => {
+  [4, 6, 8].forEach((n) => assert.ok(logic.SIZES.includes(n)));
 });
 
 // ---------- results ----------

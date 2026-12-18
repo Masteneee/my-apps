@@ -28,5 +28,5 @@ See CLAUDE.md in this folder for the file rules.
 ## Stage 3: More kinds of grids
 - [x] 3.1 Rectangular grids (rows and columns picked separately). *(Done 2026-12-11, marathon.)*
 - [x] 3.2 Symmetry helper: placing a block also places its mirror, like real crosswords. *(Done 2026-12-11, marathon: the "Mirror blocks" box.)*
-- [ ] 3.3 Thick region borders (sudoku boxes, killer cages) and small pencil marks in a corner.
+- [x] 3.3 Thick region borders (sudoku boxes, killer cages) and small pencil marks in a corner. *(Done 2026-12-18: Pencil, Lines and Sudoku boxes buttons; 4, 6 and 8 added to the sizes; version 3 share links.)*
 - [x] 3.4 A clue list (Across / Down) typed next to the grid, using the same numbers. *(Done 2026-12-11, marathon. Clues are saved, printed and in share links, as version 2 links.)*

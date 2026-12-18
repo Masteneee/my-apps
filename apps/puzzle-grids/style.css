@@ -132,6 +132,40 @@ main {
   font-weight: 500;
 }
 
+/* Pencil marks: small notes in the top-right corner (the clue number has
+   the top-left). They wrap onto a second line when there are many. */
+.marks {
+  position: absolute;
+  top: 6%;
+  right: 6%;
+  max-width: 62%;
+  font-size: max(0.3em, 6px);
+  line-height: 1.1;
+  letter-spacing: 0.04em;
+  text-align: right;
+  word-break: break-all;
+  color: var(--pen);
+}
+
+/* Thick lines between boxes (sudoku boxes, killer cages, regions).
+   ::after is an extra layer drawn on top of the box, so the line doesn't
+   fight with the box's colour or the blue cursor frame. It reaches 1px past
+   the box on that side to cover the grid's thin gap line too. */
+.cell::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 0 solid var(--ink);
+  pointer-events: none; /* taps go through to the box underneath */
+}
+.cell.edge-top::after { top: -1px; border-top-width: 2px; }
+.cell.edge-right::after { right: -1px; border-right-width: 2px; }
+.cell.edge-bottom::after { bottom: -1px; border-bottom-width: 2px; }
+.cell.edge-left::after { left: -1px; border-left-width: 2px; }
+
+/* In Lines mode the cursor turns into a crosshair, a hint that taps draw. */
+.board.drawing-lines .cell { cursor: crosshair; }
+
 .color-sun { background-color: var(--sun); }
 .color-mint { background-color: var(--mint); }
 .color-sky { background-color: var(--sky); }
@@ -202,6 +236,12 @@ main {
 }
 
 .tool:active { transform: translateY(1px); }
+
+/* A mode that's on (Pencil, Lines): filled in ink, like a stamp pressed down. */
+.tool[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--paper);
+}
 
 /* Undo with nothing to undo: faded, and not pressable. */
 .tool:disabled {
@@ -429,7 +469,8 @@ input:focus-visible {
   /* Both rules, because the block version on screen is more specific. */
   .cell.is-selected,
   .cell.is-block.is-selected { box-shadow: none; }
-  .print-blank .letter { visibility: hidden; } /* "Print blank": numbers stay, answers go */
+  .print-blank .letter,
+  .print-blank .marks { visibility: hidden; } /* "Print blank": numbers and lines stay, answers and notes go */
 }
 
 /* ---------- bigger screens ---------- */

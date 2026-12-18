@@ -4,14 +4,18 @@
 // just keeping the old grid.
 //
 // A grid looks like this:
-//   { rows: 9, cols: 9, cells: [ { text: '', block: false, color: '' }, ... ] }
+//   { rows: 9, cols: 9, cells: [ { text: '', block: false, color: '', edges: 0, marks: '' }, ... ] }
+// "edges" and "marks" are for sudoku-style grids (see "regions and pencil
+// marks" further down): thick lines between boxes, and small notes in a corner.
 // The cells are stored in one flat list, row after row (like reading a page):
 // the cell at row r, column c is cells[r * cols + c].
 
 // The sizes you can pick, and the colours a cell can have. Colours are saved
 // by NAME, not by hex code, so style.css decides what "mint" looks like and a
 // dark mode can change it without touching saved grids.
-const SIZES = [5, 7, 9, 11, 13, 15];
+// 4, 6 and 8 are there for sudoku-style grids (2 x 2, 2 x 3 and 2 x 4 boxes);
+// crosswords are usually odd, like 13 x 13 or 15 x 15.
+const SIZES = [4, 5, 6, 7, 8, 9, 11, 13, 15];
 const COLORS = ['', 'sun', 'mint', 'sky', 'rose', 'lilac'];
 const MIN_SIZE = 3;
 const MAX_SIZE = 25;
@@ -26,7 +30,7 @@ function createGrid(rows, cols) {
 }
 
 function emptyCell() {
-  return { text: '', block: false, color: '' };
+  return { text: '', block: false, color: '', edges: 0, marks: '' };
 }
 
 // Turns a row and column into the position in the flat list.
@@ -86,9 +90,10 @@ function toggleBlock(grid, row, col) {
 }
 
 // Makes a box a block (on = true) or white (on = false).
+// Its thick edges stay: they are lines BETWEEN boxes, not part of the box.
 function setBlock(grid, row, col, on) {
   if (!on) return updateCell(grid, row, col, { block: false });
-  return updateCell(grid, row, col, { block: true, text: '', color: '' });
+  return updateCell(grid, row, col, { block: true, text: '', color: '', marks: '' });
 }
 
 // Real crosswords look the same when you turn the page upside down: every
@@ -235,6 +240,161 @@ function moveBy(grid, row, col, rowStep, colStep) {
   return target;
 }
 
+// ---------- regions and pencil marks ----------
+// Sudoku boxes and killer cages are drawn with THICK lines between some boxes.
+// Each line sits between two boxes, so to store it only once, a box only
+// keeps its RIGHT and BOTTOM lines. The line on a box's left is its left
+// neighbour's right line; the line on top is the box above's bottom line.
+// The two are packed in one small number with "bit flags":
+//   0 = none, 1 = thick right, 2 = thick bottom, 3 = both (1 + 2).
+// "edges & EDGE_RIGHT" asks "is the right bit on?" (& keeps only shared bits).
+const EDGE_RIGHT = 1;
+const EDGE_BOTTOM = 2;
+
+// For a side of the box at (row, col), which box stores that line and which bit.
+// Returns null for the grid's outside edge: the board's frame is already thick.
+function edgeOwner(grid, row, col, side) {
+  let owner = null;
+  if (side === 'right') owner = { row: row, col: col, bit: EDGE_RIGHT };
+  if (side === 'bottom') owner = { row: row, col: col, bit: EDGE_BOTTOM };
+  if (side === 'left') owner = { row: row, col: col - 1, bit: EDGE_RIGHT };
+  if (side === 'top') owner = { row: row - 1, col: col, bit: EDGE_BOTTOM };
+  if (!owner || !inside(grid, owner.row, owner.col)) return null;
+  // The right line of the last column, or the bottom line of the last row, is the frame.
+  if (owner.bit === EDGE_RIGHT && owner.col === grid.cols - 1) return null;
+  if (owner.bit === EDGE_BOTTOM && owner.row === grid.rows - 1) return null;
+  return owner;
+}
+
+// True when that side of the box has a thick line (the frame doesn't count).
+function hasEdge(grid, row, col, side) {
+  const owner = edgeOwner(grid, row, col, side);
+  if (!owner) return false;
+  return (grid.cells[indexOf(grid, owner.row, owner.col)].edges & owner.bit) !== 0;
+}
+
+// Turns one thick line on or off. "^" (XOR) flips just that one bit and
+// leaves the other as it was. The frame can't be turned off: grid unchanged.
+function toggleEdge(grid, row, col, side) {
+  const owner = edgeOwner(grid, row, col, side);
+  if (!owner) return grid;
+  const cell = grid.cells[indexOf(grid, owner.row, owner.col)];
+  return updateCell(grid, owner.row, owner.col, { edges: cell.edges ^ owner.bit });
+}
+
+// Which side of a box a tap was closest to, from where it landed inside the
+// box: x and y go from 0 (left / top) to 1 (right / bottom). A tap in the
+// middle (further than "reach" from every side) returns null: it just selects.
+function edgeFromTap(x, y, reach) {
+  const limit = typeof reach === 'number' ? reach : 0.3;
+  const distances = [
+    { side: 'left', d: x },
+    { side: 'right', d: 1 - x },
+    { side: 'top', d: y },
+    { side: 'bottom', d: 1 - y },
+  ];
+  distances.sort((a, b) => a.d - b.d); // the closest side first
+  return distances[0].d <= limit ? distances[0].side : null;
+}
+
+// The size of a sudoku box for an n x n grid, or null if there's none.
+// The box is "boxRows" tall and "boxCols" wide with boxRows x boxCols = n:
+// 9 gives 3 x 3, 6 gives 2 x 3, 8 gives 2 x 4. We look for the smallest
+// width that is at least the square root, so boxes are as square as possible.
+// A prime size (5, 7, 11, 13) can't be cut into boxes, and a grid that
+// isn't square isn't a sudoku.
+function sudokuBox(grid) {
+  if (grid.rows !== grid.cols) return null;
+  const n = grid.rows;
+  for (let width = Math.ceil(Math.sqrt(n)); width < n; width += 1) {
+    if (n % width === 0) return { boxRows: n / width, boxCols: width };
+  }
+  return null;
+}
+
+// Draws the sudoku boxes: every thick line is replaced by the box pattern,
+// so this is one step to undo. Returns the same grid if it has no box size.
+function setSudokuBoxes(grid) {
+  const box = sudokuBox(grid);
+  if (!box) return grid;
+  return withEdges(grid, (row, col) => {
+    let edges = 0;
+    if ((col + 1) % box.boxCols === 0) edges += EDGE_RIGHT;
+    if ((row + 1) % box.boxRows === 0) edges += EDGE_BOTTOM;
+    return edges;
+  });
+}
+
+// Removes every thick line.
+function clearEdges(grid) {
+  return withEdges(grid, () => 0);
+}
+
+// True when the grid's thick lines are exactly its sudoku boxes, so the
+// button can take them away again.
+function hasSudokuBoxes(grid) {
+  // setSudokuBoxes gives back the SAME grid when there's nothing to change.
+  return sudokuBox(grid) !== null && setSudokuBoxes(grid) === grid;
+}
+
+// A copy of the grid with every box's edges set by "edgesAt(row, col)".
+// The outside edge is never stored (cleanEdges below drops it), so all grids
+// with the same lines look the same to the code that compares them.
+// Returns the SAME grid if nothing changes, so there's nothing to undo.
+function withEdges(grid, edgesAt) {
+  let changed = false;
+  const cells = grid.cells.map((cell, i) => {
+    const row = Math.floor(i / grid.cols);
+    const col = i % grid.cols;
+    const edges = cleanEdges(edgesAt(row, col), grid, row, col);
+    if (edges === cell.edges) return cell;
+    changed = true;
+    return { ...cell, edges: edges };
+  });
+  return changed ? { ...grid, cells: cells } : grid;
+}
+
+// Keeps a saved "edges" value only if it's 0 to 3, and drops a line that
+// would sit on the frame (the last column's right, the last row's bottom).
+function cleanEdges(raw, grid, row, col) {
+  if (!Number.isInteger(raw) || raw < 0 || raw > 3) return 0;
+  let edges = raw;
+  if (col === grid.cols - 1) edges &= ~EDGE_RIGHT; // "&= ~X" turns bit X off
+  if (row === grid.rows - 1) edges &= ~EDGE_BOTTOM;
+  return edges;
+}
+
+// Pencil marks: up to 9 small letters or digits in a corner, like the
+// candidates you jot in a sudoku box ("1 4 7"), or a killer cage's sum.
+// They're kept sorted with no repeats, so "4", "1", "4" ends up "1".
+const MARK_LIMIT = 9;
+
+function cleanMarks(raw) {
+  if (typeof raw !== 'string') return '';
+  const kept = raw.toUpperCase().match(/[\p{L}0-9]/gu) || [];
+  const unique = [...new Set(kept)]; // a Set keeps each value once
+  unique.sort((a, b) => a.localeCompare(b)); // digits come before letters
+  return unique.slice(0, MARK_LIMIT).join('');
+}
+
+// Typing a character in pencil mode: adds it to the box's marks, or takes
+// it away if it's already there. A full box (9 marks) ignores a new one.
+function toggleMark(grid, row, col, typed) {
+  if (isWall(grid, row, col)) return grid;
+  const mark = cleanText(typed).slice(0, 1);
+  if (mark === '') return grid;
+  const marks = grid.cells[indexOf(grid, row, col)].marks;
+  if (marks.includes(mark)) return updateCell(grid, row, col, { marks: marks.replace(mark, '') });
+  if (marks.length >= MARK_LIMIT) return grid;
+  return updateCell(grid, row, col, { marks: cleanMarks(marks + mark) });
+}
+
+// Clears a box's marks (Backspace in pencil mode, and Erase).
+function clearMarks(grid, row, col) {
+  if (isWall(grid, row, col)) return grid;
+  return updateCell(grid, row, col, { marks: '' });
+}
+
 // ---------- undo and redo ----------
 // The history is two lists of whole grids: "past" (what undo brings back,
 // newest last) and "future" (what redo brings back, newest first). This only
@@ -283,8 +443,16 @@ function redo(history, currentGrid) {
 // Version 2 is the same plus a sixth part: the clues, written as JSON (the
 // same text format localStorage uses). It's only used when there ARE clues,
 // so links without clues stay short and stay version 1.
+//
+// Version 3 adds the thick lines and pencil marks, before the clues:
+//   3.rows.cols.boxes.colours.edges.marks.clues
+// "edges" is one digit (0 to 3) per box, like the colours, and "marks" is
+// written like the boxes ("_" for none, "-" between boxes). The clue part may
+// be empty. It's only used when a grid HAS lines or marks, so crosswords keep
+// their shorter version 1 and 2 links, and old links still open.
 const SHARE_VERSION = '1';
 const SHARE_VERSION_CLUES = '2';
+const SHARE_VERSION_REGIONS = '3';
 
 function encodeGrid(grid, clues) {
   const boxes = grid.cells.map((cell) => {
@@ -295,6 +463,12 @@ function encodeGrid(grid, clues) {
   const parts = [grid.rows, grid.cols, boxes.join('-'), colors];
   const clean = cleanClues(clues);
   const hasClues = Object.keys(clean.across).length + Object.keys(clean.down).length > 0;
+  const hasRegions = grid.cells.some((cell) => cell.edges > 0 || cell.marks !== '');
+  if (hasRegions) {
+    const edges = grid.cells.map((cell) => cell.edges).join('');
+    const marks = grid.cells.map((cell) => cell.marks || '_').join('-');
+    return [SHARE_VERSION_REGIONS].concat(parts, [edges, marks, hasClues ? JSON.stringify(clean) : '']).join('.');
+  }
   if (!hasClues) return [SHARE_VERSION].concat(parts).join('.');
   return [SHARE_VERSION_CLUES].concat(parts, [JSON.stringify(clean)]).join('.');
 }
@@ -302,10 +476,17 @@ function encodeGrid(grid, clues) {
 // The clues in a version 2 link, cleaned. A version 1 link, or clues that
 // can't be read, give an empty list (the grid itself still opens).
 function decodeClues(text) {
-  if (typeof text !== 'string' || !text.startsWith(SHARE_VERSION_CLUES + '.')) return cleanClues(null);
+  if (typeof text !== 'string') return cleanClues(null);
+  // Where the clue part starts: after the 5 grid parts (version 2), or the 7
+  // parts with lines and marks (version 3). Version 1 links have no clues.
+  let start = 0;
+  if (text.startsWith(SHARE_VERSION_CLUES + '.')) start = 5;
+  if (text.startsWith(SHARE_VERSION_REGIONS + '.')) start = 7;
+  if (start === 0) return cleanClues(null);
   // The JSON may itself contain dots ("Dr. Who"), so everything after the
-  // fifth dot is the clue part.
-  const json = text.split('.').slice(5).join('.');
+  // fifth dot (seventh in version 3) is the clue part.
+  const json = text.split('.').slice(start).join('.');
+  if (json === '') return cleanClues(null); // a version 3 link with no clues
   try {
     return cleanClues(JSON.parse(json));
   } catch (error) {
@@ -321,7 +502,8 @@ function decodeGrid(text) {
   const parts = text.split('.');
   const v1 = parts[0] === SHARE_VERSION && parts.length === 5;
   const v2 = parts[0] === SHARE_VERSION_CLUES && parts.length >= 6; // clues come after the 5 grid parts
-  if (!v1 && !v2) return null;
+  const v3 = parts[0] === SHARE_VERSION_REGIONS && parts.length >= 8; // lines, marks, then clues
+  if (!v1 && !v2 && !v3) return null;
   // Only plain digits count as a size ("3e0" and "0x3" would also be 3 to Number()).
   if (!/^[0-9]+$/.test(parts[1]) || !/^[0-9]+$/.test(parts[2])) return null;
   const rows = Number(parts[1]);
@@ -330,17 +512,24 @@ function decodeGrid(text) {
   const colors = parts[4];
   if (!Number.isInteger(rows) || !Number.isInteger(cols)) return null;
   if (boxes.length !== rows * cols || colors.length !== rows * cols) return null;
+  // Version 1 and 2 links have no lines or marks: every box gets none.
+  const edges = v3 ? parts[5] : '';
+  const marks = v3 ? parts[6].split('-') : [];
+  if (v3 && (edges.length !== rows * cols || marks.length !== rows * cols)) return null;
   const cells = boxes.map((box, i) => ({
     text: box === '_' || box === '*' ? '' : box,
     block: box === '*',
     color: COLORS[Number(colors[i])] || '', // a digit past the list means "no colour"
+    edges: v3 ? Number(edges[i]) : 0, // cleanGrid turns anything that isn't 0 to 3 into 0
+    marks: v3 && marks[i] !== '_' ? marks[i] : '',
   }));
   return cleanGrid({ rows: rows, cols: cols, cells: cells });
 }
 
-// True when nothing has been put in the grid yet: no text, no block, no colour.
+// True when nothing has been put in the grid yet: no text, no block, no
+// colour, no thick line, no pencil mark.
 function isBlankGrid(grid) {
-  return grid.cells.every((cell) => cell.text === '' && !cell.block && cell.color === '');
+  return grid.cells.every((cell) => cell.text === '' && !cell.block && cell.color === '' && cell.edges === 0 && cell.marks === '');
 }
 
 // ---------- my grids (the shelf) ----------
@@ -401,13 +590,17 @@ function cleanGrid(raw) {
   const sizeOk = (n) => Number.isInteger(n) && n >= MIN_SIZE && n <= MAX_SIZE;
   if (!sizeOk(rows) || !sizeOk(cols)) return null;
   if (!Array.isArray(raw.cells) || raw.cells.length !== rows * cols) return null;
-  const cells = raw.cells.map((cell) => {
+  const shape = { rows: rows, cols: cols }; // all cleanEdges needs to know
+  const cells = raw.cells.map((cell, i) => {
     if (!cell || typeof cell !== 'object') return emptyCell();
     const block = cell.block === true;
     return {
       text: block ? '' : cleanText(cell.text),
       block: block,
       color: !block && COLORS.includes(cell.color) ? cell.color : '',
+      // Grids saved before lines and marks existed have neither: they get 0 and ''.
+      edges: cleanEdges(cell.edges, shape, Math.floor(i / cols), i % cols),
+      marks: block ? '' : cleanMarks(cell.marks),
     };
   });
   return { rows: rows, cols: cols, cells: cells };
@@ -422,6 +615,8 @@ if (typeof module !== 'undefined') {
     typeInto, wordCells, HISTORY_LIMIT, emptyHistory, record, undo, redo,
     encodeGrid, decodeGrid, decodeClues, isBlankGrid, mirrorOf, toggleBlockMirrored,
     SHELF_LIMIT, cleanName, addToShelf, removeFromShelf, cleanShelf,
-    wordStarts, cleanClues, CLUE_LIMIT,
+    wordStarts, cleanClues, CLUE_LIMIT, SIZES,
+    EDGE_RIGHT, EDGE_BOTTOM, hasEdge, toggleEdge, edgeFromTap, sudokuBox,
+    setSudokuBoxes, clearEdges, hasSudokuBoxes, MARK_LIMIT, cleanMarks, toggleMark, clearMarks,
   };
 }

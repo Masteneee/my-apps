@@ -39,6 +39,15 @@
         <button type="button" id="share" class="tool">Share link</button>
       </div>
 
+      <!-- Sudoku-style grids: pencil marks, thick lines between boxes, and
+           the boxes of a sudoku drawn in one go. Pencil and Lines are modes:
+           pressed (dark) means on. -->
+      <div class="tool-row">
+        <button type="button" id="pencil" class="tool" aria-pressed="false">Pencil ✎</button>
+        <button type="button" id="lines" class="tool" aria-pressed="false">Lines ┃</button>
+        <button type="button" id="sudoku" class="tool">Sudoku boxes</button>
+      </div>
+
       <div class="tool-row">
         <button type="button" id="print" class="tool">Print</button>
         <button type="button" id="print-blank" class="tool">Print blank</button>
@@ -105,6 +114,10 @@
       <p>Tap a box, then type. Tap the same box again to switch between across and down.
          Block turns a box black; the numbers follow the newspaper rule and move by themselves.
          Your grid stays on this device.</p>
+      <p>For sudokus and other logic puzzles: with Pencil on, what you type goes in the
+         corner as a small note (type it again to take it away). With Lines on, tap near
+         the side of a box to draw or remove a thick line, for cages and regions.
+         Sudoku boxes draws the boxes of a 4, 6, 8 or 9 grid for you.</p>
     </details>
   </main>
 
