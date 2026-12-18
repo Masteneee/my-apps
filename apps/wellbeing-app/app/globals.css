@@ -27,6 +27,28 @@
   --accent-soft: #e1ebe3; /* light moss tint for highlights */
   --danger: #a63d2f; /* errors and "delete": a brick red */
   --warn: #8a5a00;
+  /* Motion tokens: every animation uses these, so the app moves at one calm
+     speed. --dur-fast for a button press, --dur for a panel. --ease starts
+     fast and lands softly (no bounce). */
+  --dur-fast: 120ms;
+  --dur: 200ms;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  /* The five moods, from rain grey (Awful) to sun (Great). Each has a soft
+     tint (the tile behind the word) and a deep version (the outline and the
+     check mark when picked). Main text is at least 10:1 on every tint, and
+     each deep colour is at least 4.4:1 on its tint and on the card, so the
+     picked outline is easy to see (checked with a small script, see LEARNING.md). */
+  --mood-1: #e5e8eb; /* rain grey */
+  --mood-1-deep: #5d6a74;
+  --mood-2: #dfe6ee; /* overcast blue */
+  --mood-2-deep: #4d6886;
+  --mood-3: #e3eadf; /* sage, like the moss of the room */
+  --mood-3-deep: #56704c;
+  --mood-4: #eef0d4; /* first light, a soft green-gold */
+  --mood-4-deep: #6a6a1c;
+  --mood-5: #fbeec2; /* sun */
+  --mood-5-deep: #8a6200;
+  --mood-check: #ffffff; /* the check mark, drawn on a deep colour */
 }
 
 /* The phone or computer is set to dark mode: the same corner at night. */
@@ -44,6 +66,19 @@
     --accent-soft: #1f3328;
     --danger: #f0a090;
     --warn: #e6c07a;
+    /* At night the tints go dark and the deep colours go light, so the
+       picked outline still stands out. */
+    --mood-1: #232a30;
+    --mood-1-deep: #a7b4bf;
+    --mood-2: #1f2833;
+    --mood-2-deep: #9db8d6;
+    --mood-3: #222c23;
+    --mood-3-deep: #a9c79a;
+    --mood-4: #2b2d1b;
+    --mood-4-deep: #d2cf86;
+    --mood-5: #33290f;
+    --mood-5-deep: #f0c860;
+    --mood-check: #101613;
   }
 }
 
@@ -172,4 +207,73 @@ body {
 .sampler {
   outline: 1.5px dashed color-mix(in srgb, var(--accent) 35%, transparent);
   outline-offset: -6px;
+}
+
+/* ---------------------------------------------------------------------------
+   Keyboard focus: a moss ring around whatever Tab lands on.
+   :focus-visible only shows it for the keyboard (a tap or a click doesn't),
+   so it never gets in the way, but you always know where you are.
+   Written outside Tailwind's layers, so it beats the "outline-none" on inputs.
+   The 2px gap (offset) keeps the ring off the button's own colour.
+   --------------------------------------------------------------------------- */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ---------------------------------------------------------------------------
+   The mood tiles on the first check-in step (components/checkin/CheckinSteps.tsx).
+   .mood-1 to .mood-5 only pick which pair of colours (from :root) a tile uses;
+   .mood-tile draws it. The border is always 2px (transparent until picked),
+   so picking a mood never makes the tiles jump.
+   Picked = the deep outline AND a check mark, so it never relies on colour alone.
+   --------------------------------------------------------------------------- */
+.mood-1 { --tint: var(--mood-1); --deep: var(--mood-1-deep); }
+.mood-2 { --tint: var(--mood-2); --deep: var(--mood-2-deep); }
+.mood-3 { --tint: var(--mood-3); --deep: var(--mood-3-deep); }
+.mood-4 { --tint: var(--mood-4); --deep: var(--mood-4-deep); }
+.mood-5 { --tint: var(--mood-5); --deep: var(--mood-5-deep); }
+.mood-tile {
+  position: relative; /* the check mark is placed in its top-right corner */
+  background: var(--tint);
+  border: 2px solid transparent;
+  color: var(--ink);
+}
+.mood-tile[aria-pressed="true"] {
+  border-color: var(--deep);
+}
+.mood-check {
+  position: absolute;
+  top: 0.25rem;
+  right: 0.25rem;
+  display: flex;
+  width: 1.125rem;
+  height: 1.125rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: var(--deep);
+  color: var(--mood-check);
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* The tile sinks a little while pressed, and the check mark fades in.
+     Only transform and opacity move: cheap for the phone, and calm. */
+  .mood-tile {
+    transition: scale var(--dur-fast) var(--ease);
+  }
+  .mood-tile:active {
+    scale: 0.97;
+  }
+  .mood-check {
+    animation: check-in var(--dur) var(--ease) both;
+  }
+}
+@keyframes check-in {
+  from {
+    opacity: 0;
+    scale: 0.6;
+  }
 }

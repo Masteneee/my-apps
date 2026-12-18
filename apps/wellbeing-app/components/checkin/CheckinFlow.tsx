@@ -61,6 +61,12 @@ export function CheckinFlow({
           <p className="text-sm text-muted">{formatDateKey(date)}</p>
           <SaveNote status={status} />
         </div>
+        {/* "Step 2 of 5": the dots below show it, these words say it plainly. */}
+        {!isDone && (
+          <p className="text-sm text-muted tabular-nums">
+            Step {stepIndex + 1} of {STEPS.length}
+          </p>
+        )}
         <StepDots current={stepIndex} onPick={goTo} isAnswered={(id) => isStepAnswered(id, draft, habitsDone)} />
       </header>
 
@@ -118,15 +124,23 @@ export function CheckinFlow({
           aria-label="Check-in steps"
           className="fixed inset-x-0 bottom-0 border-t border-line bg-page/95 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur"
         >
+          {/* The Back slot is always there (empty on the first step), so the
+              main button keeps the same place and size on every step: your
+              thumb learns where it is. Its colour never changes either; only
+              its word does (Skip, Next, Finish). */}
           <div className="mx-auto flex max-w-md gap-3 px-5">
-            {stepIndex > 0 && (
-              <button type="button" onClick={() => goTo(stepIndex - 1)} className={`${buttonSecondary} w-1/3`}>
-                Back
+            <div className="w-1/3 shrink-0">
+              {stepIndex > 0 && (
+                <button type="button" onClick={() => goTo(stepIndex - 1)} className={buttonSecondary}>
+                  Back
+                </button>
+              )}
+            </div>
+            <div className="flex-1">
+              <button type="button" onClick={() => goTo(stepIndex + 1)} className={buttonPrimary}>
+                {stepIndex === STEPS.length - 1 ? "Finish" : answered ? "Next" : "Skip"}
               </button>
-            )}
-            <button type="button" onClick={() => goTo(stepIndex + 1)} className={buttonPrimary}>
-              {stepIndex === STEPS.length - 1 ? "Finish" : answered ? "Next" : "Skip"}
-            </button>
+            </div>
           </div>
         </nav>
       )}

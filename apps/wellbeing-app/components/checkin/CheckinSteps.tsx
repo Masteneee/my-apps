@@ -12,7 +12,7 @@ import { EmptyNote } from "@/components/EmptyNote";
 
 // A round "chip" button that shows if it's picked (aria-pressed tells screen readers too).
 const chip =
-  "min-h-11 rounded-full border px-4 text-sm font-medium transition disabled:opacity-40 aria-pressed:border-accent aria-pressed:bg-accent aria-pressed:text-accent-ink border-line";
+  "min-h-11 rounded-full border px-4 text-sm font-medium motion-safe:transition motion-safe:active:scale-[0.97] disabled:opacity-40 aria-pressed:border-accent aria-pressed:bg-accent aria-pressed:text-accent-ink border-line";
 
 // ---------------------------------------------------------------------------
 // 1. Mood
@@ -36,21 +36,32 @@ export function MoodStep({
     <div className="space-y-6">
       {/* role="group" + aria-label: screen readers announce these 5 buttons as one question. */}
       <div role="group" aria-label="Mood" className="grid grid-cols-5 gap-2">
-        {MOODS.map((option) => (
-          <button
-            key={option.value}
-            type="button"
-            aria-pressed={mood === option.value}
-            // Tapping your current mood again un-picks it.
-            onClick={() => onMood(mood === option.value ? null : option.value)}
-            className="flex min-h-20 flex-col items-center justify-center gap-1 rounded-2xl border border-line bg-card transition aria-pressed:border-accent aria-pressed:bg-accent-soft"
-          >
-            <span aria-hidden="true" className="text-3xl">
-              {option.emoji}
-            </span>
-            <span className="text-xs font-medium">{option.label}</span>
-          </button>
-        ))}
+        {MOODS.map((option) => {
+          const picked = mood === option.value;
+          return (
+            <button
+              key={option.value}
+              type="button"
+              aria-pressed={picked}
+              // Tapping your current mood again un-picks it.
+              onClick={() => onMood(picked ? null : option.value)}
+              // mood-1 ... mood-5: each mood has its own calm colour, from rain
+              // grey to sun (defined in app/globals.css, light and dark).
+              className={`mood-tile mood-${option.value} flex min-h-20 flex-col items-center justify-center gap-1 rounded-2xl`}
+            >
+              {/* The check mark: picked is shown by shape too, not only by colour. */}
+              {picked && (
+                <span aria-hidden="true" className="mood-check">
+                  ✓
+                </span>
+              )}
+              <span aria-hidden="true" className="text-3xl">
+                {option.emoji}
+              </span>
+              <span className="text-xs font-medium">{option.label}</span>
+            </button>
+          );
+        })}
       </div>
 
       <div>
@@ -247,7 +258,7 @@ function HabitRow({
         role="checkbox"
         aria-checked={done}
         onClick={() => onChange(habit, done ? null : 1)}
-        className={`flex min-h-16 w-full items-center gap-3 rounded-2xl border px-4 transition ${
+        className={`flex min-h-16 w-full items-center gap-3 rounded-2xl border px-4 motion-safe:transition ${
           done ? "border-accent bg-accent-soft" : "border-line bg-card"
         }`}
       >

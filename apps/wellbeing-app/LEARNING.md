@@ -862,3 +862,28 @@ The profile page has a "Daily reminder" card: pick a time, download a file, open
 ### Try it yourself
 
 Change the reminder so it only repeats on weekdays. Hint: `RRULE:FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR`. Update the test first.
+
+## UI pass (Dec 2026)
+
+**What you see:** on "How do you feel?", each mood tile has its own calm colour, from rain grey (Awful) to sun (Great). The picked one gets a darker outline and a small check mark. The check-in shows "Step 2 of 5" above the dots, and the main button at the bottom no longer jumps to the right after the first step. Pressing Tab draws a moss ring around whatever has the keyboard.
+
+### New concepts
+
+**Never colour alone.** About 1 man in 12 sees some colours poorly, and a phone in the sun washes them out. So "picked" is shown three ways: the outline, the check mark, and `aria-pressed` for screen readers. The colour is a bonus.
+
+**CSS variables per tile.** `.mood-1` to `.mood-5` only set two variables, `--tint` and `--deep`. One `.mood-tile` rule then uses `var(--tint)` and `var(--deep)`. Dark mode only changes the ten colours in `:root`; the tile rule stays the same.
+
+**Contrast checks.** Every new colour was checked with a small Node script (the WCAG formula): main text is over 10:1 on every tint, and each deep colour is over 4.4:1 on its tint and on the card, in light and dark mode.
+
+**A button that doesn't move.** The Back slot is always there, just empty on step 1. Your thumb learns where "Next" is, and it stays there on every step.
+
+**`:focus-visible` and motion tokens.** The focus ring only shows for the keyboard. `--dur-fast`, `--dur` and `--ease` set the speed of every animation, and they only run inside `prefers-reduced-motion: no-preference`.
+
+### Files changed
+- `app/globals.css`: motion tokens, mood colours (light and dark), mood tiles, check mark, focus ring.
+- `components/checkin/CheckinSteps.tsx`: mood tiles use the colours and show a check when picked.
+- `components/checkin/CheckinFlow.tsx`: "Step N of 5" and the fixed Back slot.
+- `components/ui.ts`: press scale 0.97, fades only with motion allowed.
+
+### Exercise
+Add a sixth colour pair `--mood-0` and `--mood-0-deep` (light and dark) in `globals.css`, then check its contrast against `--ink` and `--card`. Would it pass 4.5:1?
