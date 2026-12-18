@@ -343,6 +343,14 @@ function isBlankGrid(grid) {
   return grid.cells.every((cell) => cell.text === '' && !cell.block && cell.color === '');
 }
 
+// True when every white box has something written in it (and there is at
+// least one white box). The page shows its "Complete" stamp when this turns
+// true. The app has no answer key, so "complete" means filled in, not checked.
+function isGridComplete(grid) {
+  const white = grid.cells.filter((cell) => !cell.block);
+  return white.length > 0 && white.every((cell) => cell.text !== '');
+}
+
 // ---------- my grids (the shelf) ----------
 // Grids you saved by name, as a list of { id, name, grid }. The grid you're
 // working on is separate; saving puts a COPY on the shelf.
@@ -420,7 +428,7 @@ if (typeof module !== 'undefined') {
     createGrid, indexOf, cleanText, setText, toggleBlock,
     setColor, clueNumbers, nextCell, previousCell, moveBy, cleanGrid,
     typeInto, wordCells, HISTORY_LIMIT, emptyHistory, record, undo, redo,
-    encodeGrid, decodeGrid, decodeClues, isBlankGrid, mirrorOf, toggleBlockMirrored,
+    encodeGrid, decodeGrid, decodeClues, isBlankGrid, isGridComplete, mirrorOf, toggleBlockMirrored,
     SHELF_LIMIT, cleanName, addToShelf, removeFromShelf, cleanShelf,
     wordStarts, cleanClues, CLUE_LIMIT,
   };

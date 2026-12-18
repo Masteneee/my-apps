@@ -20,6 +20,7 @@ Your grid is saved in this browser on this device.
 - **My grids**: Save this grid keeps a copy under a name (the same name replaces it). Open brings one back, Delete removes it.
 - **Clues**: one box per word under Across and Down, numbered like the grid. They're saved, printed and included in share links.
 - On a computer, the arrow keys move the cursor.
+- When every white box is filled in, a blue **Complete** stamp lands on the grid's corner (it checks that boxes are filled, not that answers are right).
 
 ## Test it
 `node tests.js` checks the grid logic (numbering, cursor moves, typing,

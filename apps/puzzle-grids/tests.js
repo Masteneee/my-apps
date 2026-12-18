@@ -438,6 +438,17 @@ test('cleanGrid fixes bad cells instead of throwing the grid away', () => {
   assert.deepStrictEqual(clean.cells[3], { text: '', block: false, color: '' });
 });
 
+test('isGridComplete is true only when every white box holds something', () => {
+  let grid = gridFrom(['.#', '..']);
+  assert.strictEqual(logic.isGridComplete(grid), false, 'empty grid');
+  grid = logic.setText(grid, 0, 0, 'A');
+  grid = logic.setText(grid, 1, 0, 'B');
+  assert.strictEqual(logic.isGridComplete(grid), false, 'one white box still empty');
+  grid = logic.setText(grid, 1, 1, '12');
+  assert.strictEqual(logic.isGridComplete(grid), true, 'blocks are skipped, digits count');
+  assert.strictEqual(logic.isGridComplete(gridFrom(['##', '##'])), false, 'all blocks: nothing to fill');
+});
+
 // ---------- results ----------
 
 console.log(passed + ' passed, ' + failed + ' failed');

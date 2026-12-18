@@ -86,12 +86,31 @@ function render() {
   redoButton.disabled = undoHistory.future.length === 0;
 
   renderClues();
+  renderStamp();
 
   // Ring the swatch that matches the selected box's colour.
   const selectedColor = grid.cells[selected].color;
   swatches.forEach((swatch) => {
     swatch.setAttribute('aria-pressed', swatch.dataset.color === selectedColor ? 'true' : 'false');
   });
+}
+
+// ---------- the "Complete" stamp ----------
+
+const stamp = document.getElementById('stamp');
+// null until the first drawing, so a grid that is ALREADY complete when the
+// page opens gets its stamp quietly, without the landing animation.
+let wasComplete = null;
+
+function renderStamp() {
+  const complete = isGridComplete(state.grid);
+  if (complete === wasComplete) return; // nothing changed: leave it alone
+  // Un-hiding the stamp restarts its CSS animation; the "is-quiet" class
+  // turns that animation off for the very first drawing.
+  stamp.classList.toggle('is-quiet', wasComplete === null);
+  stamp.hidden = !complete;
+  if (complete && wasComplete === false) statusLine.textContent = 'Grid complete: every box is filled in.';
+  wasComplete = complete;
 }
 
 // ---------- clue list ----------
@@ -509,12 +528,12 @@ function renderShelf() {
     size.textContent = entry.grid.rows + ' × ' + entry.grid.cols;
     const open = document.createElement('button');
     open.type = 'button';
-    open.className = 'tool';
+    open.className = 'tool quiet'; // quiet: text buttons, so the list stays calm
     open.textContent = 'Open';
     open.addEventListener('click', () => openFromShelf(entry));
     const remove = document.createElement('button');
     remove.type = 'button';
-    remove.className = 'tool';
+    remove.className = 'tool quiet';
     remove.textContent = 'Delete';
     remove.addEventListener('click', () => deleteFromShelf(entry));
     item.append(name, size, open, remove);

@@ -235,3 +235,49 @@ Make a 5 × 5 grid with one clue, press Share link and paste the link
 somewhere. Find the `2.` at the start and the clue near the end (it looks
 odd because of the %-codes). Delete the clue and share again: the link
 starts with `1.` and is shorter.
+
+## UI pass (Dec 2026)
+
+### Concepts
+**Restraint: let the grid be the loudest thing.** Undo, Redo, Share, Print
+and the Open/Delete buttons in My grids lost their box and became underlined
+text buttons (class `quiet`). They're still as big to tap: the border is still
+there, only see-through. The tools you use while filling in (direction, Block,
+Erase) keep their frame, so your eye goes grid first, then those.
+
+**The "Complete" stamp.** `isGridComplete(grid)` in logic.js says true when
+every white box has something in it. `renderStamp()` in app.js compares that
+with the last answer and only acts when it CHANGES, so the stamp lands once,
+the moment you fill the last box. The app has no answer key, so it says
+"Complete" (filled in), not "Solved" (right).
+
+**A CSS animation that replays when un-hidden.** A CSS animation runs when an
+element starts being drawn. Hiding the stamp (`hidden`) and showing it again
+makes it land again, with no JavaScript timers. `is-quiet` switches it off
+for a grid that was already full when the page opened.
+
+**Motion tokens and "reduce motion".** `--dur-fast`, `--dur` and `--ease` at
+the top of style.css set the pace of every movement. All of it sits inside
+`@media (prefers-reduced-motion: no-preference)`, so a phone set to "reduce
+motion" gets no animation at all: the stamp just appears.
+
+**Hover only where there's a mouse.** `@media (hover: hover)` wraps the hover
+colours. On a phone a tap counts as a hover that never ends, so without it a
+button would stay lit after you tap it.
+
+**tabular-nums.** Makes every digit the same width, so clue numbers like 9 and
+12 line up and nothing shifts as numbers change.
+
+### Files
+- `logic.js`: new `isGridComplete` (1 new test in `tests.js`, 46 in all).
+- `index.html`: the grid sits in a `.board-wrap` with the stamp; quiet buttons.
+- `app.js`: `renderStamp()` (called from `render()`), and a status line for
+  screen readers; Open and Delete use the quiet style.
+- `style.css`: motion tokens, quiet tools, the stamp and its landing, press
+  state (scale 0.97), hover in `(hover: hover)`, tabular-nums, focus ring on
+  "How it works", stamp hidden when printing.
+
+### Try it yourself
+Change the stamp's tilt from -8deg to -14deg (it appears in three places in
+style.css: find them all). Then make a 5 × 5 grid, fill it in and watch it
+land. Turn on "reduce motion" in your phone's settings and do it again.

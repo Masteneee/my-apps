@@ -19,7 +19,13 @@
 
   <main>
     <!-- The grid itself. app.js builds one button per cell inside it. -->
-    <div id="board" class="board" role="grid" aria-label="Puzzle grid"></div>
+    <div class="board-wrap">
+      <div id="board" class="board" role="grid" aria-label="Puzzle grid"></div>
+      <!-- The rubber stamp that lands on the grid once every white box is
+           filled in. app.js shows or hides it; aria-hidden because the status
+           line below says the same thing in words for screen readers. -->
+      <p id="stamp" class="stamp" aria-hidden="true" hidden>Complete</p>
+    </div>
 
     <!-- An invisible text box. Focusing it is what opens the keyboard on a
          phone; app.js reads what you type from it and puts it in the cell. -->
@@ -34,14 +40,14 @@
       </div>
 
       <div class="tool-row">
-        <button type="button" id="undo" class="tool" disabled>↶ Undo</button>
-        <button type="button" id="redo" class="tool" disabled>Redo ↷</button>
-        <button type="button" id="share" class="tool">Share link</button>
+        <button type="button" id="undo" class="tool quiet" disabled>↶ Undo</button>
+        <button type="button" id="redo" class="tool quiet" disabled>Redo ↷</button>
+        <button type="button" id="share" class="tool quiet">Share link</button>
       </div>
 
       <div class="tool-row">
-        <button type="button" id="print" class="tool">Print</button>
-        <button type="button" id="print-blank" class="tool">Print blank</button>
+        <button type="button" id="print" class="tool quiet">Print</button>
+        <button type="button" id="print-blank" class="tool quiet">Print blank</button>
       </div>
 
       <div class="tool-row swatches" role="group" aria-label="Cell colour">
