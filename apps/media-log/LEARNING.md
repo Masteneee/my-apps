@@ -1892,3 +1892,34 @@ Add a "Tags" column with the media's genres joined by "; ". Write the test first
 
 ### Exercise
 Change the reason so it reads "Also Sci-Fi and Mystery" instead of "Also Sci-Fi, Mystery" (hint: a small `andList` helper in `tags.ts`, with a test for 1, 2 and 3 tags).
+
+## UI pass (Dec 2026)
+
+**What you see:** on a computer, pointing at a poster in a grid lifts it a little and a dark shade rises from its bottom edge with the full title and year (the keyboard gets the same with Tab). On phones nothing changed: the title stays under each poster. The diary now shows each day once, with the day number very big in the marquee font and the month as a small label, like a cinema's printed calendar. Ratings are a row of 5 stars: gold for the stars given, soft grey for the rest. Tab now shows a red focus ring everywhere, and the "+1 episode" button is a full finger's size.
+
+### New concepts
+
+**Hover only where there is a mouse.** `@media (hover: hover)` means "this screen has a pointer that can hover". Phones don't, and without this check a tapped poster would stay "lifted" after your finger leaves. Tailwind 4 already does this for every `hover:` class; our own CSS in globals.css has to say it itself.
+
+**Animate only transform and opacity.** Moving something with `transform` (translateY, scale) or fading it with `opacity` doesn't change the page layout, so the browser can do it smoothly on the graphics chip. Changing `top` or `height` would make it redo the whole page layout every frame. All of it is inside `@media (prefers-reduced-motion: no-preference)`, so a phone set to "reduce motion" gets no movement.
+
+**Motion tokens.** `--dur-fast`, `--dur` and `--ease` in globals.css are the app's one rhythm: every transition uses them instead of its own numbers. The curve slows down at the end and never shoots past it, so nothing "bounces".
+
+**:focus-visible.** It matches when you reach something with the keyboard, not when you click it with a mouse. That gives keyboard users a clear ring without drawing rings around everything you click.
+
+**tabular-nums.** Normally a 1 is narrower than an 8, so a counter going from 11 to 18 shifts sideways. `tabular-nums` makes every digit the same width, so changing numbers (counts, "Episode 9/24", day numbers) stay still.
+
+**Grouping sorted data in one pass.** `groupEntriesByDay` only compares each entry with the previous group, because the entries are already sorted by date: a new day always starts right after the last one. Same trick as `groupDiaryByMonth`.
+
+### Files changed
+- `app/globals.css`: motion tokens, focus ring, 16px fields on touch screens (stops iPhone zoom), button press at 0.97, no bounce on the toast and the "pop", the poster lift and shade, the star row.
+- `components/StarRating.tsx` (new): the 5-star row, with a half star made by cutting a gold star at half its width.
+- `lib/media/display.ts` + test: `starFills(rating)`, how full each of the 5 stars is.
+- `lib/media/diary.ts` + test: `groupEntriesByDay(entries)`.
+- `components/PosterGrid.tsx`: the lift and the shade with title and year.
+- `components/DiaryView.tsx`: one big day number per day.
+- `components/SocialLogCard.tsx`, `HomeDashboard.tsx`, `MediaItemView.tsx`, `StatsView.tsx`: use `StarRating`.
+- `components/ProfileView.tsx`, `StatsView.tsx`, `ProgressTracker.tsx`: tabular-nums on counters; a 44px "+1" button.
+
+### Exercise
+Give the poster shade a second line with the media type ("Movie", "Manga") under the year. Hint: `TYPE_LABELS[log.media.type].one` from `lib/media/display.ts`, in a `<span>` with `text-xs`, inside `.poster-reveal` in PosterGrid.tsx.

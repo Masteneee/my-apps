@@ -12,7 +12,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { authMode } from "@/lib/auth";
 import { DEMO_PEOPLE, seedDemoPeople } from "@/lib/demo/seed";
 import { getMediaStore, type MediaResult, type SocialLog } from "@/lib/media";
-import { logProgressLabel, ratingToStars, TYPE_LABELS } from "@/lib/media/display";
+import { logProgressLabel, TYPE_LABELS } from "@/lib/media/display";
 import { displayName } from "@/lib/media/feed";
 import {
   exploreRows,
@@ -35,6 +35,7 @@ import { HomePicks } from "./HomePicks";
 import { LogMediaForm } from "./LogMediaForm";
 import { Poster } from "./Poster";
 import { SkeletonRows } from "./Skeleton";
+import { StarRating } from "./StarRating";
 
 type Loaded = {
   userId: string; // whose home this is (stale if someone else logs in)
@@ -103,9 +104,7 @@ function FriendCard({ log }: { log: SocialLog }) {
       </Link>
       <p className="mt-0.5 text-xs text-muted">
         {log.rating !== null ? (
-          <span className="text-ink" aria-label={`${log.rating} out of 5 stars`}>
-            {ratingToStars(log.rating)}
-          </span>
+          <StarRating rating={log.rating} />
         ) : log.status === "in_progress" ? (
           // No rating yet: say where they are instead ("ep 6/9").
           <>in progress{progress ? ` · ${progress}` : ""}</>

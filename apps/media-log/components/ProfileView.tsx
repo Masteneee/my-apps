@@ -94,11 +94,11 @@ export function ProfileView({ username }: { username: string }) {
             {follows && (
               <>
                 <span>
-                  <strong className="text-ink">{follows.followers.length}</strong>{" "}
+                  <strong className="text-ink tabular-nums">{follows.followers.length}</strong>{" "}
                   {follows.followers.length === 1 ? "follower" : "followers"}
                 </span>
                 <span>
-                  <strong className="text-ink">{follows.following.length}</strong> following
+                  <strong className="text-ink tabular-nums">{follows.following.length}</strong> following
                 </span>
               </>
             )}
@@ -139,7 +139,7 @@ export function ProfileView({ username }: { username: string }) {
           <section className="mt-10 grid grid-cols-3 gap-3 sm:grid-cols-6">
             {MEDIA_TYPES.map((type) => (
               <div key={type} className="rounded-lg border border-line bg-card p-3 text-center">
-                <div className="text-2xl font-bold">{counts[type]}</div>
+                <div className="text-2xl font-bold tabular-nums">{counts[type]}</div>
                 <div className="text-xs text-muted">{TYPE_LABELS[type].many}</div>
               </div>
             ))}

@@ -12,6 +12,22 @@ export function ratingToStars(rating: number | null): string {
   return "★".repeat(full) + (half ? "½" : "");
 }
 
+/**
+ * How full each of the 5 stars is, for the star row (components/StarRating.tsx):
+ * 1 = gold, 0.5 = half gold, 0 = an empty (soft grey) star.
+ * 3.5 -> [1, 1, 1, 0.5, 0]. Null (not rated) -> five empty stars.
+ */
+export function starFills(rating: number | null): (0 | 0.5 | 1)[] {
+  return [1, 2, 3, 4, 5].map((star) => {
+    if (rating === null) return 0;
+    // How much of the rating is left for this star: 3.5 leaves 0.5 for star 4.
+    const left = rating - (star - 1);
+    if (left >= 1) return 1;
+    if (left >= 0.5) return 0.5;
+    return 0;
+  });
+}
+
 /** The name of each media type, for one item and for several. */
 export const TYPE_LABELS: Record<MediaType, { one: string; many: string }> = {
   movie: { one: "Movie", many: "Movies" },

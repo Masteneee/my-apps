@@ -6,7 +6,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { countByType, ratingToStars, TYPE_LABELS } from "@/lib/media/display";
+import { countByType, TYPE_LABELS } from "@/lib/media/display";
 import { mediaItemPath } from "@/lib/media/links";
 import { fillLogGenres } from "@/lib/media/recommend";
 import { barPercent, busiestDay, diaryHeatmap, HEATMAP_WEEKS, maxCount, ratingDistribution, recapYears, topTags, yearlyRecap, type HeatDay } from "@/lib/media/stats";
@@ -21,6 +21,7 @@ import { useAuth } from "./AuthProvider";
 import { EmptyState } from "./EmptyState";
 import { SkeletonRows } from "./Skeleton";
 import { ChallengesCard } from "./ChallengesCard";
+import { StarRating } from "./StarRating";
 
 /** One horizontal bar: a label, a bar, a number. */
 function Bar({ label, count, max }: { label: string; count: number; max: number }) {
@@ -234,15 +235,15 @@ export function StatsView({ username }: { username: string }) {
               <dl className="grid grid-cols-3 gap-3 text-center">
                 <div>
                   <dt className="text-xs text-muted">Diary entries</dt>
-                  <dd className="text-2xl font-bold">{recap.entries}</dd>
+                  <dd className="text-2xl font-bold tabular-nums">{recap.entries}</dd>
                 </div>
                 <div>
                   <dt className="text-xs text-muted">Finished</dt>
-                  <dd className="text-2xl font-bold">{recap.finished}</dd>
+                  <dd className="text-2xl font-bold tabular-nums">{recap.finished}</dd>
                 </div>
                 <div>
                   <dt className="text-xs text-muted">Average</dt>
-                  <dd className="text-2xl font-bold">
+                  <dd className="text-2xl font-bold tabular-nums">
                     {recap.averageRating !== null ? `${recap.averageRating.toFixed(1)}★` : "–"}
                   </dd>
                 </div>
@@ -279,7 +280,7 @@ export function StatsView({ username }: { username: string }) {
                         <Link href={mediaItemPath(log.media)} className="block">
                           <Poster src={log.media.cover_url} title={log.media.title} sizes="(min-width: 640px) 200px, 33vw" />
                           <span className="mt-1 block truncate text-xs text-ink">{log.media.title}</span>
-                          <span className="text-xs text-warn">{ratingToStars(log.rating)}</span>
+                          <StarRating rating={log.rating} className="text-xs" />
                         </Link>
                       </li>
                     ))}

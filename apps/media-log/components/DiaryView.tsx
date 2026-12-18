@@ -1,14 +1,19 @@
 "use client";
 // The diary page /u/[username]/diary: everything someone logged, as a
 // timeline grouped by month (newest first), like Letterboxd's diary.
-// The grouping is the pure function groupDiaryByMonth() in lib/media/diary.ts.
+// The grouping is the pure function groupDiaryByMonth() in lib/media/diary.ts,
+// and inside a month groupEntriesByDay() puts each day's logs together.
+// Each day reads like a cinema's printed calendar: the day number set very
+// large in the marquee font on the left, the month as a small label above it,
+// and that day's titles beside it.
 
 import Link from "next/link";
-import { groupDiaryByMonth } from "@/lib/media/diary";
-import { logProgressLabel, ratingToStars, statusLabel, TYPE_LABELS } from "@/lib/media/display";
+import { groupDiaryByMonth, groupEntriesByDay } from "@/lib/media/diary";
+import { logProgressLabel, statusLabel, TYPE_LABELS } from "@/lib/media/display";
 import { mediaItemPath } from "@/lib/media/links";
 import { useAuth } from "./AuthProvider";
 import { Poster } from "./Poster";
+import { StarRating } from "./StarRating";
 import { useProfileLogs } from "./useProfileLogs";
 import { EmptyState } from "./EmptyState";
 import { SkeletonRows } from "./Skeleton";
@@ -63,41 +68,54 @@ export function DiaryView({ username }: { username: string }) {
 
       {months.map((month) => (
         <section key={month.key} className="mt-10">
-          {/* sticky: the month name stays at the top while you scroll through it. */}
-          <h2 className="sticky top-0 z-10 border-b border-line bg-page py-2 text-lg font-semibold">
-            {month.label} <span className="text-sm font-normal text-muted">{month.entries.length}</span>
+          {/* sticky: the month name stays at the top while you scroll through it.
+              Small capitals: the big type is saved for the day numbers. */}
+          <h2 className="sticky top-0 z-10 border-b border-line bg-page py-2 font-sans text-xs font-semibold tracking-widest text-muted uppercase">
+            {month.label} <span className="font-normal tabular-nums">· {month.entries.length}</span>
           </h2>
           <ol className="divide-y divide-line">
-            {month.entries.map(({ log, day }) => {
-              const progress = logProgressLabel(log);
-              return (
-                <li key={log.id} className="flex items-center gap-4 py-3">
-                  {/* The day of the month, like a calendar page. */}
-                  <span className="w-8 shrink-0 text-center text-xl font-bold text-muted">{day}</span>
-                  <Link href={mediaItemPath(log.media)} className="w-10 shrink-0 sm:w-12">
-                    <Poster src={log.media.cover_url} title={log.media.title} sizes="48px" />
-                  </Link>
-                  <div className="min-w-0 flex-1">
-                    <Link href={mediaItemPath(log.media)} className="font-medium hover:underline">
-                      {log.media.title}
-                    </Link>
-                    {log.media.year && <span className="text-sm text-muted"> {log.media.year}</span>}
-                    <p className="text-sm text-muted">
-                      <span className="text-accent">{TYPE_LABELS[log.media.type].one}</span> ·{" "}
-                      {statusLabel(log.status, log.media.type)}
-                      {progress && ` · ${progress}`}
-                      {log.rewatch && " · again"}
-                    </p>
-                    {log.review_text && <p className="mt-1 line-clamp-2 text-sm text-ink">{log.review_text}</p>}
-                  </div>
-                  {log.rating !== null && (
-                    <span className="shrink-0 text-warn" aria-label={`${log.rating} out of 5 stars`}>
-                      {ratingToStars(log.rating)}
-                    </span>
-                  )}
-                </li>
-              );
-            })}
+            {groupEntriesByDay(month.entries).map((day) => (
+              <li key={day.date} className="flex gap-3 py-4 sm:gap-5">
+                {/* The calendar page: month as a small label, the day huge below it.
+                    tabular-nums keeps every digit the same width, so 11 and 28 line up. */}
+                <div className="w-12 shrink-0 text-center sm:w-16" aria-hidden="true">
+                  <span className="block text-[0.65rem] font-semibold tracking-widest text-muted uppercase">
+                    {month.label.slice(0, 3)}
+                  </span>
+                  <span className="font-display block text-5xl leading-none font-extrabold tabular-nums text-ink sm:text-6xl">
+                    {day.day}
+                  </span>
+                </div>
+                {/* Screen readers get the date as words instead of the big number. */}
+                <span className="sr-only">{`${month.label.split(" ")[0]} ${day.day}`}</span>
+                <ol className="min-w-0 flex-1 space-y-3">
+                  {day.entries.map(({ log }) => {
+                    const progress = logProgressLabel(log);
+                    return (
+                      <li key={log.id} className="flex items-center gap-4">
+                        <Link href={mediaItemPath(log.media)} className="w-10 shrink-0 rounded-md sm:w-12">
+                          <Poster src={log.media.cover_url} title={log.media.title} sizes="48px" />
+                        </Link>
+                        <div className="min-w-0 flex-1">
+                          <Link href={mediaItemPath(log.media)} className="font-medium hover:underline">
+                            {log.media.title}
+                          </Link>
+                          {log.media.year && <span className="text-sm text-muted tabular-nums"> {log.media.year}</span>}
+                          <p className="text-sm text-muted">
+                            <span className="text-accent">{TYPE_LABELS[log.media.type].one}</span> ·{" "}
+                            {statusLabel(log.status, log.media.type)}
+                            {progress && ` · ${progress}`}
+                            {log.rewatch && " · again"}
+                          </p>
+                          {log.review_text && <p className="mt-1 line-clamp-2 text-sm text-ink">{log.review_text}</p>}
+                        </div>
+                        {log.rating !== null && <StarRating rating={log.rating} className="shrink-0 text-sm" />}
+                      </li>
+                    );
+                  })}
+                </ol>
+              </li>
+            ))}
           </ol>
         </section>
       ))}

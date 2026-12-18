@@ -18,7 +18,6 @@ import {
   averageRating,
   formatAverage,
   logProgressLabel,
-  ratingToStars,
   statusLabel,
   TYPE_LABELS,
   unitsLabel,
@@ -44,6 +43,7 @@ import { SocialLogCard } from "./SocialLogCard";
 import { TitleNews } from "./TitleNews";
 import { useToast } from "./Toaster";
 import { SkeletonItem } from "./Skeleton";
+import { StarRating } from "./StarRating";
 
 // What we loaded, and for which item (same "stale answer" trick as the profile page).
 type Loaded = {
@@ -389,7 +389,7 @@ export function MediaItemView({ itemRef }: { itemRef: MediaItemRef }) {
               <div className="mt-4 rounded-lg border border-line bg-card p-4 sm:p-5">
                 <p className="text-sm text-muted">
                   {statusLabel(current.status, item.type)}
-                  {current.rating !== null && <span className="text-ink"> {ratingToStars(current.rating)}</span>}
+                  {current.rating !== null && <> <StarRating rating={current.rating} /></>}
                   {current.rewatch && " · again"} · {formatShortDate(diaryDate(current))}
                 </p>
                 {current.review_text && <p className="mt-2 whitespace-pre-line text-ink">{current.review_text}</p>}
@@ -416,7 +416,7 @@ export function MediaItemView({ itemRef }: { itemRef: MediaItemRef }) {
                   {earlier.map((log) => (
                     <li key={log.id}>
                       {formatShortDate(diaryDate(log))} · {statusLabel(log.status, item.type)}
-                      {log.rating !== null && <span className="text-ink"> {ratingToStars(log.rating)}</span>}
+                      {log.rating !== null && <> <StarRating rating={log.rating} /></>}
                       {logProgressLabel(log) && <span className="text-muted"> · {logProgressLabel(log)}</span>}
                     </li>
                   ))}
@@ -451,7 +451,7 @@ export function MediaItemView({ itemRef }: { itemRef: MediaItemRef }) {
                         <span className="font-medium text-ink">{name}</span>
                       )}
                       <span className="text-muted">{statusLabel(log.status, media.type).toLowerCase()}</span>
-                      {log.rating !== null && <span className="text-ink">{ratingToStars(log.rating)}</span>}
+                      {log.rating !== null && <StarRating rating={log.rating} />}
                     </li>
                   );
                 })}

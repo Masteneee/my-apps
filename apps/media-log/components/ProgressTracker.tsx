@@ -88,14 +88,16 @@ export function ProgressTracker({ log, onUpdated }: Props) {
     <form onSubmit={handleSubmit} className="space-y-4">
       {savedText && (
         <div>
-          <div className="flex items-baseline justify-between gap-3">
-            <p className="font-medium">{savedText}</p>
+          {/* items-center (not baseline) now that the button is taller (44px, a finger's size).
+              tabular-nums: "Episode 9/24" -> "10/24" doesn't make the text jump. */}
+          <div className="flex items-center justify-between gap-3">
+            <p className="font-medium tabular-nums">{savedText}</p>
             {canStep && savedUnit && (
               <button
                 type="button"
                 onClick={handleStep}
                 disabled={busy}
-                className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-accent-ink hover:bg-accent-hover disabled:opacity-60"
+                className="min-h-11 rounded-md bg-accent px-4 py-2 text-sm font-medium text-accent-ink hover:bg-accent-hover disabled:opacity-60"
               >
                 {stepLabel(savedUnit)}
               </button>
@@ -112,7 +114,7 @@ export function ProgressTracker({ log, onUpdated }: Props) {
           type="button"
           onClick={handleStep}
           disabled={busy}
-          className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-accent-ink hover:bg-accent-hover disabled:opacity-60"
+          className="min-h-11 rounded-md bg-accent px-4 py-2 text-sm font-medium text-accent-ink hover:bg-accent-hover disabled:opacity-60"
         >
           Start: {stepLabel(savedUnit)}
         </button>

@@ -5,13 +5,14 @@
 
 import Link from "next/link";
 import { diaryDate, formatShortDate } from "@/lib/media/diary";
-import { logProgressLabel, ratingToStars, TYPE_LABELS } from "@/lib/media/display";
+import { logProgressLabel, TYPE_LABELS } from "@/lib/media/display";
 import { displayName, feedAction } from "@/lib/media/feed";
 import { mediaItemPath } from "@/lib/media/links";
 import type { SocialLog } from "@/lib/media";
 import { Avatar } from "./Avatar";
 import { LikeButton } from "./LikeButton";
 import { Poster } from "./Poster";
+import { StarRating } from "./StarRating";
 
 type Props = {
   log: SocialLog;
@@ -40,10 +41,10 @@ export function SocialLogCard({ log, showMedia = true, onLikeChange }: Props) {
             </Link>
           )}
           {log.rating !== null && (
-            <span className="text-warn" aria-label={`${log.rating} out of 5 stars`}>
+            <>
               {" "}
-              {ratingToStars(log.rating)}
-            </span>
+              <StarRating rating={log.rating} />
+            </>
           )}
         </p>
         <p className="text-xs text-muted">

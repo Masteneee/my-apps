@@ -85,3 +85,29 @@ export function groupDiaryByMonth(logs: LogWithMedia[]): DiaryMonth[] {
   }
   return months;
 }
+
+export type DiaryDay = {
+  date: string; // "2026-11-05"
+  day: number; // 5, set very large on the left of the diary
+  entries: DiaryEntry[];
+};
+
+/**
+ * Inside one month, puts the entries of the same day together, so the diary
+ * shows the day number ONCE with everything you logged that day beside it,
+ * like a page of a cinema's calendar.
+ * The entries come already sorted by groupDiaryByMonth(), so a new day always
+ * starts right after the last one: we only compare with the previous group.
+ */
+export function groupEntriesByDay(entries: DiaryEntry[]): DiaryDay[] {
+  const days: DiaryDay[] = [];
+  for (const entry of entries) {
+    const last = days[days.length - 1];
+    if (last && last.date === entry.date) {
+      last.entries.push(entry);
+    } else {
+      days.push({ date: entry.date, day: entry.day, entries: [entry] });
+    }
+  }
+  return days;
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { diaryDate, formatShortDate, groupDiaryByMonth, monthLabel } from "./diary";
+import { diaryDate, formatShortDate, groupDiaryByMonth, groupEntriesByDay, monthLabel } from "./diary";
 import type { LogWithMedia } from "./types";
 
 // Times are at noon UTC on purpose: noon UTC is the same calendar day in every
@@ -104,5 +104,24 @@ describe("groupDiaryByMonth", () => {
     const rewatch = { ...log("rewatch", "2026-11-02T12:00:00.000Z"), media_item_id: first.media_item_id, rewatch: true };
     const months = groupDiaryByMonth([rewatch, first]);
     expect(months.flatMap((m) => m.entries).map((e) => e.log.id)).toEqual(["rewatch", "first"]);
+  });
+});
+
+describe("groupEntriesByDay", () => {
+  it("puts the logs of the same day together, newest day first", () => {
+    const [month] = groupDiaryByMonth([
+      log("fifth-a", "2026-11-05T10:00:00.000Z"),
+      log("second", "2026-11-02T12:00:00.000Z"),
+      log("fifth-b", "2026-11-05T14:00:00.000Z"),
+    ]);
+    const days = groupEntriesByDay(month.entries);
+    expect(days.map((d) => [d.day, d.entries.map((e) => e.log.id)])).toEqual([
+      [5, ["fifth-b", "fifth-a"]],
+      [2, ["second"]],
+    ]);
+  });
+
+  it("gives nothing for an empty month", () => {
+    expect(groupEntriesByDay([])).toEqual([]);
   });
 });

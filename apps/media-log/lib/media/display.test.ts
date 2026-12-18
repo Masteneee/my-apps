@@ -7,6 +7,7 @@ import {
   groupByType,
   latestLogPerItem,
   ratingToStars,
+  starFills,
   statusLabel,
   TYPE_LABELS,
   unitsLabel,
@@ -182,5 +183,18 @@ describe("logProgressLabel", () => {
   it("shows nothing without progress or for 'Want to watch'", () => {
     expect(logProgressLabel(log("l1", "dune"))).toBeNull();
     expect(logProgressLabel({ ...log("l1", "x", "anime"), status: "planned", progress: 3, progress_unit: "episode" })).toBeNull();
+  });
+});
+
+describe("starFills", () => {
+  it("fills gold stars, then a half, then empty ones", () => {
+    expect(starFills(5)).toEqual([1, 1, 1, 1, 1]);
+    expect(starFills(3.5)).toEqual([1, 1, 1, 0.5, 0]);
+    expect(starFills(0.5)).toEqual([0.5, 0, 0, 0, 0]);
+    expect(starFills(2)).toEqual([1, 1, 0, 0, 0]);
+  });
+
+  it("shows five empty stars when there is no rating", () => {
+    expect(starFills(null)).toEqual([0, 0, 0, 0, 0]);
   });
 });
