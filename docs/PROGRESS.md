@@ -153,7 +153,7 @@ Group small tasks: one subagent per phase is fine for phases 0 to 3.
 
 ## Usage run (Dec 18 to 19)
 - [x] Checked in the cloud on Dec 18: `npm run build` passes for media-log, study-tools, wellbeing-app and wondered-site (Google Fonts is reachable now), so the "build it once on your PC" step is no longer needed. Every app's tests and lint pass, and GitHub Actions is green.
-- [x] Every app's Supabase migrations run cleanly on a throwaway local Postgres, alone and all together in one database (the "one shared Supabase project" setup), with each app's RLS tests passing.
+- [x] Every app's Supabase migrations run cleanly on a throwaway local Postgres (`tools/supabase-test/run.sh`), with its RLS tests passing. All 24 migration files of the four apps also run together in one database, the "one shared Supabase project" setup.
 - [x] puzzle-grids 3.3 (see above).
 - [x] budget-app: the bank import now guesses right on files shaped like Tangerine (Name, not Memo), TD and Desjardins (no column names: money out/in pair found, branch numbers no longer read as $815), and picks the minus/no-minus and date order guesses. Made-up test files, so check with a real (faked) export from your bank.
 - [!] Live API checks (AniList, Google News, Open Library, MusicBrainz) and the Health Canada food data are still blocked from the cloud, so those stay for your PC or a deployed site.
