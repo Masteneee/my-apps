@@ -56,7 +56,7 @@ function showRoute() {
     return;
   }
   if (steps.length === 0) {
-    summary.textContent = "That's the same place.";
+    summary.textContent = "That's the same place. Pick a different To.";
     return;
   }
   const lines = describeRoute(steps, PLACES);

@@ -1,59 +1,121 @@
-/* style.css: the shared navy-ink palette (copied from design/theme.css),
-   plus the two métro line colours, used only on route steps. */
+/* style.css: "quai de métro", a station platform.
+   The idea: the weather verdict is the big black sign hanging over the platform,
+   readable from arm's length. The page is the platform itself: warm concrete
+   in light mode, a dark tunnel in dark mode, with thin light lines like tile
+   joints. The route below is drawn like a line map on the wall.
+
+   Tokens (custom properties), and what each one is for:
+     --concrete       page background (the platform floor/wall)
+     --tile           raised surfaces: the dropdowns and the swap button
+     --grout          thin decorative lines (like the joints between tiles)
+     --grout-strong   borders of things you can press; dark enough to see (3:1)
+     --ink            main text
+     --muted          secondary text (labels, footer)
+     --sign           the platform sign's near-black background
+     --sign-ink       big white type on the sign
+     --sign-muted     smaller text on the sign (the reasons)
+     --sign-edge      a thin edge so the sign still shows on a dark page
+     --clear          the calm green status bar for "fine outside"
+     --focus          the keyboard focus ring colour
+     --green-line / --orange-line  ONLY for métro rides in the route. Seeing one
+                      of these colours means "you are on the métro". The text of
+                      each step also names the line, so colour is never the only clue.
+   Contrast checked (WCAG AA, 4.5:1 for text) in both modes. */
 :root {
   color-scheme: light dark;
-  --page: #ffffff;
-  --card: #f5f7fa;
-  --raised: #ebeff5;
-  --line: #dde2ea;
-  --line-strong: #c3cbd8;
-  --ink: #1f2f4a;
-  --muted: #55627a;
-  --accent: #1f2f4a;
-  --accent-ink: #ffffff;
-  --accent-soft: #e8edf5;
-  --warn: #8a5a00;
-  --ok: #1e7a46;
+  --concrete: #e4e0d9;
+  --tile: #f1eee8;
+  --grout: #cdc7bc;
+  --grout-strong: #75706a;
+  --ink: #1c1b19;
+  --muted: #55514a;
+  --sign: #141414;
+  --sign-ink: #ffffff;
+  --sign-muted: #cfcac0;
+  --sign-edge: #141414;
+  --clear: #2f8f57;
+  --focus: #1c1b19;
   --green-line: #00a650;
   --orange-line: #f58220;
+
+  /* Motion tokens: short for buttons, a bit longer for bigger things.
+     The curve starts fast and settles gently (no bounce). */
+  --dur-fast: 120ms;
+  --dur: 200ms;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --page: #0b0c0f;
-    --card: #121722;
-    --raised: #1a2232;
-    --line: #222b3b;
-    --line-strong: #34405a;
-    --ink: #f2f4f8;
-    --muted: #a3adbf;
-    --accent: #a9bee0;
-    --accent-ink: #1f2f4a;
-    --accent-soft: #1a2540;
-    --warn: #f2c04e;
-    --ok: #6fd39a;
+    --concrete: #141413;
+    --tile: #1f1e1c;
+    --grout: #2c2b28;
+    --grout-strong: #77716a;
+    --ink: #ece8e0;
+    --muted: #a8a399;
+    --sign: #000000;
+    --sign-muted: #c9c4ba;
+    /* On a dark page a black sign would disappear, so it gets a visible edge. */
+    --sign-edge: #4a4843;
+    --focus: #ece8e0;
   }
 }
 
 * { box-sizing: border-box; }
 body {
   margin: 0;
-  background: var(--page);
+  background: var(--concrete);
   color: var(--ink);
   font: 16px/1.45 system-ui, sans-serif;
 }
 main { max-width: 34rem; margin: 0 auto; padding: 1.25rem 1rem 3rem; }
 
-.kicker { margin: 0; color: var(--muted); font-size: 0.85rem; letter-spacing: 0.08em; text-transform: uppercase; }
-h1 { margin: 0 0 1rem; font-size: 2.4rem; line-height: 1; letter-spacing: -0.02em; }
+/* The header is small on purpose: the sign below is the main thing. */
+header { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin-bottom: 0.75rem; border-bottom: 1px solid var(--grout); padding-bottom: 0.5rem; }
+.kicker { margin: 0; color: var(--muted); font-size: 0.85rem; letter-spacing: 0.08em; text-transform: uppercase; order: 2; }
+h1 { margin: 0; font-size: 1.1rem; font-weight: 700; letter-spacing: 0.02em; }
 
-/* The weather verdict: a big sign, like the ones over a métro platform. */
-.weather { border-radius: 10px; padding: 0.9rem 1rem; background: var(--card); border: 1px solid var(--line); }
-.weather p { margin: 0.2rem 0 0; color: var(--muted); }
-.weather .weather-title { margin: 0; font-size: 1.3rem; font-weight: 700; color: var(--ink); }
-.weather.under { background: var(--accent); border-color: var(--accent); }
-.weather.under p, .weather.under .weather-title { color: var(--accent-ink); }
-.weather.outside .weather-title { color: var(--ok); }
+/* --- The platform sign (the weather verdict) ---
+   Always a solid near-black block with white type. The state changes the
+   status bar along the top, not the colour of the whole sign. */
+.weather {
+  position: relative;
+  background: var(--sign);
+  color: var(--sign-ink);
+  border: 1px solid var(--sign-edge);
+  border-radius: 4px;
+  padding: 1.4rem 1.1rem 1.1rem;
+  overflow: hidden; /* keeps the status bar inside the rounded corners */
+}
+.weather p { margin: 0.35rem 0 0; color: var(--sign-muted); }
+.weather .weather-title {
+  margin: 0;
+  /* clamp(min, preferred, max): grows with the screen, never too small or huge. */
+  font-size: clamp(2rem, 9vw, 3rem);
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+  color: var(--sign-ink);
+}
+/* The status bar: an empty pseudo-element drawn as a strip on top of the sign. */
+.weather::before {
+  content: '';
+  position: absolute; left: 0; right: 0; top: 0;
+  height: 6px;
+  background: var(--sign-ink);
+}
+/* "Go under": the white bar, the loudest version of the sign. */
+.weather.under::before { background: var(--sign-ink); }
+/* "Fine outside": same sign, calm green bar, and a smaller title (less urgent). */
+.weather.outside::before { background: var(--clear); }
+.weather.outside .weather-title { font-size: clamp(1.5rem, 6vw, 2rem); }
+/* Still loading (no state class yet), or the forecast failed (class "unknown"):
+   a dashed grey bar, like "no signal". */
+.weather:not(.under):not(.outside)::before {
+  background: repeating-linear-gradient(90deg, var(--sign-muted) 0 10px, transparent 10px 18px);
+}
+.weather:not(.under):not(.outside) .weather-title { font-size: clamp(1.5rem, 6vw, 2rem); }
 
+/* --- From / To pickers --- */
 .pick { display: grid; grid-template-columns: 1fr 48px; gap: 0.5rem; margin: 1.25rem 0; }
 /* From and To stacked so long names fit on a phone; swap sits beside both. */
 .pick label:first-child { grid-column: 1; grid-row: 1; }
@@ -61,24 +123,61 @@ h1 { margin: 0 0 1rem; font-size: 2.4rem; line-height: 1; letter-spacing: -0.02e
 #swap { grid-column: 2; grid-row: 1 / 3; align-self: center; }
 .pick label { display: grid; gap: 0.25rem; font-size: 0.85rem; color: var(--muted); min-width: 0; }
 select, button {
-  font: inherit; color: var(--ink); background: var(--raised);
-  border: 1px solid var(--line-strong); border-radius: 8px; min-height: 48px; padding: 0 0.5rem;
+  font: inherit;
+  font-size: 16px; /* 16px or more, or iPhones zoom in when you tap the box */
+  color: var(--ink); background: var(--tile);
+  border: 1px solid var(--grout-strong); border-radius: 6px; min-height: 48px; padding: 0 0.5rem;
   width: 100%; min-width: 0;
 }
-button { width: 48px; cursor: pointer; font-size: 1.2rem; }
+button { width: 48px; height: 48px; cursor: pointer; font-size: 1.3rem; }
 
-.summary { font-weight: 700; margin: 0 0 0.5rem; }
-
-/* The route drawn like a line diagram: a stripe on the left of each step,
-   dashed for walking, solid and coloured for a métro ride. */
-.route { list-style: none; margin: 0; padding: 0; }
-.route li { position: relative; padding: 0.55rem 0 0.55rem 1.4rem; border-left: 4px dashed var(--line-strong); margin-left: 0.5rem; }
-.route li::before {
-  content: ''; position: absolute; left: -9px; top: 0.85rem;
-  width: 10px; height: 10px; border-radius: 50%; background: var(--page); border: 2px solid var(--ink);
+/* Keyboard focus ring. :focus-visible only shows it when you use the keyboard
+   (Tab), not on every mouse click. The offset leaves a gap so it's easy to see. */
+select:focus-visible, button:focus-visible, a:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }
-.route li.green-line { border-left: 4px solid var(--green-line); }
-.route li.orange-line { border-left: 4px solid var(--orange-line); }
 
-footer { margin-top: 2rem; color: var(--muted); font-size: 0.85rem; }
+/* Hover only on devices with a real mouse. On a phone, :hover "sticks" after
+   a tap and the button looks stuck on. */
+@media (hover: hover) {
+  select:hover, button:hover { border-color: var(--ink); }
+}
+
+/* Motion only for people who haven't asked their system to reduce it.
+   We only animate transform (cheap for the browser, never shifts the layout). */
+@media (prefers-reduced-motion: no-preference) {
+  button { transition: transform var(--dur-fast) var(--ease); }
+  button:active { transform: scale(0.97); }
+}
+
+/* tabular-nums: every digit takes the same width, so "9 steps" -> "10 steps"
+   doesn't make the text jiggle. */
+.summary { font-weight: 700; margin: 0 0 0.75rem; font-variant-numeric: tabular-nums; }
+
+/* --- The route, drawn like a line map ---
+   Each step has a thick line on its left and a station dot at its start.
+   Dashed grey = walking inside. Solid green/orange = riding that métro line. */
+.route { list-style: none; margin: 0; padding: 0; }
+.route li {
+  position: relative;
+  padding: 0.6rem 0 0.9rem 1.5rem;
+  margin-left: 0.6rem;
+  border-left: 6px dashed var(--grout-strong);
+}
+/* The station dot. It sits centred on the 6px line: half the line (3px) plus
+   half the dot (7px) = 10px to the left of where the padding starts. */
+.route li::before,
+.route li:last-child::after {
+  content: '';
+  position: absolute; left: -10px; top: 0.75rem;
+  width: 14px; height: 14px; border-radius: 50%;
+  background: var(--concrete); border: 3px solid var(--ink);
+}
+/* One more dot at the very end: the station you arrive at. */
+.route li:last-child::after { top: auto; bottom: -7px; background: var(--ink); }
+.route li.green-line { border-left: 6px solid var(--green-line); }
+.route li.orange-line { border-left: 6px solid var(--orange-line); }
+
+footer { margin-top: 2rem; padding-top: 0.75rem; border-top: 1px solid var(--grout); color: var(--muted); font-size: 0.85rem; }
 footer a { color: inherit; }

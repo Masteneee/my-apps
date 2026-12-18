@@ -18,3 +18,31 @@ fell. The test "rain and snow are read one hour later" guards this.
 
 **Try it:** in tests.js, add a walk link that makes a shortcut and predict the new
 route before running `node tests.js`.
+
+## UI pass (Dec 2026): "quai de métro"
+
+**What changed.** The page now looks like a métro platform. The weather verdict is the
+platform sign: a near-black block with big white type at the top. A thin bar along its top
+edge gives the state: white for "Go under.", calm green for "fine outside", dashed grey
+while loading or when the forecast fails. The route is drawn like a line map, with a thick
+line, a dot at each station and a filled dot where you arrive.
+
+**New concepts.**
+- *Design tokens (CSS custom properties).* Colours like `--concrete` and `--sign` are named
+  once at the top of style.css. Dark mode only swaps the values, so no rule has to be written twice.
+- *Pseudo-elements (`::before`, `::after`).* CSS can draw an extra empty box before or after an
+  element without touching the HTML. The sign's status bar and the station dots are drawn this way.
+- *`clamp(min, preferred, max)`.* The sign's title grows with the screen width (`9vw`) but never
+  goes below 2rem or above 3rem, so it stays readable on a small phone and isn't huge on a laptop.
+- *Media queries for the person, not the screen.* `prefers-color-scheme` picks light or dark,
+  `prefers-reduced-motion` turns the button press animation off for people who asked for less
+  motion, and `hover: hover` keeps hover styles off phones, where they "stick" after a tap.
+- *`:focus-visible`.* Draws a ring around the control you reached with the Tab key, but not on
+  every mouse click.
+
+**Files changed.** `style.css` (whole new look, tokens explained in its top comment),
+`app.js` (the "same place" message now says what to do: pick a different To).
+
+**Try it:** in style.css, change `--clear` to another calm colour and switch your system to dark
+mode. Does the status bar still stand out on the black sign? Run the numbers with any online
+contrast checker (aim for at least 3:1 for a bar).
