@@ -1,12 +1,12 @@
 // Builds /sitemap.xml at build time: the list of every page for search engines.
 import type { APIRoute } from 'astro';
-import { getCollection } from 'astro:content';
+import { getQuestions } from '../lib/questions';
 import { CATEGORIES } from '../lib/categories';
 import { DEFAULT_SITE_URL, absoluteUrl, buildSitemap, type SitemapEntry } from '../lib/seo';
 
 export const GET: APIRoute = async ({ site }) => {
   const siteUrl = site?.href ?? DEFAULT_SITE_URL;
-  const questions = await getCollection('questions');
+  const questions = await getQuestions();
 
   const entries: SitemapEntry[] = [
     { url: absoluteUrl(siteUrl, '/') },

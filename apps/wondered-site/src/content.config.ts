@@ -45,6 +45,9 @@ const questions = defineCollection({
       })
       .optional(),
     sources: z.array(z.url()).min(1), // every answer must cite at least one real link
+    // Optional: draft: true keeps the page out of the real site until it's checked
+    // (it still shows in `npm run dev`, with a Draft label). See src/lib/drafts.ts.
+    draft: z.boolean().optional(),
     date: z.coerce.date(), // turns "2026-11-05" into a real Date object
   }),
 });

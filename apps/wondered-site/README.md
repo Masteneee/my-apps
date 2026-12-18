@@ -43,7 +43,8 @@ It needs Node 22.18 or newer, because it runs a `.ts` file directly (check with 
 DRAFT `src/content/questions/<slug>.mdx` with the title, the source links, today's date and the voiceover
 split under the template headings. It never replaces an existing page, and it stops if the script has no
 source links. Then follow what it prints: rewrite `short_answer`, write the spelled-out numbers it lists
-as digits, delete the DRAFT comment, and run `npm test && npm run build`. In the voiceover, a "..." at the
+as digits, delete the DRAFT comment and the `draft: true` line, and run `npm test && npm run build`.
+A page with `draft: true` shows in `npm run dev` (with a Draft label) but is left out of the real site. In the voiceover, a "..." at the
 end of a line becomes a period and a "..." in the middle becomes "…".
 
 ## Videos, interactive demos and the suggest form

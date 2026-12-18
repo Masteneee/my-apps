@@ -1,6 +1,7 @@
 ---
 // The square brackets make this a dynamic route: one template, many pages.
-import { getCollection, render } from 'astro:content';
+import { render } from 'astro:content';
+import { getQuestions } from '../../lib/questions';
 import Base from '../../layouts/Base.astro';
 import QuestionList from '../../components/QuestionList.astro';
 import YouTubeEmbed from '../../components/YouTubeEmbed.astro';
@@ -12,7 +13,7 @@ import { relatedQuestions } from '../../lib/discovery';
 // For a static site, Astro must know every URL at build time.
 // We return one entry per .mdx file, so a new file = a new page automatically.
 export async function getStaticPaths() {
-  const questions = await getCollection('questions');
+  const questions = await getQuestions();
   return questions.map((question) => ({
     params: { slug: question.id },
     props: { question, related: relatedQuestions(questions, question) },
@@ -20,7 +21,7 @@ export async function getStaticPaths() {
 }
 
 const { question, related } = Astro.props;
-const { title, category, short_answer, youtube_id, sources, date, answer_at, quiz } = question.data;
+const { title, category, short_answer, youtube_id, sources, date, answer_at, quiz, draft } = question.data;
 // render() turns the MDX body into a component we can place on the page.
 const { Content } = await render(question);
 // The short answer doubles as the page description, and each question gets its own
@@ -31,6 +32,10 @@ const { Content } = await render(question);
     <a href={`/category/${category}/`} class="text-sm font-semibold uppercase tracking-widest text-indigo-600 hover:underline dark:text-indigo-300">
       {categoryLabel(category)}
     </a>
+    {/* Only ever seen in npm run dev: drafts are left out of the real site. */}
+    {draft && (
+      <span class="ml-2 rounded bg-amber-200 px-2 py-0.5 text-xs font-bold uppercase text-amber-900">Draft, not on the real site</span>
+    )}
     <!-- data-pagefind-body: Pagefind only indexes what's inside this block,
          so search covers the title and short answer, not the long explanation. -->
     <div data-pagefind-body>

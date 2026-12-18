@@ -225,13 +225,15 @@ export function buildPage(script: ParsedScript, options: PageOptions): DraftPage
     'sources:',
     ...script.sources.map((url) => `  - ${yamlString(url)}`),
     `date: ${localDateString(options.date)}`,
+    // Keeps the page out of the real site until you've checked it (see drafts.ts).
+    'draft: true',
     '---',
   ];
 
   // Each heading of the template gets one third of the voiceover, in order.
   const parts = splitInThree(paragraphs);
   const body: string[] = [
-    '{/* DRAFT made by "npm run script-to-page" from a video script. Rewrite short_answer, write numbers as digits, regroup the paragraphs under the headings, then delete this comment. */}',
+    '{/* DRAFT made by "npm run script-to-page" from a video script. Rewrite short_answer, write numbers as digits, regroup the paragraphs under the headings, then delete this comment and the draft: true line. */}',
   ];
   TEMPLATE_HEADINGS.forEach((heading, i) => {
     body.push(`## ${heading}`);

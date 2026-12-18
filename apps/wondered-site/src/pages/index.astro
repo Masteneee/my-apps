@@ -1,11 +1,11 @@
 ---
-import { getCollection } from 'astro:content';
+import { getQuestions } from '../lib/questions';
 import Base from '../layouts/Base.astro';
 import QuestionList from '../components/QuestionList.astro';
 import { CATEGORIES, categoryLabel, sortNewestFirst } from '../lib/categories';
 
 // Runs once at build time, not in the visitor's browser.
-const questions = sortNewestFirst(await getCollection('questions'));
+const questions = sortNewestFirst(await getQuestions());
 ---
 <Base title="Have You Ever Wondered" description={'Short, well-explained, sourced answers to everyday "have you ever wondered...?" questions about physics, chemistry, biology, math and tech.'}>
   <h1 class="mb-3 text-4xl font-extrabold tracking-tight text-balance sm:text-6xl">Have you ever wondered...?</h1>

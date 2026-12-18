@@ -149,7 +149,7 @@ describe('buildPage', () => {
     expect(page.content).toContain('short_answer: "Popcorn doesn\'t explode. It kicks."');
     expect(page.content).toContain('youtube_id: ""');
     expect(page.content).toContain('  - "https://royalsociety.org/blog/2015/02/the-science-of-popcorn"');
-    expect(page.content).toContain('date: 2026-12-11\n---');
+    expect(page.content).toContain('date: 2026-12-11\ndraft: true\n---');
     expect(page.content).toContain('{/* DRAFT');
     expect(page.content).toContain('## The everyday observation');
     expect(page.content).toContain('## Why it matters (or a fun consequence)');

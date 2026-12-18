@@ -484,3 +484,39 @@ One command turns a video script into a draft question page, so a new page start
 ### Try it yourself
 
 The tool only finds links that start with `http`. Add a test in `scriptToPage.test.ts` where the Sources line is `**Sources:** see www.nasa.gov` and predict what happens before you run `npm test`. Then change the `LINK` pattern so `www.` addresses are found too (hint: `(https?:\/\/|www\.)`), and think about why the schema would still reject them.
+
+## Draft pages, and six winter questions waiting (2026-12-18)
+
+A page with `draft: true` at the top shows in `npm run dev`, with a yellow
+"Draft" label, but is left out of `npm run build`, so it can't reach the real
+site before you've checked it. `npm run script-to-page` now writes that line
+for you.
+
+Six draft pages are ready, one per winter Short that was fact-checked on
+Dec 12 (EP. 003 to 008): icicle ripples, squeaky snow, slippery ice, seeing
+your breath, wrinkly fingers and phones in the cold. Every claim comes from
+the fact-check table, and every source is a page that was opened and read
+there. To publish one: read it, put the video's ID in `youtube_id` once the
+Short is up, delete `draft: true`, then `npm test && npm run build`.
+
+### Concepts
+**A filter in one place.** Six different pages list questions (home,
+categories, the question pages, the sitemap, share images, the random
+button). Instead of adding the draft check six times, they all call
+`getQuestions()` in `src/lib/questions.ts`. One rule in one place can't be
+forgotten in one spot.
+
+**import.meta.env.DEV.** Astro sets it to true while `npm run dev` runs and to
+false in `npm run build`. That one value is what shows or hides drafts.
+
+### Files
+- `src/lib/drafts.ts` and `drafts.test.ts`: `isVisible`, the rule, with 3 tests.
+- `src/lib/questions.ts`: `getQuestions()`, used by every page instead of `getCollection`.
+- `src/content.config.ts`: the optional `draft` field.
+- `src/pages/questions/[slug].astro`: the Draft label.
+- `src/lib/scriptToPage.ts`: new pages start as drafts.
+- `src/content/questions/`: the six new draft pages.
+
+### Try it yourself
+Make the Draft label also show on the home page list, next to the title, in
+`src/components/QuestionList.astro`. Check it in `npm run dev`.

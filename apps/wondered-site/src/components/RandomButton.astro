@@ -1,9 +1,9 @@
 ---
 // "Random question" button. The list of slugs is baked into the HTML at build time,
 // so picking one in the browser needs no server and no extra request.
-import { getCollection } from 'astro:content';
+import { getQuestions } from '../lib/questions';
 
-const slugs = (await getCollection('questions')).map((q) => q.id);
+const slugs = (await getQuestions()).map((q) => q.id);
 ---
 <random-question data-slugs={JSON.stringify(slugs)}>
   <button

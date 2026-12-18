@@ -1,13 +1,13 @@
 // Makes one share image per question at build time: /og/why-is-the-sky-blue.png
 // The file name "[slug].png.ts" means: a dynamic route whose output files end in .png.
 import type { APIRoute, GetStaticPaths } from 'astro';
-import { getCollection } from 'astro:content';
+import { getQuestions } from '../../lib/questions';
 import sharp from 'sharp';
 import { categoryLabel } from '../../lib/categories';
 import { ogSvg } from '../../lib/og';
 
 export const getStaticPaths = (async () => {
-  const questions = await getCollection('questions');
+  const questions = await getQuestions();
   return questions.map((question) => ({
     params: { slug: question.id },
     props: { title: question.data.title, label: categoryLabel(question.data.category) },
