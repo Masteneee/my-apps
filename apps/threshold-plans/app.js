@@ -14,6 +14,9 @@ const PEOPLE = [
 const SAVE_KEY = 'threshold-plans-prototype';
 const HOUR = 60 * 60 * 1000; // in milliseconds
 
+// Word printed on the ticket's rubber stamp for each status from logic.js.
+const STAMP_WORDS = { open: 'waiting', on: 'on', cancelled: 'cancelled', expired: 'expired' };
+
 function freshState() {
   // offsetMs: how far "Pretend it's later" has pushed the clock forward.
   return { plan: null, me: HOST_ID, offsetMs: 0, notified: [] };
@@ -122,7 +125,10 @@ function render() {
 
 // Everything below reads from `view`, never from state.plan.
 function drawTicket(view) {
-  $('stamp').textContent = view.status;
+  // The stamp shows a word, not just a colour. logic.js calls a plan that is
+  // still collecting answers 'open'; on the ticket "waiting" says it better.
+  // The class keeps logic.js's name so style.css can pick the ink.
+  $('stamp').textContent = STAMP_WORDS[view.status] || view.status;
   $('stamp').className = 'stamp ' + view.status;
   // textContent (not innerHTML) so a title like "<b>hi</b>" shows as text, never as code.
   $('plan-title').textContent = view.title;

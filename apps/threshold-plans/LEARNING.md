@@ -68,3 +68,31 @@ Think of each person as a phone that only ever receives its own view: if a name 
 - **The button for your current answer is hidden** (you see "Not this time" after saying yes), so you can change your mind but not repeat yourself. The host gets only "Cancel plan".
 - **Pretend time is saved too**, and "Real time" resets it.
 - **The time boxes come prefilled** (starts 19:00, answers close 17:00, today or tomorrow if the page's clock is past 17:00), built from local getters since `toISOString()` is UTC; a box you already typed in is never overwritten.
+
+## UI pass (Dec 2026)
+
+**What changed.** Every colour in style.css is now a named custom property listed at the top.
+The dark table stays the main look; phones set to light mode get a pale wooden table with
+the same paper ticket. The status stamp now prints a word for every state ("waiting", "on",
+"cancelled", "expired") with a double-ring rubber-stamp look. Buttons are at least 44px tall,
+show a ring when you reach them with Tab, and shrink a little when pressed.
+
+**New concepts.**
+- *Custom properties inherit.* `--focus` is set on `body` (table ink) and set again on
+  `.ticket` (red ink). Every button inside a ticket picks up the red, every button on the table
+  the light ink, with no extra rules. That keeps the focus ring visible on both surfaces.
+- *Mapping names for display.* logic.js calls a plan that's still collecting answers `open`.
+  app.js keeps that name for the CSS class but prints "waiting" through a small lookup object
+  (`STAMP_WORDS`). The logic and its tests don't change; only what the page shows does.
+- *Never colour alone.* Some people can't tell red from green. The stamp's word carries the
+  meaning; the ink colour is a bonus.
+- *Motion and hover media queries.* The press animation only runs under
+  `prefers-reduced-motion: no-preference`, and hover styles only under `hover: hover`, so phones
+  don't keep a button looking pressed after a tap.
+
+**Files changed.** `style.css` (palette, light mode, focus rings, press state, stamp),
+`app.js` (the `STAMP_WORDS` map used by `drawTicket`).
+
+**Try it:** add a fifth word to `STAMP_WORDS` for a state that doesn't exist yet (say `full`),
+then give `.stamp.full` its own ink in style.css. Nothing shows until logic.js returns that
+state: why is that a good thing?

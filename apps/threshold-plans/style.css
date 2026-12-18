@@ -1,83 +1,180 @@
-/* A paper ticket on a dark table. System fonts only: no outside requests. */
+/* A paper ticket on a table. System fonts only: no outside requests.
+
+   Palette. Every colour lives here as a custom property (a named variable),
+   so the light and dark modes only swap the values, never the rules below.
+     --table          the table the ticket lies on
+     --table-ink      text written straight on the table (header, demo controls)
+     --table-ink-soft quieter text on the table (tagline)
+     --table-line     the dashed border of the "behind the scenes" box
+     --error          error text, on the table
+     --paper          the ticket itself
+     --paper-ink      text printed on the ticket
+     --paper-field    the inside of a text box on the ticket (a bit whiter)
+     --paper-line     the dashed tear line
+     --paper-hover    a button on the ticket under the mouse
+     --meter-track    the empty part of the "how many are in" bar
+     --accent         the red ink: main button, meter fill
+     --accent-ink     text on the red button
+     --stamp-wait / --stamp-on / --stamp-off   the rubber-stamp inks
+     --shadow         the ticket's shadow on the table
+
+   Which mode is the base? The dark table is written first because it is the
+   app's original look; light mode (a pale wooden table, same ticket) is the
+   override for phones set to light. The ticket is paper in both, so only the
+   table colours really change. Contrast checked (WCAG AA) in both. */
+:root {
+  color-scheme: dark light;
+  --table: #23303a;
+  --table-ink: #f3ead8;
+  --table-ink-soft: #c9bfae;
+  --table-line: #8a9aa6;
+  --error: #ffb4a3;
+  --paper: #f3ead8;
+  --paper-ink: #2a2420;
+  --paper-field: #fffaf0;
+  --paper-line: #b9ab92;
+  --paper-hover: #e8dcc4;
+  --meter-track: #e0d4bd;
+  --accent: #c8462b;
+  --accent-ink: #ffffff;
+  --stamp-wait: #6b6155;
+  --stamp-on: #276b3f;
+  --stamp-off: #a33a26;
+  --shadow: rgba(0, 0, 0, 0.35);
+
+  /* Motion tokens: short for buttons, a bit longer for bigger things.
+     The curve starts fast and settles gently (no bounce). */
+  --dur-fast: 120ms;
+  --dur: 200ms;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --table: #dcc8a6;        /* pale wood */
+    --table-ink: #2a2420;
+    --table-ink-soft: #4a3f35;
+    --table-line: #7a6a58;
+    --error: #8f2a17;
+    --shadow: rgba(60, 40, 20, 0.28);
+  }
+}
+
 * { box-sizing: border-box; }
 /* Without this, our display rules below would beat the hidden attribute. */
 [hidden] { display: none !important; }
 
 body {
   margin: 0;
-  background: #23303a;
-  color: #2a2420;
+  background: var(--table);
+  color: var(--paper-ink);
   font: 16px/1.4 system-ui, sans-serif;
+  /* The focus ring colour depends on what it sits on. On the table it uses the
+     table's ink; .ticket below changes it to the red ink. A custom property set
+     on an element applies to everything inside it, so one line does it. */
+  --focus: var(--table-ink);
 }
 main { max-width: 440px; margin: 0 auto; padding: 16px; }
 
-header { color: #f3ead8; margin-bottom: 12px; }
+header { color: var(--table-ink); margin-bottom: 12px; }
 h1 { font: 700 34px/1 ui-monospace, "Courier New", monospace; letter-spacing: 0.08em; text-transform: uppercase; margin: 8px 0 4px; }
-.tagline { margin: 0; opacity: 0.75; }
+.tagline { margin: 0; color: var(--table-ink-soft); }
 
-.controls { color: #f3ead8; display: grid; gap: 10px; margin-bottom: 14px; font-size: 14px; }
+.controls { color: var(--table-ink); display: grid; gap: 10px; margin-bottom: 14px; font-size: 14px; }
 .controls select { margin-left: 6px; }
 .clock { display: grid; gap: 6px; }
+/* tabular-nums: every digit the same width, so the clock doesn't jiggle as it changes. */
+#clock { font-variant-numeric: tabular-nums; }
 
+/* 16px on boxes you type in or pick from, or iPhones zoom in when tapped. */
 button, input, select { font: inherit; }
+input, select { font-size: 16px; min-height: 44px; }
 button {
-  padding: 8px 12px;
-  border: 2px solid #2a2420;
+  min-height: 44px; /* a comfortable size for a thumb */
+  padding: 8px 14px;
+  border: 2px solid var(--paper-ink);
   border-radius: 6px;
-  background: #f3ead8;
-  color: #2a2420;
+  background: var(--paper);
+  color: var(--paper-ink);
   cursor: pointer;
 }
-.controls button { border-color: #f3ead8; background: transparent; color: #f3ead8; padding: 4px 10px; }
-button.primary { background: #c8462b; border-color: #c8462b; color: #fff; }
-button.quiet { background: transparent; border: none; color: #f3ead8; text-decoration: underline; padding: 8px 0; }
+.controls button { border-color: var(--table-ink); background: transparent; color: var(--table-ink); padding: 4px 12px; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+button.quiet { background: transparent; border: none; color: var(--table-ink); text-decoration: underline; padding: 8px 0; }
 .row { display: flex; flex-wrap: wrap; gap: 8px; }
 
+/* Keyboard focus ring (shows on Tab, not on every click). */
+button:focus-visible, input:focus-visible, select:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* Hover only with a real mouse: on phones :hover sticks after a tap. */
+@media (hover: hover) {
+  .ticket button:not(.primary):hover { background: var(--paper-hover); }
+  button.primary:hover { border-color: var(--paper-ink); }
+  .controls button:hover, button.quiet:hover { text-decoration: underline; text-decoration-thickness: 2px; }
+}
+
+/* Motion only if the system doesn't ask to reduce it. Only transform moves. */
+@media (prefers-reduced-motion: no-preference) {
+  button { transition: transform var(--dur-fast) var(--ease); }
+  button:active { transform: scale(0.97); } /* a tiny "press" */
+}
+
 .ticket {
+  --focus: var(--accent); /* red ink rings on the paper */
   position: relative;
-  background: #f3ead8;
+  background: var(--paper);
   border-radius: 10px;
   padding: 20px;
   margin-bottom: 14px;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 6px 18px var(--shadow);
 }
 .ticket h2 { font: 700 24px/1.15 ui-monospace, "Courier New", monospace; margin: 0 0 10px; overflow-wrap: anywhere; }
 .ticket h3 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.1em; margin: 0 0 6px; }
 form.ticket label { display: grid; gap: 4px; margin-bottom: 12px; font-size: 14px; }
-form.ticket input { width: 100%; padding: 8px; border: 2px solid #2a2420; border-radius: 6px; background: #fffaf0; }
+form.ticket input { width: 100%; padding: 8px; border: 2px solid var(--paper-ink); border-radius: 6px; background: var(--paper-field); color: var(--paper-ink); }
 
 .when { margin: 2px 0; font-size: 14px; }
 
-/* The dashed tear line with two notches, like a stub you could rip off. */
-.tear { border-top: 2px dashed #b9ab92; margin: 16px -20px; position: relative; }
+/* The dashed tear line with two notches, like a stub you could rip off.
+   The notches are circles painted in the table colour, so they look cut out. */
+.tear { border-top: 2px dashed var(--paper-line); margin: 16px -20px; position: relative; }
 .tear::before, .tear::after {
   content: ""; position: absolute; top: -11px; width: 20px; height: 20px;
-  border-radius: 50%; background: #23303a;
+  border-radius: 50%; background: var(--table);
 }
 .tear::before { left: -10px; }
 .tear::after { right: -10px; }
 
-.count { font: 700 30px/1 ui-monospace, "Courier New", monospace; margin: 0 0 8px; }
-.meter { height: 8px; background: #e0d4bd; border-radius: 4px; overflow: hidden; margin-bottom: 12px; }
-#meter-fill { height: 100%; background: #c8462b; }
+.count { font: 700 30px/1 ui-monospace, "Courier New", monospace; margin: 0 0 8px; font-variant-numeric: tabular-nums; }
+.meter { height: 8px; background: var(--meter-track); border-radius: 4px; overflow: hidden; margin-bottom: 12px; }
+#meter-fill { height: 100%; background: var(--accent); }
 
-/* The status, printed like a rubber stamp in the corner. */
+/* The status, pressed on like a rubber stamp in the corner. It always shows a
+   word (app.js picks it), so the colour is a bonus, never the only clue.
+   The double ring: a solid border, then an inset shadow in paper colour and a
+   second thin inset shadow in ink, which draws a second ring inside the first. */
 .stamp {
   position: absolute; top: 14px; right: 14px; margin: 0;
-  padding: 2px 8px; border: 3px solid currentColor; border-radius: 4px;
-  font: 700 14px/1.3 ui-monospace, "Courier New", monospace; text-transform: uppercase;
-  transform: rotate(6deg); color: #6b6155;
+  padding: 3px 9px;
+  border: 2px solid currentColor; border-radius: 4px;
+  box-shadow: inset 0 0 0 2px var(--paper), inset 0 0 0 3px currentColor;
+  font: 700 14px/1.3 ui-monospace, "Courier New", monospace;
+  text-transform: uppercase; letter-spacing: 0.12em;
+  transform: rotate(6deg); /* stamps never land perfectly straight */
+  color: var(--stamp-wait);
 }
-.stamp.on { color: #2f7d4a; }
-.stamp.cancelled, .stamp.expired { color: #a33a26; }
-.ticket h2#plan-title { padding-right: 96px; }
+.stamp.on { color: var(--stamp-on); transform: rotate(-4deg); }
+.stamp.cancelled, .stamp.expired { color: var(--stamp-off); }
+.ticket h2#plan-title { padding-right: 110px; }
 
 .guests { margin-bottom: 12px; }
 .guests ul { margin: 0; padding-left: 20px; }
 
-.note, .outbox { color: #f3ead8; }
-.outbox { border: 1px dashed #8a9aa6; border-radius: 8px; padding: 10px 14px; margin-bottom: 8px; font-size: 14px; }
+.note, .outbox { color: var(--table-ink); }
+.outbox { border: 1px dashed var(--table-line); border-radius: 8px; padding: 10px 14px; margin-bottom: 8px; font-size: 14px; }
 .outbox h3 { margin: 0 0 4px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.1em; }
 .outbox p { margin: 0; }
 
-.error { color: #ffb4a3; min-height: 1.4em; margin: 0 0 8px; font-size: 14px; }
+.error { color: var(--error); min-height: 1.4em; margin: 0 0 8px; font-size: 14px; }
