@@ -128,6 +128,13 @@
           <h2 id="active-title">Workout</h2>
           <span id="active-progress" class="chip"></span>
         </div>
+        <!-- A plate-yellow stripe that fills as you tick sets. The chip above
+             says the same thing in words; this is the at-a-glance version.
+             role="progressbar" lets a screen reader say "33 percent". -->
+        <div id="sets-stripe" class="sets-stripe" role="progressbar" aria-label="Sets done"
+             aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <span id="sets-stripe-fill" class="sets-stripe-fill"></span>
+        </div>
         <ol id="active-exercises" class="stack"></ol>
 
         <!-- Plate math. Tapping a weight box fills it in. -->
@@ -385,8 +392,13 @@
       <span id="rest-label">Rest</span>
       <strong id="rest-time">1:30</strong>
     </div>
-    <button type="button" id="rest-more" class="secondary">+15 s</button>
-    <button type="button" id="rest-skip" class="secondary">Skip</button>
+    <!-- Three equal buttons under the big digits. aria-label spells out
+         "15 seconds" because a screen reader would read "minus 15 s" oddly. -->
+    <div class="rest-buttons">
+      <button type="button" id="rest-less" class="secondary" aria-label="15 seconds less">&minus;15 s</button>
+      <button type="button" id="rest-more" class="secondary" aria-label="15 seconds more">+15 s</button>
+      <button type="button" id="rest-skip" class="secondary">Skip</button>
+    </div>
   </div>
 
   <!-- Chart.js, a charting library someone else wrote, from a CDN.

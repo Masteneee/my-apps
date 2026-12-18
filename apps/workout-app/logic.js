@@ -345,6 +345,21 @@ function secondsLeft(endsAtMs, nowMs) {
   return Math.max(0, Math.ceil((endsAtMs - nowMs) / 1000));
 }
 
+// The -15 s / +15 s buttons: moves the moment the rest ends. It never moves it
+// into the past: -15 s with 10 s left simply ends the rest now (no "negative
+// rest"). deltaSec is +15 or -15 (any whole number of seconds works).
+function adjustRestEnd(endsAtMs, nowMs, deltaSec) {
+  return Math.max(nowMs, endsAtMs + deltaSec * 1000);
+}
+
+// How much of the workout is ticked, 0 to 100, for the yellow stripe.
+// Rounded DOWN, so it only says 100 when every set is really ticked.
+// A workout with no sets is 0, never "divide by zero".
+function setsDonePercent(setsDone, totalSets) {
+  if (totalSets <= 0) return 0;
+  return Math.min(100, Math.floor((setsDone * 100) / totalSets));
+}
+
 // ---------- History and progress ----------
 
 // Every exercise you've ever ticked a set of, for the progress dropdown.
@@ -1258,6 +1273,8 @@ if (typeof module !== 'undefined') {
     lastTimeFor,
     lastSetText,
     secondsLeft,
+    adjustRestEnd,
+    setsDonePercent,
     loggedExercises,
     bestWeightHistory,
     cleanSettings,

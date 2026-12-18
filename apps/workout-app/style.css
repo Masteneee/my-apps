@@ -28,6 +28,13 @@
   --warn: #8a5a00;
   --ok: #1a6e3e;
 
+  /* Motion tokens (UI pass, Dec 2026): one place for how fast things move.
+     --dur-fast for a button press, --dur for a panel. --ease starts fast and
+     settles gently with no bounce: heavy and sure, like a plate on a rack. */
+  --dur-fast: 120ms;
+  --dur: 200ms;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+
   --radius: 12px;
   --tap: 48px;             /* minimum height of anything you tap */
   /* Numbers and titles in a condensed font, like the numbers cast into a
@@ -138,12 +145,17 @@ button { font: inherit; cursor: pointer; }
   font-weight: 600;
 }
 .primary { background: var(--accent); color: var(--accent-ink); border: 1px solid var(--accent); }
-.primary:hover { background: var(--accent-hover); }
 .secondary { background: var(--page); color: var(--ink); border: 1px solid var(--line-strong); }
-.secondary:hover { background: var(--raised); }
 .quiet { background: none; border: 1px solid transparent; color: var(--muted); }
-.quiet:hover { color: var(--ink); background: var(--raised); }
 .danger { background: var(--danger); color: var(--accent-ink); border: 1px solid var(--danger); }
+/* Hover colours only on devices with a real mouse. On a phone, a tapped
+   button would otherwise stay "lit" after your finger lifts. */
+@media (hover: hover) {
+  .primary:hover { background: var(--accent-hover); }
+  .secondary:hover { background: var(--raised); }
+  .quiet:hover { color: var(--ink); background: var(--raised); }
+  .result:hover { background: var(--raised); }
+}
 button:disabled { opacity: 0.4; cursor: default; }
 button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
   outline: 3px solid var(--accent);
@@ -204,7 +216,6 @@ input[aria-invalid="true"] { border-color: var(--danger); border-width: 2px; }
   color: var(--ink);
   text-align: left;
 }
-.result:hover { background: var(--raised); }
 .result .muted { font-size: 0.85rem; }
 
 /* On a phone, Save / Cancel stay stuck above the tab bar, so you
@@ -532,7 +543,7 @@ h2 { font-size: 1.35rem; }
    Only when the phone hasn't asked for less motion. */
 @media (prefers-reduced-motion: no-preference) {
   button:not(:disabled):active { transform: scale(0.97); }
-  .tick[aria-pressed="true"] { animation: rack 260ms cubic-bezier(0.3, 1.6, 0.5, 1); }
+  .tick[aria-pressed="true"] { animation: rack 260ms var(--ease); } /* no bounce: a firm click */
 }
 @keyframes rack {
   0% { transform: scale(0.8); }
@@ -598,7 +609,7 @@ h2 { font-size: 1.35rem; }
   letter-spacing: .05em;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .record-card.stamp { animation: stamp 420ms cubic-bezier(0.3, 1.5, 0.5, 1); }
+  .record-card.stamp { animation: stamp 420ms var(--ease); }
 }
 @keyframes stamp {
   0% { transform: scale(1.08) rotate(-1deg); opacity: 0; }
@@ -655,4 +666,131 @@ h2 { font-size: 1.35rem; }
   grid-column: 1 / -1;
   margin: 0;
   color: var(--muted);
+}
+
+
+/* =====================================================================
+   UI pass (Dec 2026). Last in the file, so these rules win.
+   ===================================================================== */
+
+/* ---------- Rest timer: the big thing while you rest ----------
+   Between sets the only question is "how long until the next one?", so the
+   timer grows into a panel with huge plate-font digits, and the three
+   buttons sit in an equal row under it, each 52px tall for a sweaty thumb.
+   It's still stuck above the tab bar, so the set you just ticked stays
+   visible above it. */
+.rest-timer {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  padding: 14px 14px 12px;
+  border-radius: 22px;
+}
+.rest-text {
+  flex-direction: row;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+#rest-label {
+  font-size: 1.1rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.rest-text strong {
+  /* clamp(min, preferred, max): 22% of the screen width on a phone,
+     never smaller than 4.5rem or bigger than 7rem. */
+  font-size: clamp(4.5rem, 22vw, 7rem);
+  line-height: 0.9;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+/* "Next set when ready" is words, not a countdown: back to a normal size. */
+.rest-timer.is-over .rest-text strong { font-size: 1.4rem; line-height: 1.2; }
+.rest-buttons {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.rest-timer .secondary {
+  min-height: 52px;
+  padding: 0 8px;
+  font-family: var(--condensed);
+  font-stretch: condensed;
+  font-size: 1.15rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* While the bigger timer shows, give the page extra room at the bottom so
+   the last set can still scroll up above it. :has() means "a body that has
+   a visible rest timer inside it". Old browsers skip this rule, no harm. */
+body:has(.rest-timer:not([hidden])) main { padding-bottom: 300px; }
+
+/* ---------- Sets stripe ----------
+   A thick stripe in the yellow of a 15 kg plate that fills as you tick sets.
+   Yellow is never text here (it can't be read on white). The fill is the full
+   width and gets squashed with transform: scaleX(0 to 1) by app.js, because
+   transform animates smoothly. transform-origin: left makes it grow from the
+   left edge instead of from the middle. */
+.sets-stripe {
+  height: 10px;
+  margin: -4px 0 14px;
+  border-radius: 5px;
+  background: var(--raised);
+  box-shadow: inset 0 0 0 1px var(--line-strong); /* an outline so the track shows on the chalk page */
+  overflow: hidden;
+}
+.sets-stripe-fill {
+  display: block;
+  height: 100%;
+  background: var(--plate);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+
+/* ---------- Craft layer ---------- */
+
+/* Counts that change keep every digit the same width, so they don't wiggle. */
+#active-progress,
+.progress-list,
+.history-date {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Keyboard focus ring on the things the older rule above missed. */
+summary:focus-visible,
+a:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* 44px is Apple's and Google's minimum for a finger. These were 40px. */
+.button-row.compact .secondary,
+.button-row.compact .quiet,
+.view-toggle button,
+.sort-toggle button,
+.split-days summary,
+.plate-calc summary,
+.delete-account summary {
+  min-height: 44px;
+}
+
+/* Motion, only when the phone hasn't asked for less. Only transform and
+   opacity move: the two things a browser can animate without redrawing. */
+@media (prefers-reduced-motion: no-preference) {
+  button {
+    transition: transform var(--dur-fast) var(--ease);
+  }
+  .sets-stripe-fill {
+    transition: transform var(--dur) var(--ease);
+  }
+  .rest-timer:not([hidden]) {
+    animation: rest-up var(--dur) var(--ease);
+  }
+}
+/* The panel slides up 12px as it appears. It is centred with
+   translateX(-50%), so the animation must keep that part. */
+@keyframes rest-up {
+  from { opacity: 0; transform: translate(-50%, 12px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
 }

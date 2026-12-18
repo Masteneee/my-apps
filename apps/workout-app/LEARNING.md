@@ -1018,3 +1018,24 @@ Read it from the inside out: keep only the plan, turn it into text, make the tex
 **How to test:** `node tests.js`. Open `index.html`, copy a starter split, press "Copy link" on a routine, paste the link in a private window: the card appears, Add puts the routine in your list, and the `#routine=` part disappears from the address bar.
 
 **Exercise:** paste a link, then change one letter in the middle of the code and open it. What message do you get, and which line of `routineFromHash` caught it? (Hint: try a few letters; some break the base64, some the JSON, some only the shape check.)
+
+## UI pass (Dec 2026)
+
+A look-and-feel pass, plus one small new button. The rest timer is now the big thing on screen while it runs, it got a −15 s button, and a plate-yellow stripe fills as you tick sets. "Last time" was already shown beside each set (`lastSetText`), so it stayed as it was.
+
+### New concepts
+- **Clamping a time.** `adjustRestEnd(endsAtMs, nowMs, deltaSec)` in logic.js moves the moment the rest ends by +15 or −15 seconds, but `Math.max(nowMs, ...)` stops it from going into the past. So −15 s with 10 s left just ends the rest now instead of making a "negative" rest. Both buttons use it.
+- **Animating with `transform: scaleX()` instead of `width`.** The yellow stripe's fill is always full width; app.js squashes it with `scaleX(0.33)` for 33%. Browsers can animate transform without redrawing the page, which is smoother than changing width. `transform-origin: left` makes it grow from the left edge.
+- **`role="progressbar"` and `aria-valuenow`.** The stripe is a picture, so a screen reader can't "see" it. These attributes let it say "Sets done, 33 percent". `setsDonePercent` rounds down, so it only says 100 when every set is ticked.
+- **Motion tokens, reduced motion and `@media (hover: hover)`.** `--dur-fast`, `--dur` and `--ease` in `:root` give every movement the same feel; all motion sits inside `prefers-reduced-motion: no-preference`. The bouncy easings on the tick and the record stamp were replaced with the calm one. Hover colours only apply with a real mouse, so a tapped button on a phone doesn't stay lit.
+- **`:has()`.** `body:has(.rest-timer:not([hidden])) main` means "the main part of a page whose timer is showing". It adds bottom room so the bigger timer never hides your last set.
+
+### Files changed
+- `logic.js`: `adjustRestEnd`, `setsDonePercent` (exported for tests).
+- `tests.js`: 2 tests for them.
+- `index.html`: −15 s button in the timer (with the other two in a `.rest-buttons` row), the sets stripe under the workout title.
+- `app.js`: −15 s handler, +15 s now uses `adjustRestEnd`, the stripe updates in `updateActiveProgress`.
+- `style.css`: motion tokens, big timer panel, sets stripe, hover gating, focus rings on `summary` and links, 44px for the small toggles and summaries.
+
+### Exercise
+Change the stripe so it turns `--ok` green when every set is ticked. Hint: in `updateActiveProgress`, toggle a class like `is-complete` on `#sets-stripe` when `percent === 100`, then add one CSS rule for it.

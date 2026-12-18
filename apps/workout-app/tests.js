@@ -255,6 +255,22 @@ test('a new workout pre-fills last time\'s weights (extra sets reuse the last on
 });
 
 // ---------- Rest timer ----------
+test('adjustRestEnd adds or removes seconds, never ending in the past', () => {
+  assert.strictEqual(logic.adjustRestEnd(60000, 0, 15), 75000);   // +15 s
+  assert.strictEqual(logic.adjustRestEnd(60000, 0, -15), 45000);  // -15 s
+  // Only 10 s left: -15 s ends the rest now, not 5 s ago.
+  assert.strictEqual(logic.adjustRestEnd(10000, 0, -15), 0);
+  assert.strictEqual(logic.secondsLeft(logic.adjustRestEnd(10000, 0, -15), 0), 0);
+});
+
+test('setsDonePercent rounds down and handles an empty workout', () => {
+  assert.strictEqual(logic.setsDonePercent(0, 12), 0);
+  assert.strictEqual(logic.setsDonePercent(4, 12), 33);  // 33.3 -> 33
+  assert.strictEqual(logic.setsDonePercent(11, 12), 91); // never says 100 too early
+  assert.strictEqual(logic.setsDonePercent(12, 12), 100);
+  assert.strictEqual(logic.setsDonePercent(0, 0), 0);
+});
+
 test('secondsLeft rounds up and never goes below zero', () => {
   assert.strictEqual(logic.secondsLeft(10000, 0), 10);
   assert.strictEqual(logic.secondsLeft(10000, 9001), 1);

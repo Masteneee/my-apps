@@ -499,7 +499,13 @@ function renderActive() {
 
 function updateActiveProgress() {
   const total = state.active.exercises.reduce((sum, ex) => sum + ex.sets.length, 0);
-  $('active-progress').textContent = workoutSummary(state.active).setsDone + ' / ' + total + ' sets';
+  const done = workoutSummary(state.active).setsDone;
+  $('active-progress').textContent = done + ' / ' + total + ' sets';
+  // The yellow stripe: its fill is scaled from 0 to 1 sideways (transform),
+  // which animates smoothly, instead of changing its width.
+  const percent = setsDonePercent(done, total);
+  $('sets-stripe').setAttribute('aria-valuenow', String(percent));
+  $('sets-stripe-fill').style.transform = 'scaleX(' + percent / 100 + ')';
 }
 
 // Reads one set row's boxes into the workout. Returns '' or a problem.
@@ -661,6 +667,7 @@ function startRestTimer(seconds) {
   $('rest-timer').hidden = false;
   $('rest-timer').classList.remove('is-over');
   $('rest-label').textContent = 'Rest';
+  $('rest-less').disabled = false;
   tickRestTimer();
   timer.intervalId = setInterval(tickRestTimer, 250); // 4 times a second, so it never looks stuck
 }
@@ -674,6 +681,7 @@ function tickRestTimer() {
   $('rest-label').textContent = 'Rest done';
   $('rest-time').textContent = 'Next set when ready';
   $('rest-timer').classList.add('is-over');
+  $('rest-less').disabled = true; // nothing left to take away
   // A short buzz on phones that support it (iPhones ignore this quietly).
   if (navigator.vibrate) navigator.vibrate(200);
   timer.hideId = setTimeout(stopRestTimer, 8000);
@@ -691,7 +699,14 @@ $('rest-more').addEventListener('click', () => {
     startRestTimer(15); // the rest was already over: start a fresh 15 s
     return;
   }
-  timer.endsAt += 15000;
+  timer.endsAt = adjustRestEnd(timer.endsAt, Date.now(), 15);
+  tickRestTimer();
+});
+// -15 s: adjustRestEnd (logic.js) never moves the end into the past, so
+// taking away more than is left just finishes the rest now.
+$('rest-less').addEventListener('click', () => {
+  if (timer.intervalId === null) return; // already over
+  timer.endsAt = adjustRestEnd(timer.endsAt, Date.now(), -15);
   tickRestTimer();
 });
 $('rest-skip').addEventListener('click', stopRestTimer);
