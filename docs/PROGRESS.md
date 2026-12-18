@@ -144,3 +144,9 @@ Every app's tests pass (media-log 583, study-tools 144, wellbeing-app 381, wonde
 - [x] budget-app: goal pictures only full at 100 %, only real picture names and categories accepted from storage or a backup, "Transaction Date" is never the bank description column. workout-app: a climb under 0.05 kg a week counts as flat; goal texts follow kg/lb and the real number of weeks; a lift logged only with bodyweight or 12+ rep sets says why it gets no date.
 - [x] wondered-site: answer_at can be written "1:05" or "1:02:30" like YouTube shows it (or seconds), and the jump button shows 1:00:00 instead of 60:00.
 Concept worth understanding: computers store most decimals as close guesses (0,29 × 100 = 28,999...), so round or compare on purpose, and multiply before dividing when you'll cut decimals with floor.
+
+## UI pass (2026-12-18, branch claude/project-thread-4eeyrl, not merged)
+- [x] Craft layer on all 10 apps (motion tokens + reduced motion, focus rings, press states, tabular numbers, 44px targets)
+- [x] New identities: wondered-site (museum label), go-under (metro platform), threshold-plans (tokens + light mode)
+- [x] Signature moves: media-log posters/diary/stars, study-tools card flip + timer, wellbeing mood colours, budget goal states, workout rest timer, puzzle stamp, shorts-blocker breathing pause
+- [?] Look at it in a browser and say if it merges into main
