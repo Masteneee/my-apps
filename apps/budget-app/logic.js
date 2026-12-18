@@ -724,17 +724,32 @@ function parseBankDate(text, order) {
 
 // Guesses the date order from a few sample dates. A part bigger than 12 can't
 // be a month, which usually settles it. Year first when the first part has 4 digits.
-function guessDateOrder(samples) {
+// When nothing settles it (12/3/2026 could be either), "fallback" decides:
+// see dateOrderFallback below.
+function guessDateOrder(samples, fallback = 'dmy') {
   const split = samples.map((s) => String(s).trim().split(/[\/\-. ]+/)).filter((p) => p.length >= 3);
   if (split.length === 0) return 'ymd';
   if (split.every((p) => p[0].length === 4)) return 'ymd';
   if (split.some((p) => Number(p[0]) > 12)) return 'dmy';
   if (split.some((p) => Number(p[1]) > 12)) return 'mdy';
-  return 'dmy'; // Quebec banks usually write day/month/year
+  return fallback;
+}
+
+// The tie-breaker for guessDateOrder. Files with ENGLISH column names
+// ("Transaction Date", "Amount") come from banks that write month/day/year,
+// like RBC and Tangerine; French names or no names at all get day/month/year,
+// the Quebec habit. It's only a first guess: the preview shows the dates and
+// the "Dates are written" menu changes them.
+function dateOrderFallback(rows, columns) {
+  if (!columns.hasHeader) return 'dmy';
+  const header = (rows[0] || []).join(' ');
+  const french = /montant|libell|retrait|d[ée]p[ôo]t|solde|d[ée]tail|[éèàô]/i.test(header); // any accent is a strong hint
+  const english = /amount|description|withdraw|deposit|balance|name/i.test(header);
+  return english && !french ? 'mdy' : 'dmy';
 }
 
 // Guesses which column is which from the header (French or English names)
-// or, without a header, from what the first line looks like.
+// or, without a header, from what the lines look like.
 // Returns { hasHeader, date, amount, moneyIn, description } (column numbers, or -1).
 function guessBankColumns(rows) {
   const first = rows[0] || [];
@@ -742,8 +757,11 @@ function guessBankColumns(rows) {
   const date = find(/date/i);
   // "Transaction Date" or "Transaction Type" also contain "transaction", so
   // that word is only a last resort, and never the column already used for the date.
+  // A merchant's name beats a "Memo" (Tangerine's Memo holds rewards and
+  // category notes, while its Name column holds "TIM HORTONS").
   const notDate = (pattern) => first.findIndex((cell, i) => i !== date && pattern.test(cell));
-  let description = notDate(/desc|libell|d[ée]tail|payee|b[ée]n[ée]ficiaire|memo/i);
+  let description = notDate(/desc|libell|d[ée]tail|payee|merchant|marchand|b[ée]n[ée]ficiaire|^\s*(name|nom)\s*$/i);
+  if (description < 0) description = notDate(/memo|note/i);
   if (description < 0) description = notDate(/transaction/i);
   const moneyIn = find(/d[ée]p[ôo]t|deposit|credit|cr[ée]dit|entr[ée]e/i);
   let amount = find(/montant|amount|retrait|withdraw|debit|d[ée]bit|sortie|cad/i);
@@ -751,14 +769,86 @@ function guessBankColumns(rows) {
   if (date >= 0 && (amount >= 0 || moneyIn >= 0)) {
     return { hasHeader: true, date, amount, moneyIn: amount >= 0 ? moneyIn : -1, description };
   }
-  // No header: the first cell that reads as a date, the first that reads as an amount, the longest text.
-  const dateCol = first.findIndex((c) => parseBankDate(c, guessDateOrder([c])) !== null);
-  const amountCol = first.findIndex((c, i) => i !== dateCol && parseBankAmount(c) !== null && /\d/.test(c));
-  let descCol = -1;
-  first.forEach((c, i) => {
-    if (i !== dateCol && i !== amountCol && (descCol < 0 || c.length > first[descCol].length)) descCol = i;
+  return guessColumnsWithoutHeader(rows);
+}
+
+// True when a cell looks like money: digits ending in 2 decimals ("2.15",
+// "1 234,56", "-4.25", "(12.00)"). Account and transit numbers ("815",
+// "0123456") have no decimals, so they don't count, which is the whole point.
+function looksLikeMoney(cell) {
+  return typeof cell === 'string' && /\d[.,]\d{2}\)?\s*\$?\s*-?$/.test(cell.trim()) && parseBankAmount(cell) !== null;
+}
+
+// Without column names we look at the first lines (up to 50) together:
+// - the date: the first column whose cells read as dates;
+// - money: columns where every filled cell looks like money. If two of them
+//   are never filled on the same line, that's "money out" then "money in"
+//   (TD and Desjardins write it that way, with a balance column after);
+//   otherwise the first money column, preferring one with minus signs;
+// - the description: the column with the most letters in it.
+function guessColumnsWithoutHeader(rows) {
+  const sample = rows.slice(0, 50);
+  const width = Math.max(0, ...sample.map((row) => row.length));
+  const cellsOf = (col) => sample.map((row) => (row[col] || '').trim());
+  const columns = [...Array(width).keys()]; // [0, 1, 2, ... width - 1]
+
+  const date = columns.find((col) => {
+    const filled = cellsOf(col).filter((c) => c !== '');
+    return filled.length > 0 && filled.every((c) => parseBankDate(c, guessDateOrder([c])) !== null);
   });
-  return { hasHeader: false, date: dateCol, amount: amountCol, moneyIn: -1, description: descCol };
+  const dateCol = date === undefined ? -1 : date;
+
+  const money = columns.filter((col) => {
+    if (col === dateCol) return false;
+    const filled = cellsOf(col).filter((c) => c !== '');
+    return filled.length > 0 && filled.every(looksLikeMoney);
+  });
+
+  let amount = -1;
+  let moneyIn = -1;
+  // Look for an out/in pair: never both filled on one line, and each used at least once.
+  for (let i = 0; i < money.length && moneyIn < 0; i += 1) {
+    for (let j = i + 1; j < money.length && moneyIn < 0; j += 1) {
+      const out = cellsOf(money[i]);
+      const inn = cellsOf(money[j]);
+      const neverBoth = out.every((c, n) => c === '' || inn[n] === '');
+      if (neverBoth && out.some((c) => c !== '') && inn.some((c) => c !== '')) {
+        amount = money[i];
+        moneyIn = money[j];
+      }
+    }
+  }
+  if (amount < 0 && money.length > 0) {
+    const signed = money.find((col) => cellsOf(col).some((c) => parseBankAmount(c) < 0));
+    amount = signed === undefined ? money[0] : signed;
+  }
+
+  let description = -1;
+  let mostLetters = 0;
+  columns.forEach((col) => {
+    if (col === dateCol || col === amount || col === moneyIn) return;
+    const letters = cellsOf(col).join('').replace(/[^\p{L}]/gu, '').length;
+    if (letters > mostLetters) {
+      mostLetters = letters;
+      description = col;
+    }
+  });
+  return { hasHeader: false, date: dateCol, amount, moneyIn, description };
+}
+
+// With ONE amount column, how does the bank write spending? If any line has a
+// minus sign, minus is spending (the usual way). If none does, the file is
+// almost surely all spending written without a minus (a card statement, or a
+// "withdrawals" column), so "no minus" is the better guess.
+// Returns 'negative' or 'positive', the two values of the "Spending shows as" menu.
+function guessSpendingSign(rows, columns) {
+  if (columns.amount < 0) return 'negative';
+  const body = (columns.hasHeader ? rows.slice(1) : rows).slice(0, 200);
+  const anyMinus = body.some((row) => {
+    const value = parseBankAmount(row[columns.amount] || '');
+    return value !== null && value < 0;
+  });
+  return anyMinus ? 'negative' : 'positive';
 }
 
 // Turns the file's rows into entry fields, using your column choices.
@@ -2022,8 +2112,8 @@ if (typeof module !== 'undefined' && module.exports) {
     parseCsv,
     parseBankAmount,
     parseBankDate,
-    guessDateOrder,
-    guessBankColumns,
+    guessDateOrder, dateOrderFallback,
+    guessBankColumns, guessSpendingSign, looksLikeMoney,
     bankRowsToItems,
     onlyNewItems,
     RECAP_DAYS,

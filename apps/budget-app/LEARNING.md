@@ -1791,3 +1791,43 @@ That's the test `monthlyGrowth(10000, 12, 1) === 126465`.
 
 Change the loop so the money goes in at the START of each month (add it first, then grow). Will $100 a month at 12% for 1 year come out a little more or a little less than $1,264.65? Guess, then check with a test.
 
+
+## Bank import, smarter guesses (2026-12-18)
+
+The bank import guessed wrong on files shaped like some real Canadian banks.
+I wrote four made-up files in the style of Tangerine, RBC, TD and Desjardins
+(from memory, not real downloads) and ran them through the guesses first. That
+showed three problems before anything was changed:
+
+1. **Tangerine:** the description came from the Memo column ("Rewards earned: 0.04 ~ Category: Restaurants") instead of Name ("TIM HORTONS").
+2. **TD (no column names):** only the withdrawals column was found, so a coffee became income and every deposit was skipped.
+3. **Desjardins (no column names):** the first number on the line is the branch number "815", so every line came in as $815 of income.
+
+### Concepts
+
+**Evidence before the fix.** The test files came first, the fix second. That
+way you know the fix solved a real problem, and the tests keep it solved.
+
+**Money has two decimals.** Account, branch and transit numbers ("815",
+"0123456") don't, and amounts in a bank file always do ("2,15", "-4.25").
+`looksLikeMoney` uses that to tell them apart.
+
+**Two columns that never meet.** A "money out" column and a "money in" column
+are never both filled on the same line, while the balance column is filled on
+every line. Looking for a pair of columns that never overlap finds out and in,
+and leaves the balance alone.
+
+**A tie-breaker for dates.** 12/3/2026 can be March 12 or December 3. When the
+dates don't settle it, English column names lean month/day/year (how RBC and
+Tangerine write it) and French ones day/month/year. The preview shows the
+dates, so you can still change it.
+
+### Files changed
+- `logic.js`: `guessColumnsWithoutHeader`, `looksLikeMoney`, `guessSpendingSign`, `dateOrderFallback`; `guessBankColumns` prefers Name over Memo; `guessDateOrder` takes a fallback.
+- `app.js`: the "Spending shows as" and "Dates are written" menus start on the new guesses.
+- `tests.js`: 7 new tests, one per bank style plus the helpers (178 in all).
+
+### Try it yourself
+Download a CSV from your own bank (Tangerine, or any), change the amounts and
+names to fake ones, and import it. If a guess is wrong, copy two lines into a
+new test like `bank style: Tangerine card...` and make it pass.

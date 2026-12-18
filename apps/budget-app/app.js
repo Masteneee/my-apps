@@ -1270,7 +1270,9 @@ function fillBankSelects(guess) {
   bankSelects.forEach((select, n) => { select.value = String(values[n]); });
   document.getElementById('bank-header').checked = guess.hasHeader;
   const dates = (guess.hasHeader ? bankRows.slice(1) : bankRows).slice(0, 30).map((row) => row[guess.date] || '');
-  document.getElementById('bank-order').value = guessDateOrder(dates);
+  document.getElementById('bank-order').value = guessDateOrder(dates, dateOrderFallback(bankRows, guess));
+  // Minus signs in the file? Then minus is spending; none at all? Then plain numbers are.
+  document.getElementById('bank-sign').value = guessSpendingSign(bankRows, guess);
 }
 
 // The preview: the first 5 lines as they'd be imported, and the counts.

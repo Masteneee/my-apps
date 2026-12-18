@@ -1478,6 +1478,75 @@ test('bankRowsToItems: one signed column, or two columns', () => {
   assert.deepStrictEqual(flipped.items, [{ type: 'expense', amountCents: 425, date: '2026-12-01', note: 'Coffee' }]);
 });
 
+// The next tests use made-up lines written in the style of four Canadian
+// banks' CSV files (from memory, not from a real download: check against
+// your own file). Each one goes through the whole guess, like the page does.
+function importGuessed(text) {
+  const rows = logic.parseCsv(text);
+  const columns = logic.guessBankColumns(rows);
+  const body = columns.hasHeader ? rows.slice(1) : rows;
+  const dateOrder = logic.guessDateOrder(body.map((row) => row[columns.date] || ''), logic.dateOrderFallback(rows, columns));
+  const outIsNegative = logic.guessSpendingSign(rows, columns) === 'negative';
+  return { columns, items: logic.bankRowsToItems(rows, { ...columns, dateOrder, outIsNegative }).items };
+}
+
+test('bank style: Tangerine card, the Name column is the description, not Memo', () => {
+  const { columns, items } = importGuessed('Transaction date,Transaction,Name,Memo,Amount\n'
+    + '12/3/2026,DEBIT,TIM HORTONS #1234,Rewards earned: 0.04 ~ Category: Restaurants,-2.15\n'
+    + '12/15/2026,CREDIT,PAYMENT - THANK YOU,,150.00\n');
+  assert.strictEqual(columns.description, 2);
+  assert.deepStrictEqual(items, [
+    { type: 'expense', amountCents: 215, date: '2026-12-03', note: 'TIM HORTONS #1234' },
+    { type: 'income', amountCents: 15000, date: '2026-12-15', note: 'PAYMENT - THANK YOU' },
+  ]);
+});
+
+test('bank style: TD, no header, withdrawal and deposit columns then a balance', () => {
+  const { columns, items } = importGuessed('12/03/2026,TIM HORTONS #1234,2.15,,1234.56\n12/15/2026,PAYROLL,,612.40,1846.96\n');
+  assert.deepStrictEqual([columns.amount, columns.moneyIn, columns.description], [2, 3, 1]);
+  assert.deepStrictEqual(items.map((i) => i.type + ' ' + i.amountCents), ['expense 215', 'income 61240']);
+});
+
+test('bank style: Desjardins, no header, account numbers are not amounts', () => {
+  const { columns, items } = importGuessed(
+    '"815","30000","0123456","EOP","2026/12/03","00001","Tim Hortons","","2,15","","","","","1234,56"\n'
+    + '"815","30000","0123456","EOP","2026/12/15","00002","Paie","","","612,40","","","","1846,96"\n');
+  assert.deepStrictEqual([columns.date, columns.amount, columns.moneyIn, columns.description], [4, 8, 9, 6]);
+  assert.deepStrictEqual(items, [
+    { type: 'expense', amountCents: 215, date: '2026-12-03', note: 'Tim Hortons' },
+    { type: 'income', amountCents: 61240, date: '2026-12-15', note: 'Paie' },
+  ]);
+});
+
+test('bank style: RBC, the CAD$ column is the amount', () => {
+  const { items } = importGuessed('"Account Type","Account Number","Transaction Date","Cheque Number","Description 1","Description 2","CAD$","USD$"\n'
+    + 'Chequing,01234-5678901,12/3/2026,,"TIM HORTONS","",-2.15,\n');
+  assert.deepStrictEqual(items, [{ type: 'expense', amountCents: 215, date: '2026-12-03', note: 'TIM HORTONS' }]);
+});
+
+test('guessSpendingSign: minus signs mean minus is spending; none means plain numbers are', () => {
+  const signed = logic.parseCsv('Date,Amount\n2026-12-01,-4.25\n2026-12-02,600.00');
+  assert.strictEqual(logic.guessSpendingSign(signed, { hasHeader: true, amount: 1 }), 'negative');
+  const plain = logic.parseCsv('Date,Amount\n2026-12-01,4.25\n2026-12-02,12.00');
+  assert.strictEqual(logic.guessSpendingSign(plain, { hasHeader: true, amount: 1 }), 'positive');
+  assert.strictEqual(logic.guessSpendingSign(plain, { hasHeader: true, amount: -1 }), 'negative', 'no amount column picked');
+});
+
+test('dateOrderFallback: English column names lean month/day, French or none day/month', () => {
+  const english = logic.parseCsv('Transaction Date,Description,Amount\n12/3/2026,IGA,-4.00');
+  assert.strictEqual(logic.dateOrderFallback(english, { hasHeader: true }), 'mdy');
+  assert.strictEqual(logic.guessDateOrder(['12/3/2026'], 'mdy'), 'mdy', 'only used when the dates leave it open');
+  assert.strictEqual(logic.guessDateOrder(['25/3/2026'], 'mdy'), 'dmy', '25 is not a month');
+  const french = logic.parseCsv('Date;Description;Montant\n12/3/2026;IGA;-4,00');
+  assert.strictEqual(logic.dateOrderFallback(french, { hasHeader: true }), 'dmy');
+  assert.strictEqual(logic.dateOrderFallback([['12/3/2026', '4.00']], { hasHeader: false }), 'dmy');
+});
+
+test('looksLikeMoney: 2 decimals count, ids and dates do not', () => {
+  ['2.15', '1 234,56', '-4.25', '(12.00)', '12.00 $'].forEach((c) => assert.ok(logic.looksLikeMoney(c), c));
+  ['815', '0123456', '2026/12/03', 'EOP', ''].forEach((c) => assert.ok(!logic.looksLikeMoney(c), c));
+});
+
 test('onlyNewItems: same file twice adds nothing; two real coffees both count once', () => {
   const coffee = { type: 'expense', amountCents: 300, date: '2026-12-01', note: 'Coffee' };
   const first = logic.onlyNewItems([], [coffee, coffee]);
