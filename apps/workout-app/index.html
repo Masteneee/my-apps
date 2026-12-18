@@ -24,11 +24,15 @@
 
   <!-- The tabs. Each button controls one <section> below.
        aria-selected tells screen readers which tab is open. -->
-  <nav class="tabs" role="tablist" aria-label="Sections">
+  <!-- <nav> is the landmark screen readers jump to; the tab list sits inside it
+       (giving the <nav> itself role="tablist" would hide that it's a landmark). -->
+  <nav aria-label="Sections">
+  <div class="tabs" role="tablist" aria-label="Sections">
     <button type="button" role="tab" id="tab-routines" aria-controls="panel-routines" aria-selected="true">Routines</button>
     <button type="button" role="tab" id="tab-log" aria-controls="panel-log" aria-selected="false">Log</button>
     <button type="button" role="tab" id="tab-learn" aria-controls="panel-learn" aria-selected="false">Learn</button>
     <button type="button" role="tab" id="tab-community" aria-controls="panel-community" aria-selected="false">Community</button>
+  </div>
   </nav>
 
   <main>

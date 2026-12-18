@@ -157,6 +157,7 @@ Group small tasks: one subagent per phase is fine for phases 0 to 3.
 - [x] puzzle-grids 3.3 (see above).
 - [x] budget-app: the bank import now guesses right on files shaped like Tangerine (Name, not Memo), TD and Desjardins (no column names: money out/in pair found, branch numbers no longer read as $815), and picks the minus/no-minus and date order guesses. Made-up test files, so check with a real (faked) export from your bank.
 - [x] Package security updates (`npm audit fix`, only updates allowed by package.json, no breaking ones): fixed a critical Vite dev-server hole in every Node app and updated Astro. Left on purpose: KaTeX in study-tools (low, needs a major version) and css-what in wondered-site (moderate, inside Astro's image tools, needs a breaking update). Tests, lint and builds pass after.
+- [x] Accessibility check with axe (the tool browsers' audits use): every plain-JS app's page and the main pages of the three Next.js apps now pass with no violations. Fixed: Quadrillé's board said it was an ARIA grid without rows (now a group, each box still says its row and column), workout-app's tab bar hid its <nav> landmark, and the demo banners sat outside any landmark. Colour contrast wasn't checked (needs a real browser).
 - [!] Live API checks (AniList, Google News, Open Library, MusicBrainz) and the Health Canada food data are still blocked from the cloud, so those stay for your PC or a deployed site.
 
 ## Review pass (marathon, Dec 11, 05:35 run)

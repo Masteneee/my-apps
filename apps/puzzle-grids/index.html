@@ -18,8 +18,10 @@
   </header>
 
   <main>
-    <!-- The grid itself. app.js builds one button per cell inside it. -->
-    <div id="board" class="board" role="grid" aria-label="Puzzle grid"></div>
+    <!-- The grid itself. app.js builds one button per cell inside it.
+         role="group" (not "grid"): a real ARIA grid needs row elements around
+         the cells, and each button already says its row and column out loud. -->
+    <div id="board" class="board" role="group" aria-label="Puzzle grid"></div>
 
     <!-- An invisible text box. Focusing it is what opens the keyboard on a
          phone; app.js reads what you type from it and puts it in the cell. -->
