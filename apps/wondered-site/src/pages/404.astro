@@ -7,16 +7,16 @@ import Base from '../layouts/Base.astro';
 ---
 <Base title="Page not found" description="This page doesn't exist. Search the questions or go back to the home page.">
   <div class="py-12 text-center">
-    <p class="text-6xl font-extrabold text-indigo-600 dark:text-indigo-400">404</p>
-    <h1 class="mt-4 text-3xl font-extrabold tracking-tight sm:text-4xl">Have you ever wondered where this page went?</h1>
-    <p class="mx-auto mt-4 max-w-md text-lg text-slate-600 dark:text-slate-400">
+    <p class="tabular font-serif text-7xl font-medium text-accent">404</p>
+    <h1 class="mt-4 font-serif text-3xl font-medium tracking-tight text-balance sm:text-4xl">Have you ever wondered where this page went?</h1>
+    <p class="mx-auto mt-4 max-w-md text-lg text-muted">
       So have we. The link may have a typo, or the page moved.
     </p>
     <div class="mt-8 flex flex-wrap justify-center gap-3">
-      <a href="/" class="rounded-full bg-indigo-600 px-5 py-2 font-semibold text-white hover:bg-indigo-500 dark:bg-indigo-400 dark:text-slate-950 dark:hover:bg-indigo-300">
+      <a href="/" class="inline-flex min-h-11 items-center bg-accent px-5 font-semibold text-on-accent hover:opacity-90">
         Home
       </a>
-      <a href="/search" class="rounded-full border border-slate-300 px-5 py-2 font-semibold hover:bg-slate-100 dark:border-slate-600 dark:hover:bg-slate-800">
+      <a href="/search/" class="inline-flex min-h-11 items-center border border-ink px-5 font-semibold hover:bg-card">
         Search the questions
       </a>
     </div>

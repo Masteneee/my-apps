@@ -5,10 +5,12 @@ import { getCollection } from 'astro:content';
 
 const slugs = (await getCollection('questions')).map((q) => q.id);
 ---
+<!-- The one header link in the accent colour: it's the fun one, so it gets a little
+     emphasis, but no filled button (the header stays quiet). -->
 <random-question data-slugs={JSON.stringify(slugs)}>
   <button
     type="button"
-    class="rounded-full bg-indigo-600 px-3 py-1 text-sm font-medium text-white hover:bg-indigo-500 dark:bg-indigo-400 dark:text-slate-950 dark:hover:bg-indigo-300"
+    class="inline-flex min-h-11 items-center px-2 font-medium text-accent underline-offset-4 hover:underline"
   >
     Random question
   </button>

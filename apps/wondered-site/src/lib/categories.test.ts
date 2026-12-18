@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { CATEGORIES, isCategory, categoryLabel, sortNewestFirst, inCategory } from './categories';
+import { CATEGORIES, isCategory, categoryLabel, categoryColorVar, sortNewestFirst, inCategory } from './categories';
 
 const fake = (id: string, date: string, category: (typeof CATEGORIES)[number]) => ({
   id,
@@ -30,5 +30,13 @@ describe('categories', () => {
   it('filters by category', () => {
     const list = [fake('a', '2026-01-01', 'math'), fake('b', '2026-01-01', 'physics')];
     expect(inCategory(list, 'physics').map((q) => q.id)).toEqual(['b']);
+  });
+
+  it('gives each category its own colour variable', () => {
+    expect(categoryColorVar('physics')).toBe('--cat-physics');
+    // Must match a variable defined twice in src/styles/global.css (light + dark).
+    for (const c of CATEGORIES) expect(categoryColorVar(c)).toMatch(/^--cat-[a-z]+$/);
+    const names = CATEGORIES.map(categoryColorVar);
+    expect(new Set(names).size).toBe(CATEGORIES.length); // no two categories share a colour
   });
 });

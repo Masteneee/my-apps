@@ -1,6 +1,11 @@
 ---
 // The shared frame for every page: <head>, header, footer.
 // Pages put their own content where <slot /> is.
+// The heading font, bundled with the site instead of loaded from Google Fonts:
+// no extra server to ask, no visitor data sent elsewhere. This is the "wght"
+// version (any weight from 200 to 800 in one ~58 KB file, latin only downloads
+// for English pages thanks to unicode-range).
+import '@fontsource-variable/newsreader';
 import '../styles/global.css';
 import ThemeToggle from '../components/ThemeToggle.astro';
 import RandomButton from '../components/RandomButton.astro';
@@ -21,6 +26,11 @@ const canonicalUrl = absoluteUrl(siteUrl, Astro.url.pathname);
 const imageUrl = absoluteUrl(siteUrl, image);
 const fullTitle = pageTitle(title);
 const cleanDescription = metaDescription(description);
+// One look for every header link, so they all match. In Tailwind v4, hover: is
+// already wrapped in @media (hover: hover), so phones never keep a link "lit"
+// after a tap. Keyboard users get the focus ring from global.css instead.
+// min-h-11 = 44px, the smallest comfortable tap target.
+const navLink = 'inline-flex min-h-11 items-center px-2 text-muted underline-offset-4 hover:text-ink hover:underline';
 ---
 <!doctype html>
 <html lang="en">
@@ -59,25 +69,27 @@ const cleanDescription = metaDescription(description);
       })();
     </script>
   </head>
-  <body class="min-h-screen bg-white font-sans text-indigo-600 antialiased dark:bg-slate-950 dark:text-slate-100">
-    <header class="border-b border-slate-200 dark:border-slate-800">
-      <nav class="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-3 p-4">
-        <a href="/" class="text-lg font-extrabold tracking-tight">Have You Ever Wondered?</a>
-        <div class="flex flex-wrap items-center gap-2">
-          <a href="/search/" class="rounded-full border border-slate-300 px-3 py-1 text-sm hover:bg-slate-100 dark:border-slate-600 dark:hover:bg-slate-800">Search</a>
-          <a href="/suggest/" class="rounded-full border border-slate-300 px-3 py-1 text-sm hover:bg-slate-100 dark:border-slate-600 dark:hover:bg-slate-800">Suggest</a>
+  <body class="min-h-screen bg-page font-sans text-ink antialiased">
+    <header class="border-b border-line">
+      <nav class="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-3">
+        <a href="/" class="py-2 font-serif text-xl font-semibold tracking-tight">Have You Ever Wondered?</a>
+        <!-- Plain text links instead of bordered pills: quieter, like the small print
+             on a museum floor plan. Each one is still at least 44px tall to tap. -->
+        <div class="-mx-2 flex flex-wrap items-center text-sm">
+          <a href="/search/" class={navLink}>Search</a>
+          <a href="/suggest/" class={navLink}>Suggest</a>
           <RandomButton />
           <ThemeToggle />
         </div>
       </nav>
     </header>
-    <main class="mx-auto max-w-3xl px-4 py-8">
+    <main class="mx-auto max-w-3xl px-4 py-10">
       <slot />
     </main>
-    <footer class="mx-auto max-w-3xl px-4 py-8 text-sm text-slate-500 dark:text-slate-400">
+    <footer class="mx-auto max-w-3xl border-t border-line px-4 py-8 text-sm text-muted">
       <!-- {' '} keeps a real space before the link: Astro squeezes out the line break here. -->
       Short, sourced answers to everyday questions.{' '}
-      <a href="/suggest/" class="underline hover:text-slate-700 dark:hover:text-slate-200">Suggest a question</a>.
+      <a href="/suggest/" class="text-ink underline decoration-line underline-offset-4 hover:decoration-accent">Suggest a question</a>.
     </footer>
   </body>
 </html>

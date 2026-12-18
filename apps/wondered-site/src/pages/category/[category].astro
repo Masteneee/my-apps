@@ -2,7 +2,7 @@
 import { getCollection } from 'astro:content';
 import Base from '../../layouts/Base.astro';
 import QuestionList from '../../components/QuestionList.astro';
-import { CATEGORIES, categoryLabel, inCategory, sortNewestFirst, type Category } from '../../lib/categories';
+import { CATEGORIES, categoryColorVar, categoryLabel, inCategory, sortNewestFirst, type Category } from '../../lib/categories';
 
 // One page per category, even empty ones, so links on the home page never 404.
 export function getStaticPaths() {
@@ -13,8 +13,25 @@ const category = Astro.params.category as Category;
 const questions = sortNewestFirst(inCategory(await getCollection('questions'), category));
 ---
 <Base title={`${categoryLabel(category)} questions`} description={`Short, sourced answers to everyday ${categoryLabel(category).toLowerCase()} questions.`}>
-  <h1 class="mb-8 text-4xl font-extrabold tracking-tight sm:text-5xl">{categoryLabel(category)}</h1>
+  <!-- --swatch feeds both the little square and the thin coloured rule under the title. -->
+  <header class="mb-8" style={`--swatch: var(${categoryColorVar(category)})`}>
+    <p class="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-muted">
+      <span class="swatch" aria-hidden="true"></span>Category
+    </p>
+    <h1 class="mt-2 font-serif text-5xl font-medium tracking-tight sm:text-6xl">{categoryLabel(category)}</h1>
+    <div class="mt-4 h-0.5 w-16 bg-(--swatch)" aria-hidden="true"></div>
+  </header>
   {questions.length > 0
     ? <QuestionList questions={questions} />
-    : <p class="text-slate-600 dark:text-slate-400">No questions here yet. More coming soon!</p>}
+    : (
+      <div class="border-y border-line py-8">
+        <!-- Empty state: say what will show up here and give a next step. -->
+        <p class="font-serif text-xl">No {categoryLabel(category).toLowerCase()} questions yet.</p>
+        <p class="mt-2 text-muted">
+          Answers will be listed here as they're published.{' '}
+          <a href="/suggest/" class="text-accent underline underline-offset-4">Suggest a {categoryLabel(category).toLowerCase()} question</a>{' '}
+          or <a href="/" class="text-accent underline underline-offset-4">browse every question</a>.
+        </p>
+      </div>
+    )}
 </Base>

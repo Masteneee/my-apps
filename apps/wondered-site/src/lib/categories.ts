@@ -23,6 +23,15 @@ export function categoryLabel(category: Category): string {
   return LABELS[category];
 }
 
+// The name of the CSS variable that holds a category's colour (defined in
+// src/styles/global.css, with a lighter value for dark mode). Pages use it as
+// style="--swatch: var(--cat-physics)". Returning the variable's name, not a hex
+// colour, keeps every colour in one CSS file and lets dark mode swap it for free.
+// The colour is wayfinding only: it is always shown next to the category's label.
+export function categoryColorVar(category: Category): `--cat-${Category}` {
+  return `--cat-${category}`;
+}
+
 // Only the fields these helpers need, so tests can pass tiny fake objects
 // instead of real Astro content entries.
 type Dated = { data: { date: Date; category: Category } };

@@ -484,3 +484,34 @@ One command turns a video script into a draft question page, so a new page start
 ### Try it yourself
 
 The tool only finds links that start with `http`. Add a test in `scriptToPage.test.ts` where the Sources line is `**Sources:** see www.nasa.gov` and predict what happens before you run `npm test`. Then change the `LINK` pattern so `www.` addresses are found too (hint: `(https?:\/\/|www\.)`), and think about why the schema would still reject them.
+
+## UI pass (Dec 2026): "carte de musée"
+
+The site got its own look, inspired by the printed labels next to specimens in a science museum: cream card-stock page, warm near-black ink, the question in a serif, and one small coloured square per category. Dark mode is "the museum after hours": a dark warm card instead of black.
+
+### New concepts
+
+**Semantic colour tokens.** Before, the CSS changed what Tailwind's `indigo` and `slate` meant, so `text-indigo-600` secretly meant navy. Now each colour is named after its job (`--page`, `--card`, `--ink`, `--muted`, `--line`, `--accent`) and `@theme inline` turns them into classes like `bg-page` and `text-ink`. Dark mode only changes the values under `html.dark`, so no page needs `dark:` classes for colour any more.
+
+**Self-hosted font with Fontsource (`@fontsource-variable/newsreader`, the one new dependency).** Fontsource packages a Google font as npm files. `import '@fontsource-variable/newsreader'` in `Base.astro` adds the `@font-face` rules and Astro copies the font file into the build, so the font comes from our own site: no request to Google, nothing to set up. "Variable" means one 58 KB file holds every weight from 200 to 800. If it ever fails to load, the stack falls back to Iowan Old Style, Charter, then Georgia.
+
+**Colour as wayfinding, never alone.** `categoryColorVar('physics')` returns `'--cat-physics'`, the name of a CSS variable. Pages set `style="--swatch: var(--cat-physics)"` and the `.swatch` square and the thin rule under a title read `--swatch`. The colour always sits next to the category's name, so someone who can't tell blue from teal loses nothing. Each colour passes 3:1 against the page (the WCAG minimum for shapes), in both themes.
+
+**Specificity.** When two CSS rules set the same thing, the more specific selector wins, whatever the order of the files. Pagefind sets its colours on `:root` (one class's worth) and loads after us, so our `html:root` (a tag plus a class) is needed to win.
+
+**Motion and hover that respect the device.** Transitions and the 0.97 press shrink only run inside `@media (prefers-reduced-motion: no-preference)`, and only move `transform`/`opacity`, which are cheap to animate. Tailwind v4's `hover:` is already wrapped in `@media (hover: hover)`, so a tapped link on a phone doesn't stay "lit".
+
+### Files changed
+
+- `src/styles/global.css`: the palette (light + dark), category colours, `@theme` tokens, fonts, focus ring, `.swatch`, motion, Pagefind colours.
+- `src/lib/categories.ts` + test: `categoryColorVar()`.
+- `src/components/CategoryTag.astro` (new): swatch + category name, optionally a link.
+- `src/components/QuestionList.astro`: cards became a numbered museum index with hairlines.
+- `src/layouts/Base.astro`, `ThemeToggle.astro`, `RandomButton.astro`: font import, plain-text header links 44px tall.
+- `src/pages/questions/[slug].astro`: 72px serif question, 18px answer at 65ch, coloured rule.
+- `index.astro`, `category/[category].astro` (clearer empty state), `search.astro`, `suggest.astro`, `404.astro`, `QuizCheck.astro`, `SliderDemo.astro`, `YouTubeEmbed.astro`: moved to the new tokens.
+- `package.json` / `package-lock.json`: the Newsreader font package.
+
+### Try it yourself
+
+In `global.css`, change `--cat-tech` (the light one, under `:root`) to `#9fd8d4`, run `npm run dev` and look at a tech swatch on the cream page. It nearly vanishes: that's what failing 3:1 looks like. Put it back, then try picking your own seventh colour that passes (paste both colours into any online "contrast checker").

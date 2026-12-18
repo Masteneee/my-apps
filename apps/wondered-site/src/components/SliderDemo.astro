@@ -13,9 +13,9 @@ const config = DEMOS[demo];
 const first = config.compute(config.start);
 const inputId = `slider-${demo}`;
 ---
-<slider-demo data-demo={demo} class="my-8 block rounded-xl border border-slate-200 p-5 dark:border-slate-700">
+<slider-demo data-demo={demo} class="my-10 block border border-line bg-card p-5 sm:p-6">
   <label for={inputId} class="block text-base font-semibold">
-    {config.label}: <output data-value>{config.start}</output> {config.unit}
+    {config.label}: <output data-value class="tabular">{config.start}</output> {config.unit}
   </label>
   <input
     id={inputId}
@@ -24,9 +24,9 @@ const inputId = `slider-${demo}`;
     max={config.max}
     step={config.step}
     value={config.start}
-    class="mt-3 w-full accent-indigo-600"
+    class="mt-3 min-h-11 w-full accent-(--accent)"
   />
-  <div class="mt-4 h-4 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+  <div class="mt-4 h-4 w-full overflow-hidden rounded-full bg-line">
     <div data-bar class="h-full rounded-full" style={`width: ${first.barFraction * 100}%; background: ${first.barColor}`}></div>
   </div>
   <!-- aria-live: screen readers announce the new sentence when the slider moves. -->

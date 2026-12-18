@@ -1,19 +1,33 @@
 ---
-// Reusable list of question cards, used by the home page, category pages and "related questions".
+// Reusable list of questions, used by the home page, category pages and "related questions".
+// It reads like a museum index: one row per question, a small catalogue number,
+// the category swatch + name, then the question in the serif. Hairlines between
+// rows instead of a grid of identical cards.
 import type { CollectionEntry } from 'astro:content';
+import CategoryTag from './CategoryTag.astro';
 
 interface Props {
   questions: CollectionEntry<'questions'>[];
 }
 const { questions } = Astro.props;
+// "01", "02"... padStart adds a leading zero so the numbers keep the same width.
+const number = (i: number) => String(i + 1).padStart(2, '0');
 ---
-<ul class="space-y-4">
-  {questions.map((q) => (
-    <li class="rounded-xl border border-slate-200 p-5 transition hover:border-indigo-400 hover:shadow-sm dark:border-slate-800 dark:hover:border-indigo-400">
-      <a href={`/questions/${q.id}/`} class="block">
-        <h2 class="text-xl font-bold tracking-tight sm:text-2xl">{q.data.title}</h2>
-        <p class="mt-2 leading-relaxed text-slate-600 dark:text-slate-400">{q.data.short_answer}</p>
+<ol class="border-t border-line">
+  {questions.map((q, i) => (
+    <li class="border-b border-line">
+      <!-- The whole row is one link, so the tap target is big. "group" lets the
+           question underline when the row is hovered. -->
+      <a href={`/questions/${q.id}/`} class="group grid grid-cols-[2.5rem_1fr] gap-x-3 py-5 sm:grid-cols-[3rem_1fr]">
+        <span class="tabular pt-1 font-serif text-sm text-muted" aria-hidden="true">{number(i)}</span>
+        <span class="block">
+          <CategoryTag category={q.data.category} />
+          <span class="mt-1.5 block font-serif text-2xl leading-snug font-medium tracking-tight text-balance underline-offset-4 group-hover:underline sm:text-[1.7rem]">
+            {q.data.title}
+          </span>
+          <span class="mt-1.5 block max-w-[65ch] leading-relaxed text-muted">{q.data.short_answer}</span>
+        </span>
       </a>
     </li>
   ))}
-</ul>
+</ol>

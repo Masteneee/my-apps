@@ -9,11 +9,12 @@ import { formspreeAction } from '../lib/formspree';
 const action = formspreeAction(import.meta.env.PUBLIC_FORMSPREE_ID);
 
 const inputClass =
-  'mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base dark:border-slate-600 dark:bg-slate-900';
+  // 16px text (text-base) so iPhones don't zoom in when the field is tapped.
+  'mt-1 w-full border border-line bg-card px-3 py-2 text-base text-ink placeholder:text-muted';
 ---
 <Base title="Suggest a question" description="Wondered about something? Suggest a question to be answered on the site and the YouTube channel.">
-  <h1 class="mb-4 text-4xl font-extrabold tracking-tight sm:text-5xl">Suggest a question</h1>
-  <p class="mb-8 text-lg text-slate-600 dark:text-slate-400">
+  <h1 class="mb-4 font-serif text-5xl font-medium tracking-tight text-balance sm:text-6xl">Suggest a question</h1>
+  <p class="mb-8 max-w-[55ch] text-lg text-muted">
     Ever wondered about something? Send it in and it might become the next answer (or video).
   </p>
 
@@ -25,23 +26,24 @@ const inputClass =
           placeholder="Have you ever wondered why..."></textarea>
       </div>
       <div>
-        <label for="name" class="font-semibold">Your name <span class="font-normal text-slate-500">(optional)</span></label>
+        <label for="name" class="font-semibold">Your name <span class="font-normal text-muted">(optional)</span></label>
         <input id="name" name="name" type="text" maxlength="100" class={inputClass} />
       </div>
       <div>
-        <label for="email" class="font-semibold">Email <span class="font-normal text-slate-500">(optional, only if you'd like a reply)</span></label>
+        <label for="email" class="font-semibold">Email <span class="font-normal text-muted">(optional, only if you'd like a reply)</span></label>
         <!-- Formspree uses a field called "email" as the reply-to address. -->
         <input id="email" name="email" type="email" maxlength="200" class={inputClass} />
       </div>
       <!-- Honeypot: hidden from people, but spam bots fill in every field.
            Formspree silently drops any submission where _gotcha has a value. -->
       <input type="text" name="_gotcha" tabindex="-1" autocomplete="off" class="hidden" aria-hidden="true" />
-      <button type="submit" class="rounded-full bg-indigo-600 px-5 py-2 font-semibold text-white hover:bg-indigo-500 dark:bg-indigo-400 dark:text-slate-950 dark:hover:bg-indigo-300">
+      <!-- The only filled button on the site: sending is the one main action here. -->
+      <button type="submit" class="min-h-11 bg-accent px-5 py-2 font-semibold text-on-accent hover:opacity-90">
         Send my question
       </button>
     </form>
   ) : (
-    <p class="rounded-xl bg-slate-100 p-5 text-lg dark:bg-slate-900">
+    <p class="border border-line bg-card p-5 text-lg">
       The suggestion box isn't open quite yet. Check back soon, your question will be very welcome!
     </p>
   )}

@@ -1,0 +1,27 @@
+---
+// A category's small square of colour + its name, like the coloured corner of a
+// museum label. The colour is only a wayfinding hint: the name is always there,
+// so nobody needs to tell the colours apart. With href it becomes a link.
+import { categoryColorVar, categoryLabel, type Category } from '../lib/categories';
+
+interface Props {
+  category: Category;
+  href?: string;
+  class?: string;
+}
+const { category, href, class: extra = '' } = Astro.props;
+// "--swatch" is read by the .swatch rule in global.css.
+const style = `--swatch: var(${categoryColorVar(category)})`;
+const Tag = href ? 'a' : 'span';
+---
+<Tag
+  href={href}
+  style={style}
+  class:list={[
+    'inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-muted',
+    href && 'underline-offset-4 hover:text-ink hover:underline',
+    extra,
+  ]}
+>
+  <span class="swatch" aria-hidden="true"></span>{categoryLabel(category)}
+</Tag>

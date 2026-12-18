@@ -1,49 +1,159 @@
+/* Identity: "carte de musée". The site looks like the printed labels next to
+   specimens in a science museum: cream card stock, warm near-black ink, a serif
+   for the question (Newsreader), plain sans for the explanation, and one small
+   coloured swatch per category, the way museums colour-code their wings.
+   Dark mode is "the museum after hours": a dark warm card, not pure black. */
+
 @import "tailwindcss";
 
 /* Tailwind's dark: classes normally follow the system setting.
    This line makes them follow a "dark" class on <html> instead, so our toggle can control it. */
 @custom-variant dark (&:where(.dark, .dark *));
 
-@theme {
-  /* A readable system font stack: no font download, so pages stay fast. */
-  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+/* ---------- 1. The palette, as plain CSS variables ----------
+   Every colour has a job name (page, card, ink...) instead of a colour name.
+   Dark mode only swaps the values; the classes in the pages never change.
+   All text pairs pass WCAG AA (4.5:1) in both themes; checked with a small script:
+   ink on page 14:1, muted on page 6.1:1 (dark 7.7:1), accent on page 7:1 (dark 7.5:1).
+   We never use pure #000 or #fff: real ink and paper are never that extreme. */
+:root {
+  --page: #f3eee3; /* cream card stock: the page background */
+  --card: #fbf8f1; /* a slightly brighter card, for boxes that sit on the page */
+  --ink: #241f1a; /* warm near-black, like printer's ink */
+  --muted: #5f574c; /* secondary text: dates, notes, short descriptions */
+  --line: #d8cfbe; /* hairlines between rows and around boxes (decoration only) */
+  --accent: #8e2f1f; /* oxblood: links, focus rings, the one main button */
+  --on-accent: #fbf8f1; /* text sitting on an accent-coloured button */
 
-  /* Our navy-ink palette (design/theme.css at the root of the repo, shared by
-     every app). Instead of rewriting every class in every page, we change what
-     Tailwind's built-in colour names mean:
-     - "indigo" now means our navy: indigo-600 IS navy ink (#1f2f4a), the
-       lighter steps are the light navy used for buttons and links in dark mode.
-     - the darkest "slate" steps are pushed toward black with a little navy,
-       so dark mode is black + navy instead of Tailwind's blue-grey. */
-  --color-indigo-300: #a9bee0;
-  --color-indigo-400: #a9bee0;
-  --color-indigo-500: #2b4470;
-  --color-indigo-600: #1f2f4a;
-  --color-indigo-700: #1f2f4a;
-  --color-slate-800: #1a2232;
-  --color-slate-900: #121722;
-  --color-slate-950: #0b0c0f;
+  /* Category colours: wayfinding only (a dot and a thin rule), always next to the
+     category's name, never the only clue. Each passes 3:1 against the page, the
+     WCAG minimum for shapes, and even 4.5:1 so they'd still be safe as text. */
+  --cat-physics: #2d5b8c; /* prussian blue */
+  --cat-chemistry: #94580a; /* ochre */
+  --cat-biology: #436f26; /* moss */
+  --cat-math: #7a4a8e; /* plum */
+  --cat-tech: #1d7672; /* teal */
+  --cat-everyday: #7a5a3c; /* umber */
+
+  /* Motion tokens: one place to tune how fast things move.
+     The curve starts quickly and settles gently (no bounce). */
+  --dur-fast: 120ms;
+  --dur: 200ms;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+
+  color-scheme: light; /* lets the browser draw scrollbars and form controls to match */
 }
 
-html {
-  /* Lets the browser draw scrollbars and form controls in the right colours too. */
-  color-scheme: light;
-}
 html.dark {
+  --page: #1b1814; /* dark warm card, like a gallery with the lights dimmed */
+  --card: #25211c;
+  --ink: #ede5d6;
+  --muted: #b5aa98;
+  --line: #3d362d;
+  --accent: #e9937c; /* the oxblood, lifted so it reads on a dark page */
+  --on-accent: #1b1814;
+
+  /* Lighter versions of the same pigments, so the dots stay visible after hours. */
+  --cat-physics: #7fa8d8;
+  --cat-chemistry: #d9a24a;
+  --cat-biology: #93bf6a;
+  --cat-math: #c299d6;
+  --cat-tech: #5fbdb6;
+  --cat-everyday: #d0ad88;
+
   color-scheme: dark;
 }
 
-/* Pagefind's search components read these CSS variables for their colours.
-   Pagefind has its own dark palette (switched on by data-pf-theme="dark" on <html>);
-   here we only nudge a few colours so search matches the rest of the site.
-   "html.dark" is more specific than Pagefind's ":root", so ours win. */
-html {
-  --pf-font: var(--font-sans);
-  --pf-border-focus: #1f2f4a;
+/* ---------- 2. Teach Tailwind the job names ----------
+   "@theme inline" turns each variable into a Tailwind colour, so we can write
+   bg-page, text-ink, border-line, text-accent... "inline" means the class points
+   straight at var(--page), so when html.dark swaps --page, every class follows. */
+@theme inline {
+  --color-page: var(--page);
+  --color-card: var(--card);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
 }
-html.dark {
-  --pf-background: #0b0c0f;
-  --pf-border: #34405a;
-  --pf-hover: #1a2232;
-  --pf-border-focus: #a9bee0;
+
+@theme {
+  /* Body text: the system's own sans font (no download, so pages stay fast). */
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* Headings: Newsreader, a serif made for reading on screens. It is bundled with
+     the site (see Base.astro), and if it ever fails to load the next fonts in the
+     list take over, so the page still looks like a printed label. */
+  --font-serif: "Newsreader Variable", "Iowan Old Style", "Charter", Georgia, serif;
+}
+
+/* ---------- 3. Craft details shared by every page ---------- */
+
+/* Numbers that change or sit in a column (the 01, 02, 03 in the index, dates)
+   use same-width digits, so they line up instead of wobbling. */
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* A clear ring for keyboard users on every link, button and field.
+   :focus-visible only shows it for the keyboard, not after a mouse click. */
+:where(a, button, input, textarea, select, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+/* Text inputs at 16px or more: below that, iPhones zoom the whole page in
+   when you tap the field. */
+input,
+textarea,
+select {
+  font-size: max(1rem, 16px);
+}
+
+/* The category swatch: a small square of colour, like the coloured corner of a
+   museum label. It reads its colour from --swatch, set inline by each page. */
+.swatch {
+  display: inline-block;
+  width: 0.625rem;
+  height: 0.625rem;
+  flex: none;
+  background: var(--swatch);
+}
+
+/* Motion only for people who haven't asked their system to reduce it.
+   We only animate transform and opacity: the browser can do those without
+   re-laying out the page, so they stay smooth on a cheap phone. */
+@media (prefers-reduced-motion: no-preference) {
+  a,
+  button {
+    transition:
+      transform var(--dur-fast) var(--ease),
+      opacity var(--dur-fast) var(--ease);
+  }
+  /* Press state: a button shrinks a tiny bit under your finger, like a real key. */
+  button:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+}
+
+/* ---------- 4. Pagefind's search box ----------
+   Pagefind's search components read these CSS variables for their colours.
+   Pagefind has its own dark palette (switched on by data-pf-theme="dark" on <html>);
+   we point it at our palette so search matches the rest of the site.
+   "html:root" counts as a tag + a class in CSS's scoring (specificity), so it beats
+   both Pagefind's ":root" and its "[data-pf-theme=dark]", even though Pagefind's
+   file loads later. Because these read our variables, one rule covers both themes. */
+html:root {
+  --pf-font: var(--font-sans);
+  --pf-text: var(--ink);
+  --pf-text-secondary: var(--muted);
+  --pf-text-muted: var(--muted);
+  --pf-background: var(--page);
+  --pf-border: var(--line);
+  --pf-hover: var(--card);
+  --pf-border-focus: var(--accent);
+  --pf-outline-focus: var(--accent);
+  --pf-skeleton: var(--line); /* grey placeholder bars while results load */
+  --pf-skeleton-shine: var(--card);
 }

@@ -13,27 +13,30 @@ const { id, title, answerAt } = Astro.props;
 ---
 {isValidYouTubeId(id) && (
   <youtube-embed data-src={youTubeEmbedUrl(id)} data-title={`Video: ${title}`} class="mt-8 block">
-    <div class="aspect-video w-full overflow-hidden rounded-xl bg-slate-900">
+    <!-- Always dark, in both themes, like a video screen in a gallery. These are fixed
+         colours (the "after hours" page, card and ink from global.css) instead of
+         theme variables, so the screen doesn't turn cream in light mode. -->
+    <div class="aspect-video w-full overflow-hidden bg-[#1b1814]">
       <button
         type="button"
-        class="flex h-full w-full flex-col items-center justify-center gap-3 text-white hover:bg-slate-800"
+        class="flex h-full w-full flex-col items-center justify-center gap-3 text-[#ede5d6] hover:bg-[#25211c]"
       >
         <!-- A simple play triangle drawn with SVG, so no image has to download. -->
         <svg viewBox="0 0 68 48" class="h-12 w-16" aria-hidden="true">
           <rect width="68" height="48" rx="12" fill="#dc2626" />
-          <path d="M27 14 L47 24 L27 34 Z" fill="white" />
+          <path d="M27 14 L47 24 L27 34 Z" fill="#fbf8f1" />
         </svg>
         <span class="text-lg font-semibold">Play the video</span>
-        <span class="text-xs text-slate-300">Loads from YouTube (privacy-enhanced mode) when you click.</span>
+        <span class="text-xs text-[#b5aa98]">Loads from YouTube (privacy-enhanced mode) when you click.</span>
       </button>
     </div>
     <div class="mt-2 flex flex-wrap gap-x-4 text-sm">
       {answerAt !== undefined && answerAt > 0 && (
-        <button type="button" data-jump={youTubeEmbedUrl(id, answerAt)} class="font-semibold text-indigo-700 hover:underline dark:text-indigo-300">
+        <button type="button" data-jump={youTubeEmbedUrl(id, answerAt)} class="tabular inline-flex min-h-11 items-center font-semibold text-accent underline-offset-4 hover:underline">
           Jump to the answer ({clockTime(answerAt)})
         </button>
       )}
-      <a href={youTubeWatchUrl(id)} class="inline-block text-indigo-700 hover:underline dark:text-indigo-300" rel="noopener">
+      <a href={youTubeWatchUrl(id)} class="inline-flex min-h-11 items-center text-accent underline-offset-4 hover:underline" rel="noopener">
         Watch on YouTube instead
       </a>
     </div>

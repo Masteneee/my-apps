@@ -2,22 +2,26 @@
 import { getCollection } from 'astro:content';
 import Base from '../layouts/Base.astro';
 import QuestionList from '../components/QuestionList.astro';
-import { CATEGORIES, categoryLabel, sortNewestFirst } from '../lib/categories';
+import CategoryTag from '../components/CategoryTag.astro';
+import { CATEGORIES, sortNewestFirst } from '../lib/categories';
 
 // Runs once at build time, not in the visitor's browser.
 const questions = sortNewestFirst(await getCollection('questions'));
 ---
 <Base title="Have You Ever Wondered" description={'Short, well-explained, sourced answers to everyday "have you ever wondered...?" questions about physics, chemistry, biology, math and tech.'}>
-  <h1 class="mb-3 text-4xl font-extrabold tracking-tight text-balance sm:text-6xl">Have you ever wondered...?</h1>
-  <p class="mb-8 text-lg text-slate-600 dark:text-slate-400">Short, well-explained answers, STEM first.</p>
+  <h1 class="mb-4 font-serif text-5xl leading-[1.05] font-medium tracking-tight text-balance sm:text-7xl">Have you ever wondered...?</h1>
+  <p class="mb-10 max-w-[50ch] text-lg text-muted">Short, well-explained answers, STEM first.</p>
 
-  <section class="mb-8 flex flex-wrap gap-2">
-    {CATEGORIES.map((c) => (
-      <a href={`/category/${c}/`} class="rounded-full border border-slate-300 px-3 py-1 text-sm hover:bg-slate-100 dark:border-slate-600 dark:hover:bg-slate-800">
-        {categoryLabel(c)}
-      </a>
-    ))}
-  </section>
+  <!-- The categories, like the wings listed at a museum entrance: each one has its
+       colour swatch and its name. -->
+  <nav aria-label="Categories" class="mb-10">
+    <ul class="flex flex-wrap gap-x-5">
+      {CATEGORIES.map((c) => (
+        <li><CategoryTag category={c} href={`/category/${c}/`} class="min-h-11" /></li>
+      ))}
+    </ul>
+  </nav>
 
+  <h2 class="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-muted">Index, newest first</h2>
   <QuestionList questions={questions} />
 </Base>

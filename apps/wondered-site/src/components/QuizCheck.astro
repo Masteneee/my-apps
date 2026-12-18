@@ -12,16 +12,17 @@ const { quiz } = Astro.props;
 // only has to show the right line. No quiz logic runs in the browser.
 const feedback = quiz.choices.map((_, i) => quizFeedback(quiz, i));
 ---
-<quiz-check class="mt-12 block rounded-xl border-2 border-dashed border-indigo-300 p-5 dark:border-indigo-700">
-  <h2 class="text-lg font-bold">Did it stick?</h2>
-  <p class="mt-2">{quiz.question}</p>
+<!-- A card on the page, like a "test yourself" panel beside an exhibit. -->
+<quiz-check class="mt-14 block max-w-[65ch] border border-line bg-card p-5 sm:p-6">
+  <h2 class="text-xs font-semibold uppercase tracking-[0.14em] text-muted">Did it stick?</h2>
+  <p class="mt-2 font-serif text-xl leading-snug">{quiz.question}</p>
   <div class="mt-4 grid gap-2 sm:grid-cols-2" role="group" aria-label="Choices">
     {quiz.choices.map((choice, i) => (
       <button
         type="button"
         data-right={String(feedback[i].right)}
         data-text={feedback[i].text}
-        class="min-h-11 rounded-lg border border-slate-300 px-4 py-2 text-left hover:border-indigo-500 dark:border-slate-700"
+        class="min-h-11 border border-line bg-page px-4 py-2 text-left hover:border-ink disabled:cursor-default"
       >
         {choice}
       </button>

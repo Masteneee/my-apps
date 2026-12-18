@@ -5,8 +5,8 @@
 import Base from '../layouts/Base.astro';
 ---
 <Base title="Search" description="Search every question by its title and short answer.">
-  <h1 class="mb-6 text-4xl font-extrabold tracking-tight sm:text-5xl">Search</h1>
-  <p class="mb-6 text-slate-600 dark:text-slate-400">Searches question titles and short answers.</p>
+  <h1 class="mb-4 font-serif text-5xl font-medium tracking-tight sm:text-6xl">Search</h1>
+  <p class="mb-6 text-muted">Searches question titles and short answers.</p>
 
   <!-- Pagefind's "Component UI": custom HTML tags that its script brings to life.
        They find each other on the page, so the input feeds the results automatically. -->
@@ -14,11 +14,11 @@ import Base from '../layouts/Base.astro';
   <div class="mt-4"><pagefind-summary></pagefind-summary></div>
   <div class="mt-4"><pagefind-results></pagefind-results></div>
 
-  <p id="search-missing" hidden class="mt-6 text-slate-600 dark:text-slate-400">
+  <p id="search-missing" hidden class="mt-6 text-muted">
     The search index is made by Pagefind during <code>npm run build</code>. Run <code>npm run build</code>
     then <code>npm run preview</code> to try search.
   </p>
-  <noscript><p class="text-slate-600 dark:text-slate-400">Search needs JavaScript turned on.</p></noscript>
+  <noscript><p class="text-muted">Search needs JavaScript turned on.</p></noscript>
 
   <link href="/pagefind/pagefind-component-ui.css" rel="stylesheet" />
   <!-- is:inline: this file doesn't exist until Pagefind runs, so Astro must not try to bundle it.
