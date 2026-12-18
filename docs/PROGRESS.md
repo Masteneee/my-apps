@@ -4,7 +4,7 @@ Legend: `[ ]` to do, `[x]` done, `[?]` needs my choice, `[!]` failed (reason not
 
 ## Status
 Done: shorts-blocker (3/3), wondered-site (4/4), media-log (7/7), wellbeing-app (5/5), budget-app phases 0 to 5, workout-app phases 0 to 5, study-tools stages 1 to 5, puzzle-grids (3/3), go-under stage 1, threshold-plans stages 1 and 2. All builds checked in the cloud on Dec 18. Nothing is deployed, and media-log and wellbeing-app run in demo mode with sample data until Supabase/TMDB/IGDB keys exist.
-Waiting on me: allow Health Canada sites (food diary data) and pick how PR 4 lands. Optional: a free Finnhub key for live prices in budget-app's Practice tab.
+Waiting on me: allow Health Canada sites (food diary data) and pick a backend for threshold-plans (PR 4 is already in main, nothing to pick there). Optional: a free Finnhub key for live prices in budget-app's Practice tab.
 Best next thing for me to do: create one Supabase project and run the media-log migrations (SETUP-NEEDED.md), so the flagship app can be tested for real before deploying.
 
 ## 1. shorts-blocker (Chrome extension)
@@ -156,6 +156,7 @@ Group small tasks: one subagent per phase is fine for phases 0 to 3.
 - [x] Every app's Supabase migrations run cleanly on a throwaway local Postgres (`tools/supabase-test/run.sh`), with its RLS tests passing. All 24 migration files of the four apps also run together in one database, the "one shared Supabase project" setup.
 - [x] puzzle-grids 3.3 (see above).
 - [x] budget-app: the bank import now guesses right on files shaped like Tangerine (Name, not Memo), TD and Desjardins (no column names: money out/in pair found, branch numbers no longer read as $815), and picks the minus/no-minus and date order guesses. Made-up test files, so check with a real (faked) export from your bank.
+- [x] Package security updates (`npm audit fix`, only updates allowed by package.json, no breaking ones): fixed a critical Vite dev-server hole in every Node app and updated Astro. Left on purpose: KaTeX in study-tools (low, needs a major version) and css-what in wondered-site (moderate, inside Astro's image tools, needs a breaking update). Tests, lint and builds pass after.
 - [!] Live API checks (AniList, Google News, Open Library, MusicBrainz) and the Health Canada food data are still blocked from the cloud, so those stay for your PC or a deployed site.
 
 ## Review pass (marathon, Dec 11, 05:35 run)
