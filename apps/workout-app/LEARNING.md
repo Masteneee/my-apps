@@ -1186,3 +1186,17 @@ This hunt asked three things: does a backup or a link give back exactly the same
 **Concept: O(n²).** `recordsByWorkout` compares each workout with every workout before it. Double the workouts and it does about four times the work. That's called "O of n squared". It's fine while n is small; measure before rewriting it.
 
 **Try it yourself.** In node, run `require('./logic.js').cutText('ab\u{1F4AA}', 3)`. How many characters does it return, and why not 3? Then try a limit of 4.
+
+## Bug hunt 4: fuzzing (Dec 2026)
+
+**What fuzzing is.** A small program throws thousands of random or broken inputs at a function (emoji halves, null characters, `Infinity`, made-up JSON, very long text) and checks that it never crashes and that every answer is still valid. `mulberry32` makes the random numbers from a "seed": the same seed always gives the same numbers, so a failure can be repeated.
+
+Fuzzed: `parseWeight`, `parseWholeNumber`, `routineFromHash` (random text, random base64, random JSON, and real links with one part broken), `readBackup`, `searchExercises`, and the community clean-ups (`cleanPost`, `cleanComment`, `cleanReport`). No crashes, no `NaN`, nothing slow on 10,000 characters.
+
+**Bug 1: a routine link could carry a "muscle" that isn't text.** The link checks made sure reps and rest were sensible numbers, but never looked at `muscle`. The editor shows it with `String(muscle)`, and `String()` of `{"toString":1}` throws ("Cannot convert object to primitive value"), so opening that routine in the editor crashed. Fix: `routineFromHash` now also refuses a link whose muscle isn't text. Test: "bug hunt 4: a routine link whose muscle is not text is refused".
+
+**Bug 2: a backup listing the same id twice added it twice.** `mergeById` only compared the file's ids with the ones already here, not with each other, so two routines with one id both got in, and Edit or Delete could act on the wrong one. Fix: each id is remembered as soon as it's added, so the first one wins. Test: "bug hunt 4: importing a backup that lists the same id twice adds it once".
+
+Also added: a link round trip with accents and emoji (decode(encode(x)) gives x back), a seeded fuzz test and a speed test. 165 tests before, 170 now.
+
+**Try it yourself.** In tests.js, use `linkFor` to make a link whose exercise `name` is 5,000 letters long. Does `routineFromHash` accept it? Should it? (Look at how `cleanPost` limits names to 80.)

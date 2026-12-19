@@ -474,7 +474,13 @@ function readBackup(text) {
 // so importing the same file twice changes nothing, and nothing is deleted.
 function mergeById(current, incoming) {
   const ids = new Set(current.map((item) => item.id));
-  const added = incoming.filter((item) => !ids.has(item.id));
+  const added = incoming.filter((item) => {
+    if (ids.has(item.id)) return false;
+    // Remember each id as it's added: a file that lists the same id twice
+    // (edited by hand) used to add both, and Edit/Delete then hit the wrong one.
+    ids.add(item.id);
+    return true;
+  });
   return { list: current.concat(added), added: added.length };
 }
 
@@ -537,7 +543,10 @@ function routineFromHash(hash) {
   // isValidRoutine only checks that the numbers ARE numbers. A link can be
   // edited by anyone, so also hold it to the editor's own limits: whole
   // numbers, at least one set, reps 1 to 100, rest 0 to 600 seconds.
+  // The muscle must be text too: the page shows it with String(muscle), and
+  // a made-up muscle like {"toString":1} made String() throw (the editor crashed).
   const sensible = routine.exercises.every((ex) =>
+    typeof ex.muscle === 'string' &&
     isWholeIn(ex.restSec, 0, LIMITS.maxRestSec) && ex.sets.length > 0 &&
     ex.sets.every((set) => isWholeIn(set.reps, 1, LIMITS.maxReps)));
   return sensible ? { routine } : broken;

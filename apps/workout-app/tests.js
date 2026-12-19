@@ -1878,6 +1878,87 @@ test('bug hunt 3: the muscle week rolls forward with the date (why the page redr
   assert.strictEqual(logic.weeklyMuscleSets([w], EXERCISES, '2026-12-19').chest, undefined);
 });
 
+// ---------- Bug hunt 4: fuzzing (Dec 2026) ----------
+// "Fuzzing" = throwing thousands of random or broken inputs at a function to
+// see if it crashes. mulberry32 is a tiny "seeded" random generator: the same
+// seed always gives the same numbers, so a failure can be repeated exactly.
+function mulberry32(seed) {
+  let a = seed;
+  return () => {
+    a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const FUZZ_PIECES = ['', '0', '1', '60', '62', '.', ',', '-', '+', ' ', 'e', '1e3', 'Infinity', 'NaN', '"', '{', '}',
+  '[', ']', ':', '=', '#routine=', 'é', '😀', '\uD83D', '\u0000', '\u202e', '%', '_'];
+function fuzzText(random, maxPieces) {
+  let text = '';
+  const count = Math.floor(random() * maxPieces);
+  for (let i = 0; i < count; i += 1) {
+    text += random() < 0.7
+      ? FUZZ_PIECES[Math.floor(random() * FUZZ_PIECES.length)]
+      : String.fromCharCode(Math.floor(random() * 0x10000));
+  }
+  return text;
+}
+// Makes a routine link straight from any data, like someone editing a link by hand.
+function linkFor(data) {
+  return '#routine=' + Buffer.from(JSON.stringify(data)).toString('base64url');
+}
+
+test('bug hunt 4: a routine link whose muscle is not text is refused', () => {
+  // The smallest input the fuzzer found. In the page, the muscle is shown with
+  // String(muscle), and String() of {"toString":1} throws: the editor crashed.
+  const exercise = { exerciseId: 'bench-press', name: 'Bench press', restSec: 60, sets: [{ reps: 8 }] };
+  for (const muscle of [{ toString: 1 }, ['Chest'], 5, null]) {
+    const result = logic.routineFromHash(linkFor({ name: 'Push', exercises: [{ ...exercise, muscle }] }));
+    assert.ok(result.error, JSON.stringify(muscle));
+  }
+  assert.ok(logic.routineFromHash(linkFor({ name: 'Push', exercises: [{ ...exercise, muscle: 'Chest' }] })).routine);
+});
+
+test('bug hunt 4: importing a backup that lists the same id twice adds it once', () => {
+  // Two routines with the same id would make Edit and Delete act on the wrong one.
+  const text = JSON.stringify({ app: 'rep-book', version: 1, routines: [sampleRoutine(), { ...sampleRoutine(), name: 'Copy' }], workouts: [] });
+  const merged = logic.mergeById([], logic.readBackup(text).routines);
+  assert.strictEqual(merged.added, 1);
+  assert.deepStrictEqual(merged.list.map((r) => r.name), ['Push day']); // the first one wins
+});
+
+test('bug hunt 4 (fuzz): weights and routine links never crash, and what comes out is valid', () => {
+  const random = mulberry32(2026);
+  for (let i = 0; i < 2000; i += 1) {
+    const text = fuzzText(random, 10);
+    const weight = logic.parseWeight(text);
+    assert.ok(weight === null || (Number.isFinite(weight) && weight >= 0 && weight <= 1000), JSON.stringify(text));
+    for (const hash of ['#routine=' + text, linkFor(text), text]) {
+      const result = logic.routineFromHash(hash);
+      assert.ok(result === null || typeof result.error === 'string' || logic.isValidRoutine({ ...result.routine, id: 'x' }));
+    }
+    assert.strictEqual(typeof logic.readBackup(text).ok, 'boolean');
+  }
+});
+
+test('bug hunt 4: a routine sent by link comes back exactly the same', () => {
+  // decode(encode(x)) === x, with accents and emoji in every name.
+  const routine = sampleRoutine();
+  routine.name = 'Épaules 😀 façade';
+  routine.exercises[0].name = 'Développé couché ✓';
+  const back = logic.routineFromHash('#' + logic.routineToLink(routine, 'https://x/').split('#')[1]).routine;
+  assert.deepStrictEqual(back, logic.publicRoutine(routine));
+});
+
+test('bug hunt 4: a very long weight or link is handled fast (no regex that gets stuck)', () => {
+  for (const input of ['1'.repeat(10000), '1.'.repeat(5000) + 'x', '9'.repeat(9999) + '.x', '#routine=' + 'A'.repeat(10000)]) {
+    const start = Date.now();
+    logic.parseWeight(input);
+    logic.routineFromHash(input);
+    assert.ok(Date.now() - start < 50, input.slice(0, 10) + ' took ' + (Date.now() - start) + ' ms');
+  }
+});
+
 // Runs the async tests in order, then prints the total.
 (async () => {
   for (const { name, fn } of asyncTests) {
