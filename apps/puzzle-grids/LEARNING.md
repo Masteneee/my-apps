@@ -341,3 +341,13 @@ Read the files in this order. Each line says what the file does, then the one fu
 4. `index.html`: the toolbar, the board and the clue lists; the script tags at the bottom load logic.js, storage.js, then app.js.
 5. `style.css`: the look, the colour swatches and the `@media print` part.
 6. `tests.js`: checks for logic.js. Read the share-link tests (encode, then decode, must give the same grid).
+
+## Bug hunt 3: data and time (Dec 2026)
+
+No bugs found. This hunt checked round trips and size, and locked them in with tests.
+
+**Checked and fine (now with tests):** 2,000 random grids (3 x 3 to 25 x 25, letters like É and ß, clues with dots, quotes, `%`, `#` and emoji) went into a share link, through the address bar's encoding and back, identical every time (40 of them are now a test); "My grids" saved as text and read back is the same shelf; a grid saved before colours and clues existed still opens. The fullest possible shelf (50 grids of 25 x 25, a 120-character clue on every word) is about 2.5 million characters, under the roughly 5 million a browser keeps per site. The app has no dates, so midnight and time changes can't affect it. 52 tests before, 56 now.
+
+**Concept: a seed instead of Math.random.** The new test builds its "random" grids from a number (the seed) with a fixed recipe, so every run makes the same grids. A test that changes each time it runs is very hard to fix when it fails once.
+
+**Try it yourself.** In the share-link test, change the clue text to `'a.b.c'`. Before running it, read `decodeClues`: why don't the dots in a clue confuse the dots between the link's parts?

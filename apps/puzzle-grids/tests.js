@@ -530,6 +530,76 @@ test('cleanShelf: names left empty by an older version get free "Grid N" names',
   assert.deepStrictEqual(shelf[0].clues, { across: {}, down: {} }, 'no clues saved yet = empty clues');
 });
 
+// ---------- Bug hunt 3: data round trips and size (no bugs found; these lock it in) ----------
+
+// A grid with a bit of everything, made the way the page makes it.
+// "seed" picks which boxes get what, so each call gives a different grid
+// but the same seed always gives the same one (no Math.random: a test that
+// changes every run is hard to fix when it fails).
+function mixedGrid(rows, cols, seed) {
+  let grid = logic.createGrid(rows, cols);
+  const texts = ['A', 'É', '7', '12', 'ß', 'Ω'];
+  for (let i = 0; i < rows * cols; i += 1) {
+    const r = Math.floor(i / cols);
+    const c = i % cols;
+    const pick = (i * 7 + seed * 13) % 11;
+    if (pick === 0) grid = logic.toggleBlock(grid, r, c);
+    else if (pick < 5) grid = logic.setText(grid, r, c, texts[(i + seed) % texts.length]);
+    else if (pick < 7) grid = logic.setColor(grid, r, c, 'mint');
+  }
+  return grid;
+}
+
+test('bug hunt 3: share link, then the address bar, then back: the same grid and clues', () => {
+  for (let seed = 0; seed < 40; seed += 1) {
+    const rows = 3 + (seed % 23);
+    const cols = 3 + ((seed * 5) % 23);
+    const grid = mixedGrid(rows, cols, seed);
+    const clues = { across: {}, down: {} };
+    logic.wordStarts(grid).across.forEach((word, k) => {
+      // Dots, quotes, % and # are the characters most likely to break a link.
+      if (k % 2 === 0) clues.across[word.index] = 'Dr. "Who" 50% #' + k + ' \u{1F389}';
+    });
+    const text = decodeURIComponent(encodeURIComponent(logic.encodeGrid(grid, clues)));
+    assert.deepStrictEqual(logic.decodeGrid(text), grid, 'grid ' + seed);
+    assert.deepStrictEqual(logic.decodeClues(text), logic.cleanClues(clues), 'clues ' + seed);
+  }
+});
+
+test('bug hunt 3: My grids saved as text and read back is exactly the same shelf', () => {
+  let shelf = [];
+  for (let i = 0; i < 5; i += 1) {
+    shelf = logic.addToShelf(shelf, i === 2 ? '' : 'Grille ' + i, mixedGrid(9, 9, i), 'id' + i, { across: { 0: 'Chat' }, down: {} });
+  }
+  assert.deepStrictEqual(logic.cleanShelf(JSON.parse(JSON.stringify(shelf))), shelf);
+});
+
+test('bug hunt 3: a grid saved before clues and colours existed still opens', () => {
+  // Stage 1 cells only had text and block; there was no "clues" part at all.
+  const old = { rows: 5, cols: 5, cells: Array.from({ length: 25 }, (_, i) => ({ text: i === 0 ? 'a' : '', block: i === 6 })) };
+  const grid = logic.cleanGrid(old);
+  assert.strictEqual(grid.cells[0].text, 'A');
+  assert.strictEqual(grid.cells[0].color, '');
+  assert.strictEqual(grid.cells[6].block, true);
+  assert.deepStrictEqual(logic.cleanClues(undefined), { across: {}, down: {} });
+});
+
+test('bug hunt 3: a full shelf of the biggest grids still fits in the browser', () => {
+  // 50 grids of 25 x 25, every word with a 120-character clue: the most My grids can hold.
+  let shelf = [];
+  for (let i = 0; i < logic.SHELF_LIMIT; i += 1) {
+    const grid = mixedGrid(25, 25, i);
+    const clues = { across: {}, down: {} };
+    const words = logic.wordStarts(grid);
+    words.across.forEach((word) => { clues.across[word.index] = 'x'.repeat(logic.CLUE_LIMIT); });
+    words.down.forEach((word) => { clues.down[word.index] = 'x'.repeat(logic.CLUE_LIMIT); });
+    shelf = logic.addToShelf(shelf, 'Grid ' + i, grid, 'id' + i, clues);
+  }
+  // localStorage holds about 5 million characters per site in most browsers.
+  const size = JSON.stringify(shelf).length;
+  assert.ok(size < 4000000, 'the fullest shelf is ' + size + ' characters');
+});
+
 // ---------- results ----------
 
 console.log(passed + ' passed, ' + failed + ' failed');
