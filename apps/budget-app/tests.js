@@ -1943,6 +1943,105 @@ test('newestQuote keeps the newer of the shown price and the saved one', () => {
   assert.strictEqual(newestQuote(null, { SPY: fresh }), null); // nothing shown stays nothing
 });
 
+// ---------- Bug hunt 3: data and time ----------
+// Export then import must give back exactly what you had; a page left open
+// overnight must follow the calendar; a year of entries must still fit.
+
+const CSV_MAPPING = { hasHeader: false, date: 0, description: 1, amount: 2, moneyIn: -1, outIsNegative: true, dateOrder: 'ymd' };
+
+test('bug hunt 3: a long bank description is cut without a space or half an emoji at the end', () => {
+  const rows = [
+    ['2026-12-05', 'A'.repeat(79) + ' tail text', '-12.50'], // the cut lands just after a space
+    ['2026-12-05', 'B'.repeat(79) + '\u{1F389} party', '-3.00'], // the cut lands inside an emoji
+  ];
+  const notes = logic.bankRowsToItems(rows, CSV_MAPPING).items.map((item) => item.note);
+  assert.strictEqual(notes[0], 'A'.repeat(79));
+  assert.strictEqual(notes[1], 'B'.repeat(79));
+});
+
+test('bug hunt 3: a bank-imported entry comes back from a backup exactly the same', () => {
+  const rows = [['2026-12-05', 'A'.repeat(79) + ' tail text', '-12.50']];
+  const entries = logic.bankRowsToItems(rows, CSV_MAPPING).items
+    .map((item, i) => ({ id: 'bank' + i, ...item, category: 'Other', createdAt: 1000 + i }));
+  const back = logic.parseBackup(JSON.stringify(logic.buildBackup(entries, null, 'x')));
+  assert.deepStrictEqual(back.entries, entries);
+});
+
+test('bug hunt 3: a backup note longer than 80 is cut without half an emoji', () => {
+  const entry = makeEntry({ note: 'C'.repeat(79) + '\u{1F389}' }); // 81 characters to JavaScript
+  const back = logic.parseBackup(JSON.stringify(logic.buildBackup([entry], null, 'x')));
+  assert.strictEqual(back.entries[0].note, 'C'.repeat(79));
+});
+
+test('bug hunt 3: export then import gives back every part unchanged', () => {
+  const entries = [
+    makeEntry({ note: 'Lunch', date: '2026-12-01' }),
+    makeEntry({ type: 'income', category: 'Job', amountCents: 50000, note: '', date: '2026-12-02' }),
+  ];
+  const goals = [
+    { id: 'g1', name: 'Bike', targetCents: 30000, targetDate: '2027-03-31', deposits: [{ amountCents: 2500, date: '2026-12-03' }], createdAt: 5, picture: 'jar' },
+    { id: 'g2', name: 'Trip', targetCents: 90000, targetDate: null, deposits: [], createdAt: 6, picture: null },
+  ];
+  const bills = [{ id: 'b1', name: 'Phone', amountCents: 3500, period: 'month', firstDue: '2026-12-15', createdAt: 7 }];
+  const budgets = { Food: 20000, Fun: 5000 };
+  const settings = { budgetStyle: '503020', rollover: true };
+  const file = JSON.stringify(logic.buildBackup(entries, 1575, '2026-12-19T10:00:00.000Z', { goals, budgets, settings, bills }));
+  const back = logic.parseBackup(file);
+  assert.deepStrictEqual(back.entries, entries);
+  assert.deepStrictEqual(back.goals, goals);
+  assert.deepStrictEqual(back.bills, bills);
+  assert.deepStrictEqual(back.budgets, budgets);
+  assert.deepStrictEqual(back.settings, settings);
+  assert.strictEqual(back.hourlyWageCents, 1575);
+  assert.strictEqual(back.skippedCount + back.skippedGoalCount + back.skippedBillCount, 0);
+});
+
+test('bug hunt 3: an old goal with no picture field still loads, as "guess from the name"', () => {
+  const old = { id: 'g1', name: 'Bike', targetCents: 30000, targetDate: null, deposits: [], createdAt: 5 };
+  assert.strictEqual(logic.cleanGoal(old).picture, null);
+});
+
+test('bug hunt 3: a page left open follows the calendar into a new month', () => {
+  // You were on "this month" (November) when the page last drew, on Nov 30.
+  assert.strictEqual(logic.followToday('2026-11', '2026-11-30', '2026-12-01'), '2026-12');
+  // New Year: December follows into January of the next year.
+  assert.strictEqual(logic.followToday('2026-12', '2026-12-31', '2027-01-01'), '2027-01');
+  // Looking back at October on purpose: you stay on October.
+  assert.strictEqual(logic.followToday('2026-10', '2026-11-30', '2026-12-01'), '2026-10');
+  // Same month, next day: nothing moves.
+  assert.strictEqual(logic.followToday('2026-12', '2026-12-18', '2026-12-19'), '2026-12');
+});
+
+test('bug hunt 3: a year of 5,000 entries fits in a backup and every month adds up', () => {
+  const big = [];
+  for (let i = 0; i < 5000; i += 1) {
+    const day = logic.addDays('2026-01-01', Math.floor((i * 365) / 5000));
+    big.push(makeEntry({ amountCents: 100 + (i % 900), note: 'Groceries at the market', date: day }));
+  }
+  const text = JSON.stringify(logic.buildBackup(big, null, 'x'));
+  assert.ok(text.length < logic.MAX_BACKUP_BYTES / 4, 'a year is far under the backup limit: ' + text.length);
+  const back = logic.parseBackup(text);
+  assert.strictEqual(back.entries.length, 5000);
+  // The twelve months together hold every cent, none counted twice.
+  let sum = 0;
+  for (let m = 1; m <= 12; m += 1) {
+    sum += logic.monthTotals(logic.entriesInMonth(big, '2026-' + String(m).padStart(2, '0'))).outCents;
+  }
+  assert.strictEqual(sum, logic.monthTotals(big).outCents);
+  // Newest first holds at this size too: every date is on or before the one above it.
+  const sorted = logic.sortNewestFirst(big);
+  for (let i = 1; i < sorted.length; i += 1) assert.ok(sorted[i - 1].date >= sorted[i].date);
+});
+
+test('bug hunt 3: the first visit (nothing saved) gives zeros, never NaN', () => {
+  const safe = logic.safeToSpend([], [], {}, '2026-12-01');
+  assert.strictEqual(safe.perDayCents, 0);
+  const split = logic.fiftyThirtyTwenty([], [], '2026-12');
+  assert.deepStrictEqual(split.rows.map((row) => row.percent), [0, 0, 0]);
+  assert.ok(!JSON.stringify(logic.monthlyTrend([], '2026-12')).includes('null'));
+  assert.strictEqual(logic.goalPercent(0, 30000), 0); // a goal's target is never 0 (cleanGoal refuses it)
+});
+
 (async () => {
   for (const [name, fn] of priceTests) {
     try {

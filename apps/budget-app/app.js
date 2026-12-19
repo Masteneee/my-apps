@@ -89,6 +89,7 @@ let selectedCategory = null; // the category button that's pressed, or null
 let editingId = null; // id of the entry being edited, or null when adding
 let messageTimer = null; // used to clear the "Saved" message after a moment
 let viewedMonth = monthKey(todayISO()); // the month on screen, like "2026-11"
+let drawnDay = todayISO(); // the day the page last drew (see followToday in logic.js)
 let hourlyWageCents = loadHourlyWageCents(); // cents per hour, or null if not set
 let goals = loadGoals(); // savings goals
 let bills = loadBills(); // bills and subscriptions
@@ -177,6 +178,10 @@ function closeSheet() {
 
 function render() {
   const today = todayISO();
+  // Left open past midnight? Before, "This month" stayed on the old month (and
+  // safe to spend kept yesterday's days left) until you reloaded.
+  viewedMonth = followToday(viewedMonth, drawnDay, today);
+  drawnDay = today;
   const todayKey = monthKey(today);
   const range = monthRange(entries, todayKey);
   viewedMonth = clampMonth(viewedMonth, range);
@@ -1642,6 +1647,18 @@ window.addEventListener('storage', (event) => {
   if (editingId !== null && !entries.some((entry) => entry.id === editingId)) closeSheet();
   render();
 });
+
+// ---------- A new day while the page is open ----------
+// Nothing redraws the page by itself, so a tab left open on a phone showed
+// yesterday's numbers. Check once a minute, and when you come back to the tab
+// ("visibilitychange"), and redraw only if the date really changed.
+function redrawIfNewDay() {
+  if (todayISO() !== drawnDay) render();
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') redrawIfNewDay();
+});
+setInterval(redrawIfNewDay, 60 * 1000);
 
 // ---------- Start ----------
 renderBudgetOptions();

@@ -813,7 +813,9 @@ function bankRowsToItems(rows, mapping) {
       continue;
     }
     const note = mapping.description >= 0 ? String(row[mapping.description] || '').replace(/\s+/g, ' ').trim() : '';
-    items.push({ type: signed < 0 ? 'expense' : 'income', amountCents: Math.abs(signed), date, note: note.slice(0, MAX_NOTE_LENGTH) });
+    // trim() again AFTER the cut: a cut that lands just after a space kept that
+    // space, and a backup (which trims notes) then gave back a different note.
+    items.push({ type: signed < 0 ? 'expense' : 'income', amountCents: Math.abs(signed), date, note: cutText(note, MAX_NOTE_LENGTH).trim() });
   }
   return { items, skipped };
 }
@@ -836,6 +838,16 @@ function onlyNewItems(existingEntries, items) {
     } else fresh.push(item);
   }
   return { fresh, alreadyHere };
+}
+
+// Cuts text to at most `limit` characters without breaking an emoji in two.
+// JavaScript counts most emoji as 2 characters (a "surrogate pair": two halves
+// that only mean something together). A plain slice() that lands between them
+// keeps a lone first half, which shows as a broken box. So if the last kept
+// character is a first half (code D800 to DBFF), drop it too.
+function cutText(text, limit) {
+  const cut = text.slice(0, limit);
+  return /[\uD800-\uDBFF]$/.test(cut) ? cut.slice(0, -1) : cut;
 }
 
 // ---------- Quick add from recent ----------
@@ -952,7 +964,7 @@ function cleanImportedEntry(raw) {
     type: raw.type,
     amountCents: raw.amountCents,
     category: raw.category,
-    note: raw.note.trim().slice(0, MAX_NOTE_LENGTH),
+    note: cutText(raw.note.trim(), MAX_NOTE_LENGTH).trim(),
     date: raw.date,
     createdAt: raw.createdAt,
   };
@@ -1929,6 +1941,15 @@ function leftoverRows(monthlyCents) {
 }
 
 
+// ---------- A page left open ----------
+// A phone can keep this tab open for days. The page remembers the day it last
+// drew. When the date has changed since, and you were looking at "this month"
+// then, follow today into its month (Nov 30 -> Dec 1 shows December). If you
+// were looking back at an older month on purpose, stay there.
+function followToday(viewedKey, lastDrawnDay, todayIsoDate) {
+  return viewedKey === monthKey(lastDrawnDay) ? monthKey(todayIsoDate) : viewedKey;
+}
+
 // ---------- Punch card ----------
 // Eight small habits, punched like a loyalty card at a café. Nothing is
 // saved: each punch is worked out again from your data every time.
@@ -2023,6 +2044,8 @@ function showFirstSteps(steps, hidden) {
 // variable, so this check makes the same file work in both places.
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
+    cutText,
+    followToday,
     goalStatus,
     GOAL_STATUS_WORDS,
     GOAL_PICTURES,

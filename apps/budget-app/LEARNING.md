@@ -1863,3 +1863,16 @@ Read the files in this order. Each line says what the file does, then the one fu
 7. `index.html`: the page; the script tags at the bottom load the files in this order: logic, charts, storage, app, prices, practice.
 8. `style.css`: the "receipt" look. Read the colour tokens at the top.
 9. `tests.js`: over 200 checks, mostly for logic.js. Read the `parseAmountToCents` tests.
+
+## Bug hunt 3: data and time (Dec 2026)
+
+Three new questions this time: does a backup give back EXACTLY what you had, does the app hold up after a year of use, and does it notice that time passed? Two bugs, each shown first by a failing test.
+
+1. **A page left open didn't notice the new day.** The page only redraws after you do something. Open it on Nov 30, leave the tab open on your phone, come back on Dec 1: it still said "This month" about November, with safe to spend worked out for "1 day left", and the first redraw (tapping an entry, say) showed November as "Looking back". *Why:* "which month am I showing" was decided once, when the page opened. *Fix:* `followToday` (logic.js) says which month to show after the date changed: if you were on "this month", follow today into its month; if you were looking back on purpose, stay. `render()` uses it, and `app.js` checks once a minute (and when you come back to the tab) whether the date changed, and redraws only then. Test: "bug hunt 3: a page left open follows the calendar into a new month".
+2. **A long bank description didn't survive a backup exactly.** The bank CSV import cuts descriptions to 80 characters. When the cut landed just after a space, the note kept that space at the end; a backup trims notes, so the restored note was different from the one you had. When the cut landed inside an emoji, half an emoji was kept (a broken box). *Fix:* a small `cutText` (the same idea as in puzzle-grids) that never keeps half an emoji, then `trim()` after the cut. Tests: "bug hunt 3: a long bank description is cut without a space or half an emoji at the end", "...a bank-imported entry comes back from a backup exactly the same".
+
+**Checked and fine (now with tests):** export then import gives back entries, goals (pictures and deposits included), bills, budgets, settings and the wage unchanged; an old goal with no `picture` still loads; 5,000 entries over a year make a 0.7 MB backup (the limit is 5 MB) and the twelve months add up to the whole; the first visit shows zeros, never "NaN". Measured with 5,000 entries: everything `render()` works out takes about 20 ms, so nothing to speed up. 202 tests before, 210 now.
+
+**Concept: a round trip.** Export, then import, then compare with what you started with. If anything differs (even an invisible space), the trip isn't exact, and every trip can lose a little more. A round-trip test is the cheapest way to catch it.
+
+**Try it yourself.** In tests.js, copy the "export then import gives back every part" test and give one goal the name `'  Bike  '` (spaces around it). Run it. Does it still pass? Read `cleanGoal` to see why, then decide: is that a bug, or is trimming a name fine?
