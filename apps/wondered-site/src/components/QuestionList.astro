@@ -28,7 +28,7 @@ const number = (i: number) => String(i + 1).padStart(2, '0');
         <span class="tabular pt-1 font-serif text-sm text-muted" aria-hidden="true">{number(i)}</span>
         <div>
           <CategoryTag category={q.data.category} />
-          <Heading class="mt-1.5 block font-serif text-2xl leading-snug font-medium tracking-tight text-balance underline-offset-4 group-hover:underline sm:text-[1.7rem]">
+          <Heading class="mt-1.5 block font-serif text-2xl break-words hyphens-auto leading-snug font-medium tracking-tight text-balance underline-offset-4 group-hover:underline sm:text-[1.7rem]">
             {q.data.title}
           </Heading>
           <span class="mt-1.5 block max-w-[65ch] leading-relaxed text-muted">{q.data.short_answer}</span>

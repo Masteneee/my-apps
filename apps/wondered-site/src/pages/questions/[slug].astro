@@ -38,7 +38,10 @@ const { Content } = await render(question);
       <!-- The question is the star, like the name on a specimen label: about 4x the
            body size on wide screens (text-7xl = 72px against 18px body text).
            clamp() would also work; Tailwind's sm: step keeps it simple. -->
-      <h1 class="mt-1 font-serif text-5xl leading-[1.05] font-medium tracking-tight text-balance sm:text-7xl">{title}</h1>
+      <!-- Phones get 36px, not 48px: at 48px one long word ("photosynthesis")
+           is wider than a 320px screen. hyphens-auto + break-words are the
+           safety net if a word still doesn't fit. -->
+      <h1 class="mt-1 font-serif text-4xl leading-[1.05] font-medium tracking-tight text-balance break-words hyphens-auto sm:text-6xl lg:text-7xl">{title}</h1>
       <div class="mt-6 h-0.5 w-16 bg-(--swatch)" aria-hidden="true"></div>
       <!-- The short answer sits on its own card, like the one-line caption under a
            specimen. A thin ink rule on the left instead of a thick coloured bar. -->
