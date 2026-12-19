@@ -37,7 +37,7 @@ const feedback = quiz.choices.map((_, i) => quizFeedback(quiz, i));
   class QuizCheck extends HTMLElement {
     connectedCallback() {
       const buttons = [...this.querySelectorAll('button')];
-      const output = this.querySelector('p[aria-live]');
+      const output = this.querySelector<HTMLElement>('p[aria-live]');
       buttons.forEach((button) => {
         button.addEventListener('click', () => {
           const right = button.dataset.right === 'true';
