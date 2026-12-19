@@ -600,6 +600,97 @@ test('bug hunt 3: a full shelf of the biggest grids still fits in the browser', 
   assert.ok(size < 4000000, 'the fullest shelf is ' + size + ' characters');
 });
 
+// ---------- Bug hunt 4: fuzzing (Dec 2026) ----------
+// "Fuzzing" = throwing thousands of random or broken inputs at a function to
+// see if it crashes. mulberry32 is a tiny "seeded" random generator: the same
+// seed always gives the same numbers, so a failure can be repeated exactly.
+// No bug was found in this app; these tests keep it that way.
+function mulberry32(seed) {
+  let a = seed;
+  return () => {
+    a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const FUZZ_PIECES = ['', 'A', 'é', 'É', 'ß', '12', '.', '-', '_', '*', '"', '{', '}', ' ', '😀', '\uD83D', '\uDE00',
+  '\u0301', '\u202e', '\u0000', 'Dr. Who', '%', '1.3.3.', '2.'];
+function fuzzText(random, maxPieces) {
+  let text = '';
+  const count = Math.floor(random() * maxPieces);
+  for (let i = 0; i < count; i += 1) {
+    text += random() < 0.7
+      ? FUZZ_PIECES[Math.floor(random() * FUZZ_PIECES.length)]
+      : String.fromCharCode(Math.floor(random() * 0x10000));
+  }
+  return text;
+}
+// A random grid: any size the app allows, random blocks, letters and colours.
+function randomGrid(random) {
+  const pick = (list) => list[Math.floor(random() * list.length)];
+  let grid = logic.createGrid(pick([3, 5, 9, 15, 25]), pick([3, 7, 13, 25]));
+  for (let i = 0; i < 30; i += 1) {
+    const row = Math.floor(random() * grid.rows);
+    const col = Math.floor(random() * grid.cols);
+    if (random() < 0.3) grid = logic.toggleBlock(grid, row, col);
+    else grid = logic.setColor(logic.setText(grid, row, col, fuzzText(random, 3)), row, col, pick(['', 'sun', 'mint', 'sky', 'rose', 'lilac']));
+  }
+  return grid;
+}
+
+test('bug hunt 4 (fuzz): a shared link gives back the same grid and clues, through the address bar', () => {
+  const random = mulberry32(2026);
+  for (let i = 0; i < 300; i += 1) {
+    const grid = randomGrid(random);
+    const clues = { across: { [Math.floor(random() * 30)]: fuzzText(random, 8) }, down: { 3: 'Dr. Who' } };
+    // The page puts the text through encodeURIComponent, and reads it back with decodeURIComponent.
+    const text = decodeURIComponent(encodeURIComponent(logic.encodeGrid(grid, clues)));
+    assert.deepStrictEqual(logic.decodeGrid(text), grid);
+    assert.deepStrictEqual(logic.decodeClues(text), logic.cleanClues(clues));
+    // The same link cut short anywhere: never a crash, and either nothing or a clean grid.
+    const cut = text.slice(0, Math.floor(random() * text.length));
+    const partial = logic.decodeGrid(cut);
+    assert.ok(partial === null || logic.cleanGrid(partial) !== null);
+    logic.decodeClues(cut);
+  }
+});
+
+test('bug hunt 4 (fuzz): made-up links and saved data never crash', () => {
+  const random = mulberry32(7);
+  for (let i = 0; i < 2000; i += 1) {
+    const text = fuzzText(random, 10);
+    for (const link of [text, '1.3.3.' + text, '2.3.3.' + Array(9).fill('_').join('-') + '.000000000.' + text]) {
+      const grid = logic.decodeGrid(link);
+      assert.ok(grid === null || logic.cleanGrid(grid) !== null, JSON.stringify(link));
+      const clues = logic.decodeClues(link);
+      assert.ok(clues.across && clues.down);
+    }
+    // cleanName and cleanClues use cutText: never longer than the limit, never half an emoji at the end.
+    const name = logic.cleanName(text, []);
+    assert.ok(name.length <= 40);
+    const splitAPair = /[\uD800-\uDBFF]$/.test(name) && /^[\uDC00-\uDFFF]/.test(text.trim().slice(name.length));
+    assert.ok(!splitAPair, JSON.stringify(text));
+    const clue = logic.cleanClues({ across: { 1: text.repeat(20) } }).across[1] || '';
+    assert.ok(clue.length <= logic.CLUE_LIMIT);
+  }
+});
+
+test('bug hunt 4: cutText never keeps half an emoji (checked through a 40-character name)', () => {
+  assert.strictEqual(logic.cleanName('x'.repeat(39) + '😀', []), 'x'.repeat(39)); // the emoji would be cut in half: dropped
+  assert.strictEqual(logic.cleanName('x'.repeat(38) + '😀', []), 'x'.repeat(38) + '😀'); // fits exactly: kept
+});
+
+test('bug hunt 4: huge or odd links are handled fast (no regex that gets stuck)', () => {
+  const inputs = ['1.3.3.' + 'A-'.repeat(5000) + '.0', '2.25.25.' + '_-'.repeat(624) + '_.' + '0'.repeat(625) + '.' + '{'.repeat(10000), '.'.repeat(10000)];
+  for (const input of inputs) {
+    const start = Date.now();
+    logic.decodeGrid(input);
+    logic.decodeClues(input);
+    assert.ok(Date.now() - start < 50, input.slice(0, 10) + ' took ' + (Date.now() - start) + ' ms');
+  }
+});
+
 // ---------- results ----------
 
 console.log(passed + ' passed, ' + failed + ' failed');

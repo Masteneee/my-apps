@@ -24,8 +24,8 @@ Your grid is saved in this browser on this device.
 
 ## Test it
 `node tests.js` (from inside `apps/puzzle-grids`) checks the grid logic:
-numbering, cursor moves, typing, undo, mirror blocks, share links (round trip
-and broken links), My grids, clues and cleaning saved data.
+numbering, cursor moves, typing, undo, mirror blocks, share links (round trip,
+broken links and random "fuzz" links), My grids, clues and cleaning saved data.
 
 ### Test it by hand
 1. Open `index.html` on your phone (or with the browser's phone view).

@@ -351,3 +351,13 @@ No bugs found. This hunt checked round trips and size, and locked them in with t
 **Concept: a seed instead of Math.random.** The new test builds its "random" grids from a number (the seed) with a fixed recipe, so every run makes the same grids. A test that changes each time it runs is very hard to fix when it fails once.
 
 **Try it yourself.** In the share-link test, change the clue text to `'a.b.c'`. Before running it, read `decodeClues`: why don't the dots in a clue confuse the dots between the link's parts?
+
+## Bug hunt 4: fuzzing (Dec 2026)
+
+**What fuzzing is.** A small program throws thousands of random inputs at a function and checks that nothing crashes and the answers stay valid. `mulberry32` makes the random numbers from a "seed", so the same seed always gives the same inputs and a failure can be repeated.
+
+Fuzzed: share links (thousands of random grids, every size from 3 to 25, with letters, blocks, colours and clues full of dots, quotes and emoji, sent through `encodeURIComponent` and back like the address bar does), the same links cut short at a random spot, made-up links, `cutText` (50,000 random cuts), `cleanName`, `cleanClues`, `cleanGrid` and `cleanShelf` on random saved data. No bug found: every link came back as exactly the same grid and clues, cut links gave `null` or a clean grid, and nothing was slow on 10,000 characters. Four tests added to keep it that way. 56 tests before, 60 now.
+
+**Concept: a property.** A normal test checks one example ("CAT comes back as CAT"). A property is a rule that must hold for every input ("whatever the grid, decoding its link gives it back"). Fuzzing checks a property on thousands of inputs at once.
+
+**Try it yourself.** In the share-link fuzz test, change `mulberry32(2026)` to another seed and the loop to 3000 rounds. Run it and time it (`time node tests.js`). How long did it take? Put it back to 300 so the tests stay fast.
