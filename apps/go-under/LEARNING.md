@@ -95,3 +95,11 @@ Read the files in this order. Each line says what the file does, then the one fu
 4. `index.html`: the page's skeleton; the script tags at the bottom load the three files above in order.
 5. `style.css`: the "quai de métro" look. Read the token list at the top first.
 6. `tests.js`: checks for logic.js. Read the test about rain being read one hour later.
+
+## Bug hunt 3: data and time (Dec 2026)
+
+No bugs found. Checked: the "next 3 hours" crossing midnight and New Year (Open-Meteo is asked for 2 days, so tomorrow's first hours are there), the hour listed twice on the fall-back night (read from its first time, as noted above), and saved picks of places that no longer exist (they fall back). Two tests added to lock in midnight and the fall-back night. 22 tests before, 24 now.
+
+One thing for you to decide (not changed): on a computer where the tab stays visible all day, the forecast reloads only when you come back to the tab, so it can be hours old. A once-every-30-minutes reload would fix it, at the cost of more requests.
+
+**Try it yourself.** In the midnight test, change the hour to 22:00 (`2027-01-01T03:30:00Z`). Which reasons do you expect now? Run it to check.

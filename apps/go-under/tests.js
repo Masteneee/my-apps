@@ -211,5 +211,34 @@ test('describeRoute: no steps gives no lines; a walk between two rides splits th
   assert.deepStrictEqual(logic.describeRoute(steps, TINY_PLACES).map((l) => l.how), ['green line', 'walk', 'green line']);
 });
 
+// --- Bug hunt 3: time passing (no bugs found; these lock it in) ---
+
+test('the 3 hours can cross midnight: 23:00 reads into the next day', () => {
+  // forecast_days=2 in app.js means today AND tomorrow are listed, so at 23:00
+  // the next two hours (00:00, 01:00 tomorrow) are there to read.
+  const hourly = {
+    time: ['2026-12-31T22:00', '2026-12-31T23:00', '2027-01-01T00:00', '2027-01-01T01:00', '2027-01-01T02:00'],
+    apparent_temperature: [5, 5, 5, -18, 5],
+    precipitation: [0, 0, 0, 0, 0],
+    snowfall: [0, 0, 0.6, 0, 0],
+  };
+  const v = logic.weatherVerdict(hourly, logic.currentHourKey(new Date('2027-01-01T04:30:00Z')));
+  assert.deepStrictEqual(v.reasons, ['Snow, 0.6 cm from 23:00 to 00:00.', 'Feels like -18 °C at 01:00.']);
+});
+
+test('fall back night: the hour listed twice is read from its first time', () => {
+  // Nov 1, 2026: 01:00 to 02:00 happens twice. If the forecast lists "01:00"
+  // twice, indexOf finds the first one: at worst one hour a year is read an hour early.
+  const hourly = {
+    time: ['2026-11-01T00:00', '2026-11-01T01:00', '2026-11-01T01:00', '2026-11-01T02:00'],
+    apparent_temperature: [5, -20, 5, 5],
+    precipitation: [0, 0, 0, 0],
+    snowfall: [0, 0, 0, 0],
+  };
+  const secondOne = logic.currentHourKey(new Date('2026-11-01T06:30:00Z')); // the second 01:30
+  assert.strictEqual(secondOne, '2026-11-01T01:00');
+  assert.strictEqual(logic.weatherVerdict(hourly, secondOne).goUnder, true);
+});
+
 console.log(passed + ' passed, ' + failed + ' failed');
 if (failed > 0) process.exit(1);
