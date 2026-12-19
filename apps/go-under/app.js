@@ -70,14 +70,29 @@ function showRoute() {
   }
 }
 
+// AbortSignal.timeout() is new (Safari 16+). On an older iPhone it doesn't
+// exist, so calling it would throw and the forecast would ALWAYS fail. Then we
+// build the same thing by hand: a controller we abort after ms milliseconds.
+function timeoutSignal(ms) {
+  if (typeof AbortSignal.timeout === 'function') return AbortSignal.timeout(ms);
+  const controller = new AbortController();
+  setTimeout(() => controller.abort(), ms);
+  return controller.signal;
+}
+
+// When the forecast was last loaded. The verdict covers "the next 3 hours", so
+// a tab left open since the morning would show an old answer.
+let weatherLoadedAt = 0;
+
 async function showWeather() {
+  weatherLoadedAt = Date.now();
   const box = document.getElementById('weather');
   const title = document.createElement('p');
   title.className = 'weather-title';
   let verdict;
   try {
     // Give up after 10 seconds instead of showing "Checking…" forever.
-    const response = await fetch(FORECAST_URL, { signal: AbortSignal.timeout(10000) });
+    const response = await fetch(FORECAST_URL, { signal: timeoutSignal(10000) });
     if (!response.ok) throw new Error('HTTP ' + response.status);
     const data = await response.json();
     verdict = weatherVerdict(data.hourly, currentHourKey(new Date()));
@@ -101,6 +116,11 @@ async function showWeather() {
 fillSelects();
 showRoute();
 showWeather();
+
+// Coming back to the tab after more than 30 minutes: load the forecast again.
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && Date.now() - weatherLoadedAt > 30 * 60 * 1000) showWeather();
+});
 
 fromSelect.addEventListener('change', () => { savePicks(); showRoute(); });
 toSelect.addEventListener('change', () => { savePicks(); showRoute(); });

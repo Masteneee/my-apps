@@ -82,3 +82,5 @@ Two things for you to decide (not changed):
 
 **Try it:** in the browser's DevTools, Network tab, pick "Offline", then reload. Which line
 of `showWeather` decides what you see?
+
+Follow-ups: the forecast request now works on older iPhones too (`timeoutSignal` builds the 10-second limit by hand where `AbortSignal.timeout` is missing), and coming back to the tab after 30 minutes reloads the forecast, since the verdict is about the next 3 hours.
