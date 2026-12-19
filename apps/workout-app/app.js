@@ -399,6 +399,8 @@ function openEditor(routine) {
 }
 
 function closeEditor(savedId) {
+  // A pending "N exercises found" would be read after the editor is gone.
+  clearTimeout(searchAnnounceTimer);
   state.draft = null;
   $('routine-editor').hidden = true;
   $('routine-list-view').hidden = false;
@@ -1903,9 +1905,14 @@ $('community-list').addEventListener('click', async (event) => {
 // Escape in "Stop sharing?" or in a report form backs out, like its Keep/Cancel button.
 $('community-list').addEventListener('keydown', (event) => {
   if (event.key !== 'Escape') return;
-  const back = community.confirmUnshareId
-    ? $('community-list').querySelector('[data-action="keep-shared"]')
-    : community.reporting && $('community-list').querySelector('[data-action="report-cancel"]');
+  // Only when Escape is pressed INSIDE that question or form: Escape in a
+  // comment box elsewhere in the list must not throw away a report draft.
+  let back = null;
+  if (community.confirmUnshareId && event.target.closest('.confirm')) {
+    back = $('community-list').querySelector('[data-action="keep-shared"]');
+  } else if (community.reporting && event.target.closest('.report-form')) {
+    back = $('community-list').querySelector('[data-action="report-cancel"]');
+  }
   if (back) back.click();
 });
 

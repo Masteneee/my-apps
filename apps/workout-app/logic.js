@@ -546,13 +546,18 @@ function routineFromHash(hash) {
   const candidate = { ...data, id: 'from-link' };
   if (!isValidRoutine(candidate) || routineProblem(candidate) !== '') return broken;
   const routine = publicRoutine(candidate);
+  // The page shows the muscle with String(muscle), and a made-up muscle like
+  // {"toString":1} made String() throw (the editor crashed). Rejecting the whole
+  // link was too strict: imported routines may have no muscle at all. So, like
+  // routineFromPost, anything that isn't text simply becomes '' (nothing shown).
+  routine.exercises = routine.exercises.map((ex) => ({
+    ...ex,
+    muscle: typeof ex.muscle === 'string' ? ex.muscle.slice(0, 40) : '',
+  }));
   // isValidRoutine only checks that the numbers ARE numbers. A link can be
   // edited by anyone, so also hold it to the editor's own limits: whole
   // numbers, at least one set, reps 1 to 100, rest 0 to 600 seconds.
-  // The muscle must be text too: the page shows it with String(muscle), and
-  // a made-up muscle like {"toString":1} made String() throw (the editor crashed).
   const sensible = routine.exercises.every((ex) =>
-    typeof ex.muscle === 'string' &&
     isWholeIn(ex.restSec, 0, LIMITS.maxRestSec) && ex.sets.length > 0 &&
     ex.sets.every((set) => isWholeIn(set.reps, 1, LIMITS.maxReps)));
   return sensible ? { routine } : broken;

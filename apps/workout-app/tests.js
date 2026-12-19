@@ -1908,15 +1908,19 @@ function linkFor(data) {
   return '#routine=' + Buffer.from(JSON.stringify(data)).toString('base64url');
 }
 
-test('bug hunt 4: a routine link whose muscle is not text is refused', () => {
+test('bug hunt 4: a routine link whose muscle is not text gets an empty muscle', () => {
   // The smallest input the fuzzer found. In the page, the muscle is shown with
   // String(muscle), and String() of {"toString":1} throws: the editor crashed.
+  // Imported routines may have no muscle at all, so the link must still work:
+  // anything that isn't text becomes '' (like routineFromPost).
   const exercise = { exerciseId: 'bench-press', name: 'Bench press', restSec: 60, sets: [{ reps: 8 }] };
-  for (const muscle of [{ toString: 1 }, ['Chest'], 5, null]) {
+  for (const muscle of [{ toString: 1 }, ['Chest'], 5, null, undefined]) {
     const result = logic.routineFromHash(linkFor({ name: 'Push', exercises: [{ ...exercise, muscle }] }));
-    assert.ok(result.error, JSON.stringify(muscle));
+    assert.ok(result.routine, JSON.stringify(muscle));
+    assert.strictEqual(result.routine.exercises[0].muscle, '');
   }
-  assert.ok(logic.routineFromHash(linkFor({ name: 'Push', exercises: [{ ...exercise, muscle: 'Chest' }] })).routine);
+  const ok = logic.routineFromHash(linkFor({ name: 'Push', exercises: [{ ...exercise, muscle: 'Chest' }] }));
+  assert.strictEqual(ok.routine.exercises[0].muscle, 'Chest');
 });
 
 test('bug hunt 4: importing a backup that lists the same id twice adds it once', () => {

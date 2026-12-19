@@ -1216,3 +1216,9 @@ axe already passed. This pass reads every screen as a keyboard and screen-reader
 **Concept: one announcer.** A live region (`role="status"`) is read when its text changes. If the element itself is thrown away and rebuilt with the text already in it, many screen readers say nothing. One permanent, invisible `#announcer` that only ever changes its text is the reliable way.
 
 **Try it yourself.** Start a workout, tick a set, and press +15 s with the keyboard. Then open app.js, find `announce(formatSeconds(...) + ' left.')`, and change it to also say which exercise you're resting for. Where can you find that name?
+
+### Review fixes
+
+- **Routine links with no muscle work again.** `routineFromHash` turned away a whole link when a muscle wasn't text; imported routines may have none. Now, like `routineFromPost`, anything that isn't text becomes `''` (still no crash from `{"toString":1}`).
+- **Escape in the community list** only cancels "Stop sharing?" or a report form when you press it inside them, so Escape in a comment box no longer throws away a report draft.
+- **Closing the routine editor cancels the pending "N exercises found"** (`clearTimeout`), so it isn't read after the editor is gone.
