@@ -375,7 +375,8 @@ function renderComparison(monthEntries, allPreviousEntries, todayKey, dayNumber)
 
   // This month: "vs last month" becomes "vs November 1–4".
   const previousName = MONTH_NAMES[Number(shiftMonth(viewedMonth, -1).slice(5, 7)) - 1];
-  compareTitle.textContent = fairCompareTitle(dayNumber === null ? otherMonthName : previousName, dayNumber);
+  const previousDays = daysInMonth(shiftMonth(viewedMonth, -1));
+  compareTitle.textContent = fairCompareTitle(dayNumber === null ? otherMonthName : previousName, dayNumber, previousDays);
   compareList.innerHTML = '';
 
   // Nothing spent the month before: there's nothing fair to compare with.

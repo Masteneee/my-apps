@@ -25,7 +25,7 @@ It prints `All tests passed (N tests)`. GitHub Actions runs the same command on 
 5. Tap an entry, **Delete this entry**, then **Keep it** (nothing happens), then delete again and **Yes, delete**.
 6. Reload the page: everything is still there.
 7. Phone check: in Chrome press F12, click the phone icon (device toolbar), pick a phone. One column, no sideways scrolling, big buttons.
-8. Chart: with internet, "Where it went" shows a doughnut whose colours match the bars in the list. Hover or tap a slice to see its amount. Then F12 > Network > Offline, reload: the chart is replaced by a short note and the list.
+8. Chart: "Where it went" shows a doughnut whose colours match the bars in the list. It's drawn by the page itself (`charts.js`), so with F12 > Network > Offline and a reload it still shows.
 9. Months: add an entry dated last month. Tap **Previous**: the title says "Looking back" and everything shows last month. **Back to this month** returns. "Compared with last month" shows lines like "Food: $40 less than last month".
 10. Hours of work: in **Settings**, type `20` and **Save wage**. A $30 expense shows "1.5 h of work", a $4 one "12 min of work". **Clear** hides them.
 11. Backup: tap **Export backup** (a `.json` file downloads). Open the page in a private window, tap **Import backup**, pick the file: all entries and the wage come back. Import it again: "No new entries to add". Try importing any other `.json` file: it's refused and nothing changes.
@@ -41,6 +41,8 @@ It prints `All tests passed (N tests)`. GitHub Actions runs the same command on 
 20. Lessons: open each of the 6 cards.
 21. Savings link: make a goal "New bike" for $300, press **Practice investing this amount**. The Practice tab opens with a table ($401.47 after 5 years at 6%). **Add it to my practice wallet**: cash goes from $1,000.00 to $1,300.00.
 22. Leftover growth: this month, add $500 in and $250 out. Under the totals a card asks "What if you set $250.00 aside every month?": after 1 year you put in $3,000.00, $3,041.03 at 3%, $3,081.63 at 6%. Add another $350 out: "Left" goes below zero and the card disappears.
+23. Bank CSV: save these two lines as `test.csv` and pick it under **Settings > From your bank**: `"05/12/2026";"Café, croissant";"-12,50"` and `"06/12/2026";"Bus";"-3,25"`. The preview shows 2 new lines, $12.50 and $3.25 out. **Import**, then pick the same file again: "0 new · 2 already here".
+24. Bills: add "Phone", `35`, monthly, a date next week. It shows "In N days" and "About $420 a year". On the 1st to the 7th of a month, a small recap card about last month shows until you close it.
 
 ## Files
 
@@ -49,6 +51,7 @@ It prints `All tests passed (N tests)`. GitHub Actions runs the same command on 
 - `app.js` the UI: form, list, buttons
 - `logic.js` pure functions (money parsing, totals, dates), tested
 - `storage.js` the only file that touches localStorage
+- `charts.js` the pace line, spending calendar, six-month bars and doughnut, drawn with SVG
 - `practice.js` the Practice investing tab (phase 4)
 - `prices.js` the Finnhub price request, the only file that uses the internet
 - `tests.js` tests for `logic.js`

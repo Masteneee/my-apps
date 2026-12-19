@@ -1817,3 +1817,17 @@ Make a goal of $300 due in three months and add nothing: it says NOT STARTED. Ad
 `goalStatus` first said "Catching up" for a goal that was well ahead but got nothing last month, because it only checked last month's share. It now first asks: is what's left per month still no bigger than the pace set when the goal was made? If yes, you're on track, whatever happened last month. Exercise: write a test where a goal falls behind its first pace and check it says "Catching up".
 
 Follow-up: `scrollIntoView({ behavior: "smooth" })` now goes through `scrollMotion()`, which answers "auto" (an instant jump) when the device asks for reduced motion. Smooth scrolling counts as motion too.
+
+## Bug hunt (Dec 2026)
+
+A check of the pure logic, looking hard at dates, months, CSV files and the practice-wallet maths. Three real bugs, each shown first by a test that failed, then fixed at the root.
+
+1. **A French CSV with every cell in quotes came in as one big column.** `parseCsv` picks the separator (`,` `;` or tab) by counting which appears most on the first line. It counted the commas INSIDE the quotes too: `"05/12/2026";"Café, croissant, jus";"-12,50"` has 3 commas (text and a decimal comma) but only 2 real `;`, so it picked the comma and the app said "This doesn't look like a CSV". Fix: remove the quoted parts before counting. And on a tie (as many `;` as `,`), `;` wins, because a file uses `;` precisely when its amounts use the comma as the decimal mark. Tests: "parseCsv: a French file with every cell in quotes still splits on ;" and "parseCsv: as many ; as , on the first line means ;".
+2. **A date with a time after it was "unreadable".** Some exports write `2026-12-05T14:32:00` (the ISO format). `parseBankDate` split on `/ - . space`, so the third part was `05T14:32:00`, not a number, and the line was skipped. A space before the time already worked. Fix: drop everything from the `T` on when the text starts with a year-month-day. Test: "parseBankDate: a date with a time after it ... keeps the date".
+3. **"vs February 1–30".** On March 30 the fair comparison uses ALL of February (it only has 28 days), which was already right, but the title still said "1–30". Fix: `fairCompareTitle` now takes how many days the other month has and never names a day past it. app.js passes `daysInMonth(last month)`. Test: "fairCompareTitle never names a day the other month does not have".
+
+**Also checked and fine (now with tests):** Feb 29 yearly bills (back on Feb 28, then Feb 29 in leap years), whole "days away" across the November time change, a $0.00 bank line is skipped, importing the same file twice adds nothing, average cost after partial and full sells, a sell of more shares than owned is dropped when loading the wallet, rollover from December into January, and safe to spend on Feb 29. The tests also pass with the computer set to other time zones (`TZ=America/Toronto node tests.js`, `TZ=Pacific/Kiritimati node tests.js`).
+
+**Concept: a "heuristic".** Guessing the separator from the first line is a heuristic: a rule of thumb that is right most of the time, not a proof. Heuristics need tests for the tricky cases (quotes, ties), because those are exactly where a rule of thumb breaks.
+
+**Try it yourself.** Some banks print money out as `12.50 DR` and money in as `12.50 CR`. Write a test showing what `parseBankAmount('12.50 DR')` gives today. Then decide: should the app understand it? (Hint: look at how the `-` at the END of `12.50-` is handled.)

@@ -1652,6 +1652,143 @@ test('billWithAmount keeps the id and due dates', () => {
   assert.strictEqual(bill.amountCents, 2000);
 });
 
+// ---------- Bug hunt (Dec 2026) ----------
+
+test('parseCsv: a French file with every cell in quotes still splits on ;', () => {
+  // The commas inside the quotes are text (and decimal commas), not separators.
+  const rows = logic.parseCsv('"05/12/2026";"Café, croissant, jus";"-12,50"\n"06/12/2026";"Bus";"-3,25"');
+  assert.deepStrictEqual(rows, [['05/12/2026', 'Café, croissant, jus', '-12,50'], ['06/12/2026', 'Bus', '-3,25']]);
+});
+
+test('parseCsv: as many ; as , on the first line means ; (French decimal commas)', () => {
+  const rows = logic.parseCsv('05/12/2026;Achat, Tim;-3,25\n06/12/2026;Bus;-3,25');
+  assert.deepStrictEqual(rows[0], ['05/12/2026', 'Achat, Tim', '-3,25']);
+  // A plain English file is still read with commas.
+  assert.deepStrictEqual(logic.parseCsv('2026-12-01,IGA,-45.10'), [['2026-12-01', 'IGA', '-45.10']]);
+});
+
+test('parseBankDate: a date with a time after it (2026-12-05T14:32:00) keeps the date', () => {
+  assert.strictEqual(logic.parseBankDate('2026-12-05T14:32:00', 'ymd'), '2026-12-05');
+  assert.strictEqual(logic.parseBankDate('2026-12-05 14:32', 'ymd'), '2026-12-05');
+  assert.strictEqual(logic.parseBankDate('2026-12-05T14:32:00.000Z', 'ymd'), '2026-12-05');
+});
+
+test('fairCompareTitle never names a day the other month does not have', () => {
+  // March 30 is compared with ALL of February (28 days), so the title says 1–28.
+  assert.strictEqual(logic.fairCompareTitle('February', 30, 28), 'vs February 1–28');
+  assert.strictEqual(logic.fairCompareTitle('February', 29, 29), 'vs February 1–29');
+  assert.strictEqual(logic.fairCompareTitle('November', 31, 30), 'vs November 1–30');
+  assert.strictEqual(logic.fairCompareTitle('November', 4, 30), 'vs November 1–4');
+});
+
+test('parseBankAmount: thousands without decimals, French thousands with a dot, and junk', () => {
+  assert.strictEqual(logic.parseBankAmount('1,234'), 123400);
+  assert.strictEqual(logic.parseBankAmount('1.234,56'), 123456);
+  assert.strictEqual(logic.parseBankAmount('$-12.50'), -1250);
+  assert.strictEqual(logic.parseBankAmount('CAD 12,50'), 1250);
+  assert.strictEqual(logic.parseBankAmount(','), null);
+  assert.strictEqual(logic.parseBankAmount('-'), null);
+  assert.strictEqual(logic.parseBankAmount(null), null);
+});
+
+test('parseBankDate: Feb 29 only in a leap year, and text dates are refused', () => {
+  assert.strictEqual(logic.parseBankDate('29/02/2028', 'dmy'), '2028-02-29');
+  assert.strictEqual(logic.parseBankDate('29/02/2027', 'dmy'), null);
+  assert.strictEqual(logic.parseBankDate('Dec 5, 2026', 'mdy'), null);
+  assert.strictEqual(logic.parseBankDate('', 'ymd'), null);
+});
+
+test('bankRowsToItems: a 0.00 line is skipped, not imported as $0', () => {
+  const rows = logic.parseCsv('2026-12-01,Fee reversal,0.00\n2026-12-02,IGA,-4.10');
+  const { items, skipped } = logic.bankRowsToItems(rows, { hasHeader: false, date: 0, amount: 2, moneyIn: -1, description: 1, dateOrder: 'ymd', outIsNegative: true });
+  assert.strictEqual(skipped, 1);
+  assert.deepStrictEqual(items, [{ type: 'expense', amountCents: 410, date: '2026-12-02', note: 'IGA' }]);
+});
+
+test('onlyNewItems: the same file twice adds nothing; case and spaces in notes do not matter', () => {
+  const items = [
+    { type: 'expense', amountCents: 300, date: '2026-12-01', note: 'TIM HORTONS' },
+    { type: 'expense', amountCents: 300, date: '2026-12-01', note: 'TIM HORTONS' },
+  ];
+  const first = logic.onlyNewItems([], items);
+  assert.strictEqual(first.fresh.length, 2); // two real coffees the same day both get in
+  const saved = first.fresh.map((item, i) => ({ ...item, id: 'x' + i, category: 'Other', note: ' tim hortons ', createdAt: i }));
+  const again = logic.onlyNewItems(saved, items);
+  assert.deepStrictEqual(again, { fresh: [], alreadyHere: 2 });
+});
+
+test('nextDueDate: a yearly bill on Feb 29 comes back on Feb 28, then Feb 29 in leap years', () => {
+  const bill = { id: 'b', name: 'Domain', amountCents: 1500, period: 'year', firstDue: '2028-02-29', createdAt: 1 };
+  assert.strictEqual(logic.nextDueDate(bill, '2028-03-01'), '2029-02-28');
+  assert.strictEqual(logic.nextDueDate(bill, '2031-03-01'), '2032-02-29');
+  // A first date still in the future is the next due date.
+  assert.strictEqual(logic.nextDueDate(bill, '2027-01-01'), '2028-02-29');
+});
+
+test('upcomingBills: days away stay whole across the November time change', () => {
+  // Nov 1, 2026 is the DST change in Montreal: a day with 25 hours.
+  const bill = { id: 'b', name: 'Phone', amountCents: 3500, period: 'month', firstDue: '2026-11-03', createdAt: 1 };
+  assert.strictEqual(logic.upcomingBills([bill], '2026-10-31')[0].daysAway, 3);
+});
+
+test('holdingsFrom: selling part keeps the average cost, selling all clears it', () => {
+  const t = (side, shares, priceCents) => ({ id: side + shares, side, symbol: 'SPY', shares, priceCents, at: 'x' });
+  const partial = logic.holdingsFrom([t('buy', 3, 1000), t('buy', 1, 2000), t('sell', 2, 5000)]);
+  // Paid $50 for 4 shares ($12.50 each); 2 sold, so 2 left that cost $25.
+  assert.deepStrictEqual(partial, [{ symbol: 'SPY', shares: 2, costCents: 2500 }]);
+  const all = logic.holdingsFrom([t('buy', 3, 1000), t('sell', 3, 900)]);
+  assert.deepStrictEqual(all, []);
+  // Buying again after selling everything starts fresh, at the new price.
+  const again = logic.holdingsFrom([t('buy', 3, 1000), t('sell', 3, 900), t('buy', 1, 700)]);
+  assert.deepStrictEqual(again, [{ symbol: 'SPY', shares: 1, costCents: 700 }]);
+});
+
+test('sharesOwned and holdingRow: gain, loss and percent', () => {
+  let p = logic.newPortfolio();
+  p = logic.applyTrade(p, { id: 't1', side: 'buy', symbol: 'VTI', shares: 2, priceCents: 25000, at: 'x' });
+  assert.strictEqual(logic.sharesOwned(p, 'VTI'), 2);
+  assert.strictEqual(logic.sharesOwned(p, 'SPY'), 0);
+  const holding = logic.holdingsFrom(p.trades)[0];
+  const down = logic.holdingRow(holding, { priceCents: 24000, sample: false });
+  assert.strictEqual(down.gainCents, -2000);
+  assert.strictEqual(down.gainPercent, -4);
+  assert.strictEqual(logic.gainText(down.gainCents, down.gainPercent), '-$20.00 (-4%)');
+  const flat = logic.holdingRow(holding, { priceCents: 25000, sample: true });
+  assert.strictEqual(flat.gainCents, 0);
+  assert.strictEqual(flat.sample, true);
+});
+
+test('cleanPortfolio: a sell of more shares than owned is dropped when loading', () => {
+  const raw = {
+    trades: [
+      { id: 't1', side: 'buy', symbol: 'SPY', shares: 1, priceCents: 50000, at: 'x' },
+      { id: 't2', side: 'sell', symbol: 'SPY', shares: 5, priceCents: 90000, at: 'x' },
+    ],
+  };
+  const p = logic.cleanPortfolio(raw);
+  assert.strictEqual(p.trades.length, 1);
+  assert.strictEqual(p.cashCents, 50000);
+});
+
+test('quoteFromFinnhub: price in whole cents, unknown ticker is null', () => {
+  assert.strictEqual(logic.quoteFromFinnhub({ c: 4.35, dp: 0 }, 'X', 1).priceCents, 435);
+  assert.strictEqual(logic.quoteFromFinnhub({ c: 0, d: null, dp: null }, 'ZZZZQ', 1), null);
+  assert.strictEqual(logic.quoteFromFinnhub(null, 'X', 1), null);
+});
+
+test('effectiveLimits + budgetRows across a year end (December rolls into January)', () => {
+  const december = [makeEntry({ category: 'Fun', amountCents: 3000, date: '2026-12-10' })];
+  const { limits, rolledOver } = logic.effectiveLimits({ Fun: 5000 }, december, true);
+  assert.deepStrictEqual(limits, { Fun: 7000 });
+  assert.strictEqual(logic.rolloverText(rolledOver.Fun, logic.shiftMonth('2027-01', -1)), 'Includes $20 not spent in December');
+});
+
+test('safeToSpend: on Feb 29 of a leap year, 1 day is left', () => {
+  const safe = logic.safeToSpend([makeEntry({ type: 'income', category: 'Job', amountCents: 1000, date: '2028-02-01' })], [], {}, '2028-02-29');
+  assert.strictEqual(safe.daysLeft, 1);
+  assert.strictEqual(safe.perDayCents, 1000);
+});
+
 (async () => {
   for (const [name, fn] of priceTests) {
     try {

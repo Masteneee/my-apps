@@ -412,10 +412,13 @@ function entriesUpToDay(entries, dayNumber) {
 
 // The comparison title: "vs November 1–4" (this month), "vs November 1"
 // on the 1st, or "vs September" when you look back at a whole month.
-function fairCompareTitle(otherMonthName, dayNumber) {
+// otherMonthDays: how many days the other month has. On March 30 we compare
+// with ALL of February, so the title says "February 1–28", never "1–30".
+function fairCompareTitle(otherMonthName, dayNumber, otherMonthDays = 31) {
   const month = otherMonthName.replace(/^in /, '');
   if (dayNumber === null) return 'vs ' + month;
-  return 'vs ' + month + ' 1' + (dayNumber > 1 ? '–' + dayNumber : '');
+  const lastDay = Math.min(dayNumber, otherMonthDays);
+  return 'vs ' + month + ' 1' + (lastDay > 1 ? '–' + lastDay : '');
 }
 
 // A calm sentence for a difference: "$40 less than last month",
@@ -661,8 +664,14 @@ const MAX_BANK_ROWS = 5000;
 // the first line. Empty lines are dropped.
 function parseCsv(text) {
   const firstLine = text.split(/\r?\n/, 1)[0] || '';
-  const count = (ch) => firstLine.split(ch).length - 1;
-  const separator = [',', ';', '\t'].sort((a, b) => count(b) - count(a))[0];
+  // Count separators OUTSIDE quotes only: in "Café, croissant";"-12,50" the
+  // commas are text, and the ; is the real separator. /"[^"]*"/g removes
+  // every quoted part before counting.
+  const outsideQuotes = firstLine.replace(/"[^"]*"/g, '');
+  const count = (ch) => outsideQuotes.split(ch).length - 1;
+  // On a tie, ; wins: a file that uses ; at all does it because its amounts
+  // use the comma as the decimal mark (French style: -3,25).
+  const separator = [';', ',', '\t'].sort((a, b) => count(b) - count(a))[0];
 
   const rows = [];
   let row = [];
@@ -714,7 +723,9 @@ function parseBankAmount(text) {
 // Accepts / - . or spaces between the parts, and 2-digit years (26 -> 2026).
 function parseBankDate(text, order) {
   if (typeof text !== 'string') return null;
-  const parts = text.trim().split(/[\/\-. ]+/).slice(0, 3);
+  // "2026-12-05T14:32:00" (date + time): keep only the date before the T.
+  const dateOnly = text.trim().replace(/^(\d{4}-\d{1,2}-\d{1,2})T.*$/, '$1');
+  const parts = dateOnly.split(/[\/\-. ]+/).slice(0, 3);
   if (parts.length !== 3 || parts.some((p) => !/^\d+$/.test(p))) return null;
   let [y, m, d] = order === 'ymd' ? parts : order === 'dmy' ? [parts[2], parts[1], parts[0]] : [parts[2], parts[0], parts[1]];
   if (y.length === 2) y = '20' + y;
