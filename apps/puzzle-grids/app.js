@@ -584,6 +584,18 @@ function deleteFromShelf(entry) {
   storeShelf(removeFromShelf(shelf, entry.id));
 }
 
+// The page keeps its own copy of "My grids" in memory, read once when it
+// opens. With the app open in TWO tabs, each tab's copy goes stale: saving
+// "A" in one tab and then "B" in the other wrote the other tab's old list
+// (without A) back to storage, and A was gone. The browser fires "storage"
+// in every OTHER tab of this site when one tab changes localStorage, so the
+// other tabs re-read the shelf right away and build on the real list.
+window.addEventListener('storage', (event) => {
+  if (event.key !== SHELF_KEY && event.key !== null) return; // null: storage was cleared
+  shelf = loadShelf();
+  renderShelf();
+});
+
 renderShelf();
 render();
 openSharedLink();

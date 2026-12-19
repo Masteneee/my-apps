@@ -308,3 +308,25 @@ with no name or no clues. 46 tests before, 52 now.
 **Try it:** in the node console (`node`, then `require('./logic.js')`), compare
 `'🎉'.length` with `[...'🎉'].length`. Which one counts what you see on screen, and why does
 `cutText` not just use the second one? (Hint: what would 120 emoji cost in a link?)
+
+## Bug hunt 2: the screens (Dec 2026)
+
+One bug found in app.js.
+
+**My grids lost a grid when the app was open in two tabs.** The page reads "My grids" from
+storage once, when it opens, and keeps that list in memory. Open the app in two tabs, save
+grid A in the first, then save grid B in the second: the second tab still had the old list
+(without A), added B to it and wrote it back. A was gone. Deleting in a stale tab did the same.
+*Fix:* when one tab changes localStorage, the browser fires a `storage` event in every OTHER
+tab of the same site. The page now listens for it and re-reads the shelf, so each tab builds
+on the real list. It needs two browser tabs, so it has no Node test; the comment above the
+listener explains it.
+
+Checked and fine: everything typed or opened from a link goes in with textContent, a broken
+or cut-short share link shows a calm message, a shared link opened in a tab that's already
+open is caught by `hashchange`, Undo after Open or Start over brings your own clues back,
+and saving with storage blocked says so instead of failing quietly. Still 52 tests.
+
+**Try it:** open the app in two tabs, side by side. Save a grid in the left one and watch
+the right one's "My grids". Now type letters in the left grid: does the right grid change?
+Why not? (Hint: look at which key the `storage` listener checks.)
