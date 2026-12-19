@@ -172,6 +172,9 @@ select:focus-visible, button:focus-visible, a:focus-visible {
   content: '';
   position: absolute; left: -10px; top: 0.75rem;
   width: 14px; height: 14px; border-radius: 50%;
+  /* `* { box-sizing }` doesn't reach ::before/::after, so say it here: the
+     3px border stays INSIDE the 14px, and the dot really is centred. */
+  box-sizing: border-box;
   background: var(--concrete); border: 3px solid var(--ink);
 }
 /* One more dot at the very end: the station you arrive at. */
