@@ -36,14 +36,36 @@ function showTab(tabButton) {
   document.querySelectorAll('[role="tab"]').forEach((button) => {
     const isThisOne = button === tabButton;
     button.setAttribute('aria-selected', String(isThisOne));
+    // "Roving tabindex": only the open tab is in the Tab order (0); the others
+    // get -1. The Tab key jumps past the whole bar in one press, and the arrow
+    // keys move between tabs (below). That's how screen readers expect tabs.
+    button.tabIndex = isThisOne ? 0 : -1;
     $(button.getAttribute('aria-controls')).hidden = !isThisOne;
   });
   window.scrollTo(0, 0);
 }
 
-document.querySelectorAll('[role="tab"]').forEach((button) => {
+const tabButtons = [...document.querySelectorAll('[role="tab"]')];
+tabButtons.forEach((button) => {
   button.addEventListener('click', () => showTab(button));
+  // Arrow keys: next/previous tab (wrapping around), Home/End: first/last.
+  button.addEventListener('keydown', (event) => {
+    const i = tabButtons.indexOf(button);
+    const n = tabButtons.length;
+    const target = {
+      ArrowRight: tabButtons[(i + 1) % n],
+      ArrowLeft: tabButtons[(i - 1 + n) % n],
+      Home: tabButtons[0],
+      End: tabButtons[n - 1],
+    }[event.key];
+    if (!target) return;
+    event.preventDefault(); // stop the page from scrolling sideways
+    showTab(target);
+    target.focus();
+  });
 });
+// Set the starting tabindex to match whichever tab is open in the HTML.
+showTab(tabButtons.find((b) => b.getAttribute('aria-selected') === 'true') ?? tabButtons[0]);
 
 // ---------- App state ----------
 // The data the page shows. We load it once, change it in memory, and save it

@@ -1042,3 +1042,6 @@ Change the stripe so it turns `--ok` green when every set is ticked. Hint: in `u
 
 ### Landmarks (accessibility check, Dec 2026)
 An automated checker (axe) flagged content sitting outside any "landmark". Landmarks are the big regions a screen reader can jump between: header, nav, main, aside, footer, or a section with a label. Everything on the page should live inside one, so nothing gets skipped. Exercise: open the page with your browser's accessibility tree (DevTools, Accessibility panel) and list the landmarks you see.
+
+### Tabs you can drive with the keyboard (Dec 2026)
+The tab bar now follows the standard tabs pattern: Tab lands on the open tab only ("roving tabindex": the others have `tabIndex = -1`), then the Left/Right arrows move between tabs and Home/End jump to the first/last. Screen-reader users expect exactly this from anything marked `role="tab"`. Exercise: make the Up/Down arrows do the same as Left/Right.
