@@ -17,8 +17,13 @@ export type ImportResult = { cards: CardInput[]; skipped: number; error: string 
  * valid UTF-8: read as UTF-8 it becomes "�". So: try UTF-8 strictly
  * (fatal: true throws on a bad byte), and if it fails, read Windows-1252.
  * The UTF-8 decoder also drops the invisible BOM at the start, if any.
+ * Bug hunt 4: Excel's "Texte Unicode (*.txt)" is UTF-16, two bytes per letter,
+ * starting with the mark FF FE (or FE FF). Read as UTF-8 it came out as
+ * "ÿþD\u0000é\u0000...". Those two first bytes say which order the bytes are in.
  */
 export function decodeImportFile(bytes: Uint8Array): string {
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder("utf-16le").decode(bytes);
+  if (bytes[0] === 0xfe && bytes[1] === 0xff) return new TextDecoder("utf-16be").decode(bytes);
   try {
     return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
   } catch {

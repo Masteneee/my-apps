@@ -44,6 +44,21 @@ export function labProblem(terms: { value: number; delta: number; power?: number
   return null;
 }
 
+/**
+ * Can the page write this result? null if yes, a French message if not.
+ * roundResult writes numbers with toFixed, which throws past 100 decimals
+ * (an uncertainty like 1e-200 crashed the page) and switches to "1e+21"
+ * from 10^21 up. The limit is 10^20 to leave room for rounding up (9,6 × 10^20
+ * rounds to 10^21). A result can also overflow to Infinity (1e200 squared).
+ * Bug hunt 4 (Dec 2026).
+ */
+export function resultProblem(result: LabResult): string | null {
+  const tooBig = (x: number) => !Number.isFinite(x) || Math.abs(x) >= 1e20;
+  if (tooBig(result.value) || tooBig(result.delta)) return "Le résultat est trop grand pour être écrit ici. Change d'unité (ex. km au lieu de m).";
+  if (result.delta > 0 && result.delta < 1e-90) return "L'incertitude est trop petite pour être écrite ici. Change d'unité (ex. mg au lieu de kg).";
+  return null;
+}
+
 /** 2.5 -> "2,5" (French decimal comma). */
 function fr(text: string): string {
   return text.replace(".", ",").replace("-", "−");

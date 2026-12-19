@@ -45,7 +45,7 @@ With keys: copy `.env.example` to `.env.local`, use the **same Supabase project 
 ## How it's built
 
 - `lib/auth/`: login, with a Supabase version and a demo version behind one interface (same idea as media-log).
-- `lib/study/`: the data (courses, decks, cards, reviews), the card text renderer, the review session, SM-2 spaced repetition (`sm2.ts`) and the CSV import (`csv.ts`). Pure functions, tested in `study.test.ts` and `sm2.test.ts`.
+- `lib/study/`: the data (courses, decks, cards, reviews), the card text renderer, the review session, SM-2 spaced repetition (`sm2.ts`) and the CSV import (`csv.ts`). Pure functions, tested in `study.test.ts` and `sm2.test.ts` (and with random inputs in `fuzz.test.ts`).
 - `lib/lab/uncertainty.ts`: the "Labo" calculator (sums add absolute uncertainties, products add relative ones), tested in `uncertainty.test.ts`.
 - `lib/practice/`: the exercise generators (Calcul 2, Chimie), their three explanation levels, and the tests that check every answer. Adding a subject = one file + one line in `index.ts`.
 - `lib/study/clock.ts` with `components/useToday.ts`: "today" that changes at midnight while a page stays open. A year of data, a full browser storage and time passing are tested in `data-time.test.ts`.

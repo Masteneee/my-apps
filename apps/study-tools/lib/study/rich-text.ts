@@ -20,7 +20,9 @@ const DOLLAR = "\u0000"; // a stand-in for "\$" while we look for real $ signs
 
 /** Splits card text into tokens. Pure: easy to test (rich-text.test.ts). */
 export function tokenize(source: string): Token[] {
-  const text = source.replace(/\\\$/g, DOLLAR);
+  // Bug hunt 4: a real null character (invisible, it can come from a broken file)
+  // was mistaken for our stand-in and shown as "$". It means nothing in a card: drop it.
+  const text = source.replace(/\u0000/g, "").replace(/\\\$/g, DOLLAR);
   const tokens: Token[] = [];
   // $$...$$ first (so it isn't read as two empty $...$), then $...$.
   const mathPattern = /\$\$([\s\S]+?)\$\$|\$([^$\n]+?)\$/g;

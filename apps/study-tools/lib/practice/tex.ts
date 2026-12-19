@@ -77,7 +77,10 @@ export function texNumber(x: number, digits = 3, keepZeros = false): string {
 /** Reads what you typed: "12,5", "12.5" and "1 250" all work. NaN if it isn't a number. */
 export function parseFrNumber(text: string): number {
   const clean = text.trim().replace(/[\s  ]/g, "").replace(",", ".");
-  return /^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(clean) ? Number(clean) : NaN;
+  // Bug hunt 4: the old pattern \d+\.?\d* could split "111...1" between \d+ and \d*
+  // in thousands of ways before saying no (10,000 digits took 0,1 s). \d+(\.\d*)?
+  // has only one way to match the same numbers, so it answers right away.
+  return /^[-+]?(\d+(\.\d*)?|\.\d+)(e[-+]?\d+)?$/i.test(clean) ? Number(clean) : NaN;
 }
 
 /** Close enough? tolerance is a fraction: 0.01 = within 1 %. */

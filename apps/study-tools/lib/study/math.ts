@@ -13,6 +13,22 @@ import katex from "katex";
  * - maxSize / maxExpand -> a huge or looping macro can't freeze the browser
  */
 export function renderMath(tex: string, display: boolean): string {
+  try {
+    return renderWithKatex(tex, display);
+  } catch {
+    // Bug hunt 4: throwOnError: false only covers LaTeX typos. Math nested very
+    // deep (800 "x^{" in a row) makes KaTeX run out of stack, a different error
+    // that crashed the whole page. Show the source in red instead, like a typo,
+    // with every character escaped so no HTML from the card can run.
+    return `<span class="katex-error" title="Formule trop complexe" style="color:#cc0000">${escapeHtml(tex)}</span>`;
+  }
+}
+
+function escapeHtml(text: string): string {
+  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+
+function renderWithKatex(tex: string, display: boolean): string {
   return katex.renderToString(tex, {
     displayMode: display,
     throwOnError: false,

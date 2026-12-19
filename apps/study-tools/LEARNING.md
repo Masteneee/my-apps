@@ -786,3 +786,28 @@ A review of the speed pass found three more bugs:
 
 ### Exercise
 Open the console and type `new Date(2026, 2, 8 + 1) - new Date(2026, 2, 8)`, then divide by 3,600,000. You get 23, not 24, in Montréal: why? (Hint: March 8, 2026.) Then explain why `msUntilTomorrow` builds the next midnight with `new Date(y, m, d + 1)` instead of adding 24 hours.
+
+## Bug hunt 4: fuzzing (Dec 2026)
+
+Fourth pass, with a new tool: **fuzzing**. Instead of writing each test input by hand, a small program makes thousands of strange ones (random CSV files and bytes, emoji, right-to-left text, combining accents, lone surrogates, null characters, `$$` and `**` everywhere, huge and tiny numbers, every exercise generator with extreme seeds like 0, 2³² and 1e300) and checks simple rules on every answer: never crash, never show NaN or Infinity, nothing slower than 50 ms on 10 KB. The random numbers come from `seeded()` in `lib/practice/random.ts`, the same generator the exercises use, so every run throws the same inputs. Tests: `lib/study/fuzz.test.ts` ("bug:" tests failed before their fix; "fuzz:" tests keep the random checks, under half a second in total).
+
+**1. Excel's « Texte Unicode » file came in as garbage (`decodeImportFile`).** The import accepts `.txt`, and Excel's "Texte Unicode (*.txt)" is saved in UTF-16 (two bytes per letter, starting with the bytes FF FE). It isn't valid UTF-8, so it was read as Windows-1252 and became "ÿþD\0é\0...". Fix: those two first bytes say "UTF-16" (FF FE, or FE FF for the other byte order), so read it that way.
+
+**2. A null character in a card showed as "$" (`lib/study/rich-text.ts`).** `tokenize` uses the invisible character `\u0000` as a stand-in for `\$` while it looks for math. A REAL `\u0000` in the text (it can come from a broken file, like the one in bug 1) was then turned into "$" too. Fix: drop real null characters first; they mean nothing in a card.
+
+**3. Very deep math crashed the whole review page (`lib/study/math.ts`).** 800 nested exponents (`x^{x^{x^{...`, about 3,200 characters, under the 4,000-character card limit) make KaTeX run out of "stack" (the memory for functions calling functions). That's a `RangeError`, which `throwOnError: false` doesn't cover (it only covers LaTeX typos), so React's page crashed. Fix: `renderMath` catches it and shows the formula's source in red, like a typo, with every `<` and `&` escaped so no HTML from a card can run (a test checks that).
+
+**4. A long number typed in a box froze the page for a moment (`parseFrNumber`).** The pattern `\d+\.?\d*` can split "111...1" between `\d+` and `\d*` in thousands of ways, and the regex engine tried them all before saying "not a number": 10,000 digits took 0,1 s, and the Labo page runs it on every key press. Fix: `\d+(\.\d*)?` matches the same numbers but has only one way to split them.
+
+**5. A tiny uncertainty crashed the Labo page (`lib/lab/uncertainty.ts`, `LabView.tsx`).** Typing `1e-200` as an uncertainty (the boxes accept "e" notation, useful for 6,626e-34) made `roundResult` call `toFixed(200)`, which only allows 0 to 100 decimals, and the page crashed. A result can also be too BIG to write: 1e200 squared is `Infinity`, and from 10²¹ up `toFixed` switches to "1e+21". Fix: `resultProblem` says in French that the result is too big or too small and to change units (km instead of m), and the page shows that instead. It keeps a margin (10²⁰), because rounding 9,6 × 10²⁰ gives 10²¹.
+
+**6. Demo data with a list set to null crashed every page (`lib/study/mock.ts`).** `{ ...empty(), ...data }` only fills MISSING lists; a list saved as `null` (a hand edit) replaced the empty one and every page threw "Cannot read properties of null". Fix: only lists that really are lists are kept.
+
+Checked and fine: the CSV import on thousands of random files (no crash, every card within the limits, no slow case on 10 KB of quotes, `<div`, `#` or commas), random bytes always decode, KaTeX output never contains a link (`trust: false`), every exercise generator on hundreds of seeds including 0, 2³²−1 and 1e300 (no NaN, undefined or Infinity, every answer's derivative checks out, every formula renders without a KaTeX error), the email check on 10 KB (under 30 ms).
+
+Needs your choice: with an uncertainty of exactly 0, Labo writes a tiny value in "e" notation ("1e-7 ± 0"), because that path uses `String()`. It never crashes, and a real measurement always has an uncertainty, so it was left alone.
+
+Tests: 217 before, 231 after.
+
+### Exercise
+In the browser console, time `/^(\d+\.?\d*)$/.test("1".repeat(20000) + "x")` with `console.time` / `console.timeEnd`, then the same with `/^(\d+(\.\d*)?)$/`. Write down both times. Then explain in one sentence why the first pattern has many ways to match "111" (hint: where can `\d+` stop?), and the second has only one.

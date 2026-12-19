@@ -6,7 +6,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { labProblem, percentText, productUncertainty, roundResult, sumUncertainty } from "@/lib/lab/uncertainty";
+import { labProblem, percentText, productUncertainty, resultProblem, roundResult, sumUncertainty } from "@/lib/lab/uncertainty";
 import { parseFrNumber } from "@/lib/practice/tex";
 import { buttonSecondaryInline, card, input, label, link } from "./ui";
 
@@ -55,7 +55,10 @@ export function LabView() {
         ? sumUncertainty(terms.map((t) => ({ value: t.value, delta: t.delta, sign: t.how < 0 ? -1 : 1 })))
         : productUncertainty(terms.map((t) => ({ value: t.value, delta: t.delta, power: t.how })))
       : null;
-  const shown = result ? roundResult(result.value, result.delta, digits) : null;
+  // A result too big or too small to write (1e200 squared, ± 1e-200) gets a
+  // message instead of "Infinity" or a crash (bug hunt 4).
+  const tooFar = result ? resultProblem(result) : null;
+  const shown = result && !tooFar ? roundResult(result.value, result.delta, digits) : null;
 
   function change(index: number, part: keyof Row, text: string) {
     setRows(rows.map((row, i) => (i === index ? { ...row, [part]: text } : row)));
@@ -132,7 +135,7 @@ export function LabView() {
       <section className={`${card} space-y-3`} aria-live="polite">
         <h2 className="font-semibold">Résultat</h2>
         {!anyTyped && <p className="text-muted">Entre une valeur pour voir le résultat.</p>}
-        {problem && <p className="text-danger">{problem}</p>}
+        {(problem ?? tooFar) && <p className="text-danger">{problem ?? tooFar}</p>}
         {result && shown && (
           <>
             <p className="font-display text-3xl font-bold tabular-nums">

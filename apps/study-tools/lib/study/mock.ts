@@ -32,7 +32,14 @@ export function createMockStudyStore(
   function load(): Data {
     try {
       const data = JSON.parse(storage.getItem(dataKey(userId)) ?? "null");
-      if (data && Array.isArray(data.courses)) return { ...empty(), ...data };
+      if (data && Array.isArray(data.courses)) {
+        // Bug hunt 4: keep only the lists that really are lists. Before, a list
+        // set to null (data edited by hand) crashed every page with
+        // "Cannot read properties of null". A missing or broken list starts empty.
+        const clean = empty();
+        for (const key of Object.keys(clean) as (keyof Data)[]) if (Array.isArray(data[key])) clean[key] = data[key];
+        return clean;
+      }
     } catch {
       // broken JSON: start empty instead of crashing
     }
