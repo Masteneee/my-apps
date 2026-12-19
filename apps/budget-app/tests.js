@@ -1926,6 +1926,20 @@ test('storage: what is saved comes back the same', () => {
 
 console.warn = realWarn;
 
+test('bug hunt 3: a practice/price change in another tab does not redraw the main page', () => {
+  assert.strictEqual(storage.isPracticeStorageKey('budget-app.v1.practicePortfolio'), true);
+  assert.strictEqual(storage.isPracticeStorageKey('budget-app.v1.priceCache'), true);
+  assert.strictEqual(storage.isPracticeStorageKey('budget-app.v1.finnhubKey'), true);
+  assert.strictEqual(storage.isPracticeStorageKey('budget-app.v1.goals'), false);
+  assert.strictEqual(storage.isPracticeStorageKey(null), false); // "everything cleared" still redraws
+});
+
+test('bug hunt 3: a redraw keeps half-typed "Add money" amounts, but not for a deleted goal', () => {
+  const kept = logic.depositsToKeep({ g1: '12,5', g2: '', g3: '40' }, ['g1', 'g2']);
+  assert.deepStrictEqual(kept, { g1: '12,5' }); // g2 was empty, g3's goal is gone
+  assert.deepStrictEqual(logic.depositsToKeep({}, ['g1']), {});
+});
+
 test('isAppStorageKey: only this app\'s keys (or "everything cleared") mean "reload"', () => {
   assert.strictEqual(storage.isAppStorageKey('budget-app.v1.entries'), true);
   assert.strictEqual(storage.isAppStorageKey('budget-app.v1.practicePortfolio'), true);

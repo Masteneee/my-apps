@@ -880,6 +880,21 @@ for (const button of styleButtons) {
 // One list item per goal: name, "$X of $Y", a progress bar, an "Add money"
 // box and a delete button (with a confirm step, like entries).
 function renderGoals() {
+  // Rebuilding the list makes brand-new "Add money" boxes, which would wipe a
+  // half-typed amount and the cursor (a redraw from another tab or at midnight
+  // can come mid-typing). So first remember what each box holds and which one
+  // has the cursor, then put it all back after the rebuild.
+  const typed = {};
+  let focused = null;
+  for (const input of goalList.querySelectorAll('.deposit-input')) {
+    const id = input.closest('.deposit-form').dataset.id;
+    typed[id] = input.value;
+    if (input === document.activeElement) {
+      focused = { id, start: input.selectionStart, end: input.selectionEnd };
+    }
+  }
+  const keep = depositsToKeep(typed, goals.map((goal) => goal.id)); // logic.js
+
   goalList.innerHTML = '';
   goalsEmpty.hidden = goals.length > 0;
 
@@ -963,6 +978,19 @@ function renderGoals() {
 
     item.appendChild(makeGoalDeleteArea(goal));
     goalList.appendChild(item);
+  }
+
+  // Put back what was typed, then the cursor where it was.
+  for (const id of Object.keys(keep)) {
+    const input = document.getElementById('deposit-' + id);
+    if (input) input.value = keep[id];
+  }
+  if (focused !== null) {
+    const input = document.getElementById('deposit-' + focused.id);
+    if (input) {
+      input.focus();
+      input.setSelectionRange(focused.start, focused.end);
+    }
   }
 }
 
@@ -1115,6 +1143,9 @@ goalList.addEventListener('submit', (event) => {
     return;
   }
   goalNotice = { id: goalId, text: 'Added ' + formatCents(amountCents) + '.' };
+  // Empty the box BEFORE the redraw: renderGoals keeps typed amounts, and this
+  // one is done, so it must not come back.
+  depositForm.querySelector('.deposit-input').value = '';
   const ok = commitGoals(addDeposit(goals, goalId, amountCents, todayISO()));
   if (!ok) {
     goalNotice = { id: goalId, text: 'Added for now, but this browser would not save it.' };
@@ -1629,14 +1660,19 @@ importFile.addEventListener('change', handleImportFile);
 // we reload from storage and redraw. isAppStorageKey is in storage.js.
 window.addEventListener('storage', (event) => {
   if (!isAppStorageKey(event.key)) return;
+  // The wallet, prices and Finnhub key are practice.js's (its own listener
+  // redraws them). The main page shows none of them, so don't redraw it.
+  if (isPracticeStorageKey(event.key)) return;
   entries = loadEntries();
   goals = loadGoals();
   bills = loadBills();
   budgets = loadBudgets();
   settings = loadSettings();
   priceDismissed = loadPriceDismissed();
-  // Only touch the boxes whose own data changed, so nothing you are typing
-  // in this tab gets replaced. (null = another tab cleared everything.)
+  // The wage and budget boxes are only refilled when their own data changed,
+  // so typing there isn't replaced. (null = another tab cleared everything.)
+  // render() below rebuilds the goal list, but renderGoals keeps what you
+  // typed in an "Add money" box, and the cursor.
   if (event.key === WAGE_KEY || event.key === null) {
     hourlyWageCents = loadHourlyWageCents();
     renderWage();

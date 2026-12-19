@@ -1259,6 +1259,18 @@ function goalPictureFor(goal) {
 // Never fully empty once you've saved something, so a first $5 shows.
 // Never fully full before 100% either (rounding 98% gives 24), same idea as
 // goalPercent rounding down: the picture only looks done when the goal is.
+// Which half-typed "Add money" amounts to put back after the goal list is
+// redrawn. typed is { goalId: text }. A value is kept only if its goal still
+// exists (a goal deleted in another tab takes its box with it) and the text
+// isn't empty. Pure, so tests.js can check it without a browser.
+function depositsToKeep(typed, goalIds) {
+  const kept = {};
+  for (const id of goalIds) {
+    if (typeof typed[id] === 'string' && typed[id] !== '') kept[id] = typed[id];
+  }
+  return kept;
+}
+
 function goalFillHeight(percent) {
   if (percent <= 0) return 0;
   if (percent >= 100) return 24;
@@ -2052,6 +2064,7 @@ if (typeof module !== 'undefined' && module.exports) {
     guessGoalPicture,
     goalPictureFor,
     goalFillHeight,
+    depositsToKeep,
     wordsOf,
     paymentMatchesBill,
     priceIncreases,

@@ -349,6 +349,13 @@ function isAppStorageKey(key) {
   return key === null || (typeof key === 'string' && key.startsWith('budget-app.'));
 }
 
+// The practice wallet, the saved prices and the Finnhub key belong to
+// practice.js, which has its own "storage" listener. The main page doesn't
+// draw any of them, so a change there must not redraw (and wipe) the main page.
+function isPracticeStorageKey(key) {
+  return key === PORTFOLIO_KEY || key === QUOTES_KEY || key === FINNHUB_KEY_KEY;
+}
+
 // In Node (tests.js) "module" exists, so we share the functions for testing.
 // In the browser it doesn't, and these functions are simply global.
 if (typeof module !== 'undefined' && module.exports) {
@@ -358,6 +365,6 @@ if (typeof module !== 'undefined' && module.exports) {
     loadFinnhubKey, saveFinnhubKey, clearFinnhubKey, loadPortfolio, savePortfolio,
     loadQuotes, saveQuotes, loadBills, saveBills, loadRecapClosed, saveRecapClosed,
     loadFirstStepsHidden, saveFirstStepsHidden, loadPunchesSeen, savePunchesSeen,
-    loadPriceDismissed, savePriceDismissed, isAppStorageKey,
+    loadPriceDismissed, savePriceDismissed, isAppStorageKey, isPracticeStorageKey,
   };
 }
