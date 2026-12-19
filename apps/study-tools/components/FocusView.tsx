@@ -16,6 +16,7 @@ import type { Course, FocusSession } from "@/lib/study";
 import {
   BREAK_MINUTES,
   cleanTimer,
+  finishPlan,
   focusStreak,
   formatClock,
   formatDuration,
@@ -23,7 +24,6 @@ import {
   minutesThisWeek,
   msLeft,
   progressFraction,
-  sameTimer,
   sessionFrom,
   startTimer,
   type FocusTimer,
@@ -80,13 +80,17 @@ export function FocusView({ initialCourseId }: { initialCourseId: string | null 
       finishing.current = true;
       // Page open in two tabs? Both show the same timer and both reach 0:00.
       // The first one saves the session and removes the timer from storage.
-      // So if it's gone (or another timer replaced it), this tab must NOT
-      // save it again: before this check, every session was counted twice.
-      const doneElsewhere = storageKey !== null && persisted.current && !sameTimer(safeRead(storageKey), t);
+      // So if storage is now EMPTY, this tab must NOT save it again: before
+      // this check, every session was counted twice. If another tab started a
+      // NEW timer instead, this session still counts (see finishPlan).
+      const plan = storageKey
+        ? finishPlan(safeRead(storageKey), t, persisted.current)
+        : { save: true, clear: false };
+      const doneElsewhere = !plan.save;
       const session = doneElsewhere ? null : sessionFrom(t, atMs);
       setTimer(null);
       persisted.current = false;
-      if (storageKey && !doneElsewhere) safeRemove(storageKey);
+      if (storageKey && plan.clear) safeRemove(storageKey);
       sendFocusSignal(null);
       // Done elsewhere: no message here, the stats below reload with what the other tab saved.
       if (!doneElsewhere) setEnded({ kind: t.kind, minutes: session?.minutes ?? 0, completed: session?.completed ?? false });

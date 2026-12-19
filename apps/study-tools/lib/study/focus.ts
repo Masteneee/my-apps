@@ -123,6 +123,20 @@ export function sameTimer(stored: unknown, timer: FocusTimer): boolean {
   return s.kind === timer.kind && s.startedAt === timer.startedAt && s.endsAt === timer.endsAt;
 }
 
+/**
+ * What a tab does when its timer reaches the end, given what localStorage
+ * holds right now (`stored`) and whether this timer was saved there.
+ * - save: record the session. Skipped ONLY when the timer was in storage and
+ *   storage is now empty: another tab finished it, saved it and cleared it.
+ *   (Bug hunt, Dec 2026: before, a session was also skipped when another tab
+ *   had merely STARTED a different timer, so it was never recorded at all.)
+ * - clear: remove the timer from storage, but only if it's still this one,
+ *   so we never delete the new timer another tab just started.
+ */
+export function finishPlan(stored: unknown, timer: FocusTimer, persisted: boolean): { save: boolean; clear: boolean } {
+  return { save: !(persisted && stored === null), clear: sameTimer(stored, timer) };
+}
+
 // ---------- Stats ----------
 
 /** The Monday of the week of `today` ("YYYY-MM-DD"). Weeks start on Monday, like at the cégep. */

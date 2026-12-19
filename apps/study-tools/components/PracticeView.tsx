@@ -11,7 +11,7 @@ import { DEFAULT_LEVEL, LEVELS, LEVEL_HINTS, LEVEL_LABELS, cleanLevel, levelKey,
 import { newSeed, seeded } from "@/lib/practice/random";
 import { isClose, parseFrNumber } from "@/lib/practice/tex";
 import { RichText } from "./RichText";
-import { useMath } from "./useMath";
+import { useMathSettled } from "./useMath";
 import { buttonPrimary, buttonSecondary, buttonSecondaryInline, card, input, label, link } from "./ui";
 import { SkeletonPage } from "./Skeleton";
 
@@ -28,8 +28,10 @@ export function PracticeView({ id, seed }: { id: string; seed: number | null }) 
   const exercise = useMemo(() => (generator && seed !== null ? generator.make(seeded(seed)) : null), [generator, seed]);
   // Speed pass (Dec 2026): KaTeX now arrives a moment after the page (see
   // useMath.ts). An exercise is almost all math, so keep the skeleton until it's
-  // here rather than flash raw LaTeX and then jump.
-  const mathReady = useMath() !== null;
+  // here rather than flash raw LaTeX and then jump. But if the download FAILS
+  // (offline), show the exercise anyway with raw LaTeX (RichText's fallback):
+  // before, the page stayed on the skeleton forever.
+  const mathReady = useMathSettled();
 
   if (!generator) return <p className={card}>Cet exercice n&apos;existe pas. <Link href="/exercices" className={link}>Voir la liste</Link></p>;
   if (!exercise || !mathReady) return <SkeletonPage label="Chargement de l'exercice" />;

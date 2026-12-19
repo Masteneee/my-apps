@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import { pickStorage } from "../auth/mock";
 import { decodeImportFile, parseCardsCsv } from "./csv";
-import { sameTimer, startTimer } from "./focus";
+import { finishPlan, sameTimer, startTimer } from "./focus";
 import { keyAction } from "./review";
 
 describe("bug hunt 2 (Dec 2026): review keyboard", () => {
@@ -55,6 +55,24 @@ describe("bug hunt 2 (Dec 2026): focus timer open in two tabs", () => {
     expect(sameTimer(null, timer)).toBe(false);
     expect(sameTimer(startTimer("start5", "c1", timer.startedAt + 60_000), timer)).toBe(false);
     expect(sameTimer("broken", timer)).toBe(false);
+  });
+
+  // Review of bug hunt 2: "not the same timer" was read as "done elsewhere",
+  // so a session was LOST when another tab had only started a new timer.
+  // Only an empty storage means another tab finished (and saved) this one.
+  it("skips saving only when another tab finished it (storage now empty)", () => {
+    expect(finishPlan(null, timer, true)).toEqual({ save: false, clear: false });
+  });
+
+  it("still saves when another tab started a NEW timer, and leaves that timer alone", () => {
+    const other = startTimer("start5", "c1", timer.startedAt + 60_000);
+    expect(finishPlan(other, timer, true)).toEqual({ save: true, clear: false });
+  });
+
+  it("saves and clears its own timer in the normal case", () => {
+    expect(finishPlan({ ...timer }, timer, true)).toEqual({ save: true, clear: true });
+    // Never in storage (browser refused it): nothing elsewhere could have saved it.
+    expect(finishPlan(null, timer, false)).toEqual({ save: true, clear: false });
   });
 });
 

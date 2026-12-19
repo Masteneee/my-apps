@@ -16,8 +16,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     let cancelled = false;
     // After the cleanup below runs, `cancelled` is true and late answers are ignored.
     const set = (user: AuthUser | null) => !cancelled && setState({ status: user ? "signed-in" : "signed-out", user });
-    auth.getCurrentUser().then(set);
-    const stop = auth.onAuthChange(set);
+    let heard = false; // true once the listener has given a real answer
+    auth.getCurrentUser().then(set, () => {
+      // Bug hunt (Dec 2026): the first call can download a code file, which
+      // fails offline. Before, the page stayed on "loading" forever. Now we
+      // show "signed out" (you can retry the login), unless the listener
+      // already said who you are. The listener retries by itself when the
+      // connection returns (lib/lazy.ts, lazyListen) and fixes the state.
+      if (!heard) set(null);
+    });
+    const stop = auth.onAuthChange((user) => {
+      heard = true;
+      set(user);
+    });
     return () => {
       cancelled = true;
       stop();

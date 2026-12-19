@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { lazyService, once } from "./lazy";
+import { lazyListen, lazyService, once } from "./lazy";
 
 describe("once", () => {
   it("loads only one time", async () => {
@@ -33,5 +33,50 @@ describe("lazyService", () => {
     const service = lazyService<Service>(async () => ({ mode: "real", add: async () => 0 }), { mode: "lazy" });
     expect((service as unknown as { then?: unknown }).then).toBeUndefined();
     expect(await Promise.resolve(service)).toBe(service);
+  });
+});
+
+describe("lazyListen (bug hunt Dec 2026: listener lost when the download failed)", () => {
+  const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+  it("attaches after a failed download once it's told to try again", async () => {
+    const load = vi.fn().mockRejectedValueOnce(new Error("offline")).mockResolvedValue("real");
+    const attach = vi.fn(() => () => {});
+    let retry: (() => void) | null = null;
+    lazyListen(load, attach, (r) => {
+      retry = r;
+      return () => {};
+    });
+    await tick();
+    expect(attach).not.toHaveBeenCalled(); // first download failed
+    retry!(); // e.g. the "online" event
+    await tick();
+    expect(attach).toHaveBeenCalledWith("real");
+  });
+
+  it("does nothing more after stop, and unregisters the retry", async () => {
+    const load = vi.fn().mockRejectedValue(new Error("offline"));
+    const attach = vi.fn(() => () => {});
+    const unregister = vi.fn();
+    let retry: (() => void) | null = null;
+    const stop = lazyListen(load, attach, (r) => {
+      retry = r;
+      return unregister;
+    });
+    await tick();
+    stop();
+    expect(unregister).toHaveBeenCalled();
+    retry!();
+    await tick();
+    expect(load).toHaveBeenCalledTimes(1); // no new download after stop
+    expect(attach).not.toHaveBeenCalled();
+  });
+
+  it("stops the real listener when stop is called after attaching", async () => {
+    const stopReal = vi.fn();
+    const stop = lazyListen(async () => "real", () => stopReal, () => () => {});
+    await tick();
+    stop();
+    expect(stopReal).toHaveBeenCalled();
   });
 });

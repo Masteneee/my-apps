@@ -774,5 +774,15 @@ Checked and fine: deleting a course or a deck removes its decks, cards, reviews,
 
 New tests: 193 before, 211 after.
 
+### Review of the speed pass (Dec 2026)
+
+A review of the speed pass found three more bugs:
+
+**Login stuck on "loading" offline (`components/AuthProvider.tsx`, `lib/auth/index.ts`, `lib/lazy.ts`).** Since the speed pass, the first "who is signed in?" downloads a code file. If that download failed (offline, wifi blip), the promise was rejected with no `.catch`, so the page stayed on "loading" forever, and the sign-in listener was never attached, so later sign-in events were lost. Fix: the provider ends loading as "signed out" on failure, and `lazyListen` (tested in `lib/lazy.test.ts`) attaches the listener later, on the "online" event or the next successful download.
+
+**A focus session lost when another tab started a timer (`components/FocusView.tsx`, `finishPlan` in `lib/study/focus.ts`).** The two-tab fix skipped saving whenever storage held a different timer, so a session was never recorded if another tab had just started a new one. Now only an EMPTY storage means "the other tab finished and saved it". Tests in `lib/study/screens.test.ts`.
+
+**The exercise page stuck on the skeleton when KaTeX couldn't download (`components/useMath.ts`).** `useMathSettled()` says "stop waiting" once KaTeX arrived OR failed; then the math shows as raw LaTeX instead.
+
 ### Exercise
 Open the console and type `new Date(2026, 2, 8 + 1) - new Date(2026, 2, 8)`, then divide by 3,600,000. You get 23, not 24, in Montréal: why? (Hint: March 8, 2026.) Then explain why `msUntilTomorrow` builds the next midnight with `new Date(y, m, d + 1)` instead of adding 24 hours.

@@ -51,3 +51,46 @@ export function lazyService<T extends object>(load: () => Promise<T>, syncPart: 
     },
   });
 }
+
+/**
+ * Starts listening on the real service once it has loaded. Gives back
+ * "stop listening" right away, before the download has even finished.
+ *
+ * Bug hunt (Dec 2026): before, if the download failed (offline), the listener
+ * was simply never attached, so later sign-in / sign-out events were lost.
+ * Now a failed load asks `waitToRetry` to call us back later (when the
+ * connection returns, or when something else loads the code), and we try again.
+ * Nothing happens after `stop` has been called. Tested in lazy.test.ts.
+ *
+ * - attach: starts listening on the real service, returns its own "stop"
+ * - waitToRetry: registers a "try again" callback, returns "unregister"
+ */
+export function lazyListen<S>(
+  load: () => Promise<S>,
+  attach: (real: S) => () => void,
+  waitToRetry: (retry: () => void) => () => void,
+): () => void {
+  let stopReal: (() => void) | null = null; // set once attached
+  let cancelWait: (() => void) | null = null; // set while waiting to retry
+  let stopped = false;
+
+  const tryAttach = () => {
+    cancelWait?.(); // one retry at a time: forget the other triggers
+    cancelWait = null;
+    if (stopped || stopReal) return;
+    load()
+      .then((real) => {
+        if (!stopped && !stopReal) stopReal = attach(real);
+      })
+      .catch(() => {
+        if (!stopped && !stopReal && !cancelWait) cancelWait = waitToRetry(tryAttach);
+      });
+  };
+
+  tryAttach();
+  return () => {
+    stopped = true;
+    cancelWait?.();
+    stopReal?.();
+  };
+}
