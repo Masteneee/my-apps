@@ -583,3 +583,18 @@ Read the files in this order. The function in brackets is the one to read first.
 13. `src/lib/theme.ts` with `src/components/ThemeToggle.astro`: the light/dark switch (`resolveTheme`).
 14. `src/pages/suggest.astro` with `src/lib/formspree.ts`: the suggestion form (`isDoubleSubmit`).
 15. `src/lib/scriptToPage.ts` with `scripts/script-to-page.mjs`: turns a video script into a draft page (`parseScript`).
+
+## Bug hunt 3: data and time (Dec 2026)
+
+Third pass, with two questions: what happens with many questions (thousands), and are dates right all the way from a question file to the sitemap?
+
+**1. An impossible date in a question file quietly became another date (`src/lib/dates.ts`).** The front matter is read as YAML, and YAML builds the date with the same roll-over rule as JavaScript's `Date`: `date: 2026-02-30` becomes March 2, and `2026-13-01` becomes January 1, 2027, without any error. The schema (`z.coerce.date()`) only ever sees the finished March 2, so it can't complain. The page then said "Published 2026-03-02" and the sitemap told Google the same. A time with a zone (`2026-11-05T22:00:00-05:00`) also slid to the next day, because dates are shown in UTC. The test "evidence: the front matter reader turns Feb 30 into Mar 2" shows it with Astro's own reader. Fix: `frontmatterDateProblem` reads the `date:` line as TEXT, before YAML touches it, and `isRealDateKey` checks it is a real day written `YYYY-MM-DD` (it builds the day and checks it reads back the same, so Feb 30 fails). A test runs it on every question file and on the template, so `npm test` (and GitHub Actions on every push) names the file. Why a test and not the build: by the time the build's schema runs, the text is gone.
+
+Checked and fine (tests added): a sitemap of 5,000 questions has one `<url>` each with the right day across month and year ends, in about 20 ms; a template date is the same day in the sitemap whatever the build computer's time zone; with 3,000 questions, related questions are the 3 newest of the category (never the page itself), and working them out for every page takes about 0.1 s; the Random button can reach the first and the last question.
+
+Tests: 126 before, 135 after.
+
+**Needs your choice (not changed).** The Random button puts the list of every question's address in every page (about 35 bytes each, so about 35 KB per page at 1,000 questions, much less once compressed). Fine for a long time; past a few thousand questions, a small `/random.json` file fetched on click would be lighter. And the index numbers ("01", "02"...) get a third digit at question 100, so they stop being all the same width.
+
+### Try it yourself
+In the browser console, type `new Date(Date.UTC(2026, 1, 30)).toISOString()`. Which day do you get, and why? Then write `isRealDateKey('2100-02-29')` in a test: is 2100 a leap year? Guess first (hint: years divisible by 100 are not, unless divisible by 400).

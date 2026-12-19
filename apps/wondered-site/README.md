@@ -21,7 +21,8 @@ npm run preview  # serves dist/ locally to see the real build
    (`/questions/why-do-cats-purr/`) and the share image (`/og/why-do-cats-purr.png`).
 2. **Fill in the frontmatter (2 min).** `title`, `category` (physics, chemistry, biology, math, tech, everyday),
    `short_answer` (key idea first: it is also the Google description and the share preview text),
-   `sources` (at least one link you checked), `date`, and `youtube_id` (11 characters, or `""`).
+   `sources` (at least one link you checked), `date` (a real day written `YYYY-MM-DD`: `npm test` catches a typo like
+   `2026-02-30`, which the build would quietly turn into March 2), and `youtube_id` (11 characters, or `""`).
 3. **Write the explanation (as long as you like).** Below the second `---`, use `##` headings and short paragraphs.
    `<SliderDemo demo="rayleigh" />` works anywhere, no import needed.
 4. **Check it (1 min).** `npm run dev` and open `http://localhost:4321/questions/why-do-cats-purr/`.

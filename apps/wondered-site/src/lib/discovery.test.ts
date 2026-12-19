@@ -78,3 +78,31 @@ describe('discovery with very few questions', () => {
     expect(pickRandomSlug(['a', 'b', 'c'], null, () => 1 - Number.EPSILON)).toBe('c');
   });
 });
+
+describe('bug hunt 3: many questions', () => {
+  const categories: Category[] = ['physics', 'chemistry', 'biology', 'math', 'tech', 'everyday'];
+  // 3,000 questions, one a day from 2026-01-01, categories in turn.
+  const many = Array.from({ length: 3000 }, (_, i) =>
+    q(`q-${i}`, categories[i % 6], new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10)),
+  );
+
+  it('related questions: the 3 newest of the same category, never the page itself', () => {
+    const newestPhysics = many[2994]; // the last physics question (2994 % 6 = 0)
+    expect(relatedQuestions(many, newestPhysics).map((x) => x.id)).toEqual(['q-2988', 'q-2982', 'q-2976']);
+    expect(relatedQuestions(many, many[0]).map((x) => x.id)).toEqual(['q-2994', 'q-2988', 'q-2982']);
+  });
+
+  it('building related questions for every page stays quick (it runs once per page at build time)', () => {
+    const start = performance.now();
+    for (const page of many) relatedQuestions(many, page);
+    expect(performance.now() - start).toBeLessThan(5000); // measured: about 0.1 s for 3,000 pages
+  });
+
+  it('the random button can land on every question, and never on the current one', () => {
+    const slugs = many.map((x) => x.id);
+    // random() from 0 to just under 1 reaches the first and the last choice.
+    expect(pickRandomSlug(slugs, 'q-5', () => 0)).toBe('q-0');
+    expect(pickRandomSlug(slugs, 'q-5', () => 0.9999999)).toBe('q-2999');
+    expect(pickRandomSlug(slugs, 'q-0', () => 0)).toBe('q-1');
+  });
+});
