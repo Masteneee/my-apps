@@ -52,7 +52,7 @@ const EXPLORE_BATCH = 3;
 
 async function loadHome(userId: string): Promise<Loaded> {
   const store = getMediaStore();
-  // Five requests at the same time instead of one after the other.
+  // Six requests at the same time instead of one after the other.
   // (The sample catalog loads at the same time: see lib/sources/load-catalog.ts.)
   const [myLogs, feed, dbItems, following, ratings, catalog] = await Promise.all([
     store.getLogsForUser(userId),

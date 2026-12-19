@@ -35,3 +35,34 @@ describe("lazyService", () => {
     expect(await Promise.resolve(service)).toBe(service);
   });
 });
+
+describe("once().whenLoaded", () => {
+  it("waits through a failed load and runs on the next success", async () => {
+    const load = vi.fn().mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce("ok");
+    const get = once(load);
+    const use = vi.fn();
+    get.whenLoaded(use); // starts the first (failing) download
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(use).not.toHaveBeenCalled();
+    expect(await get()).toBe("ok"); // a later call (like signIn) succeeds
+    expect(use).toHaveBeenCalledWith("ok");
+  });
+
+  it("runs right away if already loaded, and can be cancelled", async () => {
+    const get = once(async () => 7);
+    await get();
+    const now = vi.fn();
+    get.whenLoaded(now);
+    expect(now).toHaveBeenCalledWith(7);
+
+    const flaky = once(vi.fn().mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce("ok"));
+    const later = vi.fn();
+    const cancel = flaky.whenLoaded(later);
+    cancel(); // like the page closing before the network came back
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(await flaky()).toBe("ok");
+    expect(later).not.toHaveBeenCalled();
+  });
+});

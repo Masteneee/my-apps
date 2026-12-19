@@ -86,8 +86,10 @@ export function StatsView({ username }: { username: string }) {
   // Which year the recap shows. null = "the newest year with entries".
   const [pickedYear, setPickedYear] = useState<number | null>(null);
 
+  // Check the error first: an error with no catalog yet used to stay hidden
+  // behind the skeleton (bug hunt, Dec 2026).
+  if (lookup?.error) return <p className="text-danger">{lookup.error}</p>;
   if (!lookup || !catalog) return <SkeletonRows label="Loading stats" />;
-  if (lookup.error) return <p className="text-danger">{lookup.error}</p>;
 
   const profile = lookup.profile;
   if (!profile) {

@@ -109,16 +109,21 @@ export function MediaSearch() {
   // Counts searches, so a slow old answer can't replace a newer one.
   // useRef keeps a value between renders WITHOUT redrawing when it changes.
   const latestRequest = useRef(0);
+  // True once a real text search has set `sources`. A tag browse doesn't count:
+  // it never sets sources, so it must not block the startup answer below.
+  const sourcesFromRealSearch = useRef(false);
 
   // On page load, ask the server with an empty search just to learn which
   // sources use sample data, so the note shows before the first search.
   useEffect(() => {
     fetchSearch("", "all")
-      // Only if no real search started meanwhile: this empty search never has
+      // Only if no real search has answered: this empty search never has
       // errors, so a late answer would hide a real search's "couldn't reach TMDB".
+      // (Bug hunt Dec 2026: we used to check latestRequest, which a browse also
+      // bumps, so a browse-only visit never saw the "sample data" note.)
       // (The first call can be slow: `next dev` builds the route on first use.)
       .then((data) => {
-        if (latestRequest.current === 0) setSources(data.sources);
+        if (!sourcesFromRealSearch.current) setSources(data.sources);
       })
       .catch(() => {}); // not important: the first real search will tell us
   }, []);
@@ -138,6 +143,7 @@ export function MediaSearch() {
       }
       const data = await fetchSearch(wanted, wantedFilter);
       if (requestNumber !== latestRequest.current) return; // a newer search started, ignore this one
+      sourcesFromRealSearch.current = true;
       setSources(data.sources);
       setSearch({ mode, query: wanted, filter: wantedFilter, results: data.results, error: null });
     } catch {

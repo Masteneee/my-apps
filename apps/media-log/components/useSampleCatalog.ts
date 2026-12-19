@@ -8,24 +8,38 @@ import { useSyncExternalStore } from "react";
 import { loadSampleCatalog } from "@/lib/sources/load-catalog";
 import type { MediaResult } from "@/lib/media/types";
 
-let catalog: MediaResult[] | null = null; // filled in once it has arrived
+let catalog: MediaResult[] | null = null; // the real list, once it has arrived
+// Bug hunt (Dec 2026): we used to store [] in `catalog` after a failed
+// download, which pinned "no samples" for the whole visit. Now a failure only
+// sets this flag, so the next page that subscribes downloads again and can
+// still fill in `catalog` with the real list.
+let lastDownloadFailed = false;
+const NO_SAMPLES: MediaResult[] = []; // one shared [], so React sees the same value each time
 const listeners = new Set<() => void>();
 
 function subscribe(wake: () => void) {
   listeners.add(wake);
   loadSampleCatalog()
-    // The samples only fill in missing genres: if the download fails, carry on without them.
-    .catch((): MediaResult[] => [])
     .then((list) => {
-      catalog ??= list;
-      listeners.forEach((w) => w()); // redraw every component that's waiting
-    });
+      catalog = list;
+      lastDownloadFailed = false;
+    })
+    // The samples only fill in missing genres: if the download fails, carry on without them.
+    .catch(() => {
+      lastDownloadFailed = true;
+    })
+    .then(() => listeners.forEach((w) => w())); // redraw every component that's waiting
   return () => {
     listeners.delete(wake);
   };
 }
 
+function getSnapshot(): MediaResult[] | null {
+  if (catalog) return catalog;
+  return lastDownloadFailed ? NO_SAMPLES : null;
+}
+
 /** The catalog, or null while it loads (and always null on the server). */
 export function useSampleCatalog(): MediaResult[] | null {
-  return useSyncExternalStore(subscribe, () => catalog, () => null);
+  return useSyncExternalStore(subscribe, getSnapshot, () => null);
 }

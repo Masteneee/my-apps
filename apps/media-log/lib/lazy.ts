@@ -6,20 +6,60 @@
 // bundler puts them in their own file, which the browser fetches the first
 // time a method is called.
 
+/** What once() gives back: call it to load, or use whenLoaded to wait for any success. */
+export type Once<T> = (() => Promise<T>) & {
+  /**
+   * Calls `onLoad` as soon as a load succeeds: this one, or a later retry if this
+   * one fails. Gives back a function that cancels the wait.
+   */
+  whenLoaded(onLoad: (value: T) => void): () => void;
+};
+
 /**
  * Runs `load` once and hands back the same promise every time after that.
  * If loading fails (say the wifi dropped), it forgets the failure so the next
  * call tries again instead of failing forever.
  */
-export function once<T>(load: () => Promise<T>): () => Promise<T> {
+export function once<T>(load: () => Promise<T>): Once<T> {
   let promise: Promise<T> | null = null;
-  return () => {
-    promise ??= load().catch((error: unknown) => {
-      promise = null;
-      throw error;
-    });
+  let loaded: { value: T } | null = null; // a box, so a loaded `undefined` still counts
+  // Callers of whenLoaded still waiting for a success.
+  const waiting = new Set<(value: T) => void>();
+
+  const get = (() => {
+    promise ??= load().then(
+      (value) => {
+        loaded = { value };
+        // Copy first: a waiter may cancel another one while we loop.
+        for (const onLoad of [...waiting]) {
+          waiting.delete(onLoad);
+          onLoad(value);
+        }
+        return value;
+      },
+      (error: unknown) => {
+        promise = null;
+        throw error;
+      },
+    );
     return promise;
+  }) as Once<T>;
+
+  get.whenLoaded = (onLoad) => {
+    if (loaded) {
+      onLoad(loaded.value);
+      return () => {};
+    }
+    waiting.add(onLoad);
+    // Start (or join) a download now. If it fails, `onLoad` simply keeps waiting
+    // for the next successful call (a retry, or any later method call).
+    get().catch(() => {});
+    return () => {
+      waiting.delete(onLoad);
+    };
   };
+
+  return get;
 }
 
 // The names of T's members that are functions returning a Promise.

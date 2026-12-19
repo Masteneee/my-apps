@@ -43,15 +43,28 @@ function createLazySupabaseAuthService(): AuthService {
     onAuthChange(listener) {
       let stop: (() => void) | null = null;
       let stopped = false;
-      loadSupabaseAuth().then((real) => {
+      // When the wifi comes back, try the download again right away, so the
+      // app notices who's signed in without waiting for a click.
+      const hasWindow = typeof window !== "undefined";
+      const retry = () => {
+        loadSupabaseAuth().catch(() => {});
+      };
+      const stopOnlineRetry = () => {
+        if (hasWindow) window.removeEventListener("online", retry);
+      };
+      if (hasWindow) window.addEventListener("online", retry);
+      // Bug hunt (Dec 2026): before, a failed download (offline) meant the
+      // listener was never attached, so a later sign-in went unnoticed.
+      // whenLoaded waits for the FIRST successful download, even a later one
+      // (the "online" retry above, or any auth method the user calls).
+      const cancelWait = loadSupabaseAuth.whenLoaded((real) => {
+        stopOnlineRetry();
         if (!stopped) stop = real.onAuthChange(listener);
-      })
-        // If the download fails (offline), there's nothing to listen to yet:
-        // swallow the error here instead of an "unhandled rejection" in the
-        // console. The next call to any auth method tries the download again.
-        .catch(() => {});
+      });
       return () => {
         stopped = true;
+        cancelWait();
+        stopOnlineRetry();
         stop?.();
       };
     },

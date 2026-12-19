@@ -8,7 +8,7 @@
 // be making that number up. Titles and days are things we actually know.
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { formatShortDate, diaryDate } from "@/lib/media/diary";
 import { ratingToStars, TYPE_LABELS } from "@/lib/media/display";
 import { mediaItemPath } from "@/lib/media/links";
@@ -57,13 +57,25 @@ function Bookend({ log }: { log: LogWithMedia }) {
 /** The "save as image" button, with a short message once it worked. */
 function SaveImage({ name, year, lines }: { name: string; year: number; lines: ReturnType<typeof shareLines> }) {
   const [state, setState] = useState<"idle" | "busy" | "shared" | "downloaded" | "failed">("idle");
+  // The picture-drawing code, kept here once it has downloaded.
+  const shareCode = useRef<typeof import("./yearShareImage") | null>(null);
+
+  // Speed pass (Dec 2026): the picture-drawing code is its own file (import()).
+  // Bug hunt: downloading it only AFTER the click could take long enough for
+  // Safari to forget the click, and then refuse navigator.share. So we start
+  // the download as soon as the button appears; by the click it's usually here.
+  useEffect(() => {
+    import("./yearShareImage")
+      .then((code) => {
+        shareCode.current = code;
+      })
+      .catch(() => {}); // offline: save() below tries again on the click
+  }, []);
 
   async function save() {
     setState("busy");
     try {
-      // Speed pass (Dec 2026): the picture-drawing code loads only when you
-      // press the button (import() = a separate file, fetched on demand).
-      const { makeYearImage, shareOrDownload } = await import("./yearShareImage");
+      const { makeYearImage, shareOrDownload } = shareCode.current ?? (await import("./yearShareImage"));
       const file = await makeYearImage({ name, year, lines });
       if (!file) return setState("failed");
       const result = await shareOrDownload(file);
@@ -96,8 +108,10 @@ export function YearReviewView({ username, year }: { username: string; year: num
   const { wanted, lookup } = useProfileLogs(username);
   const catalog = useSampleCatalog(); // loads alongside the logs (speed pass, Dec 2026)
 
+  // Check the error first: an error with no catalog yet used to stay hidden
+  // behind the skeleton (bug hunt, Dec 2026).
+  if (lookup?.error) return <p className="text-danger">{lookup.error}</p>;
   if (!lookup || !catalog) return <SkeletonRows label="Rolling the credits" />;
-  if (lookup.error) return <p className="text-danger">{lookup.error}</p>;
   const profile = lookup.profile;
   if (!profile) {
     return (
