@@ -34,6 +34,9 @@ create table public.workout_logs (
 );
 
 -- updated_at changes by itself on every edit (handy to debug syncing).
+-- "set search_path = ''" (in every function here) means the function looks up
+-- no table by a short name, so nobody can slip in a look-alike table that it
+-- would use by mistake. That's why names are written in full (public.x).
 create or replace function public.workout_touch_updated_at()
 returns trigger
 language plpgsql
@@ -64,6 +67,9 @@ declare
 begin
   -- An upsert that EDITS an existing row also passes through here, so a
   -- full account can still edit; only brand new rows are refused.
+  -- format() with %I puts the table's name in safely quoted; $1 and $2 are
+  -- filled by "using new.user_id, new.id" below, never pasted in as text.
+  -- tg_argv[0] is the number written in the trigger (500 or 20000).
   execute format('select count(*), coalesce(bool_or(id = $2), false) from %I.%I where user_id = $1',
                  tg_table_schema, tg_table_name)
     into how_many, already_there using new.user_id, new.id;
@@ -83,6 +89,11 @@ create trigger workout_logs_cap before insert on public.workout_logs
 -- With RLS on, Postgres hides every row unless a policy below allows it.
 -- auth.uid() is the id of whoever's token came with the request
 -- (null for someone who isn't logged in, so they match nothing).
+-- "using" decides which EXISTING rows you may see, change or delete;
+-- "with check" decides what a NEW or edited row must look like. An update
+-- needs both, so you can't hand your row over to someone else's user_id.
+-- auth.uid() is wrapped in (select ...) so Postgres works it out once per
+-- request instead of once per row (Supabase's own speed advice).
 alter table public.workout_routines enable row level security;
 alter table public.workout_logs enable row level security;
 

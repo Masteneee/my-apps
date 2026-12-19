@@ -273,11 +273,18 @@ function loadSnapshot(name) {
 function schedulePush() {
   if (!cloud || !loadSession()) return;
   clearTimeout(pushTimer);
+  // "Debounce": every new change cancels the waiting timer (clearTimeout just
+  // above) and starts it again, so the push happens once you've stopped
+  // changing things for 0.8 s.
   pushTimer = setTimeout(pushChanges, 800);
 }
 
 async function pushChanges() {
   if (!cloud || !loadSession()) return { ok: true };
+  // Only one push runs at a time. A call that arrives during a push doesn't
+  // start a second one (two could send things in the wrong order): it sets
+  // pushAgain and waits for the running push. When that push ends, we go once
+  // more, so the change made in the meantime is sent too.
   if (pushing) {
     pushAgain = true;
     return pushing;

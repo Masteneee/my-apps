@@ -1158,3 +1158,18 @@ the page with `textContent`.
 moderation migration, guess the answer, and add a `do $$ ... $$` block to
 `supabase/tests/security_review.sql` that proves it. Run `tools/supabase-test/run.sh
 apps/workout-app` from the repo root to check your guess.
+
+## Map of the code (Dec 2026)
+
+Read the files in this order. Each line says what the file does, then the one function worth reading first.
+
+1. `data/exercises.js`, `data/splits.js`, `data/muscles.js`, `data/reading-cards.js`: plain lists (exercises, ready-made splits, the muscle map, the daily cards). Skim one entry of `exercises.js`.
+2. `logic.js`: every rule as pure functions (routines, workouts, records, plates, goals, sync diffs, cleaning community posts). Read `startWorkout` first, then `estimatedMax` and `newRecords`.
+3. `config.js`: the Supabase address and public key (empty means "no online accounts").
+4. `cloud.js`: the only file that talks to Supabase; every call answers `{ ok, ... }` and never throws. Read `call`.
+5. `storage.js`: localStorage first, then a quiet sync to the database in the background. Read `loadList`, then `pushChanges` and `pullFromCloud`.
+6. `app.js`: all the screens (routines, live workout, history, progress, community). Read `renderActive` (the workout you're doing) and the rest timer just after it.
+7. `index.html`: the tabs and screens; the script tags at the bottom load the files in the order above (Chart.js comes first, from a CDN).
+8. `style.css`: the "plate room" look (chalk, black iron, plate yellow). Read the colour tokens at the top.
+9. `supabase/migrations/`: the database tables and their security rules, oldest first. Read `20261204200000_workout_tables.sql` (Row Level Security).
+10. `tests.js` and `supabase/tests/`: checks for logic.js, and SQL tests that prove one account can't read or change another's rows. Read `supabase/tests/rls.sql`.

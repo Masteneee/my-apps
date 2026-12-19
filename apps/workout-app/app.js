@@ -732,6 +732,8 @@ function stopRestTimer() {
   // put it back on the open tab instead of losing it.
   const hadFocus = $('rest-timer').contains(document.activeElement);
   $('rest-timer').hidden = true;
+  // "?." only calls focus() if a tab was found; with no match it does nothing
+  // instead of crashing on null.
   if (hadFocus) document.querySelector('[role="tab"][aria-selected="true"]')?.focus();
 }
 
@@ -812,6 +814,8 @@ function workoutsBefore(workout) {
 async function shareWorkout(workout) {
   const data = shareCardData(workout, workoutsBefore(workout), unit());
   const canvas = await drawShareCard(data);
+  // toBlob doesn't return a Promise; it calls a function when the PNG is ready.
+  // Wrapping it in "new Promise" lets us simply "await" the picture instead.
   const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
   if (!blob) throw new Error('no image');
   const fileName = 'rep-book-' + workout.date + '.png';
@@ -827,6 +831,9 @@ async function shareWorkout(workout) {
     }
   }
   // Computers: download it, like the backup file.
+  // createObjectURL gives the picture a temporary address inside this page, so
+  // a hidden <a download> link can "download" it. revokeObjectURL frees that
+  // memory a second later, once the click has started the download.
   const url = URL.createObjectURL(blob);
   const link = el('a', { href: url, download: fileName });
   document.body.append(link);
@@ -854,6 +861,8 @@ async function drawShareCard(data) {
   canvas.height = H;
   const ctx = canvas.getContext('2d');
   const condensed = getComputedStyle(document.documentElement).getPropertyValue('--condensed').trim() || 'sans-serif';
+  // Wait for the web fonts: a canvas draws text right away, and a font that is
+  // still loading would be replaced by a plain one in the picture for good.
   if (document.fonts && document.fonts.ready) await document.fonts.ready;
 
   const IRON = '#111213';

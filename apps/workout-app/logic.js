@@ -306,6 +306,8 @@ function workoutProblem(workout) {
 }
 
 function isValidWorkout(workout) {
+  // An && chain returns one of the values it looked at (the first false-ish one,
+  // or the last one), not always true/false. Boolean(...) makes it a real boolean.
   return Boolean(
     workout && typeof workout === 'object' &&
     typeof workout.id === 'string' &&
@@ -321,6 +323,8 @@ function isValidWorkout(workout) {
 
 // Newest first: by date, then by finish time for two workouts on one day.
 function sortNewestFirst(workouts) {
+  // sort() changes the list it is called on, so slice() first makes a copy:
+  // the caller's list keeps its order.
   return workouts.slice().sort((a, b) => {
     if (a.date !== b.date) return a.date < b.date ? 1 : -1;
     return String(b.finishedAt || '').localeCompare(String(a.finishedAt || ''));
@@ -475,6 +479,8 @@ const LINK_MAX_LENGTH = 8000; // a real routine is far shorter; this stops giant
 function toBase64Url(text) {
   const bytes = new TextEncoder().encode(text);
   let binary = '';
+  // btoa wants one character per byte, so each byte (0 to 255) becomes the
+  // character with that code. The text looks like nonsense but holds the bytes.
   bytes.forEach((byte) => { binary += String.fromCharCode(byte); });
   return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
@@ -644,6 +650,7 @@ function diffById(snapshot, list) {
   list.forEach((item) => {
     if (!isSyncableId(item.id)) return;
     seen.add(item.id);
+    // Same text as last time means nothing inside changed, so nothing to send.
     if (snapshot[item.id] !== JSON.stringify(item)) upserts.push(item);
   });
   const deleteIds = Object.keys(snapshot).filter((id) => !seen.has(id));
@@ -658,6 +665,8 @@ function diffById(snapshot, list) {
 // leave it. The next push then sends them.
 function withPendingChanges(serverList, pending) {
   const gone = new Set(pending.deleteIds);
+  // A Map built from [id, item] pairs lets us find a changed item by its id
+  // quickly, instead of searching the whole list for every server item.
   const changed = new Map(pending.upserts.map((item) => [item.id, item]));
   const result = serverList
     .filter((item) => !gone.has(item.id))
@@ -683,6 +692,8 @@ function itemsToUpload(local, account) {
 // (1, 2, 3...); when an answer arrives, it's only used if its ticket is still
 // the newest one.
 function makeLatestTracker() {
+  // "newest" lives inside makeLatestTracker, so only start() and isLatest() can
+  // see or change it (a "closure"). Each tracker keeps its own count.
   let newest = 0;
   return {
     start() {
@@ -908,6 +919,8 @@ const MUSCLE_GUIDE_SETS = 10;
 function daysBefore(dateString, todayString) {
   const [y, m, d] = dateString.split('-').map(Number);
   const [ty, tm, td] = todayString.split('-').map(Number);
+  // Date.UTC counts in UTC, where every day is exactly 86,400,000 ms long, so a
+  // daylight-saving change can't make a day 23 or 25 hours. Months start at 0.
   return Math.round((Date.UTC(ty, tm - 1, td) - Date.UTC(y, m - 1, d)) / 86400000);
 }
 
@@ -928,6 +941,8 @@ function weeklyMuscleSets(workouts, exercises, todayString) {
       const done = ex.sets.filter((set) => set.done).length;
       if (done === 0) return;
       info.primary.forEach((muscle) => add(muscle, done));
+      // "|| []": some exercises have no secondary muscles, and forEach on
+      // undefined would crash, so we loop over an empty list instead.
       (info.secondary || []).forEach((muscle) => add(muscle, done / 2));
     });
   });
@@ -1014,6 +1029,9 @@ function estimatedMax(weightKg, reps) {
   // !(x > 0) instead of x <= 0: it is also true when x is NaN or undefined.
   if (!(weightKg > 0) || !(reps >= 1) || reps > RECORD_MAX_REPS) return 0;
   if (reps === 1) return weightKg;
+  // This is the Epley formula, a common gym estimate: every rep you can do adds
+  // about 1/30 of the weight to what you could lift once. It gets unreliable
+  // past about 12 reps, which is why RECORD_MAX_REPS stops there.
   return weightKg * (1 + reps / 30);
 }
 
@@ -1048,6 +1066,8 @@ function newRecords(workout, earlier) {
       records.push({ exerciseId: ex.exerciseId, name: ex.name, kind: 'weight', set: now.heaviest, previous: before.heaviest });
     } else if (now.strongest && before.strongest &&
       estimatedMax(now.strongest.weightKg, now.strongest.reps) > estimatedMax(before.strongest.weightKg, before.strongest.reps) + 0.01) {
+      // (The "+ 0.01" above: decimals in JavaScript can be off by a hair, like
+      // 0.1 + 0.2 = 0.30000000000000004, so a tie must not count as a record.)
       records.push({ exerciseId: ex.exerciseId, name: ex.name, kind: 'strength', set: now.strongest, previous: before.strongest });
     }
   });
@@ -1068,6 +1088,8 @@ function recordsByWorkout(workouts) {
   const ordered = workouts.slice().sort((a, b) => (a.date + (a.startedAt || '')).localeCompare(b.date + (b.startedAt || '')));
   const counts = {};
   ordered.forEach((workout, index) => {
+    // slice(0, index) = every workout BEFORE this one in the sorted list, so each
+    // workout is only compared with its past, never with later ones.
     const found = newRecords(workout, ordered.slice(0, index)).length;
     if (found > 0) counts[workout.id] = found;
   });
@@ -1224,6 +1246,9 @@ function goalProjection(workouts, exerciseId, goalKg, todayString) {
   }
 
   // Least squares: x = days before today (negative = past), y = estimated max.
+  // "Least squares" draws the straight line that fits the dots best. The slope
+  // is how much the line goes up per day: points that are both far right of the
+  // average day AND far above the average weight push it up the most.
   const xs = recent.map((p) => -daysBefore(p.date, todayString));
   const ys = recent.map((p) => p.maxKg);
   const meanX = xs.reduce((a, b) => a + b, 0) / xs.length;
@@ -1240,6 +1265,8 @@ function goalProjection(workouts, exerciseId, goalKg, todayString) {
   if (!(slope * 7 >= 0.05)) return { status: 'flat', bestKg, days: daysBefore(recent[0].date, todayString) };
 
   // The line's value today, then how many days until it reaches the goal.
+  // The best-fit line always passes through the average point (meanX, meanY),
+  // so from there we follow the slope to x = 0, which is today.
   const todayKg = meanY + slope * (0 - meanX);
   const days = Math.max(1, Math.ceil((goalKg - todayKg) / slope));
   if (days > GOAL_MAX_DAYS) return { status: 'far', bestKg };

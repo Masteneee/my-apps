@@ -97,6 +97,8 @@ function sessionNeedsRefresh(session, nowMs) {
 
 function makeCloud(config, fetchFn, nowFn) {
   const ready = isCloudConfig(config);
+  // /\/+$/ = one or more "/" at the very end. Removing them means base + '/rest/...'
+  // never becomes "...co//rest/...".
   const base = ready ? config.url.replace(/\/+$/, '') : '';
   const now = nowFn || Date.now;
 
@@ -124,6 +126,8 @@ function makeCloud(config, fetchFn, nowFn) {
     }
     let data = null;
     try {
+      // Read as text first: with "return=minimal" Supabase answers with an EMPTY
+      // body, and response.json() would throw on empty text.
       const text = await response.text();
       data = text ? JSON.parse(text) : null;
     } catch (error) {
@@ -188,6 +192,8 @@ function makeCloud(config, fetchFn, nowFn) {
   async function listRows(table, token) {
     if (!TABLES.includes(table)) return { ok: false, status: 0, message: 'Unknown table.' };
     const rows = [];
+    // No stop condition in the for(...) on purpose: the loop ends at the
+    // "return" below, as soon as a page comes back with fewer than PAGE rows.
     for (let offset = 0; ; offset += PAGE) {
       const result = await call('/rest/v1/' + table + '?select=id,data&order=id.asc&limit=' + PAGE + '&offset=' + offset, { token });
       if (!result.ok) return result;
@@ -201,6 +207,8 @@ function makeCloud(config, fetchFn, nowFn) {
   async function upsertRows(table, userId, items, token) {
     if (!TABLES.includes(table)) return { ok: false, status: 0, message: 'Unknown table.' };
     if (items.length === 0) return { ok: true };
+    // In the Prefer header below, merge-duplicates makes this an upsert (update
+    // the row if it exists); return=minimal asks Supabase not to send rows back.
     return call('/rest/v1/' + table + '?on_conflict=user_id,id', {
       method: 'POST',
       token,
@@ -236,6 +244,8 @@ function makeCloud(config, fetchFn, nowFn) {
     let where = '';
     if (filter && filter.forksOf !== undefined) {
       if (!isUuid(filter.forksOf)) return { ok: false, status: 0, message: 'Unknown post.' };
+      // PostgREST writes filters in the address: "column=eq.value" means
+      // WHERE column = value, and "id=in.(a,b)" means WHERE id IN (a, b).
       where = '&forked_from=eq.' + filter.forksOf;
     } else if (filter && Array.isArray(filter.ids)) {
       // The posts a list of reports is about.
