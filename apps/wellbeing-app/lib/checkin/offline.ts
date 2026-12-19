@@ -79,6 +79,46 @@ export type OfflineState = {
 
 const emptyState = (): OfflineState => ({ checkins: {}, entries: {}, habits: null });
 
+// A plain { ... } object (not null, not a list).
+const isRecord = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x);
+
+/**
+ * The saved queue text -> the queue. Bug hunt 4 (Dec 2026): the queue is read
+ * on every call, and before, one broken item (null where a waiting change
+ * should be) crashed every page that reads check-ins, until the browser's data
+ * was cleared. Now only well-shaped items are kept; anything else is dropped.
+ * Pure, tested in offline.test.ts.
+ */
+export function readOfflineState(raw: string | null): OfflineState {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw ?? "null");
+  } catch {
+    return emptyState();
+  }
+  const state = emptyState();
+  if (!isRecord(parsed)) return state;
+  if (isRecord(parsed.checkins)) {
+    for (const [date, patch] of Object.entries(parsed.checkins)) {
+      if (isDateKey(date) && isRecord(patch)) state.checkins[date] = patch as CheckinPatch;
+    }
+  }
+  if (isRecord(parsed.entries)) {
+    for (const [key, entry] of Object.entries(parsed.entries)) {
+      const ok =
+        isRecord(entry) &&
+        isRecord(entry.habit) &&
+        typeof entry.habit.id === "string" &&
+        typeof entry.date === "string" &&
+        isDateKey(entry.date) &&
+        (entry.value === null || typeof entry.value === "number");
+      if (ok) state.entries[key] = entry as PendingEntry;
+    }
+  }
+  if (Array.isArray(parsed.habits)) state.habits = parsed.habits.filter(isRecord) as Habit[];
+  return state;
+}
+
 /** How many changes are waiting. */
 export function countPending(state: OfflineState): number {
   return Object.keys(state.checkins).length + Object.keys(state.entries).length;
@@ -164,14 +204,7 @@ export function createOfflineAwareStore({
   const keyFor = (userId: string) => PENDING_SYNC_PREFIX + userId;
 
   function load(userId: string): OfflineState {
-    const raw = storage.getItem(keyFor(userId));
-    if (!raw) return emptyState();
-    try {
-      const parsed = JSON.parse(raw) as Partial<OfflineState>;
-      return { checkins: parsed.checkins ?? {}, entries: parsed.entries ?? {}, habits: parsed.habits ?? null };
-    } catch {
-      return emptyState();
-    }
+    return readOfflineState(storage.getItem(keyFor(userId)));
   }
 
   function save(userId: string, state: OfflineState) {

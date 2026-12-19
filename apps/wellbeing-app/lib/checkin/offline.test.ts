@@ -8,6 +8,7 @@ import {
   overlayEntries,
   overlayEntryRange,
   PENDING_SYNC_PREFIX,
+  readOfflineState,
   UNKNOWN_USER_OFFLINE_MESSAGE,
 } from "./offline";
 import { OfflineError, type CheckinStore } from "./types";
@@ -387,5 +388,76 @@ describe("offline-aware store: code file (chunk) that can't download", () => {
     expect(await flaky.pendingSyncCount()).toBe(1);
     // ...and the waiting change is kept (not dropped) while the file still can't load.
     expect(await flaky.syncPending()).toBe(1);
+  });
+});
+
+// Bug hunt 4: fuzzing (Dec 2026). The waiting queue is read back from
+// localStorage on EVERY call, so one broken item in it broke every page that
+// reads check-ins, again and again, until the browser's data was cleared.
+describe("bug hunt 4: a broken offline queue in storage", () => {
+  it("bug: one broken waiting habit (null) no longer crashes the calendars and Home", async () => {
+    deviceStorage.setItem(PENDING_SYNC_PREFIX + "user-a", JSON.stringify({ checkins: {}, entries: { "h1|2026-11-05": null } }));
+    await expect(store.listCheckinDays("2026-11-01", "2026-11-30")).resolves.toEqual([]);
+    await expect(store.listHabitEntries("2026-11-01", "2026-11-30")).resolves.toEqual([]);
+    await expect(store.getHabitEntries(DAY)).resolves.toEqual([]);
+  });
+
+  it("bug: one broken waiting check-in (null) is dropped, the good ones still wait", async () => {
+    networkUp = false;
+    deviceStorage.setItem(
+      PENDING_SYNC_PREFIX + "user-a",
+      JSON.stringify({ checkins: { [DAY]: null, "2026-11-06": { mood: 4 }, "not a day": { mood: 1 } }, entries: [], habits: [null] }),
+    );
+    expect(readOfflineState(deviceStorage.getItem(PENDING_SYNC_PREFIX + "user-a"))).toEqual({
+      checkins: { "2026-11-06": { mood: 4 } },
+      entries: {},
+      habits: [],
+    });
+    expect(await store.pendingSyncCount()).toBe(1);
+    // Back online, the good one is sent and the queue empties.
+    networkUp = true;
+    expect(await store.syncPending()).toBe(0);
+    expect((await server.getCheckin("2026-11-06"))?.mood).toBe(4);
+  });
+
+  it("reads a good queue back exactly, and anything that isn't a queue as empty", () => {
+    const good = {
+      checkins: { [DAY]: { mood: 3, journal_text: "été 😀" } },
+      entries: { [`h1|${DAY}`]: { habit: { id: "h1", type: "number" }, date: DAY, value: 5 }, [`h2|${DAY}`]: { habit: { id: "h2", type: "checkbox" }, date: DAY, value: null } },
+      habits: null,
+    };
+    expect(readOfflineState(JSON.stringify(good))).toEqual(good);
+    for (const raw of [null, "", "{", "null", "42", '"text"', "[]", '{"checkins":"abc","entries":7,"habits":{}}']) {
+      expect(readOfflineState(raw)).toEqual({ checkins: {}, entries: {}, habits: null });
+    }
+  });
+
+  it("fuzz: random JSON in the queue never crashes a read", async () => {
+    // mulberry32: a tiny seeded random generator, so this test throws the same inputs every run.
+    let a = 7;
+    const rand = () => {
+      a = (a + 0x6d2b79f5) >>> 0;
+      let t = Math.imul(a ^ (a >>> 15), a | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    const atoms = [null, 0, -1, 4, 1e308, "", "x", DAY, true, [], {}];
+    const anything = (depth: number): unknown => {
+      if (depth > 2 || rand() < 0.4) return atoms[Math.floor(rand() * atoms.length)];
+      const keys = ["checkins", "entries", "habits", DAY, "habit", "id", "type", "date", "value", "mood"];
+      const obj: Record<string, unknown> = {};
+      for (let i = 0; i < 4; i += 1) obj[keys[Math.floor(rand() * keys.length)]] = anything(depth + 1);
+      return rand() < 0.2 ? Object.values(obj) : obj;
+    };
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {}); // broken changes are dropped with a warning
+    for (let i = 0; i < 300; i += 1) {
+      deviceStorage.setItem(PENDING_SYNC_PREFIX + "user-a", JSON.stringify(anything(0)));
+      networkUp = rand() < 0.5;
+      await store.listCheckinDays("2026-11-01", "2026-11-30").catch((e) => expect(e).toBeInstanceOf(OfflineError));
+      await store.getHabitEntries(DAY);
+      await store.listHabits();
+      expect(Number.isInteger(await store.pendingSyncCount())).toBe(true);
+    }
+    warn.mockRestore();
   });
 });

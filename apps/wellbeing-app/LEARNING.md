@@ -1018,3 +1018,18 @@ Open `components/HomeView.tsx` and find `key={day}`. In your own words, what doe
 
 ### Exercise
 In `supabase/tests/2_checkins_habits.sql`, add a check that Eli cannot archive Dee's habit (`update habits set is_archived = true where id = 'd1000000-...'`). Before running it, predict: will it raise an error, or quietly change 0 rows? Why?
+
+## Bug hunt 4: fuzzing (Dec 2026)
+
+Fourth pass, with a new tool: **fuzzing**. Instead of writing each test input by hand, a small program makes thousands of strange ones (random JSON in storage, emoji, right-to-left text, lone surrogates, `NaN`, `1e308`, lists where objects should be) and checks simple rules on every answer: never crash with a `TypeError`, a count is always a whole number, an export always reads back exactly. The random numbers come from a **seeded** generator (mulberry32), so every run throws the same inputs and a failure can be replayed.
+
+**1. One broken item in the offline queue broke every page that reads check-ins (`lib/checkin/offline.ts`).** The "will sync when you're back online" queue lives in localStorage and is read again on EVERY call (Home, the calendars, the streaks). It was read with `parsed.entries ?? {}`, which only replaces a MISSING part. A waiting habit change saved as `null` (after a hand edit, for example) went through, and `p.date` on `null` threw "Cannot read properties of null" on Home and every calendar, again and again, until the browser's data was cleared. Fix: `readOfflineState` keeps only well-shaped items (a real day, a habit with an id, a value that is a number or null) and drops the rest; good items still wait and get sent. Tests at the end of `lib/checkin/offline.test.ts`, including a fuzz test that fills the queue with 300 kinds of random JSON.
+
+Checked and fine (a fuzz test stays for the export): 1,000 random rows of text (commas, quotes, line breaks, emoji, `=1+1`) written by the CSV export and read back by the separate reader in `lib/data-time.test.ts` came back exactly; usernames, display names, reminder times and date keys on 5,000 random strings each; the text limits agree with the boxes (the journal counter, `maxLength` and the check all count the same way, so 1,500 emoji, which are 3,000 "characters" to JavaScript, are refused at the box, never after typing); no slow regex on 10 KB inputs.
+
+Noticed, left alone: the DEMO stores (`lib/checkin/mock.ts`, `lib/friends/mock.ts`, `lib/auth/mock.ts`) still trust their saved JSON's shape. Only a hand edit of the demo data can break them, and the demo is for trying the app, so it wasn't worth the extra code. `validateCheckinPatch` throws a `TypeError` for wrong TYPES (a number as the journal), but TypeScript stops that before it can happen.
+
+Tests: 434 before, 439 after.
+
+### Exercise
+In the console, type `const saved = { entries: { a: null } }; (saved.entries ?? {}).a` and then `Object.values(saved.entries ?? {}).map((e) => e.date)`. Which line throws, and why didn't `??` help? Then read `readOfflineState` and find the exact line that would drop `{ a: null }`.

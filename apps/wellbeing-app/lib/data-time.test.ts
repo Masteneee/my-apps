@@ -7,7 +7,7 @@ import { createMemoryStorage } from "./auth/mock";
 import { createMockCheckinStore, MOCK_CHECKIN_STORAGE_KEY } from "./checkin/mock";
 import { addDays } from "./checkin/date";
 import type { Checkin, CheckinDay, Habit, HabitEntry } from "./checkin/types";
-import { buildExport, exportToCsv, exportToJson, CSV_BASE_COLUMNS } from "./export";
+import { buildExport, csvRow, exportToCsv, exportToJson, CSV_BASE_COLUMNS } from "./export";
 import { buildWeeklySummary } from "./insights";
 import { bounceBack, weekdayPattern } from "./patterns";
 import { summarizeStreaks } from "./streaks";
@@ -205,5 +205,27 @@ describe("bug hunt 3: the app left open across midnight", () => {
     await store.saveCheckin("2026-12-18", { journal_text: "written at 00:05" });
     const all: Checkin[] = await store.listCheckins("2000-01-01", "9999-12-31");
     expect(all.map((c) => [c.date, c.mood, c.journal_text])).toEqual([["2026-12-18", 3, "written at 00:05"]]);
+  });
+});
+
+// Bug hunt 4: fuzzing (Dec 2026). Thousands of random cells (commas, quotes,
+// line breaks, emoji, right-to-left text, lone surrogates) written by the
+// export and read back by the separate reader above: nothing found, so this
+// small seeded test stays to keep it that way.
+describe("bug hunt 4: fuzzing the CSV export", () => {
+  it("fuzz: any row of text reads back exactly", () => {
+    let a = 3; // mulberry32, a seeded random generator: same inputs every run
+    const rand = () => {
+      a = (a + 0x6d2b79f5) >>> 0;
+      let t = Math.imul(a ^ (a >>> 15), a | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    const pieces = ["", " ", ",", '"', '""', "\n", "\r\n", "\r", "é", "😀", "\u202e", "مرحبا", "\ud800", "=1+1", "-", "a"];
+    const cell = () => Array.from({ length: Math.floor(rand() * 8) }, () => pieces[Math.floor(rand() * pieces.length)]).join("");
+    for (let i = 0; i < 1000; i++) {
+      const row = Array.from({ length: 1 + Math.floor(rand() * 5) }, cell);
+      expect(readCsv(csvRow(row) + "\r\n")).toEqual([row]);
+    }
   });
 });
