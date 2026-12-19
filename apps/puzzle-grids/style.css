@@ -93,8 +93,7 @@ main {
 
 /* ---------- the grid ---------- */
 
-/* A frame around the grid so the "Complete" stamp can be placed on top of it
-   (position: absolute is measured from the nearest "relative" parent). */
+/* A frame around the grid; the "Complete" stamp sits just under it. */
 .board-wrap { position: relative; }
 
 .board {
@@ -175,17 +174,16 @@ main {
    it to the boxes underneath. The outline drawn 5px INSIDE the border makes
    the double frame of a real stamp. */
 .stamp {
-  position: absolute;
-  right: 0.8rem;
-  bottom: -1rem;
-  z-index: 2;            /* above the cursor's box (z-index 1) */
-  margin: 0;
+  /* In the page flow, just under the grid's bottom-right corner, not on top
+     of it: a stamp over the last row would hide letters you may still edit. */
+  display: block;
+  width: fit-content;
+  margin: 0.9rem 0.8rem 0 auto; /* auto on the left pushes it to the right */
   padding: 0.25rem 0.8rem;
   border: 3px solid var(--pen);
   border-radius: 4px;
   outline: 1px solid var(--pen);
   outline-offset: -7px;
-  background: var(--cell);
   color: var(--pen);
   font-family: var(--serif);
   font-size: 1.5rem;
@@ -196,7 +194,6 @@ main {
   pointer-events: none;
 }
 
-/* The hidden attribute must win over display rules (none here, but safe). */
 .stamp[hidden] { display: none; }
 
 /* The hidden text box that opens the phone keyboard. It must stay "visible"
