@@ -15,6 +15,8 @@ export function wrapText(text: string, maxCharsPerLine: number, maxLines: number
   let current = '';
   for (const word of words) {
     const candidate = current === '' ? word : `${current} ${word}`;
+    // "|| current === ''": a word that is too long on its own still goes on a fresh line,
+    // instead of leaving an empty line behind it.
     if (candidate.length <= maxCharsPerLine || current === '') {
       current = candidate;
     } else {
@@ -41,6 +43,9 @@ const LAYOUTS = [
 // Picks the first layout the title fits in without "...", or the last one if none does.
 export function titleLayout(title: string): { fontSize: number; lines: string[] } {
   for (const layout of LAYOUTS) {
+    // Ask for one line MORE than the layout allows. If wrapText still returns at most
+    // maxLines lines, the title fits for real; if it fills the extra line, it is too long.
+    // (With exactly maxLines, a too-long title would come back cut with "..." and look like it fit.)
     const lines = wrapText(title, layout.charsPerLine, layout.maxLines + 1);
     if (lines.length <= layout.maxLines) return { fontSize: layout.fontSize, lines };
   }
@@ -57,7 +62,10 @@ export function ogSvg({ title, label }: OgInput): string {
   const lineHeight = Math.round(fontSize * 1.18);
   // Centre the block of title lines vertically in the space between the pill and the footer.
   const blockHeight = lineHeight * lines.length;
+  // 330 is the middle of the free space. SVG places text by its baseline (the line the
+  // letters sit on), which is about 0.8 font sizes below the top of the letters.
   const firstBaseline = Math.round(330 - blockHeight / 2 + fontSize * 0.8);
+  // 20 px of padding on each side + about 21 px per capital letter at font size 26.
   const pillWidth = 40 + label.length * 21;
   // Fonts listed in order of preference; the build machine uses the first one it has.
   const font = "'DejaVu Sans', 'Liberation Sans', Arial, Helvetica, sans-serif";

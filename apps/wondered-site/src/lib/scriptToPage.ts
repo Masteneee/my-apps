@@ -54,6 +54,7 @@ export function parseScript(markdown: string): ParsedScript {
   const allLines = markdown.split(/\r?\n/);
 
   // 1. Title: the first line that starts with "## " (exactly two #).
+  // (?!#) means "the next character is NOT a #", so "### Notes" doesn't count as a title.
   const start = allLines.findIndex((line) => /^##(?!#)\s+\S/.test(line));
   if (start === -1) {
     throw new Error('No title found. The script needs a heading line like "## Script 2: Why does popcorn pop?"');
@@ -118,6 +119,8 @@ function findSources(lines: string[]): string[] {
   }
 
   let text = lines[labelIndex];
+  // Keep adding the next line while it looks like a list item: "- ", "* ", "+ ", "1. " or "1) ".
+  // The first line that isn't one ends the Sources list.
   for (let i = labelIndex + 1; i < lines.length && /^\s*([-*+]|\d+[.)])\s+/.test(lines[i]); i++) {
     text += ' ' + lines[i];
   }
@@ -136,6 +139,7 @@ function findSources(lines: string[]): string[] {
 export function slugify(title: string): string {
   return title
     .normalize('NFD') // splits "é" into "e" + an accent mark...
+    // The range below (U+0300 to U+036F) is the Unicode block of "combining" accents.
     .replace(/[̀-ͯ]/g, '') // ...so we can delete the accent marks
     .toLowerCase()
     // œ, æ and ß are letters of their own, not a letter + an accent, so NFD can't split them.
@@ -161,6 +165,10 @@ export function cleanVoiceLine(line: string): string {
   return line
     .trim()
     .replace(/\s*(\.\.\.|…)$/, (_match, _dots, offset: number, whole: string) =>
+      // replace() calls this function with: the matched text, the (...) group, where the
+      // match starts (offset) and the whole line. whole.slice(0, offset) is the text BEFORE
+      // the dots: if it already ends with . ? or !, the dots just vanish, otherwise they
+      // become one period.
       /[.?!]$/.test(whole.slice(0, offset)) ? '' : '.',
     )
     .replace(/\s*\.\.\.\s*/g, '… ')
@@ -204,6 +212,7 @@ function linesWithNumberWords(paragraphs: string[]): string[] {
 
 // Splits the paragraphs into three parts in order, as equal as possible (7 lines -> 3, 2, 2).
 export function splitInThree<T>(items: T[]): [T[], T[], T[]] {
+  // Math.ceil rounds UP, so any leftover lines go to the first parts, never lost at the end.
   const firstEnd = Math.ceil(items.length / 3);
   const secondEnd = Math.ceil((items.length * 2) / 3);
   return [items.slice(0, firstEnd), items.slice(firstEnd, secondEnd), items.slice(secondEnd)];

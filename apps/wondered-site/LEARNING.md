@@ -563,3 +563,23 @@ The first hunt checked the pure helpers in `src/lib`. This one checked the code 
 Open any question page, switch the theme, click a link, then press Back. Now open DevTools, Application panel, "Back/forward cache" section, and click "Test back/forward cache" to see if the browser could keep the page. Then read the `pageshow` part of `ThemeToggle.astro` and explain in one sentence why a normal page load doesn't need it.
 
 Follow-ups: the suggest form refuses a question made only of spaces (`required` lets them through, so the script checks `trim()` and uses `setCustomValidity`), and after a quiz answer keyboard focus moves to the explanation instead of falling to the top of the page.
+
+## Map of the code (Dec 2026)
+
+Read the files in this order. The function in brackets is the one to read first.
+
+1. `src/content.config.ts`: the checklist every question file must pass before the site builds (the `questions` schema).
+2. `src/content/questions/why-is-the-sky-blue.mdx`: one real question page, to see what the schema checks.
+3. `src/lib/categories.ts`: the six categories, their labels and colours (`isCategory`).
+4. `src/layouts/Base.astro`: the frame around every page: head tags, header, footer, the dark-mode script (the inline `<script>`).
+5. `src/pages/index.astro`: the home page, the list of every question.
+6. `src/pages/questions/[slug].astro`: one template that becomes one page per question (`getStaticPaths`).
+7. `src/lib/discovery.ts`: related questions and the random button (`relatedQuestions`).
+8. `src/lib/youtube.ts` with `src/components/YouTubeEmbed.astro`: the video that only loads on click (`answerAtSeconds`).
+9. `src/lib/quiz.ts` with `src/components/QuizCheck.astro`: the "Did it stick?" question (`quizProblem`).
+10. `src/lib/demos.ts` with `src/components/SliderDemo.astro`: the slider demos inside MDX pages (`rayleighRelativeToRed`).
+11. `src/lib/seo.ts`: descriptions, full addresses and the sitemap (`metaDescription`).
+12. `src/lib/og.ts` with `src/pages/og/[slug].png.ts`: draws each page's share image (`titleLayout`).
+13. `src/lib/theme.ts` with `src/components/ThemeToggle.astro`: the light/dark switch (`resolveTheme`).
+14. `src/pages/suggest.astro` with `src/lib/formspree.ts`: the suggestion form (`isDoubleSubmit`).
+15. `src/lib/scriptToPage.ts` with `scripts/script-to-page.mjs`: turns a video script into a draft page (`parseScript`).

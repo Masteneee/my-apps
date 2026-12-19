@@ -40,6 +40,7 @@ export function answerAtSeconds(value: number | string): number | null {
   const minutes = Number(match[2]);
   const secs = Number(match[3]);
   if (secs > 59) return null; // "1:75" is not a real time
+  // Without an hours part, minutes may go past 59: "75:00" means 75 minutes.
   if (match[1] !== undefined && minutes > 59) return null; // after an hour, minutes stop at 59 too
   return hours * 3600 + minutes * 60 + secs;
 }
