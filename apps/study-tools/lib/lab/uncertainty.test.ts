@@ -91,3 +91,46 @@ describe("review fixes", () => {
     expect(percentText(0.0994)).toBe("9,9 %");
   });
 });
+
+describe("bug hunt (Dec 2026)", () => {
+  it("rounds a Δ that ends in 5 up, like on paper (0,15 -> 0,2)", () => {
+    // 0.15 / 0.1 is 1.4999999999999998 inside the computer, so it used to round DOWN to 0,1.
+    expect(roundResult(2, 0.15)).toEqual({ value: "2,0", delta: "0,2" });
+    expect(roundResult(4.5, 0.35)).toEqual({ value: "4,5", delta: "0,4" });
+  });
+
+  it("rounds a value that ends in 5 up, like on paper (1,005 -> 1,01)", () => {
+    // 1.005 / 0.01 is 100.49999999999999 inside the computer.
+    expect(roundResult(1.005, 0.01)).toEqual({ value: "1,01", delta: "0,01" });
+    expect(roundResult(-1.005, 0.01)).toEqual({ value: "−1,01", delta: "0,01" });
+  });
+
+  it("works with a Δ of exactly one unit and with tiny values", () => {
+    expect(roundResult(9.81, 1)).toEqual({ value: "10", delta: "1" });
+    expect(roundResult(0.000123, 0.000004)).toEqual({ value: "0,000123", delta: "0,000004" });
+  });
+
+  it("a sum with only one measure keeps that measure as it is", () => {
+    const r = sumUncertainty([{ value: 3.2, delta: 0.1, sign: -1 }]);
+    expect(r.value).toBe(-3.2);
+    expect(r.delta).toBe(0.1);
+    expect(r.relative).toBeCloseTo(0.1 / 3.2);
+  });
+
+  it("a sum that comes out to 0 has no relative uncertainty (no division by 0)", () => {
+    const r = sumUncertainty([
+      { value: 5, delta: 0.1, sign: 1 },
+      { value: 5, delta: 0.1, sign: -1 },
+    ]);
+    expect(r.relative).toBeNull();
+    expect(percentText(r.relative)).toBe("—");
+  });
+
+  it("a square root counts half of the relative uncertainty", () => {
+    // √A with A = 16 ± 0,8: ΔA/A = 5 %, so Δ√A/√A = 2,5 % and √A = 4,0 ± 0,1
+    const r = productUncertainty([{ value: 16, delta: 0.8, power: 0.5 }]);
+    expect(r.value).toBe(4);
+    expect(r.relative).toBeCloseTo(0.025);
+    expect(roundResult(r.value, r.delta)).toEqual({ value: "4,0", delta: "0,1" });
+  });
+});

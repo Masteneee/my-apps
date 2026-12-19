@@ -68,3 +68,16 @@ describe("study slots", () => {
     expect(await store.listSlots()).toHaveLength(29);
   });
 });
+
+describe("bug hunt (Dec 2026): slot times", () => {
+  it("an end time past midnight wraps around, and a whole day comes back to the start", () => {
+    expect(endTime("23:30", 60)).toBe("00:30");
+    expect(endTime("22:00", 240)).toBe("02:00");
+    expect(endTime("00:00", 15)).toBe("00:15");
+  });
+
+  it("the next date for a weekday works across the end of the year", () => {
+    expect(nextDateFor(1, "2026-12-29")).toBe("2027-01-04"); // Tuesday -> next Monday
+    expect(nextDateFor(2, "2026-12-29")).toBe("2026-12-29"); // today is Tuesday
+  });
+});

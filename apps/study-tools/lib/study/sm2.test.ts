@@ -184,3 +184,87 @@ describe("exam dates, import and reviews in the demo store", () => {
     expect(reviews[0]).toMatchObject({ cardId: first.id, grade: 3, intervalDays: 1, ease: 2.5 });
   });
 });
+
+describe("bug hunt (Dec 2026): CSV import", () => {
+  it("a French Excel row with decimal commas is still split on the ;", () => {
+    // French Excel writes "1,5" for one and a half and doesn't quote it.
+    expect(detectDelimiter("1,5 + 2,5 ?;4")).toBe(";");
+    expect(parseCardsCsv("Combien font 1,5 + 2,5 ?;4\n0,5 × 3 ?;1,5").cards).toEqual([
+      { front: "Combien font 1,5 + 2,5 ?", back: "4" },
+      { front: "0,5 × 3 ?", back: "1,5" },
+    ]);
+  });
+
+  it("a ; inside quotes doesn't count as the separator", () => {
+    expect(detectDelimiter('"Définition; exemple",réponse')).toBe(",");
+    expect(parseCardsCsv('"Définition; exemple",réponse').cards).toEqual([{ front: "Définition; exemple", back: "réponse" }]);
+  });
+
+  it("a plain comma file stays a comma file", () => {
+    expect(detectDelimiter("2+2,4")).toBe(",");
+    expect(parseCardsCsv("2+2,4").cards).toEqual([{ front: "2+2", back: "4" }]);
+  });
+
+  it("only Anki's settings lines at the top are skipped, not a card that starts with #", () => {
+    // In Québec "# de" means "nombre de".
+    const text = "#separator:Comma\nrecto,verso\n# de protons du carbone ?,6\n\"Liste\",\"un\n#deux\"";
+    expect(parseCardsCsv(text).cards).toEqual([
+      { front: "# de protons du carbone ?", back: "6" },
+      { front: "Liste", back: "un\n#deux" },
+    ]);
+  });
+
+  it("a BOM, Windows line ends and empty lines are fine", () => {
+    expect(parseCardsCsv("\uFEFFa;b\r\n\r\nc;d\r\n").cards).toEqual([
+      { front: "a", back: "b" },
+      { front: "c", back: "d" },
+    ]);
+  });
+
+  it("an empty file says there's nothing, without crashing", () => {
+    expect(parseCardsCsv("").error).toMatch(/Aucune carte/);
+    expect(parseCardsCsv("\n\n").cards).toEqual([]);
+  });
+});
+
+describe("bug hunt (Dec 2026): dates and exam mode", () => {
+  it("adds days across Feb 29 and the DST changes in Québec", () => {
+    expect(addDays("2028-02-28", 1)).toBe("2028-02-29");
+    expect(addDays("2027-02-28", 1)).toBe("2027-03-01");
+    expect(daysBetween("2027-03-13", "2027-03-15")).toBe(2); // clocks jump forward on Mar 14
+    expect(daysBetween("2026-10-31", "2026-11-02")).toBe(2); // clocks go back on Nov 1
+  });
+
+  it("an exam today: a card reviewed today waits its normal time, not 0 days", () => {
+    const state: CardState = { repetitions: 3, intervalDays: 15, ease: 2.5, lastReviewed: "2026-12-18" };
+    expect(dueDate(state, "2026-12-18")).toBe("2027-01-02");
+  });
+
+  it("the cap never puts a review before the next day", () => {
+    const state: CardState = { repetitions: 3, intervalDays: 15, ease: 2.5, lastReviewed: "2026-12-17" };
+    expect(dueDate(state, "2026-12-18")).toBe("2026-12-18");
+  });
+
+  it("an exam in the past is ignored", () => {
+    expect(nextExam(["2026-12-01"], "2026-12-18")).toBeNull();
+    expect(nextExam([], "2026-12-18")).toBeNull();
+  });
+
+  it("planDeck with no cards is empty, not an error", () => {
+    expect(planDeck([], [], "2026-12-18", null)).toEqual({ dueIds: [], newIds: [], newLeft: 0, learned: 0, nextDue: null });
+  });
+
+  it("the daily new-card limit never goes below 0", () => {
+    const ids = ["a", "b"];
+    const plan = planDeck(ids, [], "2026-12-18", null, NEW_PER_DAY + 5);
+    expect(plan.newIds).toEqual([]);
+    expect(plan.newLeft).toBe(2);
+  });
+
+  it("answers given late at night still count for that day", () => {
+    // A local time string (no Z) is read in the computer's own time zone, like localDate does.
+    const late = { id: "r", cardId: "a", grade: 3 as Grade, reviewedAt: new Date("2026-12-18T23:30:00").toISOString() };
+    expect(newStartedToday([late], "2026-12-18")).toBe(1);
+    expect(stateFromReviews([late]).lastReviewed).toBe("2026-12-18");
+  });
+});

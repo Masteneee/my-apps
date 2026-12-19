@@ -14,8 +14,12 @@ export type ImportResult = { cards: CardInput[]; skipped: number; error: string 
 export function detectDelimiter(text: string): string {
   const firstLine = text.split(/\r?\n/).find((l) => l.trim() !== "" && !l.startsWith("#")) ?? "";
   if (firstLine.includes("\t")) return "\t";
-  const semi = (firstLine.match(/;/g) ?? []).length;
-  const comma = (firstLine.match(/,/g) ?? []).length;
+  // Count only the separators that can really split columns: not the ones
+  // inside "quotes", and not a comma between two digits (in French "1,5" is
+  // one number, and French Excel doesn't put quotes around it).
+  const outside = firstLine.replace(/"[^"]*"/g, "");
+  const semi = (outside.match(/;/g) ?? []).length;
+  const comma = (outside.match(/(?<!\d),|,(?!\d)/g) ?? []).length;
   return semi > 0 && semi >= comma ? ";" : ",";
 }
 
@@ -79,8 +83,12 @@ const HEADER_WORDS = new Set(["recto", "verso", "front", "back", "question", "r�
 
 export function parseCardsCsv(text: string): ImportResult {
   if (text.length > MAX_IMPORT_BYTES) return { cards: [], skipped: 0, error: "Fichier trop gros (1 Mo maximum)." };
-  // Anki puts settings lines like "#separator:tab" at the top.
-  const body = text.replace(/^﻿/, "").split(/\r?\n/).filter((l) => !l.startsWith("#")).join("\n");
+  // Anki puts settings lines like "#separator:tab" at the TOP. Only those are
+  // skipped: further down, a card can start with "#" ("# de protons ?").
+  const lines = text.replace(/^﻿/, "").split(/\r?\n/);
+  let first = 0;
+  while (first < lines.length && lines[first].startsWith("#")) first += 1;
+  const body = lines.slice(first).join("\n");
   const rows = parseRows(body, detectDelimiter(body)).filter((r) => r.some((f) => f.trim() !== ""));
   if (rows.length > 0 && HEADER_WORDS.has(rows[0][0].trim().toLowerCase())) rows.shift();
   const cards: CardInput[] = [];

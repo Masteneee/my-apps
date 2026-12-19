@@ -662,3 +662,24 @@ The first thing in the page is now a "Skip to content" link that stays hidden (`
 Follow-up: the card's `aria-live` region used to re-read the question on every flip (the back repeats it in small type) and read the whole explanation when you opened it. The repeated question now has `aria-hidden="true"`, and the explanation sits in a nested `aria-live="off"` box, so a flip announces just the answer.
 
 Follow-up: on touch screens every field is at least 16px (`@media (pointer: coarse)` in globals.css), so an iPhone never zooms the page when you tap a small field. Same rule as media-log.
+
+## Bug hunt (Dec 2026)
+
+A careful pass over the logic in `lib/`, looking for edge cases: dates, rounding, odd input. Each bug got a test that failed first, then the smallest fix. The tests are in "bug hunt (Dec 2026)" blocks.
+
+**1. Labo rounded some 5s down (`lib/lab/uncertainty.ts`).** (0,15 ± ...) should round to 0,2, but the page showed 0,1. Why: a computer stores 0,15 and 0,1 in binary, slightly off, so 0.15 / 0.1 gives 1.4999999999999998, and `Math.round` rounds that down. Same thing for a value like 1,005 (shown 1,00 instead of 1,01). Fix: clean the division with `toPrecision(12)` before rounding (the same trick the file already used for 0,1 + 0,2), so 1.4999999999999998 becomes 1.5 and rounds up like on paper.
+
+**2. A wrong sign in one solution step (`lib/practice/calculus.ts`).** In "Intégration par parties" with a sine, the step "La dernière intégrale vaut ..." showed ∫ 1·(−cos x) dx = sin x. It's −sin x. The final answer was right (the tests check it with derivatives), but the step in the middle was wrong, which is exactly where you'd learn the sign rule. Fix: that integral is negative for both sine and cosine, so both now use −(a/c²). New test: that step must start with a minus.
+
+**3. Chemistry answers lost their last zeros (`lib/practice/chemistry.ts`, `tex.ts`).** The question asks for 3 significant figures, but 36 km/h showed "10 m/s" (that's 1 or 2 figures), and 4,5 g showed "4,5 g". Fix: `frNumber(x, 3, true)` keeps the zeros at the end ("10,0", "4,50") for answers. Numbers inside the questions don't change.
+
+**4. CSV import guessed the wrong separator (`lib/study/csv.ts`).** A French Excel line like `1,5 + 2,5 ?;4` has two commas and one semicolon, so the app picked the comma and made a card "1" / "5 + 2". And `"Définition; exemple",réponse` picked the semicolon because of the `;` inside the quotes. Fix: when counting, ignore what's inside quotes and commas between two digits (a decimal comma).
+
+**5. CSV import dropped cards that start with "#".** Anki puts settings lines like `#separator:tab` at the top, and the import skipped EVERY line starting with `#`, so "# de protons du carbone ?" vanished. Fix: only skip those lines at the top of the file.
+
+**Not an app bug, but fixed:** two focus tests used noon UTC as "a session on that day". In a time zone like UTC+14, noon UTC is already the next day, so the tests failed there while the app was right. They now use noon on the computer's own clock.
+
+New tests: 146 before, 178 after (also: Feb 29 and DST days, an exam today, empty plans, end of year for weeks and slots, old or broken timers).
+
+### Exercise
+Open the browser console and type `0.15 / 0.1`, then `Number((0.15 / 0.1).toPrecision(12))`. Why is the second one safe to round? Then try `0.1 * 3` and explain what you see.

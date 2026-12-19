@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { tokenize } from "../study/rich-text";
-import { PARTS_FORMS, SUBST_FORMS } from "./calculus";
+import { PARTS_FORMS, SUBST_FORMS, partsTrig } from "./calculus";
 import { GENERATORS, findGenerator } from "./index";
 import { LEVELS, LEVEL_HINTS, LEVEL_LABELS, cleanLevel, moreDetail } from "./levels";
 import { int, seeded } from "./random";
@@ -129,5 +129,48 @@ describe("explanation levels", () => {
     for (const banned of ["faible", "fort", "moyen", "percentile", "%", "niveau", "élève", "débutant", "avancé", "lent"]) {
       expect(words).not.toContain(banned);
     }
+  });
+});
+
+describe("bug hunt (Dec 2026)", () => {
+  it("partsTrig: the step for the last integral has the right sign", () => {
+    // ∫ a·(−cos(cx)/c) dx = −(a/c²)·sin(cx), and ∫ a·(sin(cx)/c) dx = −(a/c²)·cos(cx):
+    // both are NEGATIVE. The sine case used to show it with a + sign.
+    let sines = 0;
+    for (const seed of SEEDS) {
+      const ex = partsTrig(seeded(seed));
+      const isSin = ex.prompt.includes("\\sin");
+      if (isSin) sines += 1;
+      for (const step of [ex.solution.standard[3], ex.solution.detaille[5]]) {
+        const inner = step.split("dx = ")[1];
+        expect(inner.startsWith("-"), step).toBe(true);
+        expect(inner).toContain(isSin ? "\\sin" : "\\cos");
+      }
+    }
+    expect(sines).toBeGreaterThan(0);
+  });
+
+  it("chemistry answers really have 3 significant figures (36 km/h = 10,0 m/s, not 10)", () => {
+    const sigFigs = (answer: string) => answer.split(" ").slice(0, -1).join("").replace(",", "").replace(/^0+/, "").length;
+    for (const id of ["stoechiometrie", "conversions"]) {
+      for (const seed of SEEDS) {
+        const ex = findGenerator(id)!.make(seeded(seed));
+        expect(sigFigs(ex.answer), ex.answer).toBe(3);
+      }
+    }
+    expect(frNumber(10, 3, true)).toBe("10,0");
+    expect(frNumber(0.5, 3, true)).toBe("0,500");
+    expect(texNumber(4.5, 3, true)).toBe("4{,}50");
+    // Without the third argument nothing changes (the numbers in the questions stay as they were).
+    expect(frNumber(10)).toBe("10");
+  });
+
+  it("reads numbers typed with a minus sign, a plus sign or no leading zero", () => {
+    expect(parseFrNumber("-2,5")).toBe(-2.5);
+    expect(parseFrNumber("+3")).toBe(3);
+    expect(parseFrNumber(",5")).toBe(0.5);
+    expect(parseFrNumber("1,5e3")).toBe(1500);
+    expect(parseFrNumber("")).toBeNaN();
+    expect(parseFrNumber("12 g")).toBeNaN();
   });
 });

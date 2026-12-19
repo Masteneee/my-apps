@@ -9,6 +9,8 @@ import type { Exercise, Generator } from "./types";
 const R = String.raw;
 const TOLERANCE = 0.01;
 const SIG = "Donne ta réponse avec 3 chiffres significatifs.";
+// Answers are written with frNumber(x, 3, true): "3 chiffres significatifs" keeps
+// the zeros at the end (10,0 m/s, not 10 m/s), like the question asks.
 
 type Species = { tex: string; name: string; M: number };
 const S: Record<string, Species> = {
@@ -55,7 +57,7 @@ function stoichiometry(rand: () => number): Exercise {
   const nX = m / X.M;
   const nY = (nX * cy) / cx;
   const mY = nY * Y.M;
-  const answer = `${frNumber(mY)} g`;
+  const answer = `${frNumber(mY, 3, true)} g`;
   const others = reaction.left.length > 1 ? " (les autres réactifs sont en excès)" : "";
   return {
     prompt: `On fait réagir $${texNumber(m, 4)}\\,\\mathrm{g}$ ${de(X.name)} ($${X.tex}$)${others} :\n$$${equation(reaction)}$$\nQuelle masse ${de(Y.name)} ($${Y.tex}$) obtient-on ? ${SIG}`,
@@ -64,12 +66,12 @@ function stoichiometry(rand: () => number): Exercise {
     solution: {
       rapide: [
         R`$n = \frac{m}{M}$, puis le rapport ${cy}:${cx} de l'équation, puis $m = n \times M$.`,
-        R`$m = ${texNumber(m, 4)} \div ${texNumber(X.M, 4)} \times \frac{${cy}}{${cx}} \times ${texNumber(Y.M, 4)} = ${texNumber(mY)}\,\mathrm{g}$`,
+        R`$m = ${texNumber(m, 4)} \div ${texNumber(X.M, 4)} \times \frac{${cy}}{${cx}} \times ${texNumber(Y.M, 4)} = ${texNumber(mY, 3, true)}\,\mathrm{g}$`,
       ],
       standard: [
         R`Moles de $${X.tex}$ : $n = \frac{m}{M} = \frac{${texNumber(m, 4)}\,\mathrm{g}}{${texNumber(X.M, 4)}\,\mathrm{g/mol}} = ${texNumber(nX, 4)}\,\mathrm{mol}$`,
         R`Rapport de l'équation : ${cx} mol de $${X.tex}$ donnent ${cy} mol de $${Y.tex}$, donc $n_{${Y.tex}} = ${texNumber(nX, 4)} \times \frac{${cy}}{${cx}} = ${texNumber(nY, 4)}\,\mathrm{mol}$`,
-        R`Masse : $m = n \times M = ${texNumber(nY, 4)} \times ${texNumber(Y.M, 4)} = ${texNumber(mY)}\,\mathrm{g}$`,
+        R`Masse : $m = n \times M = ${texNumber(nY, 4)} \times ${texNumber(Y.M, 4)} = ${texNumber(mY, 3, true)}\,\mathrm{g}$`,
       ],
       detaille: [
         `L'équation compte des **moles**, pas des grammes. Le plan est donc toujours le même : grammes → moles, moles → moles (avec l'équation), moles → grammes.`,
@@ -88,16 +90,16 @@ function conversion(rand: () => number): Exercise {
   if (kind === "vitesse") {
     const v = int(rand, 20, 130);
     const ms = (v * 1000) / 3600;
-    const answer = `${frNumber(ms)} m/s`;
+    const answer = `${frNumber(ms, 3, true)} m/s`;
     return {
       prompt: `Une voiture roule à $${v}\\,\\mathrm{km/h}$. Quelle est sa vitesse en $\\mathrm{m/s}$ ? ${SIG}`,
       answer,
       numeric: { value: ms, unit: "m/s", tolerance: TOLERANCE },
       solution: {
-        rapide: [R`$${v} \times \frac{1000}{3600} = ${texNumber(ms)}\,\mathrm{m/s}$`],
+        rapide: [R`$${v} \times \frac{1000}{3600} = ${texNumber(ms, 3, true)}\,\mathrm{m/s}$`],
         standard: [
           R`$1\,\mathrm{km} = 1000\,\mathrm{m}$ et $1\,\mathrm{h} = 3600\,\mathrm{s}$.`,
-          R`$${v}\,\frac{\mathrm{km}}{\mathrm{h}} \times \frac{1000\,\mathrm{m}}{1\,\mathrm{km}} \times \frac{1\,\mathrm{h}}{3600\,\mathrm{s}} = ${texNumber(ms)}\,\mathrm{m/s}$`,
+          R`$${v}\,\frac{\mathrm{km}}{\mathrm{h}} \times \frac{1000\,\mathrm{m}}{1\,\mathrm{km}} \times \frac{1\,\mathrm{h}}{3600\,\mathrm{s}} = ${texNumber(ms, 3, true)}\,\mathrm{m/s}$`,
         ],
         detaille: [
           `On utilise des **facteurs de conversion** : des fractions qui valent 1, parce que le haut et le bas sont la même quantité écrite autrement.`,
@@ -117,17 +119,17 @@ function conversion(rand: () => number): Exercise {
     const m = int(rand, 10, 300) / 10;
     const n = m / solute.M;
     const c = n / VL;
-    const answer = `${frNumber(c)} mol/L`;
+    const answer = `${frNumber(c, 3, true)} mol/L`;
     return {
       prompt: `On dissout $${texNumber(m, 4)}\\,\\mathrm{g}$ ${de(solute.name)} ($${solute.tex}$, $M = ${texNumber(solute.M, 5)}\\,\\mathrm{g/mol}$) dans assez d'eau pour faire $${V}\\,\\mathrm{mL}$ de solution. Quelle est la concentration en $\\mathrm{mol/L}$ ? ${SIG}`,
       answer,
       numeric: { value: c, unit: "mol/L", tolerance: TOLERANCE },
       solution: {
-        rapide: [R`$c = \frac{n}{V} = \frac{${texNumber(m, 4)} \div ${texNumber(solute.M, 5)}}{${texNumber(VL, 3)}} = ${texNumber(c)}\,\mathrm{mol/L}$`],
+        rapide: [R`$c = \frac{n}{V} = \frac{${texNumber(m, 4)} \div ${texNumber(solute.M, 5)}}{${texNumber(VL, 3)}} = ${texNumber(c, 3, true)}\,\mathrm{mol/L}$`],
         standard: [
           R`$n = \frac{m}{M} = \frac{${texNumber(m, 4)}}{${texNumber(solute.M, 5)}} = ${texNumber(n, 4)}\,\mathrm{mol}$`,
           R`$V = ${V}\,\mathrm{mL} = ${texNumber(VL, 3)}\,\mathrm{L}$`,
-          R`$c = \frac{n}{V} = \frac{${texNumber(n, 4)}}{${texNumber(VL, 3)}} = ${texNumber(c)}\,\mathrm{mol/L}$`,
+          R`$c = \frac{n}{V} = \frac{${texNumber(n, 4)}}{${texNumber(VL, 3)}} = ${texNumber(c, 3, true)}\,\mathrm{mol/L}$`,
         ],
         detaille: [
           R`Une concentration en $\mathrm{mol/L}$, c'est des **moles divisées par des litres** : $c = \frac{n}{V}$. Il faut donc des moles et des litres.`,
@@ -144,17 +146,17 @@ function conversion(rand: () => number): Exercise {
   const c = pick(rand, [0.05, 0.1, 0.15, 0.2, 0.25, 0.5]);
   const n = c * VL;
   const m = n * solute.M;
-  const answer = `${frNumber(m)} g`;
+  const answer = `${frNumber(m, 3, true)} g`;
   return {
     prompt: `Quelle masse ${de(solute.name)} ($${solute.tex}$, $M = ${texNumber(solute.M, 5)}\\,\\mathrm{g/mol}$) faut-il peser pour préparer $${V}\\,\\mathrm{mL}$ d'une solution à $${texNumber(c)}\\,\\mathrm{mol/L}$ ? ${SIG}`,
     answer,
     numeric: { value: m, unit: "g", tolerance: TOLERANCE },
     solution: {
-      rapide: [R`$m = c \times V \times M = ${texNumber(c)} \times ${texNumber(VL, 3)} \times ${texNumber(solute.M, 5)} = ${texNumber(m)}\,\mathrm{g}$`],
+      rapide: [R`$m = c \times V \times M = ${texNumber(c)} \times ${texNumber(VL, 3)} \times ${texNumber(solute.M, 5)} = ${texNumber(m, 3, true)}\,\mathrm{g}$`],
       standard: [
         R`$V = ${V}\,\mathrm{mL} = ${texNumber(VL, 3)}\,\mathrm{L}$`,
         R`$n = c \times V = ${texNumber(c)} \times ${texNumber(VL, 3)} = ${texNumber(n, 4)}\,\mathrm{mol}$`,
-        R`$m = n \times M = ${texNumber(n, 4)} \times ${texNumber(solute.M, 5)} = ${texNumber(m)}\,\mathrm{g}$`,
+        R`$m = n \times M = ${texNumber(n, 4)} \times ${texNumber(solute.M, 5)} = ${texNumber(m, 3, true)}\,\mathrm{g}$`,
       ],
       detaille: [
         `On part de ce qu'on veut obtenir, la solution, et on remonte jusqu'aux grammes à peser : litres → moles → grammes.`,

@@ -57,14 +57,21 @@ export function paren(tex: string): string {
 
 // ---------- Numbers, written the Québec way ----------
 
-/** 1234.567 with 3 significant figures -> "1 230"; 0.04567 -> "0,0457". */
-export function frNumber(x: number, digits = 3): string {
-  return new Intl.NumberFormat("fr-CA", { maximumSignificantDigits: digits }).format(x).replace(/\s/g, " ");
+/**
+ * 1234.567 with 3 significant figures -> "1 230"; 0.04567 -> "0,0457".
+ * keepZeros: for an answer "with 3 significant figures", the zeros at the end
+ * ARE significant, so 10 is written "10,0" and 4.5 "4,50". Without it, Intl
+ * drops them ("10"), which is fine for numbers in a question.
+ */
+export function frNumber(x: number, digits = 3, keepZeros = false): string {
+  return new Intl.NumberFormat("fr-CA", { maximumSignificantDigits: digits, minimumSignificantDigits: keepZeros ? digits : undefined })
+    .format(x)
+    .replace(/\s/g, " ");
 }
 
 /** The same number for inside $...$: the comma needs braces in LaTeX ({,}), spaces become \,. */
-export function texNumber(x: number, digits = 3): string {
-  return frNumber(x, digits).replace(",", "{,}").replace(/ /g, "\\,");
+export function texNumber(x: number, digits = 3, keepZeros = false): string {
+  return frNumber(x, digits, keepZeros).replace(",", "{,}").replace(/ /g, "\\,");
 }
 
 /** Reads what you typed: "12,5", "12.5" and "1 250" all work. NaN if it isn't a number. */

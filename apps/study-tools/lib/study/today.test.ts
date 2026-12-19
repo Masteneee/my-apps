@@ -37,3 +37,29 @@ describe("today's plan across courses", () => {
     expect(planToday([])).toEqual({ items: [], total: 0, waiting: 0 });
   });
 });
+
+describe("bug hunt (Dec 2026): today's plan edges", () => {
+  it("nothing to do gives an empty plan, not an error", () => {
+    expect(planToday([])).toEqual({ items: [], total: 0, waiting: 0 });
+    expect(planToday([deck("Vide", "Chimie", null, 0, 0)])).toEqual({ items: [], total: 0, waiting: 0 });
+  });
+
+  it("the cap is spent on due cards everywhere before any new card", () => {
+    const plan = planToday([deck("A", "Calcul", "2026-12-10", 0, 50), deck("B", "Chimie", "2026-12-20", 70, 0)], 80);
+    expect(plan.items.map((d) => [d.deckName, d.take])).toEqual([
+      ["A", 10],
+      ["B", 70],
+    ]);
+    expect(plan.waiting).toBe(40);
+  });
+
+  it("a cap of exactly the number of cards takes them all, a negative cap takes none", () => {
+    expect(planToday([deck("A", "Calcul", null, 3, 2)], 5).total).toBe(5);
+    expect(planToday([deck("A", "Calcul", null, 3, 2)], -1).total).toBe(0);
+  });
+
+  it("same exam and same due count: the order is stable (course, then deck name)", () => {
+    const plan = planToday([deck("B", "Chimie", null, 2, 0), deck("A", "Chimie", null, 2, 0), deck("Z", "Bio", null, 2, 0)]);
+    expect(plan.items.map((d) => d.deckName)).toEqual(["Z", "A", "B"]);
+  });
+});

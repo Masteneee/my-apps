@@ -83,7 +83,10 @@ function partsTrig(rand: () => number): Exercise {
     ? texTerms([{ c: frac(-a, c), body: `x${cos}` }, { c: frac(-b, c), body: cos }, { c: k, body: sin }])
     : texTerms([{ c: frac(a, c), body: `x${sin}` }, { c: frac(b, c), body: sin }, { c: k, body: cos }]);
   const answer = `$${answerTex} + C$`;
-  const inner = isSin ? texTerms([{ c: k, body: sin }]) : texTerms([{ c: mul(k, frac(-1)), body: cos }]);
+  // ∫ a·v dx. Both are NEGATIVE: ∫ a·(−cos(cx)/c) dx = −(a/c²)·sin(cx), and
+  // ∫ a·(sin(cx)/c) dx = −(a/c²)·cos(cx). The answer then does uv − (this),
+  // which is where the "two minus signs in a row" of the explanation come from.
+  const inner = texTerms([{ c: mul(k, frac(-1)), body: isSin ? sin : cos }]);
   const integral = R`\int ${paren(L)}\,${trig}\,dx`;
   return {
     prompt: `Calcule $${integral}$.`,

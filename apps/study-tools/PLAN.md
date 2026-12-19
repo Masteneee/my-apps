@@ -19,6 +19,8 @@ Default. KaTeX for math rendering. Interface in French by default.
 
 ## Stages
 
+**Status (Dec 2026):** Stages 1 to 5 are built and tested; Stage 4's "Deploy" is not done yet. Built on top of the plan: a mastery map, a mistake notebook, "Prêt pour l'examen ?" and a lab uncertainty calculator (`/labo`).
+
 ### Stage 1: Courses + flashcards
 - Login (reuse), courses, decks, cards with LaTeX support.
 - Review mode with keyboard shortcuts.

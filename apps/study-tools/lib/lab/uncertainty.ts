@@ -59,12 +59,16 @@ export function roundResult(value: number, delta: number, digits: 1 | 2 = 1): { 
   if (delta === 0) return { value: fr(String(Number(value.toPrecision(12)))), delta: "0" };
   // place = the power of ten of the last digit we keep (−2 means hundredths).
   let place = Math.floor(Math.log10(delta)) - (digits - 1);
+  // How many "units of the last digit" x is: 0,15 with place −1 is 1,5 units.
+  // Dividing adds computer noise (0.15 / 0.1 = 1.4999999999999998, which rounds
+  // DOWN), so toPrecision(12) cleans it first: 1,5 then rounds up, like on paper.
+  const units = (x: number) => Number((x / 10 ** place).toPrecision(12));
   // 0.096 rounds to 0.10: one more digit appeared, so keep one place fewer.
-  if (Math.round(delta / 10 ** place) >= 10 ** digits) place += 1;
+  if (Math.round(units(delta)) >= 10 ** digits) place += 1;
   const decimals = Math.max(0, -place);
   // Round the size and put the sign back: Math.round(-22.5) gives -22 (it goes UP, toward +∞),
   // so −2,25 would become −2,2 while 2,25 becomes 2,3.
-  const roundTo = (x: number) => Math.sign(x) * Math.round(Math.abs(x) / 10 ** place) * 10 ** place;
+  const roundTo = (x: number) => Math.sign(x) * Math.round(units(Math.abs(x))) * 10 ** place;
   return { value: fr(roundTo(value).toFixed(decimals)), delta: fr(roundTo(delta).toFixed(decimals)) };
 }
 

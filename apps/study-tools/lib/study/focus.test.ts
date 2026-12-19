@@ -22,9 +22,11 @@ import { checkFocusSession } from "./validation";
 const MIN = 60_000;
 const T0 = Date.UTC(2026, 11, 4, 15, 0, 0); // Fri 2026-12-04, 10:00 in Québec
 
-// A session on a given day (noon UTC = 7 AM in Québec, same date).
+// A session on a given day, at noon on THIS computer's clock (no "Z" = local
+// time). Noon UTC was the next day in time zones like UTC+14, so the stats
+// tests failed there even though the app was right.
 function on(day: string, minutes = 25, courseId: string | null = "c1"): FocusSession {
-  return { id: `${day}-${minutes}`, courseId, startedAt: `${day}T12:00:00.000Z`, minutes, completed: true };
+  return { id: `${day}-${minutes}`, courseId, startedAt: new Date(`${day}T12:00:00`).toISOString(), minutes, completed: true };
 }
 
 describe("the timer", () => {
@@ -139,5 +141,32 @@ describe("database rules (focus migration)", () => {
     expect(sql).not.toContain("using (true)");
     expect(sql).not.toMatch(/grant[^;]*update/);
     expect(sql).not.toMatch(/grant[^;]*to anon/);
+  });
+});
+
+describe("bug hunt (Dec 2026): focus timer edges", () => {
+  it("a session that crosses midnight counts for the day it started", () => {
+    const late: FocusSession = { id: "x", courseId: "c1", startedAt: new Date("2026-12-03T23:50:00").toISOString(), minutes: 25, completed: true };
+    expect(minutesThisWeek([late], "2026-12-04")).toEqual([{ courseId: "c1", minutes: 25 }]);
+    expect(focusStreak([late], "2026-12-04")).toEqual({ current: 1, best: 1, today: false });
+  });
+
+  it("weeks start on Monday, even on a Sunday and across a new year", () => {
+    expect(weekStart("2026-12-06")).toBe("2026-11-30"); // Sunday
+    expect(weekStart("2026-11-30")).toBe("2026-11-30"); // Monday
+    expect(weekStart("2027-01-01")).toBe("2026-12-28"); // Friday
+  });
+
+  it("a stopped timer saves at most MAX_SESSION_MINUTES, and nothing under a minute", () => {
+    const t = startTimer("pomodoro", null, T0);
+    expect(sessionFrom(t, T0 + 59_000)).toBeNull();
+    expect(sessionFrom(t, T0 + 10 * 60 * MIN)?.minutes).toBe(25); // never past the end of the timer
+  });
+
+  it("a timer saved by an older version, or edited by hand, is refused instead of crashing", () => {
+    expect(cleanTimer(null, T0)).toBeNull();
+    expect(cleanTimer({ kind: "pomodoro", courseId: null, startedAt: "x", endsAt: 1 }, T0)).toBeNull();
+    expect(cleanTimer({ kind: "start5", courseId: null, startedAt: T0, endsAt: T0 + 25 * MIN }, T0)).toBeNull();
+    expect(cleanTimer({ kind: "start5", startedAt: T0, endsAt: T0 + 5 * MIN }, T0)).toBeNull(); // no courseId at all
   });
 });
