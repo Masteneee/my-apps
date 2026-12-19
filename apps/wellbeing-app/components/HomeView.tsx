@@ -63,7 +63,8 @@ export function HomeView() {
       <SkyWindow now={now} />
       <header>
         <p className="text-sm text-muted">{today}</p>
-        <h1 className="mt-1 text-3xl font-semibold">
+        {/* id + tabIndex -1: "Hide" on the first steps card sends the focus here. */}
+        <h1 id="home-title" tabIndex={-1} className="mt-1 text-3xl font-semibold">
           {greetingFor(now.getHours())}, {nameToShow(profile)}
         </h1>
       </header>

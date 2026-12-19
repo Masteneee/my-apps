@@ -33,6 +33,7 @@ export function UsernameForm({ email }: { email: string }) {
       // e.g. "That username is taken" (only the backend can know that)
       setError(err instanceof Error ? err.message : "Could not save your username.");
       setBusy(false);
+      document.getElementById("username")?.focus();
     }
   }
 
@@ -53,7 +54,10 @@ export function UsernameForm({ email }: { email: string }) {
             spellCheck={false}
             value={username}
             onChange={(e) => setUsername(e.target.value)}
-            aria-describedby="username-help"
+            // The rule (or the problem) under the box is read with it; a taken
+            // username (only the server knows) is added when it happens.
+            aria-describedby={error ? "username-help username-error" : "username-help"}
+            aria-invalid={!check.ok || error ? true : undefined}
             className="w-full bg-transparent px-1 text-base outline-none"
           />
         </div>
@@ -77,7 +81,7 @@ export function UsernameForm({ email }: { email: string }) {
       </div>
 
       {error && (
-        <p role="alert" className="text-sm text-danger">
+        <p id="username-error" role="alert" className="text-sm text-danger">
           {error}
         </p>
       )}

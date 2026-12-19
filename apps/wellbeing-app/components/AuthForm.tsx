@@ -4,7 +4,8 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { credentialsErrorField } from "@/lib/auth/validation";
 import { getAuthService } from "@/lib/auth";
 import { GoogleButton } from "./GoogleButton";
 import { buttonPrimary, card, input, label, link } from "./ui";
@@ -20,6 +21,15 @@ export function AuthForm({ kind }: Props) {
   const [checkInbox, setCheckInbox] = useState(false);
 
   const isSignup = kind === "signup";
+  // Which box the error is about (accessibility pass 2): marked invalid, tied to the message.
+  const errorField = error ? credentialsErrorField(error) : null;
+  const invalidIf = (field: "email" | "password") =>
+    errorField === field ? { "aria-invalid": true, "aria-describedby": "auth-error" } : {};
+
+  // The form is replaced by "Check your inbox": the focus goes to that title.
+  useEffect(() => {
+    if (checkInbox) document.getElementById("check-inbox")?.focus();
+  }, [checkInbox]);
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     // Without this the browser would reload the page (old-school form submit).
@@ -40,7 +50,10 @@ export function AuthForm({ kind }: Props) {
       // /onboarding asks for a username, or forwards to the home page if you have one.
       router.push("/onboarding");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong.");
+      const message = err instanceof Error ? err.message : "Something went wrong.";
+      setError(message);
+      const field = credentialsErrorField(message);
+      if (field) document.getElementById(field)?.focus();
     } finally {
       // "finally" runs whether it worked or failed, so the button never stays stuck.
       setBusy(false);
@@ -50,7 +63,7 @@ export function AuthForm({ kind }: Props) {
   if (checkInbox) {
     return (
       <div className={card}>
-        <h2 className="text-lg font-semibold">Check your inbox</h2>
+        <h2 id="check-inbox" tabIndex={-1} className="text-lg font-semibold">Check your inbox</h2>
         <p className="mt-2 text-muted">
           We sent a confirmation link to <strong className="text-ink">{email}</strong>. Tap it to finish signing up,
           then pick your username.
@@ -72,6 +85,7 @@ export function AuthForm({ kind }: Props) {
             required
             autoComplete="email"
             inputMode="email" // phones show the keyboard with "@"
+            {...invalidIf("email")}
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             className={input}
@@ -88,16 +102,18 @@ export function AuthForm({ kind }: Props) {
             minLength={6}
             // Tells password managers whether to suggest a new password or fill a saved one.
             autoComplete={isSignup ? "new-password" : "current-password"}
+            {...invalidIf("password")}
+            aria-describedby={[isSignup ? "password-hint" : "", errorField === "password" ? "auth-error" : ""].filter(Boolean).join(" ") || undefined}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             className={input}
           />
-          {isSignup && <p className="mt-1 text-xs text-muted">At least 6 characters.</p>}
+          {isSignup && <p id="password-hint" className="mt-1 text-xs text-muted">At least 6 characters.</p>}
         </div>
 
         {/* role="alert" makes screen readers announce the error right away. */}
         {error && (
-          <p role="alert" className="text-sm text-danger">
+          <p id="auth-error" role="alert" className="text-sm text-danger">
             {error}
           </p>
         )}

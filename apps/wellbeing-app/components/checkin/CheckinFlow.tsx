@@ -13,6 +13,8 @@ import { buttonPrimary, buttonSecondary, card, link } from "../ui";
 import { useOnline } from "../useOnline";
 import { GratitudeStep, HabitsStep, JournalStep, MoodStep, ScreenTimeStep } from "./CheckinSteps";
 import { useCheckinSaver, type SaveStatus } from "./useCheckinSaver";
+import { focusSoon } from "../useAnnounce";
+import { spokenSaveStatus } from "@/lib/checkin/steps";
 
 // Typing is saved this long after the last key press (taps are saved at once).
 const TYPING_DELAY_MS = 800;
@@ -51,6 +53,10 @@ export function CheckinFlow({
     void saveNow(); // send what's typed before the screen changes
     setStepIndex(index);
     window.scrollTo({ top: 0 });
+    // The new step's title takes the focus, so a screen reader says where you
+    // are ("Screen time") instead of staying on "Next" with no news. On the
+    // last step the bottom bar disappears, so the "Checked in" title takes it.
+    focusSoon(index >= STEPS.length ? "done-title" : "step-title");
   }
 
   function setHabitValue(habit: Habit, value: number | null) {
@@ -91,7 +97,7 @@ export function CheckinFlow({
         />
       ) : (
         <section aria-labelledby="step-title">
-          <h1 id="step-title" className="mb-5 text-2xl font-semibold">
+          <h1 id="step-title" tabIndex={-1} className="mb-5 text-2xl font-semibold">
             {step.title}
           </h1>
 
@@ -197,11 +203,24 @@ function SaveNote({ status }: { status: SaveStatus }) {
     waiting: "Saved on this device, will sync when online",
     error: "Not saved",
   };
-  // aria-live: screen readers read it out when it changes.
+  // What a screen reader hears is kept apart from what's shown. It used to
+  // read "Saving..." then "Saved" after every tap and every pause in typing.
+  // Now it only speaks when the news changes (first save, offline, an
+  // error): see spokenSaveStatus in lib/checkin/steps.ts.
+  // (Adjusting state while drawing, with a check so it stops: React's own
+  // recipe for "remember something from the previous draw".)
+  const [spoken, setSpoken] = useState("");
+  const next = spokenSaveStatus(spoken, status, online);
+  if (next !== spoken) setSpoken(next);
   return (
-    <p aria-live="polite" className="text-right text-xs text-muted">
-      {text[status]}
-    </p>
+    <>
+      <p aria-hidden="true" className="text-right text-xs text-muted">
+        {text[status]}
+      </p>
+      <p aria-live="polite" className="sr-only">
+        {spoken}
+      </p>
+    </>
   );
 }
 
@@ -225,7 +244,7 @@ function DoneScreen({
         <p aria-hidden="true" className="text-5xl">
           {mood ? mood.emoji : "🌱"}
         </p>
-        <h1 className="mt-3 text-2xl font-semibold">Checked in</h1>
+        <h1 id="done-title" tabIndex={-1} className="mt-3 text-2xl font-semibold">Checked in</h1>
         <p className="mt-1 text-muted">
           {count} of {STEPS.length} parts answered
           {habitsTotal > 0 && `, ${habitsDone} of ${habitsTotal} habits done`}. Skipped parts are fine.

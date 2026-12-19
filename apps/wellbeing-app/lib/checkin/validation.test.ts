@@ -4,6 +4,7 @@ import {
   cleanGratitude,
   cleanJournal,
   cleanMoodTags,
+  habitErrorField,
   JOURNAL_MAX,
   validateCheckinPatch,
   validateDateRange,
@@ -164,5 +165,26 @@ describe("validateDateRange", () => {
   it("refuses broken keys and backwards ranges", () => {
     expect(validateDateRange("2026-02-30", "2026-03-01").ok).toBe(false);
     expect(validateDateRange("2026-11-30", "2026-11-01").ok).toBe(false);
+  });
+});
+
+describe("habitErrorField (accessibility pass 2)", () => {
+  // Each check's own sentence points at its box, so the two can't drift apart.
+  const errorOf = (input: Parameters<typeof validateNewHabit>[0]) => {
+    const r = validateNewHabit(input);
+    return r.ok ? "" : r.error;
+  };
+  it("points the name errors at the name box", () => {
+    expect(habitErrorField(errorOf({ name: "  ", type: "checkbox" }))).toBe("name");
+    expect(habitErrorField(errorOf({ name: "x".repeat(500), type: "checkbox" }))).toBe("name");
+  });
+  it("points the goal error at the goal box", () => {
+    expect(habitErrorField(errorOf({ name: "Water", type: "number", target: 0 }))).toBe("target");
+  });
+  it("points the icon error at the icon box", () => {
+    expect(habitErrorField(errorOf({ name: "Water", type: "number", icon: "💧".repeat(40) }))).toBe("icon");
+  });
+  it("leaves other errors unmarked", () => {
+    expect(habitErrorField("Failed to fetch")).toBeNull();
   });
 });

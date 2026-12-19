@@ -76,3 +76,22 @@ export function formatMinutes(minutes: number | null): string {
 export function addMinutes(minutes: number | null, delta: number, max = SCREEN_TIME_MAX): number {
   return Math.min(max, Math.max(0, (minutes ?? 0) + delta));
 }
+
+/**
+ * What a screen reader hears about saving (accessibility pass 2, Dec 2026).
+ * The check-in saves after every tap and every pause in typing. Reading
+ * "Saving..." then "Saved" each time was noise, so this only changes (and so
+ * is only read) when the news changes: the first "Saved", going offline, an
+ * error, and "Saved" again after an error. "Saving..." is never read.
+ */
+export function spokenSaveStatus(
+  previous: string,
+  status: "idle" | "saving" | "saved" | "waiting" | "error",
+  online: boolean,
+): string {
+  if (status === "saving") return previous;
+  if (status === "idle") return online ? previous : "Offline";
+  if (status === "saved") return "Saved";
+  if (status === "waiting") return "Saved on this device, will sync when online";
+  return "Not saved";
+}

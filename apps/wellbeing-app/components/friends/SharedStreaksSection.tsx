@@ -10,7 +10,7 @@ import { getFriendsStore, type FriendshipView, type SharedStreakView } from "@/l
 import { friendName, sharedStreakHint } from "@/lib/friends/shared-streaks";
 import { chosenOrFirst } from "@/lib/friends/views";
 import { buttonPrimary, card, input, label, link } from "../ui";
-import { smallButton, useAction } from "./useAction";
+import { smallButton, useAction, type After } from "./useAction";
 import type { FriendsData } from "./useFriendsData";
 
 // The value of the "make a new habit for this" choice in the habit picker.
@@ -21,19 +21,21 @@ const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().t
 type Props = { data: FriendsData; friends: FriendshipView[]; reload: () => void };
 
 export function SharedStreaksSection({ data, friends, reload }: Props) {
-  const { busy, error, run } = useAction(reload);
+  const { busy, error, run, region } = useAction(reload);
   const store = getFriendsStore();
   const invites = data.streaks.filter((s) => s.status === "pending" && s.direction === "incoming");
   const waiting = data.streaks.filter((s) => s.status === "pending" && s.direction === "outgoing");
 
   function stop(view: SharedStreakView) {
     if (!window.confirm(`Stop your shared streak on ${view.habit_name} with ${friendName(view.friend)}? It ends for both of you.`)) return;
-    run(() => store.removeSharedStreak(view.id));
+    // Its row disappears: the focus goes to the "Shared streaks" heading.
+    run(() => store.removeSharedStreak(view.id), { said: `Stopped sharing ${view.habit_name}.`, focus: "shared-streaks" });
   }
 
   return (
     <section className={card} aria-labelledby="shared-streaks">
-      <h2 id="shared-streaks" className="font-semibold">
+      {region}
+      <h2 id="shared-streaks" tabIndex={-1} className="font-semibold">
         Shared streaks
       </h2>
 
@@ -63,7 +65,13 @@ export function SharedStreaksSection({ data, friends, reload }: Props) {
               {result.friendDoneToday ? "✓ done" : "not yet"}
             </p>
             <p className="mt-1 text-sm text-muted">{sharedStreakHint(result, friendName(view.friend))}</p>
-            <button type="button" disabled={busy} onClick={() => stop(view)} className={`mt-2 ${smallButton}`}>
+            <button
+              type="button"
+              disabled={busy}
+              aria-label={`Stop sharing ${view.habit_name} with ${friendName(view.friend)}`}
+              onClick={() => stop(view)}
+              className={`mt-2 ${smallButton}`}
+            >
               Stop sharing
             </button>
           </li>
@@ -78,7 +86,13 @@ export function SharedStreaksSection({ data, friends, reload }: Props) {
             <span className="min-w-0 flex-1 text-sm text-muted">
               {view.habit_name}: waiting for {friendName(view.friend)} to accept
             </span>
-            <button type="button" disabled={busy} onClick={() => run(() => store.removeSharedStreak(view.id))} className={smallButton}>
+            <button
+              type="button"
+              disabled={busy}
+              aria-label={`Cancel the ${view.habit_name} invite to ${friendName(view.friend)}`}
+              onClick={() => run(() => store.removeSharedStreak(view.id), { said: "Invite cancelled.", focus: "shared-streaks" })}
+              className={smallButton}
+            >
               Cancel
             </button>
           </li>
@@ -96,7 +110,7 @@ export function SharedStreaksSection({ data, friends, reload }: Props) {
   );
 }
 
-type ActionProps = { busy: boolean; run: (action: () => Promise<unknown>) => Promise<boolean> };
+type ActionProps = { busy: boolean; run: (action: () => Promise<unknown>, after?: After) => Promise<boolean> };
 
 /** An invite from a friend: pick which of YOUR habits counts, then accept. */
 function Invite({ view, data, busy, run }: { view: SharedStreakView; data: FriendsData } & ActionProps) {
@@ -118,7 +132,7 @@ function Invite({ view, data, busy, run }: { view: SharedStreakView; data: Frien
         habitId = createdHabitId.current;
       }
       await getFriendsStore().acceptSharedStreak(view.id, habitId);
-    });
+    }, { said: `Shared streak on ${view.habit_name} started with ${friendName(view.friend)}.`, focus: "shared-streaks" });
   }
 
   return (
@@ -138,13 +152,14 @@ function Invite({ view, data, busy, run }: { view: SharedStreakView; data: Frien
         </select>
       </label>
       <div className="mt-2 flex gap-2">
-        <button type="button" disabled={busy} onClick={accept} className={smallButton}>
+        <button type="button" disabled={busy} onClick={accept} aria-label={`Accept the ${view.habit_name} streak`} className={smallButton}>
           Accept
         </button>
         <button
           type="button"
           disabled={busy}
-          onClick={() => run(() => getFriendsStore().removeSharedStreak(view.id))}
+          aria-label={`Decline the ${view.habit_name} streak`}
+          onClick={() => run(() => getFriendsStore().removeSharedStreak(view.id), { said: "Invite declined.", focus: "shared-streaks" })}
           className={smallButton}
         >
           Decline
@@ -181,7 +196,8 @@ function StartSharedStreak({ data, friends, busy, run }: { data: FriendsData; fr
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    await run(() => getFriendsStore().createSharedStreak(chosenFriend, chosenHabit));
+    const name = friendName(friends.find((f) => f.friend.id === chosenFriend)?.friend ?? friends[0].friend);
+    await run(() => getFriendsStore().createSharedStreak(chosenFriend, chosenHabit), { said: `Invite sent to ${name}.` });
   }
 
   return (

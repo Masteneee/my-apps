@@ -45,7 +45,7 @@ export function DeleteAccountCard() {
   return (
     <form onSubmit={handleDelete} className={`${card} border-danger/40`}>
       <h2 className="font-semibold text-danger">Delete my account</h2>
-      <p className="mt-1 text-sm text-muted">
+      <p id="delete-warning" className="mt-1 text-sm text-muted">
         This removes your login, profile, habits, check-ins, friends and shared streaks for good. It can&apos;t be
         undone, so download your data above first if you want a copy.
       </p>
@@ -55,6 +55,8 @@ export function DeleteAccountCard() {
       <input
         id="confirm-delete"
         autoComplete="off"
+        // What gets deleted is read with the box, not only shown above it.
+        aria-describedby={error ? "delete-warning delete-error" : "delete-warning"}
         autoCapitalize="none"
         spellCheck={false}
         value={typed}
@@ -62,14 +64,14 @@ export function DeleteAccountCard() {
         className={input}
       />
       {error && (
-        <p role="alert" className="mt-3 text-sm text-danger">
+        <p id="delete-error" role="alert" className="mt-3 text-sm text-danger">
           {error}
         </p>
       )}
       <button
         type="submit"
         disabled={!ready || busy}
-        className="mt-4 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-danger px-4 text-base font-medium text-page transition hover:opacity-90 disabled:opacity-40"
+        className="mt-4 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-danger px-4 text-base font-medium text-page motion-safe:transition hover:opacity-90 disabled:opacity-40"
       >
         {busy ? "Deleting..." : "Delete my account"}
       </button>

@@ -99,3 +99,14 @@ export function validateCredentials(email: string, password: string): string | n
   }
   return null; // null = no problem
 }
+
+/**
+ * Which box a sign-in error is about, so the form can mark it invalid and put
+ * the focus in it (accessibility pass 2, Dec 2026). null: about both or
+ * neither ("wrong email or password", no network): only shown and read out.
+ */
+export function credentialsErrorField(message: string): "email" | "password" | null {
+  if (message === "Please enter a valid email address.") return "email";
+  if (message.startsWith("Password must be")) return "password";
+  return null;
+}

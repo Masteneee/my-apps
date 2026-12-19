@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { emptyFields } from "./merge";
-import { addMinutes, answeredCount, formatMinutes, isStepAnswered, moodFor, STEPS } from "./steps";
+import { addMinutes, answeredCount, formatMinutes, isStepAnswered, moodFor, spokenSaveStatus, STEPS } from "./steps";
 
 describe("the steps", () => {
   it("go mood → screen time → gratitude → journal → habits", () => {
@@ -44,5 +44,24 @@ describe("screen time helpers", () => {
     expect(addMinutes(null, 15)).toBe(15);
     expect(addMinutes(10, -15)).toBe(0);
     expect(addMinutes(1430, 15)).toBe(1440);
+  });
+});
+
+describe("spokenSaveStatus (accessibility pass 2)", () => {
+  it("says Saved once, then stays quiet through later saves", () => {
+    let spoken = "";
+    spoken = spokenSaveStatus(spoken, "saving", true);
+    expect(spoken).toBe("");
+    spoken = spokenSaveStatus(spoken, "saved", true);
+    expect(spoken).toBe("Saved");
+    // A second save: same text, so the live region doesn't speak again.
+    expect(spokenSaveStatus(spoken, "saving", true)).toBe("Saved");
+    expect(spokenSaveStatus(spoken, "saved", true)).toBe("Saved");
+  });
+  it("speaks up for errors, offline and the sync queue", () => {
+    expect(spokenSaveStatus("Saved", "error", true)).toBe("Not saved");
+    expect(spokenSaveStatus("Not saved", "saved", true)).toBe("Saved");
+    expect(spokenSaveStatus("", "idle", false)).toBe("Offline");
+    expect(spokenSaveStatus("Saved", "waiting", false)).toContain("sync when online");
   });
 });

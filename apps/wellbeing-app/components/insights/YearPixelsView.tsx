@@ -16,6 +16,7 @@ import { useStreakData, type StreakData } from "../streaks/useStreakData";
 import { buttonSecondary, card } from "../ui";
 import { useRequireAccount } from "../useRequireAccount";
 import { SkeletonPage } from "@/components/Skeleton";
+import { useAnnounce } from "../useAnnounce";
 
 const LEVELS = [5, 4, 3, 2, 1] as const;
 
@@ -42,6 +43,14 @@ function Pixels({ data }: { data: StreakData }) {
   // The mood being highlighted from the key, or null = show every mood.
   const [only, setOnly] = useState<number | null>(null);
   const grid = yearPixels(data.checkinDays, year, data.today);
+  // The dimming is only visual: say what the key did, in words (accessibility pass 2).
+  const { announce, region } = useAnnounce();
+
+  function pickMood(level: (typeof LEVELS)[number], on: boolean) {
+    setOnly(on ? null : level);
+    const count = grid.counts[level];
+    announce(on ? "Showing every mood." : `Showing only ${moodFor(level)?.label ?? level} days: ${count} day${count === 1 ? "" : "s"}.`);
+  }
 
   const label = (p: Pixel) => {
     if (!p.date) return "";
@@ -52,7 +61,8 @@ function Pixels({ data }: { data: StreakData }) {
     return `${day}: ${p.mood === null ? "no mood" : (moodFor(p.mood)?.label ?? p.mood)}`;
   };
   const cellClass = (p: Pixel) => {
-    const base = "block h-[11px] w-full rounded-[3px] transition-opacity";
+    // motion-safe: the fade only happens if the device allows motion.
+    const base = "block h-[11px] w-full rounded-[3px] motion-safe:transition-opacity";
     if (!p.date) return `${base} invisible`; // Feb 30: no square at all
     if (p.future) return `${base} border border-dashed border-line opacity-60`;
     if (p.mood === null) return `${base} border border-line`;
@@ -62,6 +72,7 @@ function Pixels({ data }: { data: StreakData }) {
 
   return (
     <div className="space-y-5">
+      {region}
       <header>
         <p className="text-sm">
           <Link href="/insights" className="text-accent underline-offset-4 hover:underline">
@@ -83,7 +94,10 @@ function Pixels({ data }: { data: StreakData }) {
               key={y}
               type="button"
               aria-pressed={y === year}
-              onClick={() => setYear(y)}
+              onClick={() => {
+                setYear(y);
+                announce(`${y} in pixels.`);
+              }}
               className={`rounded-full border px-3 py-1 text-sm ${y === year ? "border-accent bg-accent-soft text-accent" : "border-line"}`}
             >
               {y}
@@ -146,7 +160,7 @@ function Pixels({ data }: { data: StreakData }) {
                   <button
                     type="button"
                     aria-pressed={on}
-                    onClick={() => setOnly(on ? null : level)}
+                    onClick={() => pickMood(level, on)}
                     className={`flex min-h-10 items-center gap-2 rounded-full border px-3 text-sm ${on ? "border-accent bg-accent-soft" : "border-line"}`}
                   >
                     <span aria-hidden="true" className={`inline-block h-3 w-3 rounded-[3px] ${MOOD_COLOURS[level]}`} />

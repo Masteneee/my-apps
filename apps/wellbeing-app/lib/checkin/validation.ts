@@ -149,3 +149,15 @@ export function validateDateRange(from: string, to: string): Result<{ from: stri
   if (from > to) return { ok: false, error: "The first day of the range is after the last one." };
   return { ok: true, value: { from, to } };
 }
+
+/**
+ * Which box of the "Add a habit" form an error is about, so the page can mark
+ * it invalid and put the focus in it (accessibility pass 2, Dec 2026).
+ * null: not about one box (no network...), the message is only shown and read.
+ */
+export function habitErrorField(message: string): "name" | "target" | "icon" | null {
+  if (/habit a name|habit names/i.test(message)) return "name";
+  if (/daily goal/i.test(message)) return "target";
+  if (/icon/i.test(message)) return "icon";
+  return null;
+}

@@ -15,6 +15,7 @@ import { browserTimeZone, todayKey } from "@/lib/checkin/date";
 import { buildExport, EXPORT_RANGE, exportFileName, exportToCsv, exportToJson } from "@/lib/export";
 import { useAuth } from "./AuthProvider";
 import { buttonSecondary, card, link } from "./ui";
+import { freshMessage } from "@/lib/a11y";
 
 type Format = "json" | "csv";
 
@@ -40,7 +41,6 @@ export function ExportCard() {
   async function download(format: Format) {
     if (!user) return;
     setBusy(format);
-    setMessage(null);
     try {
       const store = getCheckinStore();
       // One after the other: the first call also sends anything waiting from offline.
@@ -66,9 +66,12 @@ export function ExportCard() {
       const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
       const checkinText = count(data.checkins.length, "check-in", "check-ins");
       const entryText = count(data.habit_entries.length, "habit entry", "habit entries");
-      setMessage(`Downloaded: ${checkinText}, ${entryText}.`);
+      // freshMessage: a second download with the same counts is still read out.
+      const done = `Downloaded: ${checkinText}, ${entryText}.`;
+      setMessage((prev) => freshMessage(prev ?? "", done));
     } catch (err) {
-      setMessage(err instanceof Error ? err.message : "Couldn't make the file. Please try again.");
+      const text = err instanceof Error ? err.message : "Couldn't make the file. Please try again.";
+      setMessage((prev) => freshMessage(prev ?? "", text));
     } finally {
       setBusy(null);
     }

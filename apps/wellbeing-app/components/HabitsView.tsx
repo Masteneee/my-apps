@@ -6,7 +6,9 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { getCheckinStore, type Habit, type HabitType } from "@/lib/checkin";
-import { HABIT_NAME_MAX, habitValueMax } from "@/lib/checkin/validation";
+import { HABIT_NAME_MAX, habitErrorField, habitValueMax } from "@/lib/checkin/validation";
+import { neighbourAfterRemoval } from "@/lib/a11y";
+import { focusSoon, useAnnounce } from "./useAnnounce";
 import { buttonPrimary, buttonSecondary, card, input, label, link } from "./ui";
 import { useRequireAccount } from "./useRequireAccount";
 import { SkeletonPage } from "@/components/Skeleton";
@@ -35,6 +37,8 @@ export function HabitsView() {
   const [target, setTarget] = useState("");
   const [icon, setIcon] = useState("");
   const [busy, setBusy] = useState(false);
+  // Says "Added Drink water", "Archived Stretch" out loud (accessibility pass 2).
+  const { announce, region } = useAnnounce();
 
   // Load the list once the account is known. `cancelled`: if you leave the page
   // before the answer arrives, the cleanup sets it and the late answer is ignored.
@@ -67,12 +71,16 @@ export function HabitsView() {
         // An empty box means "no goal". Number() turns "8" into 8.
         target: type === "checkbox" || target.trim() === "" ? null : Number(target),
       });
+      announce(`Added ${name.trim()}.`);
       setName("");
       setTarget("");
       setIcon("");
       await reload();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't add the habit.");
+      const message = err instanceof Error ? err.message : "Couldn't add the habit.";
+      setError(message);
+      // The box the error is about gets the focus (the name if we can't tell).
+      focusSoon(`habit-${habitErrorField(message) ?? "name"}`);
     } finally {
       setBusy(false);
     }
@@ -80,9 +88,16 @@ export function HabitsView() {
 
   async function setArchived(habit: Habit, archived: boolean) {
     setError(null);
+    // The habit moves to the other list and its button goes with it. The focus
+    // goes to the same button on the next habit of the list it left, or, when
+    // that list is now empty, to the "Name" box (archive) or "Active" (restore).
+    const list = (habits ?? []).filter((h) => h.is_archived === !archived).map((h) => h.id);
+    const neighbour = neighbourAfterRemoval(list, habit.id);
     try {
       await getCheckinStore().setHabitArchived(habit.id, archived);
       await reload();
+      announce(archived ? `Archived ${habit.name}.` : `Restored ${habit.name}.`);
+      focusSoon(neighbour ? `${archived ? "archive" : "restore"}-${neighbour}` : archived ? "habit-name" : "active-title");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't change the habit.");
     }
@@ -90,24 +105,31 @@ export function HabitsView() {
 
   if (!ready || (habits === null && !error)) return <SkeletonPage />;
 
+  // aria-invalid + aria-describedby on the box the error is about.
+  const errorField = error ? habitErrorField(error) : null;
+  const invalidIf = (field: "name" | "target" | "icon") =>
+    errorField === field ? { "aria-invalid": true, "aria-describedby": "habit-error" } : {};
+
   const active = (habits ?? []).filter((h) => !h.is_archived);
   const archived = (habits ?? []).filter((h) => h.is_archived);
 
   return (
     <div className="space-y-6">
+      {region}
       <header>
         <h1 className="text-2xl font-semibold">Your habits</h1>
         <p className="mt-1 text-muted">They show up at the end of each check-in. Keep the list short.</p>
       </header>
 
+      {/* id: the form's boxes point to it (aria-describedby) when it's about them. */}
       {error && (
-        <p role="alert" className="text-sm text-danger">
+        <p id="habit-error" role="alert" className="text-sm text-danger">
           {error}
         </p>
       )}
 
       <section aria-labelledby="active-title" className="space-y-3">
-        <h2 id="active-title" className="font-semibold">
+        <h2 id="active-title" tabIndex={-1} className="font-semibold">
           Active
         </h2>
         {active.length === 0 && <p className="text-sm text-muted">None yet. Add your first one below.</p>}
@@ -122,6 +144,7 @@ export function HabitsView() {
                 <p className="text-sm text-muted">{describeHabit(habit)}</p>
               </div>
               <button
+                id={`archive-${habit.id}`}
                 type="button"
                 onClick={() => setArchived(habit, true)}
                 aria-label={`Archive ${habit.name}`}
@@ -143,6 +166,7 @@ export function HabitsView() {
           <input
             id="habit-name"
             required
+            {...invalidIf("name")}
             maxLength={HABIT_NAME_MAX}
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -177,6 +201,7 @@ export function HabitsView() {
             <input
               id="habit-target"
               type="number"
+              {...invalidIf("target")}
               inputMode="numeric"
               min={1}
               max={habitValueMax(type)}
@@ -195,6 +220,7 @@ export function HabitsView() {
           <input
             id="habit-icon"
             maxLength={16}
+            {...invalidIf("icon")}
             value={icon}
             onChange={(e) => setIcon(e.target.value)}
             placeholder="💧"
@@ -216,6 +242,7 @@ export function HabitsView() {
               <li key={habit.id} className="flex items-center gap-3">
                 <span className="min-w-0 flex-1 truncate text-muted">{habit.name}</span>
                 <button
+                  id={`restore-${habit.id}`}
                   type="button"
                   onClick={() => setArchived(habit, false)}
                   aria-label={`Restore ${habit.name}`}

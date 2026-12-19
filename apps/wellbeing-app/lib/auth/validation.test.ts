@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   normalizeUsername,
   suggestUsername,
+  credentialsErrorField,
   validateCredentials,
   validateDisplayName,
   validateUsername,
@@ -91,5 +92,15 @@ describe("validateCredentials", () => {
 
   it("catches a short password", () => {
     expect(validateCredentials("me@example.com", "12345")).toBe("Password must be at least 6 characters.");
+  });
+});
+
+describe("credentialsErrorField (accessibility pass 2)", () => {
+  it("points each check's own sentence at its box", () => {
+    expect(credentialsErrorField(validateCredentials("not-an-email", "secret123")!)).toBe("email");
+    expect(credentialsErrorField(validateCredentials("a@b.ca", "123")!)).toBe("password");
+  });
+  it("leaves other errors unmarked", () => {
+    expect(credentialsErrorField("Invalid login credentials")).toBeNull();
   });
 });

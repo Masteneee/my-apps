@@ -65,8 +65,10 @@ export function MoodStep({
       </div>
 
       <div>
-        <p className="mb-3 text-sm text-muted">Any words for it? (optional, up to {MOOD_TAGS_MAX})</p>
-        <div role="group" aria-label="Mood words" className="flex flex-wrap gap-2">
+        <p id="mood-words-help" className="mb-3 text-sm text-muted">Any words for it? (optional, up to {MOOD_TAGS_MAX})</p>
+        {/* aria-describedby: the "up to 3" rule is read with the group, so the
+            greyed-out words (disabled once 3 are picked) make sense. */}
+        <div role="group" aria-label="Mood words" aria-describedby="mood-words-help" className="flex flex-wrap gap-2">
           {MOOD_TAGS.map((tag) => {
             const picked = tags.includes(tag);
             return (
@@ -182,6 +184,7 @@ export function JournalStep({ text, onChange }: { text: string; onChange: (text:
       </label>
       <textarea
         id="journal"
+        aria-describedby="journal-privacy"
         value={text}
         rows={7}
         maxLength={JOURNAL_MAX}
@@ -189,7 +192,9 @@ export function JournalStep({ text, onChange }: { text: string; onChange: (text:
         className={`${input} py-3 leading-relaxed`}
       />
       <div className="flex justify-between text-xs text-muted">
-        <span>🔒 Only you can read this. Friends never see your journal.</span>
+        <span id="journal-privacy">
+          <span aria-hidden="true">🔒 </span>Only you can read this. Friends never see your journal.
+        </span>
         <span>
           {text.length}/{JOURNAL_MAX}
         </span>
@@ -288,8 +293,10 @@ function HabitRow({
     <div className={`rounded-2xl border px-4 py-3 ${reached ? "border-accent bg-accent-soft" : "border-line bg-card"}`}>
       <div className="flex items-center gap-3">
         {name}
+        {/* "✓ goal met" in words: the green border alone said it only by colour. */}
         {habit.target !== null && (
           <span className="text-sm text-muted">
+            {reached && <span className="font-medium text-ink">✓ goal met · </span>}
             goal {habit.target}
             {unit}
           </span>

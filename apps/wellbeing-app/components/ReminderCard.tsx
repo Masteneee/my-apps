@@ -5,6 +5,7 @@
 // your calendar already can. The file is built by lib/reminder/ics.ts (tested).
 
 import { useState } from "react";
+import { freshMessage } from "@/lib/a11y";
 import { todayKey } from "@/lib/checkin/date";
 import { cleanReminderTime, reminderIcs } from "@/lib/reminder/ics";
 import { downloadText } from "./ExportCard";
@@ -13,16 +14,22 @@ import { buttonSecondary, card, input, label } from "./ui";
 export function ReminderCard() {
   const [time, setTime] = useState("21:00");
   const [message, setMessage] = useState<string | null>(null);
+  const [invalid, setInvalid] = useState(false);
 
   function download() {
     const clean = cleanReminderTime(time);
     if (!clean) {
-      setMessage("Pick a time, like 21:00.");
+      // Tied to the time box (aria-invalid + aria-describedby), and the focus goes there.
+      setMessage((prev) => freshMessage(prev ?? "", "Pick a time, like 21:00."));
+      setInvalid(true);
+      document.getElementById("reminder-time")?.focus();
       return;
     }
     const text = reminderIcs(clean, todayKey(), `${window.location.origin}/checkin`, Date.now());
     downloadText(text, "daily-checkin-reminder.ics", "text/calendar");
-    setMessage(`Open the file to add a reminder at ${clean} every day.`);
+    setInvalid(false);
+    // freshMessage: a second download is announced again, not skipped as "no change".
+    setMessage((prev) => freshMessage(prev ?? "", `Open the file to add a reminder at ${clean} every day.`));
   }
 
   return (
@@ -33,12 +40,20 @@ export function ReminderCard() {
       </p>
       <label className={label}>
         Time
-        <input type="time" className={input} value={time} onChange={(e) => setTime(e.target.value)} />
+        <input
+          id="reminder-time"
+          type="time"
+          className={input}
+          aria-invalid={invalid ? true : undefined}
+          aria-describedby={invalid ? "reminder-message" : undefined}
+          value={time}
+          onChange={(e) => setTime(e.target.value)}
+        />
       </label>
       <button type="button" className={buttonSecondary} onClick={download}>
         Download the reminder
       </button>
-      <p className="text-sm" role="status" aria-live="polite">{message}</p>
+      <p id="reminder-message" className="text-sm" role="status" aria-live="polite">{message}</p>
       <p className="text-xs text-muted">
         To change the time, download a new one (most calendars replace the old one). To stop it, delete the event in your calendar.
       </p>

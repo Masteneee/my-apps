@@ -2,6 +2,10 @@
 // Small helpers shared by the /friends page's sections.
 
 import { useState } from "react";
+import { focusSoon, useAnnounce } from "../useAnnounce";
+
+/** What to tell a screen reader, and where the focus goes, once an action worked. */
+export type After = { said?: string; focus?: string | null };
 
 /** A small button for rows (Accept, Decline, Remove...). min-h-11 = 44px, still easy to tap. */
 export const smallButton =
@@ -10,17 +14,24 @@ export const smallButton =
 /**
  * Runs one action (accept, remove...), shows its error if it fails, and
  * reloads the data when it's done. Shared by this page's sections.
+ * Accessibility pass 2: `after` says the result out loud ("You and Sam are
+ * now friends") and moves the focus when the pressed button disappears with
+ * its row (to a section heading, which has tabIndex -1). The section draws
+ * `region` once, the empty box the sentences are read from.
  */
 export function useAction(reload: () => void) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { announce, region } = useAnnounce();
 
-  async function run(action: () => Promise<unknown>): Promise<boolean> {
+  async function run(action: () => Promise<unknown>, after: After = {}): Promise<boolean> {
     setBusy(true);
     setError(null);
     try {
       await action();
       reload();
+      if (after.said) announce(after.said);
+      if (after.focus) focusSoon(after.focus);
       return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong. Please try again.");
@@ -29,5 +40,5 @@ export function useAction(reload: () => void) {
       setBusy(false);
     }
   }
-  return { busy, error, run };
+  return { busy, error, run, region };
 }

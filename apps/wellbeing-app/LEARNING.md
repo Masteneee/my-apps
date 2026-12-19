@@ -1033,3 +1033,28 @@ Tests: 434 before, 439 after.
 
 ### Exercise
 In the console, type `const saved = { entries: { a: null } }; (saved.entries ?? {}).a` and then `Object.values(saved.entries ?? {}).map((e) => e.date)`. Which line throws, and why didn't `??` help? Then read `readOfflineState` and find the exact line that would drop `{ a: null }`.
+
+## Accessibility pass 2 (Dec 2026)
+
+The automatic checker (axe) already passed. This pass is what a careful person testing with only a keyboard, or with a screen reader (VoiceOver on the iPhone, NVDA on Windows), would still trip on.
+
+**The focus never falls off the page.** When the button you pressed disappears, the browser drops the focus back to the very top, and a screen reader user loses their place. `focusSoon()` in `components/useAnnounce.tsx` now moves it somewhere sensible (it waits two frames, so the "busy" state that disables buttons is gone first):
+- Check-in (`CheckinFlow.tsx`): Next / Back / Skip / the step dots put the focus on the new step's title, so you hear "Screen time", not nothing. Finish goes to "Checked in" (the bottom bar disappears there).
+- Habits (`HabitsView.tsx`): Archive and Restore go to the same button on the next habit (`neighbourAfterRemoval` in `lib/a11y.ts`, tested), or to the "Name" box / "Active" title when the list is empty.
+- Friends: accepting, declining, removing, cancelling and stopping a shared streak go to the section's title (a heading with `tabIndex={-1}`: it can take the focus, but Tab skips it). The demo "Add Sam" button is now one button whose words change, so it keeps the focus.
+- "Hide" on the first steps card goes to the page title. "Check your inbox" takes the focus when it replaces the sign-up form.
+
+**Said once, not every time.** `useAnnounce()` draws one empty `role="status"` box from the start and only changes its text (a box that appears together with its text is often skipped). `freshMessage()` (tested) makes the same sentence twice in a row still be read twice. Now read out: habit added / archived / restored, every friends action ("You and Sam are now friends"), what the year-in-pixels key does ("Showing only Great days: 12 days", the dimming was only visual), the export and reminder messages. The check-in's "Saving... / Saved" used to be read after every tap and every pause in typing; `spokenSaveStatus()` in `lib/checkin/steps.ts` (tested) now only speaks when the news changes: the first "Saved", offline, an error.
+
+**Errors belong to their box.** The box an error is about gets `aria-invalid` and `aria-describedby` pointing to the message, and the focus goes there: email or password (`credentialsErrorField`, tested), the habit's name, goal or icon (`habitErrorField`, tested), the friend's username, the username form, the reminder time. The delete-account box is described by its warning.
+
+**Meaning not by colour alone.** A habit whose goal is reached only had a green border; it now also says "✓ goal met". The year-pixels fade now respects "reduce motion". Rows of "Accept", "Remove", "Stop sharing" now say who or what ("Accept Sam").
+
+Left for you to choose: the five step dots at the top of the check-in show "answered" only by a lighter colour (screen readers hear it). A small tick or a different shape would make it visible without colour; I didn't want to change the look without you.
+
+Files: `lib/a11y.ts` + test, `components/useAnnounce.tsx` (new), `components/friends/useAction.ts` (run() takes what to say and where the focus goes), and CheckinFlow, CheckinSteps, HabitsView, FriendsView, SharedStreaksSection, YearPixelsView, AuthForm, UsernameForm, DeleteAccountCard, ExportCard, ReminderCard, FirstSteps, HomeView.
+
+Tests: 439 before, 460 after.
+
+### Exercise
+With VoiceOver or NVDA on, do a whole check-in with the keyboard only (Tab, Space, Enter). After each "Next", what is the first thing you hear? Then, in `CheckinFlow.tsx`, comment out the `focusSoon(...)` line in `goTo` and do it again. Write one sentence about the difference.

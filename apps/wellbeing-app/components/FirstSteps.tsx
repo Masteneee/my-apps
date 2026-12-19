@@ -5,6 +5,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { focusSoon } from "./useAnnounce";
 import { firstSteps, firstStepsKey, showFirstSteps } from "@/lib/home/first-steps";
 import { card } from "./ui";
 
@@ -26,6 +27,8 @@ export function FirstSteps({ userId, checkinCount, habitCount }: Props) {
   if (!showFirstSteps(steps, hidden)) return null;
 
   function hide() {
+    // The card (and this button) disappear: the focus goes to the page title.
+    focusSoon("home-title");
     setHidden(true);
     try {
       window.localStorage.setItem(firstStepsKey(userId), "1");
