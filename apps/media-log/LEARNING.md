@@ -2137,3 +2137,7 @@ The automatic checker (axe) already passed, so this pass read every screen the w
 
 ### Exercise
 On a list with at least three titles, use only the keyboard: Tab to the second title's ↓ and press Enter three times. Where is focus after each press, and what does the screen reader (or the hidden `role="status"` line in the browser's dev tools) say? Then open `components/ListView.tsx`, replace `aria-disabled={saving}` on the ↓ button with `disabled={saving || index === items.length - 1}` like before, and try again: watch `document.activeElement` in the console after a press. Undo your change afterwards.
+
+### Review fixes
+A review of this pass found focus and announcements that still went wrong. Focus now only moves after something slow (a save, an import, an Undo) if you're still where you were (`focusStillIdle` in `lib/ui/a11y.ts`), and "Log it" remembers WHICH title (`data-return-focus={mediaResultKey(media)}`), not its position, because the lists change while the form is open. A status line is only read when its text changes and only if it was already on the page, so the search count is now one always-present line, repeated messages name their title or search, and nothing that gets focus sits inside a live region too (it was read twice).
+The duplicate-challenge message now shows on screen, "Add to list" stays focusable once the title is in every list (`aria-disabled`), and the import's progress line takes focus once instead of on every title.

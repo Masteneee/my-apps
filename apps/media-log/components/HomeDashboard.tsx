@@ -151,7 +151,8 @@ function PickCard({ pick, onLog }: { pick: HomePick; onLog: (media: MediaResult,
       {synopsis && <p className="mt-1 line-clamp-2 text-xs leading-snug text-muted">{synopsis}</p>}
       <button
         type="button"
-        data-return-focus
+        // A stable key (not a position), so focus comes back to THIS title's button.
+        data-return-focus={mediaResultKey(media)}
         onClick={(event) => onLog(media, event.currentTarget)}
         className="mt-auto self-start pt-2 text-xs font-medium text-accent hover:underline"
       >

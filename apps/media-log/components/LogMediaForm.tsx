@@ -106,7 +106,9 @@ export function LogMediaForm({ media, onSaved, onCancel, cancelLabel = "Back to 
       toast.show({
         message: `Logged ${log.media.title}`,
         actionLabel: "Undo",
-        onAction: () => {
+        // Returned (not just started), so the message box can wait for the Undo
+        // to finish before checking where focus ended up.
+        onAction: () =>
           getMediaStore()
             .deleteLog(log.id)
             .then(() => {
@@ -115,8 +117,7 @@ export function LogMediaForm({ media, onSaved, onCancel, cancelLabel = "Back to 
             })
             .catch((err: unknown) =>
               toast.show({ message: err instanceof Error ? err.message : "Could not undo. Delete it from its page." }),
-            );
-        },
+            ),
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save your log.");

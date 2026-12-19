@@ -74,3 +74,16 @@ export function heatmapSummary(days: readonly { count: number; future: boolean }
   if (titles === 0) return "Nothing logged in these weeks.";
   return `${titles} ${titles === 1 ? "title" : "titles"} on ${active} different ${active === 1 ? "day" : "days"}.`;
 }
+
+/**
+ * May we move focus now, after something slow (a save, an import) finished?
+ * Only if the user is still where they were: on one of `allowed` (usually the
+ * button they pressed), or nowhere (focus fell to the page body / null).
+ * If they Tabbed somewhere else meanwhile, yanking them back would be rude.
+ * Generic (not HTMLElement) so it's testable without a browser.
+ */
+export function focusStillIdle<T>(active: T | null, body: T | null, allowed: readonly (T | null)[]): boolean {
+  if (active === null || active === body) return true;
+  return allowed.includes(active);
+}
+

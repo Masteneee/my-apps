@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   focusAfterMove,
   focusAfterRemoval,
+  focusStillIdle,
   heatmapSummary,
   importProgressAnnouncement,
   moveAnnouncement,
@@ -87,5 +88,22 @@ describe("heatmapSummary", () => {
   });
   it("says so when nothing was logged", () => {
     expect(heatmapSummary([{ count: 0, future: false }])).toBe("Nothing logged in these weeks.");
+  });
+});
+
+describe("focusStillIdle", () => {
+  const body = "body";
+  it("is true when focus is still on the pressed button", () => {
+    expect(focusStillIdle("remove-1", body, ["remove-1"])).toBe(true);
+  });
+  it("is true when focus fell to the page body or nowhere", () => {
+    expect(focusStillIdle(body, body, ["remove-1"])).toBe(true);
+    expect(focusStillIdle(null, body, [])).toBe(true);
+  });
+  it("is false when the user moved somewhere else meanwhile", () => {
+    expect(focusStillIdle("search-box", body, ["remove-1"])).toBe(false);
+  });
+  it("ignores a missing (null) allowed element", () => {
+    expect(focusStillIdle("search-box", body, [null])).toBe(false);
   });
 });

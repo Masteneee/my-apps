@@ -17,7 +17,9 @@ export type ToastInput = {
   message: string;
   /** The button's text, like "Undo". No button if missing. */
   actionLabel?: string;
-  onAction?: () => void;
+  /** May return a promise (an Undo that saves): act() hands it back, so the
+   * screen can wait for it before fixing focus. */
+  onAction?: () => unknown;
   /** Runs once when the message goes away WITHOUT its button being pressed. */
   onExpire?: () => void;
   /** How long it stays, in milliseconds. */
@@ -56,14 +58,15 @@ export function createToastQueue(onChange: (toast: Toast | null) => void, timers
   // Takes the current message off the screen, then runs the right callback.
   // We clear `current` BEFORE calling it, so a callback that shows a new
   // message ("Couldn't undo...") isn't wiped out straight after.
-  function finish(how: "action" | "expire") {
+  // Returns what onAction returned (maybe a promise), so act() can pass it on.
+  function finish(how: "action" | "expire"): unknown {
     const done = current;
     if (!done) return;
     stopClock();
     current = null;
     onChange(null);
-    if (how === "action") done.onAction?.();
-    else done.onExpire?.();
+    if (how === "action") return done.onAction?.();
+    done.onExpire?.();
   }
 
   return {
@@ -75,8 +78,8 @@ export function createToastQueue(onChange: (toast: Toast | null) => void, timers
       return current.id;
     },
     /** The button was pressed. */
-    act() {
-      finish("action");
+    act(): unknown {
+      return finish("action");
     },
     /** Closed early (the × button), or the page is closing: same as running out of time. */
     dismiss() {

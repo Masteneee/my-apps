@@ -46,6 +46,9 @@ export function ChallengesCard({ userId, logs }: { userId: string; logs: LogWith
   // Accessibility pass 2: what to read out after add/remove, and where focus
   // goes when the button you pressed disappears (the effect does the focusing).
   const [said, setSaid] = useState("");
+  // Review fix: the "already have one" message was screen-reader only, so a
+  // sighted user pressed Add and saw nothing happen. It now shows under the form.
+  const [problem, setProblem] = useState("");
   const focusNext = useRef<string | null>(null);
   useEffect(() => {
     if (!focusNext.current) return;
@@ -66,12 +69,16 @@ export function ChallengesCard({ userId, logs }: { userId: string; logs: LogWith
     const next = cleanChallenges([...list, { kind, goal: Number(goal), year }]);
     // Before, a duplicate or a bad number just didn't appear, with no word why.
     if (next.length === list.length) {
-      setSaid(`You already have a ${challengeLabel(kind, TYPE_LABELS).toLowerCase()} challenge this year. Remove it first to change the goal.`);
+      setProblem(`You already have a ${challengeLabel(kind, TYPE_LABELS).toLowerCase()} challenge this year. Remove it first to change the goal.`);
+      setSaid(""); // the visible alert below reads it; don't read it twice
       return;
     }
     update(next);
     setGoal("");
-    setSaid("Challenge added.");
+    setProblem("");
+    // Review fix: name the kind. A status is only re-read when its text changes,
+    // so a second "Challenge added." in a row was silent.
+    setSaid(`Added the ${challengeLabel(kind, TYPE_LABELS).toLowerCase()} challenge.`);
     // The form hides at the limit, taking the button you pressed with it.
     if (next.filter((c) => c.year === year).length >= CHALLENGES_MAX) focusNext.current = "challenges-title";
   }
@@ -80,6 +87,7 @@ export function ChallengesCard({ userId, logs }: { userId: string; logs: LogWith
     const kinds = mine.map((c) => c.kind);
     const neighbour = focusAfterRemoval(kinds, kinds.indexOf(challenge.kind));
     update(list.filter((c) => c !== challenge));
+    setProblem("");
     setSaid(`Removed the ${challengeLabel(challenge.kind, TYPE_LABELS).toLowerCase()} challenge.`);
     focusNext.current = neighbour ? `challenge-remove-${neighbour}` : "challenges-title";
   }
@@ -170,6 +178,10 @@ export function ChallengesCard({ userId, logs }: { userId: string; logs: LogWith
           </button>
         </form>
       )}
+      {/* Always on the page (empty most of the time) so screen readers notice when text appears in it. */}
+      <p role="alert" className="mt-2 text-sm text-danger empty:hidden">
+        {problem}
+      </p>
       <p className="mt-3 text-xs text-muted">Counts different titles you finished this year. Kept on this device.</p>
     </section>
   );

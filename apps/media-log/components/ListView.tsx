@@ -14,7 +14,7 @@ import { displayName } from "@/lib/media/feed";
 import { mediaItemPath } from "@/lib/media/links";
 import { itemCountLabel } from "@/lib/media/lists";
 import { moveDown, moveItem, moveUp } from "@/lib/media/reorder";
-import { focusAfterMove, focusAfterRemoval, moveAnnouncement } from "@/lib/ui/a11y";
+import { focusAfterMove, focusAfterRemoval, focusStillIdle, moveAnnouncement } from "@/lib/ui/a11y";
 import type { ListItemWithMedia } from "@/lib/media/types";
 import { useAuth } from "./AuthProvider";
 import { ListAddSearch } from "./ListAddSearch";
@@ -125,11 +125,18 @@ export function ListView({ listId }: { listId: string }) {
     // `saving` disables every ↑ ↓ ✕ button (and dragging) until the remove is done.
     // Without it, a move pressed during the remove still listed the removed
     // title, so the store refused it with "This list changed somewhere else".
+    // The ✕ you pressed (React hands it to us here, so we look it up by id).
+    const pressed = document.getElementById(`remove-${item.media_item_id}`);
     setSaving(true);
     setError(null);
     try {
-      showList(await getMediaStore().removeFromList(list.id, item.media_item_id));
-      focusNext.current = neighbour ? `remove-${neighbour}` : "list-add-search";
+      const updated = await getMediaStore().removeFromList(list.id, item.media_item_id);
+      // Review fix: the save can take a while. If you moved on meanwhile (Tabbed
+      // to another row, typed in the search box), don't pull focus back.
+      if (focusStillIdle(document.activeElement, document.body, [pressed])) {
+        focusNext.current = neighbour ? `remove-${neighbour}` : "list-add-search";
+      }
+      showList(updated);
       setAnnouncement(`Removed ${item.media.title}.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not remove it.");

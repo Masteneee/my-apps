@@ -10,6 +10,7 @@
 
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { createToastQueue, type Toast, type ToastInput } from "@/lib/ui/toast-queue";
+import { focusStillIdle } from "@/lib/ui/a11y";
 
 type ToastApi = { show: (input: ToastInput) => void };
 
@@ -49,13 +50,29 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   // came FROM when it entered the message, and put it back there afterwards.
   const box = useRef<HTMLDivElement>(null);
   const cameFrom = useRef<HTMLElement | null>(null);
-  function leave(run: () => void) {
+  function leave(run: () => unknown) {
     const hadFocus = box.current?.contains(document.activeElement) ?? false;
-    run();
+    const settled = run();
     if (!hadFocus) return;
     const back = cameFrom.current;
     // The element we came from may be gone too (a deleted row): then the page's <main>.
-    (back && back.isConnected ? back : document.getElementById("main"))?.focus();
+    const restore = () => (back && back.isConnected ? back : document.getElementById("main"))?.focus();
+    restore();
+    // Review fix: Undo's work is async (it deletes the log, THEN the page removes
+    // the "Logged Dune" message focus just went back to), so focus fell to the
+    // page body afterwards. Look again once it's done, plus two animation frames
+    // so React has drawn the change, and only if focus is lost (on the body).
+    if (settled instanceof Promise) {
+      settled
+        .catch(() => {}) // a failed Undo shows its own message; we only care that it ended
+        .then(() =>
+          requestAnimationFrame(() =>
+            requestAnimationFrame(() => {
+              if (focusStillIdle(document.activeElement, document.body, [])) restore();
+            }),
+          ),
+        );
+    }
   }
 
   return (

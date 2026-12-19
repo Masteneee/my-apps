@@ -66,7 +66,8 @@ function PickCard({ rec, onLog }: { rec: Recommendation; onLog: (media: MediaRes
         <p className="mt-1 text-sm text-muted">{reasonText(rec)}</p>
         <button
           type="button"
-          data-return-focus
+          // A stable key (not a position), so focus comes back to THIS title's button.
+          data-return-focus={mediaResultKey(media)}
           onClick={(event) => onLog(media, event.currentTarget)}
           className="mt-2 rounded-md border border-line-strong px-3 py-1 text-xs hover:bg-raised"
         >

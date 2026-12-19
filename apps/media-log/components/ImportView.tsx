@@ -19,7 +19,7 @@ import { readMatchAnswer, type MatchBatch, type MatchType } from "@/lib/import/m
 import { useAuth } from "./AuthProvider";
 import { SkeletonRows } from "./Skeleton";
 import { StarsText } from "./StarRating";
-import { importProgressAnnouncement } from "@/lib/ui/a11y";
+import { focusStillIdle, importProgressAnnouncement } from "@/lib/ui/a11y";
 
 type Answer = { entries?: ImportEntry[]; unmatched?: string[]; demo?: boolean; error?: string; missingKeys?: string[] };
 
@@ -178,12 +178,19 @@ function ImportPanel({
   const progressLine = useRef<HTMLParagraphElement>(null);
   const resultLine = useRef<HTMLParagraphElement>(null);
   const importStarted = useRef(false);
+  // Review fix: this effect runs once per imported title (each one changes
+  // `stage`). It used to focus the progress line EVERY time, pulling focus back
+  // from wherever you'd gone. Now: focus it once, when the import starts.
+  const previousStep = useRef<Stage["step"]>("idle");
   useEffect(() => {
+    const wasStep = previousStep.current;
+    previousStep.current = stage.step;
     if (!importStarted.current) return;
-    if (stage.step === "importing" && document.activeElement !== progressLine.current) progressLine.current?.focus();
+    if (stage.step === "importing" && wasStep !== "importing") progressLine.current?.focus();
     if (stage.step === "finished") {
       importStarted.current = false;
-      resultLine.current?.focus();
+      // Only if you're still on the progress line (or nowhere, when it vanished).
+      if (focusStillIdle(document.activeElement, document.body, [progressLine.current])) resultLine.current?.focus();
     }
   }, [stage]);
 

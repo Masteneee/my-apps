@@ -100,4 +100,16 @@ describe("toast queue", () => {
     queue.act();
     expect(shown.at(-1)?.message).toBe("Couldn't undo");
   });
+
+  it("act() hands back onAction's promise, so the screen can wait for an async Undo", async () => {
+    const queue = makeQueue();
+    const undo = Promise.resolve("undone");
+    queue.show({ message: "Logged", actionLabel: "Undo", onAction: () => undo });
+    expect(queue.act()).toBe(undo);
+    await expect(undo).resolves.toBe("undone");
+  });
+
+  it("act() gives nothing back when no message is showing", () => {
+    expect(makeQueue().act()).toBeUndefined();
+  });
 });

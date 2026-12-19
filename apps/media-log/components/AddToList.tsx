@@ -83,9 +83,12 @@ export function AddToList({ media, mediaItemId, userId, username }: Props) {
       <button
         type="button"
         onClick={add}
-        disabled={!selected || lists.every(hasIt)}
-        // While saving: aria-disabled, so the button keeps keyboard focus.
-        aria-disabled={adding}
+        // Review fix: "already in every list" is aria-disabled too, not disabled.
+        // A truly disabled button loses focus, so after adding to your LAST list
+        // focus fell to the top of the page. add() does nothing then anyway
+        // (nothing is selected). Same for while saving.
+        disabled={!selected && !lists.every(hasIt)}
+        aria-disabled={adding || lists.every(hasIt)}
         className="rounded-md border border-line-strong px-3 py-1.5 hover:bg-raised disabled:opacity-50 aria-disabled:opacity-50"
       >
         Add

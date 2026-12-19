@@ -34,6 +34,9 @@ export function ListAddSearch({ list, onAdded }: Props) {
     if (!query.trim() || busy) return;
     setBusy(true);
     setError(null);
+    // Review fix: empty it first, so searching again with the same count
+    // ("3 results." twice) is still read out: a status only speaks on a change.
+    setAnnouncement("");
     try {
       const params = new URLSearchParams({ q: query, type: "all" });
       const response = await fetch(`/api/search?${params.toString()}`);
@@ -41,7 +44,11 @@ export function ListAddSearch({ list, onAdded }: Props) {
       const answer = (await response.json()) as UnifiedSearchResponse;
       const shown = answer.results.slice(0, 8); // a short list is enough here
       setResults(shown);
-      setAnnouncement(shown.length === 0 ? "Nothing found." : `${shown.length} ${shown.length === 1 ? "result" : "results"}.`);
+      setAnnouncement(
+        shown.length === 0
+          ? `Nothing found for “${query.trim()}”.`
+          : `${shown.length} ${shown.length === 1 ? "result" : "results"} for “${query.trim()}”.`,
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Search failed.");
     } finally {

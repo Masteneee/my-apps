@@ -26,6 +26,7 @@ import { genresToTags, TAG_LABELS, type Tag } from "@/lib/media/tags";
 import { mediaItemToResult } from "@/lib/media/validation";
 import { loadSampleCatalog } from "@/lib/sources/load-catalog";
 import { mediaItemPath } from "@/lib/media/links";
+import { mediaResultKey } from "@/lib/media/recommend";
 import type { LogWithMedia, MediaResult } from "@/lib/media";
 import {
   SEARCH_FILTERS,
@@ -310,8 +311,9 @@ export function MediaSearch() {
         </ul>
       )}
 
-      {/* aria-live: screen readers read out this message when it changes. */}
-      <div aria-live="polite">
+      {/* Review fix: no aria-live here any more. Focus moves onto the message after a
+          save, and that already reads it; a live region on top read it twice. */}
+      <div>
         {saved && (
           // tabIndex -1: focus lands here after saving (Tab skips it).
           <p id="log-saved" tabIndex={-1} className="mt-6 rounded-md border border-ok/40 bg-ok/10 px-4 py-3 text-sm text-ok outline-none">
@@ -336,6 +338,14 @@ export function MediaSearch() {
           </p>
         )}
       </div>
+
+      {/* Review fix: ONE status line, always on the page, whose text changes. A
+          role="status" that appears already holding text (the old way, a different
+          one per branch) is skipped by many screen readers. While the log form is
+          open it's only hidden from sight, so closing the form doesn't re-read it. */}
+      <p role="status" className={`${selected ? "sr-only" : "mt-6"} text-sm text-muted empty:hidden`}>
+        {resultsSummary(search, filters)}
+      </p>
 
       {selected ? (
         <div className="mt-6">
@@ -483,6 +493,28 @@ function FiltersPanel({ open, onToggle, filters, yearText, counts, onTag, onYear
   );
 }
 
+/**
+ * The one sentence read out when a search finishes: "5 results.", "Nothing found
+ * for “dune”."... "" when there's nothing to say (no search yet, or an error,
+ * which has its own alert).
+ */
+function resultsSummary(raw: SearchState | null, filters: BrowseFilters): string {
+  if (!raw || raw.error) return "";
+  const shown = raw.mode === "browse" ? raw.results : applyFilters(raw.results, filters);
+  const hidden = raw.results.length - shown.length;
+  if (shown.length === 0) {
+    const what = raw.filter === "all" ? "Nothing" : `No ${FILTER_LABELS[raw.filter].toLowerCase()}`;
+    if (raw.mode === "browse") return `${what} with all these tags yet. Remove a tag, or search a title.`;
+    return hidden > 0
+      ? `${what} found for “${raw.query}” with these filters (${hidden} hidden by them).`
+      : `${what} found for “${raw.query}”.`;
+  }
+  if (raw.mode === "browse") return `${shown.length} ${shown.length === 1 ? "title has" : "titles have"} all these tags.`;
+  return hidden > 0
+    ? `${shown.length} of ${raw.results.length} results match your filters.`
+    : `${shown.length} ${shown.length === 1 ? "result" : "results"}.`;
+}
+
 type ResultsProps = {
   search: SearchState | null;
   filters: BrowseFilters;
@@ -497,7 +529,6 @@ function SearchResults({ search: raw, filters, canLog, signedIn, onPick, onTag }
   // Browse results already match the filters; search results get filtered + sorted here.
   const shown = raw.mode === "browse" ? raw.results : applyFilters(raw.results, filters);
   const search = { ...raw, results: shown };
-  const hidden = raw.results.length - shown.length;
   if (search.error) {
     return (
       <p role="alert" className="mt-6 text-danger">
@@ -505,30 +536,12 @@ function SearchResults({ search: raw, filters, canLog, signedIn, onPick, onTag }
       </p>
     );
   }
-  if (search.results.length === 0) {
-    const what = search.filter === "all" ? "Nothing" : `No ${FILTER_LABELS[search.filter].toLowerCase()}`;
-    return (
-      <p role="status" className="mt-6 text-muted">
-        {search.mode === "browse"
-          ? `${what} with all these tags yet. Remove a tag, or search a title.`
-          : hidden > 0
-            ? `${what} found for “${search.query}” with these filters (${hidden} hidden by them).`
-            : `${what} found for “${search.query}”.`}
-      </p>
-    );
-  }
+  // The count / "Nothing found" sentence is drawn by MediaSearch (resultsSummary),
+  // in one status line that's always on the page.
+  if (search.results.length === 0) return null;
 
   return (
     <>
-    {/* role="status": the count is read out when a search finishes (one sentence,
-        not the whole list). The year boxes only change it for a full year like 1999. */}
-    <p role="status" className="mt-6 text-sm text-muted">
-      {search.mode === "browse"
-        ? `${search.results.length} ${search.results.length === 1 ? "title has" : "titles have"} all these tags.`
-        : hidden > 0
-          ? `${search.results.length} of ${raw.results.length} results match your filters.`
-          : `${search.results.length} ${search.results.length === 1 ? "result" : "results"}.`}
-    </p>
     <ul className="mt-3 space-y-3">
       {search.results.map((item) => {
         // "Studio Ghibli · 1 episode", "Frank Herbert · 604 pages"...
@@ -581,7 +594,8 @@ function SearchResults({ search: raw, filters, canLog, signedIn, onPick, onTag }
                 {canLog ? (
                   <button
                     type="button"
-                    data-return-focus
+                    // A stable key (not a position): the year filters can re-filter while the form is open.
+                    data-return-focus={mediaResultKey(item)}
                     onClick={(event) => onPick(item, event.currentTarget)}
                     className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-accent-ink hover:bg-accent-hover"
                   >
