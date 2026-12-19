@@ -68,6 +68,12 @@ my-apps" doc (December 2026).
 
 ## Checking it
 
+`node tools/design-check.js` (from the repo root) checks rule 2 (contrast of
+every colour token, light and dark), the reduced-motion rule and the focus
+rule for all ten apps. GitHub runs it on every push that changes a stylesheet
+(`.github/workflows/design-check.yml`), so a colour that breaks contrast turns
+the check red.
+
 The December 2026 pass was checked with axe (landmarks, labels, roles) and a
 small contrast script over each app's colour tokens. You can repeat both by
 hand: the free "axe DevTools" browser extension on each page, and your

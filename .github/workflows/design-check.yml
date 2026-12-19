@@ -1,0 +1,26 @@
+# Runs tools/design-check.js (contrast of every colour token in light and dark
+# mode, reduced motion, focus rings) when any app's stylesheet changes.
+name: design-check
+
+on:
+  push:
+    paths:
+      - 'apps/**/*.css'
+      - 'tools/design-check.js'
+      - '.github/workflows/design-check.yml'
+  pull_request:
+    paths:
+      - 'apps/**/*.css'
+      - 'tools/design-check.js'
+      - '.github/workflows/design-check.yml'
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # No npm install: the script only uses Node itself.
+      - run: node tools/design-check.js
