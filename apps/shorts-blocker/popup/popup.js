@@ -116,6 +116,9 @@
   const strictTo = document.getElementById('strict-to');
   const modeSummaryText = document.getElementById('mode-summary');
   let modeSetting = cleanMode(undefined);
+  // showFocus() (above) writes this variable even though it is declared here,
+  // lower in the file. That's fine: showFocus only runs from a storage
+  // callback, which fires after this whole file has finished running.
   let focusUntilNow = null;
 
   function showMode() {

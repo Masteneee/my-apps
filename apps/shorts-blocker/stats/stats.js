@@ -30,6 +30,8 @@
   }
 
   function drawMeter(days) {
+    // The busiest day fills all 10 lights; others are a share of it. The 1
+    // keeps us from dividing by zero when every day is 0.
     const biggest = Math.max(1, ...days.map((d) => d.total));
     meter.replaceChildren();
     days.forEach((d, index) => {

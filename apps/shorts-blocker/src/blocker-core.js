@@ -307,6 +307,8 @@
       focusUntil = typeof until === 'number' ? until : null;
       clearTimeout(focusTimeout);
       if (isFocusActive(focusUntil, Date.now())) {
+        // +500 ms: wake up a moment AFTER the end, so isFocusActive() is
+        // surely false by then and the switches really go back to normal.
         focusTimeout = setTimeout(apply, focusUntil - Date.now() + 500);
       }
       // Wait for the switches before the first apply (settings undefined

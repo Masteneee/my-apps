@@ -26,6 +26,8 @@
 
   // The page may have started a timer before this script loaded. It also
   // writes the end time on <html data-revise-focus="...">, so read it once.
+  // No attribute: Number(undefined) is NaN, and NaN > 0 is false, so
+  // nothing is sent.
   const saved = Number(document.documentElement.dataset.reviseFocus);
   if (saved > 0) forward(saved);
 })();

@@ -42,6 +42,8 @@
   // "2026-12-11" minus n days, without time-zone surprises (UTC noon).
   function dayBefore(dayKey, n) {
     const [y, m, d] = dayKey.split('-').map(Number);
+    // d - n can go to 0 or below (Dec 3 minus 5 days). Date.UTC handles that
+    // by rolling back into the previous month, so we don't have to.
     const date = new Date(Date.UTC(y, m - 1, d - n, 12));
     return date.toISOString().slice(0, 10);
   }
@@ -57,6 +59,8 @@
       const hours = {};
       for (const [site, n] of Object.entries(value.sites || {})) if (isCount(n)) sites[site] = n;
       for (const [hour, n] of Object.entries(value.hours || {})) {
+        // String(Number(hour)) turns "07" into "7", so two spellings of the
+        // same hour can't end up as two separate keys.
         if (isCount(n) && /^\d{1,2}$/.test(hour) && Number(hour) < 24) hours[String(Number(hour))] = n;
       }
       clean[day] = { sites, hours };
@@ -75,6 +79,8 @@
     day.hours[h] = (day.hours[h] || 0) + amount;
     history[dayKey] = day;
     const oldest = dayBefore(dayKey, KEEP_DAYS - 1);
+    // Comparing day keys as TEXT works because "YYYY-MM-DD" (with the zeros)
+    // sorts in the same order as the dates themselves.
     for (const key of Object.keys(history)) if (key < oldest) delete history[key];
     return history;
   }
@@ -104,6 +110,8 @@
       for (const [site, n] of Object.entries(value.sites)) sites[site] = (sites[site] || 0) + n;
       for (const [hour, n] of Object.entries(value.hours)) hours[hour] = (hours[hour] || 0) + n;
     }
+    // Keep the hour with the biggest count. ">" (not ">=") means that on a
+    // tie, the first hour found stays the answer.
     let busiestHour = null;
     for (const [hour, n] of Object.entries(hours)) {
       if (busiestHour === null || n > hours[busiestHour]) busiestHour = hour;

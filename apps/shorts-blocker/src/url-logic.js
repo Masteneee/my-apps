@@ -73,6 +73,9 @@
     if (typeof input !== 'string' || input.trim() === '') return null;
     try {
       const url = new URL(input, baseUrl);
+      // split('/') on "/reel/abc/" gives ["", "reel", "abc", ""]: the empty
+      // pieces come from the slashes at each end. filter(Boolean) drops them,
+      // so a trailing slash doesn't change the answer.
       return { url, parts: url.pathname.split('/').filter(Boolean) };
     } catch {
       return null;

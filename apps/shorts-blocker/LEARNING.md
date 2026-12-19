@@ -560,3 +560,23 @@ This time the hunt was in the parts that touch the page: `src/blocker-core.js`, 
 
 ### Try it yourself
 In `tests/hiding.test.js`, write a test with three cards: card A holds a link to a Short, card B holds a normal link and is already hidden, card C holds both kinds of link and is not hidden yet. Write down what `hide` and `unhide` should contain before you run `npm test`.
+
+## Map of the code (Dec 2026)
+
+Read the files in this order. The function in brackets is the one to read first.
+
+1. `manifest.json`: tells Chrome which scripts run on which site, and in what order (the `content_scripts` list).
+2. `src/url-logic.js`: pure checks like "is this address a Short?" (`getShortsId`).
+3. `src/settings.js`: the list of sites and their on/off switches (`withDefaults`).
+4. `src/mode.js`: strict, gentle and schedule, and which one applies right now (`effectiveMode`).
+5. `src/hiding.js`: decides which boxes to hide and which to show again (`planHiding`).
+6. `src/blocker-core.js`: the engine every site script shares: storage, the pause screen, the page watcher (`start`).
+7. `sites/youtube.js`: one site script, the shortest way to see the engine in use (`check`). The other `sites/*.js` follow the same shape.
+8. `src/counter.js`: the "blocked today / all time" numbers (`addBlocked`).
+9. `background.js`: the one place that saves counts, one save after the other (`recordBlocked`).
+10. `src/history.js`: the 30-day history behind the stats page (`addToHistory`).
+11. `src/cooldown.js`: the 60-second wait before blocking can be switched off (`cooldownStatus`).
+12. `popup/popup.js`: the popup's switches, mode buttons and counter (`mayBlockLess`).
+13. `stats/stats.js`: draws the stats page (`draw`).
+14. `src/focus.js` and `sites/revise.js`: how a Révise focus session turns every site on (`cleanFocusUntil`).
+15. `scripts/make-icons.js`: draws the icon PNGs by hand, only run when the design changes (`colorAt`).

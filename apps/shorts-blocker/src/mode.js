@@ -39,6 +39,9 @@
   // (22:00 to 06:00). from === to means "all day".
   function inRange(minutes, from, to) {
     if (from === to) return true;
+    // Normal range (8:00 to 21:00): you must be after the start AND before
+    // the end. Range over midnight (22:00 to 06:00): late evening OR early
+    // morning counts, because no minute is both after 22:00 and before 6:00.
     return from < to ? minutes >= from && minutes < to : minutes >= from || minutes < to;
   }
 
