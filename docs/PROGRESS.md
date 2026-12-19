@@ -150,6 +150,6 @@ Concept worth understanding: computers store most decimals as close guesses (0,2
 - [x] New identities: wondered-site (museum label), go-under (metro platform), threshold-plans (tokens + light mode)
 - [x] Signature moves: media-log posters/diary/stars, study-tools card flip + timer, wellbeing mood colours, budget goal states, workout rest timer, puzzle stamp, shorts-blocker breathing pause
 - [x] Second pass: axe check on all pages (0 issues left), 8 review fixes, skip links, browser-bar colours and icons, design/README.md as the shared craft guide
-- [x] Dec 19: 4 bug-hunt waves (logic, screens, data and time, fuzzing): about 109 bugs fixed, each with a test or a written reason; tests 1,710 -> 2,328
+- [x] Dec 19: 4 bug-hunt waves (logic, screens, data and time, fuzzing): 109 bugs fixed plus 13 regressions caught by review, each with a test or a written reason; tests 1,710 -> 2,308
 - [x] Dec 19: security review (2 holes fixed by new migrations), 158 real database rule checks for media-log and wellbeing-app (in CI), speed pass (Next.js pages about 30% lighter), keyboard and screen-reader pass on every screen, beginner comments and a code map in each LEARNING.md, tools/design-check.js in CI
 - [?] Look at it in a browser and say if it merges into main
