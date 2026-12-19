@@ -95,6 +95,17 @@ describe("AniList details", () => {
     expect(details?.mode).toBe("live");
   });
 
+  // Bug hunt 4 (fuzzing, Dec 2026): a null staff edge threw, and a staff member
+  // with no name showed as "null (Story)".
+  it("skips staff with no edge, node or name instead of crashing or writing 'null'", () => {
+    const manga = {
+      ...answer.data.Media,
+      type: "MANGA",
+      staff: { edges: [null, { role: "Art", node: null }, { role: "Story", node: { name: null } }, { role: "Story", node: { name: { full: "Kanehito Yamada" } } }] },
+    };
+    expect(factOf(convertAniListDetails({ data: { Media: manga } }), "Staff")).toBe("Kanehito Yamada (Story)");
+  });
+
   it("refuses adult entries and broken answers", () => {
     expect(convertAniListDetails({ data: { Media: { ...answer.data.Media, isAdult: true } } })).toBeNull();
     expect(convertAniListDetails({ data: { Media: null } })).toBeNull();

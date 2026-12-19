@@ -366,3 +366,33 @@ describe("demo media store: when the browser's storage is full", () => {
     await expect(store.addLog(logOf(interstellar))).rejects.toThrow("exceeded the quota");
   });
 });
+
+// Bug hunt 4 (fuzzing, Dec 2026): the demo save is read back from localStorage,
+// so any part can have the wrong shape (an older version, a hand edit).
+// Before: "follows": {} made every follow/feed call throw, and ONE part with the
+// wrong shape ("logs": {}) threw inside load(), which then returned an EMPTY
+// database: the next save wiped your lists and everything else.
+describe("demo media store: saved parts with the wrong shape", () => {
+  it("a broken part counts as empty, and the other parts are kept", async () => {
+    await store.createList({ title: "Favorites", description: "", isPublic: true });
+    const saved = JSON.parse(storage.getItem(MOCK_MEDIA_STORAGE_KEY)!);
+    storage.setItem(MOCK_MEDIA_STORAGE_KEY, JSON.stringify({ ...saved, logs: {}, follows: {}, likes: 5 }));
+    expect((await store.getListsForUser("user-1")).map((l) => l.title)).toEqual(["Favorites"]);
+    expect(await store.getFollowing("user-1")).toEqual([]);
+    expect(await store.getFeed()).toEqual([]);
+    await store.addLog(logOf(interstellar));
+    expect(await store.getLogsForUser("user-1")).toHaveLength(1);
+  });
+
+  it("skips entries that aren't objects (null, a number) inside a part", async () => {
+    await store.addLog(logOf(interstellar));
+    const saved = JSON.parse(storage.getItem(MOCK_MEDIA_STORAGE_KEY)!);
+    storage.setItem(
+      MOCK_MEDIA_STORAGE_KEY,
+      JSON.stringify({ ...saved, logs: [null, ...saved.logs, 3], mediaItems: [null, ...saved.mediaItems], follows: [null] }),
+    );
+    expect((await store.getLogsForUser("user-1")).map((l) => l.media.title)).toEqual(["Interstellar"]);
+    await store.follow("user-2");
+    expect(await store.getFollowing("user-1")).toEqual(["user-2"]);
+  });
+});

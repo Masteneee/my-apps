@@ -44,14 +44,15 @@ export type AniListMedia = {
   description: string | null; // may contain HTML like <br> and <i>
   isAdult: boolean | null;
   // Anime: the animation studio. Manga: the people who wrote/drew it.
-  studios: { nodes: { name: string }[] } | null;
-  staff: { edges: { role: string; node: { name: { full: string | null } } }[] } | null;
+  // A list in AniList's answer may hold null items, and a staff member may have no name.
+  studios: { nodes: ({ name: string } | null)[] | null } | null;
+  staff: { edges: ({ role: string | null; node: { name: { full: string | null } | null } | null } | null)[] | null } | null;
   // `genres` is AniList's short fixed list ("Action", "Sci-Fi", "Slice of Life"...).
   // `tags` are hundreds of finer labels ("Space", "Iyashikei"...), each with a `rank`:
   // how strongly it applies, 0 to 100, voted by users. Some tags give away the
   // story, so AniList marks them `isMediaSpoiler`. Both may be missing in older saves.
   genres?: string[] | null;
-  tags?: { name: string; rank: number | null; isMediaSpoiler: boolean | null }[] | null;
+  tags?: ({ name: string; rank: number | null; isMediaSpoiler: boolean | null } | null)[] | null;
 };
 
 /** Our query asks for an "anime" part and/or a "manga" part (see buildAniListQuery). */
@@ -81,8 +82,9 @@ export const ANILIST_TAG_MIN_RANK = 60;
  */
 export function aniListGenres(media: Pick<AniListMedia, "genres" | "tags">): string[] {
   const tags = (media.tags ?? [])
-    .filter((tag) => (tag.rank ?? 0) >= ANILIST_TAG_MIN_RANK && tag.isMediaSpoiler !== true)
-    .map((tag) => tag.name)
+    // "tag &&": a null tag in the list is skipped (one null used to fail the whole search).
+    .filter((tag) => tag && (tag.rank ?? 0) >= ANILIST_TAG_MIN_RANK && tag.isMediaSpoiler !== true)
+    .map((tag) => tag!.name)
     .filter((name) => typeof name === "string" && genreToTags(name).length > 0);
   return cleanGenres([...(media.genres ?? []), ...tags]);
 }
@@ -99,9 +101,10 @@ export function aniListMediaToMediaResult(media: AniListMedia): MediaResult {
   const original = [native, romaji].find((other) => other && other !== title) ?? null;
 
   const creators = isAnime
-    ? uniqueNames(media.studios?.nodes.map((studio) => studio.name) ?? [], 2)
+    ? uniqueNames(media.studios?.nodes?.map((studio) => studio?.name) ?? [], 2)
     : uniqueNames(
-        (media.staff?.edges ?? []).filter((edge) => CREATOR_ROLE.test(edge.role)).map((edge) => edge.node.name.full),
+        // "?." at each step: a null edge, staff member or name is skipped (uniqueNames drops undefined).
+        (media.staff?.edges ?? []).filter((edge) => CREATOR_ROLE.test(edge?.role ?? "")).map((edge) => edge?.node?.name?.full),
         3,
       );
 
@@ -121,7 +124,8 @@ export function aniListMediaToMediaResult(media: AniListMedia): MediaResult {
   };
 }
 
-function looksLikeMedia(value: unknown): value is AniListMedia {
+/** Enough to convert: a number id, ANIME or MANGA, and a title object. Also used by the AniList import. */
+export function looksLikeMedia(value: unknown): value is AniListMedia {
   if (typeof value !== "object" || value === null) return false;
   const media = value as Record<string, unknown>;
   return (

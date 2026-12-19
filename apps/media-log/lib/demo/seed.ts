@@ -12,7 +12,7 @@
 //
 // This file is never used with Supabase: real accounts there are real people.
 
-import { MOCK_STORAGE_KEY, type KeyValueStorage, type MockDatabase } from "../auth/mock";
+import { MOCK_STORAGE_KEY, recordsIn, type KeyValueStorage, type MockDatabase } from "../auth/mock";
 import type { Profile } from "../auth/types";
 import { loadMockMediaDatabase, saveMockMediaDatabase } from "../media/mock";
 import type { Log, LogStatus, MediaItem, ProgressUnit } from "../media/types";
@@ -180,10 +180,10 @@ function loadAuthDatabase(storage: KeyValueStorage): MockDatabase {
   if (!raw) return empty;
   try {
     const parsed = JSON.parse(raw) as Partial<MockDatabase> | null;
-    // Array.isArray, not `?? []`: a part saved with the wrong shape ({} instead of a list) must count as empty too.
+    // recordsIn (an Array.isArray check), not `?? []`: a part saved with the wrong shape ({} instead of a list) must count as empty too.
     return {
-      users: Array.isArray(parsed?.users) ? parsed.users : [],
-      profiles: Array.isArray(parsed?.profiles) ? parsed.profiles : [],
+      users: recordsIn(parsed?.users),
+      profiles: recordsIn(parsed?.profiles),
       currentUserId: typeof parsed?.currentUserId === "string" ? parsed.currentUserId : null,
     };
   } catch {

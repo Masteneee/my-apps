@@ -48,7 +48,10 @@ export function parseGoodreadsCsv(text: string): GoodreadsRow[] | null {
   for (const cells of rows.slice(0, GOODREADS_ROWS_MAX)) {
     const title = (cells[titleAt] ?? "").trim().slice(0, NAME_MAX);
     if (!title) continue;
-    const status = SHELF_STATUS[(cells[shelfAt] ?? "").trim()] ?? "completed";
+    const shelf = (cells[shelfAt] ?? "").trim();
+    // Object.hasOwn, not just SHELF_STATUS[shelf]: every object also "has" constructor,
+    // toString... (inherited from Object), so a shelf called "constructor" gave a function.
+    const status = Object.hasOwn(SHELF_STATUS, shelf) ? SHELF_STATUS[shelf] : "completed";
     // The first edition's year when the row has it, otherwise this edition's year.
     // Real exports often leave "Original Publication Year" empty for some books, so
     // the choice is made per row ("||": an empty cell gives "", which is falsy).

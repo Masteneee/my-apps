@@ -197,3 +197,24 @@ describe("AniList sample search", () => {
     expect(await createAniListSampleSource().search("", BOTH)).toEqual([]);
   });
 });
+
+// Bug hunt 4 (fuzzing, Dec 2026): AniList's schema lets a staff edge,
+// a staff member's name, a studio or a tag be null. One null made the whole
+// search throw "Cannot read properties of null", so AniList showed an error
+// instead of its other results.
+describe("aniListMediaToMediaResult: nulls inside the answer", () => {
+  it("a manga with a null staff edge, node and name still converts", () => {
+    const odd = {
+      ...aotManga,
+      staff: { edges: [null, { role: "Story & Art", node: null }, { role: "Story", node: { name: null } }, ...(aotManga.staff!.edges ?? [])] },
+    } as unknown as AniListMedia;
+    expect(aniListMediaToMediaResult(odd).creators).toEqual(aniListMediaToMediaResult(aotManga).creators);
+  });
+
+  it("one entry with a null studio or tag doesn't hide the others", () => {
+    const odd = { ...aotAnime, id: 1, studios: { nodes: [null] }, tags: [null, ...(aotAnime.tags ?? [])] } as unknown as AniListMedia;
+    const results = convertAniListResponse({ data: { anime: { media: [odd, aotAnime] } } });
+    expect(results.map((r) => r.title)).toEqual(["Attack on Titan", "Attack on Titan"]);
+    expect(results[0].creators).toEqual([]);
+  });
+});

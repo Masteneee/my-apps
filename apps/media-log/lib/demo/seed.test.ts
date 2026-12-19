@@ -184,3 +184,12 @@ describe("demo seed: odd saved login data", () => {
     expect(hasDemoPeople(storage)).toBe(false);
   });
 });
+
+// Bug hunt 4 (fuzzing, Dec 2026): same as the demo login fix.
+describe("hasDemoPeople: null entries in the saved logins", () => {
+  it("answers instead of throwing", () => {
+    const storage = createMemoryStorage();
+    storage.setItem(MOCK_STORAGE_KEY, JSON.stringify({ users: [null], profiles: [], currentUserId: null }));
+    expect(hasDemoPeople(storage)).toBe(false);
+  });
+});

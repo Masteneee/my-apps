@@ -263,3 +263,22 @@ describe("progress edge cases", () => {
     expect(reachedEnd(100, "hour", 100)).toBe(false);
   });
 });
+
+// Bug hunt 4 (fuzzing, Dec 2026): Number() also reads programmer number
+// formats, so "0x10" became 16 and "1e3" became 1000 instead of an error.
+describe("parseProgressText: only plain numbers", () => {
+  it("refuses hex, binary and exponent forms (NaN, so the form says 'must be a number')", () => {
+    expect(parseProgressText("0x10")).toBeNaN();
+    expect(parseProgressText("0b11")).toBeNaN();
+    expect(parseProgressText("1e3")).toBeNaN();
+    expect(parseProgressText("Infinity")).toBeNaN();
+  });
+
+  it("still reads the forms people type", () => {
+    expect(parseProgressText("+5")).toBe(5);
+    expect(parseProgressText("-3")).toBe(-3); // validateProgress then says "can't be negative"
+    expect(parseProgressText(".5")).toBe(0.5);
+    expect(parseProgressText("5.")).toBe(5);
+    expect(parseProgressText("007")).toBe(7);
+  });
+});

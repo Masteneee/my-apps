@@ -54,12 +54,21 @@ export function mainTitle(title: string): string {
   return main.length >= 3 ? main : title.trim();
 }
 
+/**
+ * The letter with this Unicode number. String.fromCodePoint THROWS for a number
+ * past 0x10FFFF (the last Unicode letter), and one "&#99999999;" in a headline then
+ * lost the whole news list. Like browsers, we show "\uFFFD" (a "?" in a box) instead.
+ */
+function letterFromCode(code: number): string {
+  return code <= 0x10ffff ? String.fromCodePoint(code) : "\uFFFD";
+}
+
 /** XML escapes letters like & as "&amp;". This turns them back. */
 export function decodeEntities(text: string): string {
   return text
     .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1") // CDATA = "raw text, don't decode"
-    .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => String.fromCodePoint(parseInt(hex, 16)))
-    .replace(/&#(\d+);/g, (_, dec: string) => String.fromCodePoint(Number(dec)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => letterFromCode(parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_, dec: string) => letterFromCode(Number(dec)))
     .replace(/&quot;/g, '"')
     .replace(/&apos;/g, "'")
     .replace(/&lt;/g, "<")

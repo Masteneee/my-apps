@@ -5,7 +5,7 @@
 // It's saved under its own key, separate from the demo accounts
 // (media-log:mock-db), so each file only knows about its own data.
 
-import { saveOrExplain, type KeyValueStorage } from "../auth/mock";
+import { recordsIn, saveOrExplain, type KeyValueStorage } from "../auth/mock";
 import { attachSocial, buildFeed, hasReview, likeProblem, newestFirst } from "./feed";
 import { validateListInput } from "./lists";
 import { nextPosition, positionChanges, sortByPosition } from "./reorder";
@@ -56,21 +56,22 @@ export function loadMockMediaDatabase(storage: KeyValueStorage): MockMediaDataba
   const raw = storage.getItem(MOCK_MEDIA_STORAGE_KEY);
   if (!raw) return emptyDatabase();
   try {
-    const parsed = JSON.parse(raw) as Partial<MockMediaDatabase>;
-    // `?? []` in case an older or hand-edited save is missing a part.
+    const parsed = JSON.parse(raw) as Partial<MockMediaDatabase> | null;
+    // recordsIn (below): a missing part, or one with the wrong shape, counts as empty, ON ITS OWN.
+    // (Before, one bad part threw here and the catch emptied EVERYTHING, so the next save wiped it.)
     // Older logs have no `progress_unit`: give them null, like
     // the database does for old rows when the new column is added.
-    const logs = (parsed.logs ?? []).map((log) => ({ ...log, progress_unit: log.progress_unit ?? null }));
+    const logs = recordsIn(parsed?.logs).map((log) => ({ ...log, progress_unit: log.progress_unit ?? null }));
     // Older items have no `genres`: give them [] ("unknown"),
     // like the database's default '{}' for old rows when the column is added.
-    const mediaItems = (parsed.mediaItems ?? []).map((item) => ({ ...item, genres: item.genres ?? [] }));
+    const mediaItems = recordsIn(parsed?.mediaItems).map((item) => ({ ...item, genres: item.genres ?? [] }));
     return {
       mediaItems,
       logs,
-      follows: parsed.follows ?? [],
-      likes: parsed.likes ?? [],
-      lists: parsed.lists ?? [],
-      listItems: parsed.listItems ?? [],
+      follows: recordsIn(parsed?.follows),
+      likes: recordsIn(parsed?.likes),
+      lists: recordsIn(parsed?.lists),
+      listItems: recordsIn(parsed?.listItems),
     };
   } catch {
     // Corrupted data: start over instead of crashing (same as the demo auth).

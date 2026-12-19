@@ -62,6 +62,16 @@ export function createMemoryStorage(): KeyValueStorage {
   };
 }
 
+/**
+ * The objects in one saved part: [] when the part isn't a list ({} or 5 from a
+ * hand edit), and null, numbers or text inside the list are skipped.
+ * Without this, a null user made sign-in throw, and in the media store
+ * `follows: {}` made every call that reads follows throw. Shared by both demo stores and the seed.
+ */
+export function recordsIn<T>(part: T[] | undefined): T[] {
+  return Array.isArray(part) ? part.filter((entry) => typeof entry === "object" && entry !== null) : [];
+}
+
 export function createMockAuthService(
   storage: KeyValueStorage,
   // How new ids are made. Tests can pass a predictable one.
@@ -79,8 +89,8 @@ export function createMockAuthService(
       // (Without this, one bad save crashed every call and the app stayed on "Loading".)
       const parsed = JSON.parse(raw) as Partial<MockDatabase> | null;
       return {
-        users: Array.isArray(parsed?.users) ? parsed.users : [],
-        profiles: Array.isArray(parsed?.profiles) ? parsed.profiles : [],
+        users: recordsIn(parsed?.users),
+        profiles: recordsIn(parsed?.profiles),
         currentUserId: typeof parsed?.currentUserId === "string" ? parsed.currentUserId : null,
       };
     } catch {

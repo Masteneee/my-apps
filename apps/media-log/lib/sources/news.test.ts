@@ -119,3 +119,20 @@ describe("fetchNews", () => {
     expect((await fetchNews("Frieren", "anime", { forceOff: true })).mode).toBe("off");
   });
 });
+
+// Bug hunt 4 (fuzzing, Dec 2026): String.fromCodePoint throws for a number
+// above 0x10FFFF (the biggest Unicode letter). One headline with "&#99999999;"
+// made parseRss throw, fetchNews caught it and showed NO news at all.
+describe("decodeEntities: numbers that aren't letters", () => {
+  it("turns an impossible &#...; into the replacement mark instead of throwing", () => {
+    expect(decodeEntities("A&#99999999;B")).toBe("A\uFFFDB");
+    expect(decodeEntities("A&#x110000;B")).toBe("A\uFFFDB");
+    expect(decodeEntities("&#x10FFFF;")).toBe("\u{10FFFF}"); // the biggest real one still works
+  });
+
+  it("one broken headline no longer hides the other articles", () => {
+    const feed = `<item><title>Bad &#x110000; one</title><link>https://a.example/1</link></item>
+<item><title>Good one</title><link>https://a.example/2</link></item>`;
+    expect(parseRss(feed).map((a) => a.title)).toEqual(["Bad \uFFFD one", "Good one"]);
+  });
+});

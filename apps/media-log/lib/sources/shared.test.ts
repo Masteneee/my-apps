@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   cleanCoverUrl,
+  cleanQuery,
+  QUERY_MAX,
   cleanGenres,
   GENRES_MAX,
   cleanTotalUnits,
@@ -105,5 +107,32 @@ describe("fetchJson (fake fetch)", () => {
     await expect(
       fetchJson(answering(403), "https://x", {}, { label: "Twitch", refusedStatuses: [400, 403] }),
     ).rejects.toThrow("Twitch refused the key.");
+  });
+});
+
+// Bug hunt 4 (fuzzing, Dec 2026): an emoji is TWO UTF-16 units in JavaScript.
+// slice(0, 100) could keep only the first half, a broken character that
+// encodeURIComponent refuses ("URI malformed") and URLSearchParams turns into "�".
+describe("cleanQuery: long searches", () => {
+  it("never cuts an emoji in half", () => {
+    const query = cleanQuery("a" + "😀".repeat(60));
+    expect(query.length).toBeLessThanOrEqual(QUERY_MAX);
+    expect(() => encodeURIComponent(query)).not.toThrow();
+    expect(query.endsWith("😀")).toBe(true);
+  });
+});
+
+// Bug hunt 4 (fuzzing, Dec 2026): /<[^>]*>/ on a text with many "<" and no ">"
+// tried every "<" to the very END of the text: 10 KB took ~35 ms, 100 KB over 3 s.
+// A tag can't contain "<", so stopping at the next "<" keeps it fast.
+describe("stripHtml: long texts", () => {
+  it("stays fast on 100 KB of '<' with no '>'", () => {
+    const start = performance.now();
+    expect(stripHtml("<".repeat(100000))).toBe("<".repeat(100000));
+    expect(performance.now() - start).toBeLessThan(50);
+  });
+
+  it("still removes real tags next to a stray '<'", () => {
+    expect(stripHtml("1 < 2 <i>yes</i>")).toBe("1 < 2 yes");
   });
 });

@@ -9,7 +9,9 @@ export const REQUEST_TIMEOUT_MS = 8000;
 
 /** Trims the search text and cuts it to a sane length. */
 export function cleanQuery(query: string): string {
-  return query.trim().slice(0, QUERY_MAX);
+  // An emoji is two "units" in a JavaScript string, and slice() counts units. If the
+  // cut falls between the two, the lone first half (\uD800 to \uDBFF) is removed.
+  return query.trim().slice(0, QUERY_MAX).replace(/[\uD800-\uDBFF]$/, "");
 }
 
 /**
@@ -86,7 +88,9 @@ export function stripHtml(value: unknown): string | null {
   if (!text) return null;
   const plain = text
     .replace(/<br\s*\/?>/gi, " ")
-    .replace(/<[^>]*>/g, "")
+    // [^<>], not [^>]: with many "<" and no ">", [^>] made each "<" scan to the end of
+    // the text (100 KB took 3 seconds). A real tag never has a "<" inside it.
+    .replace(/<[^<>]*>/g, "")
     .replace(/&amp;/g, "&")
     .replace(/&quot;/g, '"')
     .replace(/&#0?39;/g, "'")

@@ -80,7 +80,10 @@ export function progressFieldLabel(type: MediaType): string {
  */
 export function parseProgressText(value: string): number | null {
   const trimmed = value.trim().replace(",", ".");
-  return trimmed === "" ? null : Number(trimmed);
+  if (trimmed === "") return null;
+  // Number() also reads programmer formats: "0x10" is 16, "1e3" is 1000, "Infinity"...
+  // Only plain digits (an optional sign, an optional decimal point) count as a number here.
+  return /^[+-]?(\d+\.?\d*|\.\d+)$/.test(trimmed) ? Number(trimmed) : NaN;
 }
 
 /** The cleaned progress, in database column names. Both null = "no progress". */

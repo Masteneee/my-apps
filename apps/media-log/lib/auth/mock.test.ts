@@ -309,3 +309,21 @@ describe("mock auth: deleting the account also deletes your demo data", () => {
     expect(review.likeCount).toBe(0);
   });
 });
+
+// Bug hunt 4 (fuzzing, Dec 2026): a list that holds null (a hand edit, a broken
+// save) passed the Array.isArray check, then `user.id` threw on the null, so
+// signing in, signing up and the first getCurrentUser all failed.
+describe("mock auth: null entries inside the saved lists", () => {
+  it("skips them and keeps working", async () => {
+    storage.setItem(
+      MOCK_STORAGE_KEY,
+      JSON.stringify({ users: [null, 3, { id: "old", email: "old@example.com", password: "secret1" }], profiles: [null], currentUserId: "old" }),
+    );
+    expect(await auth.getCurrentUser()).toEqual({ id: "old", email: "old@example.com" });
+    expect(await auth.getProfileByUsername("anyone")).toBeNull();
+    expect(await auth.listProfiles()).toEqual([]);
+    await auth.signOut();
+    await auth.signIn("old@example.com", "secret1");
+    expect(await auth.getCurrentUser()).toEqual({ id: "old", email: "old@example.com" });
+  });
+});

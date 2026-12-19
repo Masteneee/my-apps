@@ -79,3 +79,14 @@ describe("parseGoodreadsCsv edge cases", () => {
     expect(mainTitle("Dune (Dune, #1)")).toBe("dune");
   });
 });
+
+// Bug hunt 4 (fuzzing, Dec 2026): Goodreads lets you make your own exclusive
+// shelves. SHELF_STATUS["constructor"] is not undefined: every object inherits
+// a "constructor" (and "toString"...) from Object, so the status became a
+// FUNCTION and that book's save failed. Only the three real shelves map now.
+describe("parseGoodreadsCsv: custom shelves named like built-in words", () => {
+  it("treats a shelf called constructor, toString or __proto__ as 'read' like any custom shelf", () => {
+    const rows = parseGoodreadsCsv("Title,Exclusive Shelf\nA,constructor\nB,toString\nC,__proto__\nD,hasOwnProperty")!;
+    expect(rows.map((r) => r.status)).toEqual(["completed", "completed", "completed", "completed"]);
+  });
+});

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import aniListSample from "../sources/samples/anilist-search.json";
 import type { LogWithMedia, MediaResult } from "../media/types";
+import type { AniListMedia } from "../sources/anilist";
 import { validateLogInput } from "../media/validation";
 import {
   ANILIST_STATUS,
@@ -231,5 +232,30 @@ describe("AniList import edge cases", () => {
     expect(cleanAniListUsername("a".repeat(20))).toBe("a".repeat(20));
     expect(cleanAniListUsername("a".repeat(21))).toBeNull();
     expect(cleanAniListUsername("")).toBeNull();
+  });
+});
+
+// Bug hunt 4 (fuzzing, Dec 2026).
+describe("AniList import: odd answers", () => {
+  const anime = (aniListSample as { data: { anime: { media: AniListMedia[] } } }).data.anime.media[0];
+  const answer = (entry: Record<string, unknown>) => ({ data: { MediaListCollection: { lists: [{ entries: [entry] }] } } });
+  const base = { status: "COMPLETED", score: 80, progress: 3, repeat: 0, completedAt: null };
+
+  it("skips a status that only exists on every object (constructor, toString)", () => {
+    expect(convertAniListImport(answer({ ...base, status: "constructor", media: anime }))).toEqual([]);
+    expect(convertAniListImport(answer({ ...base, status: "toString", media: anime }))).toEqual([]);
+  });
+
+  it("reads an entry whose studios, staff or tags hold null (AniList's schema allows it)", () => {
+    const odd = { ...anime, studios: { nodes: [null, { name: "Wit Studio" }] }, staff: { edges: [null, { role: "Story", node: null }] }, tags: [null] };
+    const [entry] = convertAniListImport(answer({ ...base, media: odd }));
+    expect(entry.media.creators).toEqual(["Wit Studio"]);
+  });
+
+  it("skips an entry with no title object, like the search does, instead of failing the whole import", () => {
+    const entries = convertAniListImport({
+      data: { MediaListCollection: { lists: [{ entries: [{ ...base, media: { ...anime, title: null } }, { ...base, media: anime }] }] } },
+    });
+    expect(entries.map((e) => e.media.sourceId)).toEqual([String(anime.id)]);
   });
 });

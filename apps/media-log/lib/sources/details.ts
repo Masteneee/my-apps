@@ -207,7 +207,8 @@ export function convertAniListDetails(json: unknown): MediaDetails | null {
   if (!media || typeof media.id !== "number" || media.isAdult) return null;
   const result = aniListMediaToMediaResult(media);
   const isAnime = media.type === "ANIME";
-  const staff = (media.staff?.edges ?? []).map((e) => `${e.node.name.full} (${e.role})`);
+  // Skip staff whose edge, node or name is missing (AniList allows null there).
+  const staff = (media.staff?.edges ?? []).flatMap((e) => (e?.node?.name?.full ? [`${e.node.name.full} (${e.role})`] : []));
 
   const related: RelatedWork[] = (media.relations?.edges ?? [])
     .filter((edge) => edge.relationType && ANILIST_RELATIONS[edge.relationType] && !edge.node.isAdult)

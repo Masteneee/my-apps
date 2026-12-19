@@ -8,7 +8,7 @@
 // The query asks for MediaListCollection: every list (Watching, Completed,
 // Planning...) of one user, for one type (ANIME or MANGA). Tested in anilist.test.ts.
 
-import { aniListMediaToMediaResult, ANILIST_API_URL, MEDIA_FIELDS, type AniListMedia } from "../sources/anilist";
+import { aniListMediaToMediaResult, ANILIST_API_URL, looksLikeMedia, MEDIA_FIELDS, type AniListMedia } from "../sources/anilist";
 import { fetchJson, SourceError } from "../sources/shared";
 import type { LogStatus } from "../media/types";
 import { isValidDate } from "../media/validation";
@@ -79,8 +79,10 @@ export function convertAniListImport(json: unknown): ImportEntry[] {
     for (const entry of list?.entries ?? []) {
       if (!entry) continue;
       const media = entry.media;
-      const status = entry.status ? ANILIST_STATUS[entry.status] : undefined;
-      if (!media || typeof media.id !== "number" || !status) continue;
+      // Object.hasOwn: "constructor" or "toString" would otherwise find Object's own function.
+      const status = entry.status && Object.hasOwn(ANILIST_STATUS, entry.status) ? ANILIST_STATUS[entry.status] : undefined;
+      // looksLikeMedia: the same check as the search (an id, a type and a title object).
+      if (!looksLikeMedia(media) || !status) continue;
       if (media.isAdult || media.format === "NOVEL") continue;
       entries.push({
         media: aniListMediaToMediaResult(media),

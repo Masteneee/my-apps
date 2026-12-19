@@ -121,6 +121,8 @@ storage is full (download your log from Settings first, then delete old ones or 
 | `npm run lint` | Check the code with ESLint |
 | `npm test` | Run the Vitest tests (logic in `lib/`) |
 | `npx vitest run lib/media/diary.test.ts` | Run one test file only (faster while you work on one part) |
+| `npx vitest run lib/fuzz.test.ts` | Only the fuzz tests: thousands of random inputs (the same ones every run) thrown at the importers, parsers and saved-data readers |
+| `npx tsc --noEmit` | Type-check everything without building |
 | `npm run build` | Production build (also type-checks everything) |
 | `npm start` | Serve the production build |
 
