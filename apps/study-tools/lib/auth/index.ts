@@ -1,8 +1,7 @@
 // The one place that decides WHICH login backend runs.
 
-import { getSupabaseClient } from "../supabase/client";
+import { lazyService, once } from "../lazy";
 import { browserStorage, createMockAuthService } from "./mock";
-import { createSupabaseAuthService } from "./supabase";
 import type { AuthMode, AuthService } from "./types";
 
 // For the few components that touch localStorage themselves (safe when blocked).
@@ -23,11 +22,44 @@ export const authMode: AuthMode = pickAuthMode(
 
 let service: AuthService | null = null;
 
+// Speed pass (Dec 2026): the Supabase code (and the 50 KB Supabase library) is
+// loaded with import() only in Supabase mode, the first time it's needed.
+// Demo mode never downloads it. See lib/lazy.ts.
+const loadSupabaseAuth = once(async (): Promise<AuthService> => {
+  const [{ getSupabaseClient }, { createSupabaseAuthService }] = await Promise.all([
+    import("../supabase/client"),
+    import("./supabase"),
+  ]);
+  return createSupabaseAuthService(getSupabaseClient());
+});
+
+function createLazySupabaseAuthService(): AuthService {
+  return lazyService(loadSupabaseAuth, {
+    mode: "supabase",
+    // Must give back "stop listening" right away, before Supabase has loaded.
+    onAuthChange(listener) {
+      let stop: (() => void) | null = null;
+      let stopped = false;
+      loadSupabaseAuth().then((real) => {
+        if (!stopped) stop = real.onAuthChange(listener);
+      })
+        // If the download fails (offline), there's nothing to listen to yet:
+        // swallow the error here instead of an "unhandled rejection" in the
+        // console. The next call to any auth method tries the download again.
+        .catch(() => {});
+      return () => {
+        stopped = true;
+        stop?.();
+      };
+    },
+  });
+}
+
 export function getAuthService(): AuthService {
   if (service) return service;
   service =
     authMode === "supabase"
-      ? createSupabaseAuthService(getSupabaseClient())
+      ? createLazySupabaseAuthService()
       : createMockAuthService(browserStorage());
   return service;
 }

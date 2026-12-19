@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import { createMemoryStorage } from "../auth/mock";
 import { createMockStudyStore, dataKey } from "./mock";
 import { answer, currentCard, isFinished, keyAction, mixedQueue, sameAnswer, shuffle, startSession } from "./review";
-import { renderMath, tokenize } from "./rich-text";
+import { renderMath } from "./math";
+import { tokenize } from "./rich-text";
 import { checkCard, checkCourse, checkDeckName } from "./validation";
 
 function newStore(storage = createMemoryStorage(), userId = "u1") {

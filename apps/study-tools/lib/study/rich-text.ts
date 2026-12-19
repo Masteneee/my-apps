@@ -5,10 +5,8 @@
 // SECURITY: we never turn card text into HTML ourselves. This file splits the
 // text into pieces ("tokens"); components/RichText.tsx shows text pieces as
 // plain React text (so "<script>" just shows those characters), and only the
-// math pieces go through KaTeX, which escapes everything and, with
+// math pieces go through KaTeX (renderMath in ./math.ts), which escapes everything and, with
 // trust: false, refuses links and other risky commands. See renderMath().
-
-import katex from "katex";
 
 export type Token =
   | { kind: "text"; value: string }
@@ -61,21 +59,6 @@ function pushText(tokens: Token[], value: string) {
 
 const restore = (value: string) => value.replaceAll(DOLLAR, "$");
 
-/**
- * LaTeX -> HTML with KaTeX. Safe to put in the page because:
- * - trust: false  -> \href, \url, \includegraphics, \htmlClass... are refused
- * - KaTeX escapes every character it doesn't understand
- * - throwOnError: false -> a typo shows red LaTeX instead of crashing the card
- * - maxSize / maxExpand -> a huge or looping macro can't freeze the browser
- */
-export function renderMath(tex: string, display: boolean): string {
-  return katex.renderToString(tex, {
-    displayMode: display,
-    throwOnError: false,
-    trust: false,
-    strict: "ignore",
-    maxSize: 20,
-    maxExpand: 500,
-    output: "htmlAndMathml", // MathML is what screen readers read aloud
-  });
-}
+// renderMath() (LaTeX -> HTML with KaTeX) lives in ./math.ts. Speed pass (Dec 2026):
+// KaTeX is big (about 75 KB gzipped), so this file no longer imports it. Pages
+// that only need tokenize() don't download KaTeX at all.

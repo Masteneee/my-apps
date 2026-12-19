@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { RichText } from "@/components/RichText";
+import { RichTextStatic as RichText } from "@/components/RichTextStatic"; // server version: KaTeX runs here, not in the browser
 import { card, link } from "@/components/ui";
 import { GENERATORS } from "@/lib/practice";
 

@@ -729,3 +729,33 @@ Read the files in this order. The function in brackets is the one to read first.
 14. `lib/practice/random.ts`, then `lib/practice/calculus.ts` and `lib/practice/chemistry.ts`: exercises built from a seed (`seeded`).
 15. `lib/lab/uncertainty.ts` with `components/LabView.tsx`: lab uncertainties (`productUncertainty`).
 16. `lib/study/supabase.ts` and `supabase/migrations/`: the real database and its security rules (`createSupabaseStudyStore`).
+
+## Speed pass (Dec 2026)
+
+Goal: send less JavaScript before a page can start. "First Load JS" is what the browser downloads (gzipped) before a page works. Next.js 16 no longer prints it after `npm run build`, so it was measured from the build files (`.next/`), before and after, with no Supabase keys (demo mode).
+
+| Route | Before | After |
+|---|---|---|
+| every page (shared part) | ~200 KB | ~137 KB |
+| `/` | 209 KB | 146 KB |
+| `/paquet/[id]`, `/paquet/[id]/reviser`, `/cours/[id]/reviser`, `/cours/[id]/erreurs`, `/exercices/[id]` | 283 to 285 KB | 145 to 147 KB |
+
+**New concepts**
+
+- **Dynamic import, `import("...")`.** A normal `import` at the top of a file puts that code in the page's first download. `await import("./file")` asks the bundler to put the file in its own chunk, fetched only when that line runs. Big code that isn't needed right away (KaTeX, the Supabase library) is the best fit.
+- **A stand-in object (Proxy).** `lib/lazy.ts` makes an object that looks exactly like the auth service or the study store. When you call one of its methods, it first waits for the real one to download, then calls it. The rest of the app didn't change at all. TypeScript makes you write the few non-async members by hand (`mode`, `onAuthChange`).
+- **`useSyncExternalStore`.** A React hook for "a value that lives outside React and can change later". `useMath()` uses it so every `RichText` redraws when KaTeX arrives, and its third argument says "the server never has it", so the first browser render matches the server's HTML.
+- **Server-only rendering.** `RichTextStatic` has no `"use client"`, so on `/exercices` KaTeX runs on the server and the browser gets finished HTML with zero KaTeX JavaScript.
+
+**Files**
+
+- `lib/lazy.ts` (+ `lazy.test.ts`): `once()` (load one time, retry after a failure) and `lazyService()` (the stand-in).
+- `lib/auth/index.ts`, `lib/study/index.ts`: in Supabase mode, the Supabase code now loads with `import()`. Demo mode never downloads it (about 63 KB off every page).
+- `lib/study/math.ts`: `renderMath()` moved here from `rich-text.ts`, so `tokenize()` no longer drags KaTeX along.
+- `components/useMath.ts`: downloads KaTeX in the background as soon as a page with card text runs.
+- `components/RichTextView.tsx` (draws tokens), `RichText.tsx` (browser, KaTeX later), `RichTextStatic.tsx` (server, KaTeX now).
+- `components/PracticeView.tsx`: keeps its skeleton until KaTeX is here, so an exercise never flashes raw LaTeX.
+
+**Looked at and left alone:** the Bitter font (one variable file already), the KaTeX CSS in the layout (CSS, not JavaScript, and math would look broken while it loads), the home page's data loading (already one pass, no double fetch), no images to size.
+
+**Exercise:** in `components/SlotPlanner.tsx`, `slotsToIcs` (the calendar file) only runs when you press the download button. Move its import inside that click handler with `await import("@/lib/study/ics")`, run `npm run build`, and compare the size of the `/concentration` chunks in `.next/static/chunks` before and after. If it didn't shrink by at least 1 KB, undo it: a small file isn't worth its own chunk.
