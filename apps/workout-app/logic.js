@@ -143,10 +143,21 @@ function forkRoutine(original, newId, nowIso) {
   return copy;
 }
 
+// Cuts text to at most `limit` characters without breaking an emoji in two.
+// JavaScript counts most emoji as 2 characters (a "surrogate pair": two halves
+// that only mean something together). A plain slice() that lands between them
+// keeps a lone first half: it shows as a broken box, and the database refuses
+// it ("Unicode low surrogate must follow a high surrogate"), so the routine
+// could never sync. If the last kept character is a first half, drop it too.
+function cutText(text, limit) {
+  const cut = String(text).slice(0, limit);
+  return /[\uD800-\uDBFF]$/.test(cut) ? cut.slice(0, -1) : cut;
+}
+
 // "Push day" -> "Push day (copy)", trimmed so it stays under the name limit.
 function copyName(name) {
   const suffix = ' (copy)';
-  return String(name).slice(0, LIMITS.nameLength - suffix.length) + suffix;
+  return cutText(name, LIMITS.nameLength - suffix.length) + suffix;
 }
 
 // One line under a routine's name: "4 exercises · 12 sets".
@@ -327,6 +338,9 @@ function sortNewestFirst(workouts) {
   // the caller's list keeps its order.
   return workouts.slice().sort((a, b) => {
     if (a.date !== b.date) return a.date < b.date ? 1 : -1;
+    // "|| ''": an old workout (or one still in progress) has no finishedAt;
+    // '' sorts it after the finished ones of its day (String(null) would give
+    // the word "null", which would sort it as the newest of the day).
     return String(b.finishedAt || '').localeCompare(String(a.finishedAt || ''));
   });
 }
@@ -535,7 +549,7 @@ function freeName(name, routines) {
   if (!taken.has(name)) return name;
   // Check the SHORTENED name: a 40-character name is cut to make room for
   // " (2)", and it's that cut name that must be free.
-  const numbered = (n) => name.slice(0, LIMITS.nameLength - (' (' + n + ')').length) + ' (' + n + ')';
+  const numbered = (n) => cutText(name, LIMITS.nameLength - (' (' + n + ')').length) + ' (' + n + ')';
   let n = 2;
   while (taken.has(numbered(n))) n += 1;
   return numbered(n);
@@ -1312,6 +1326,8 @@ function cardForDay(cards, todayString) {
 if (typeof module !== 'undefined') {
   module.exports = {
     cardForDay,
+    cutText,
+    addDaysTo,
     strengthHistory,
     goalProjection,
     goalText,

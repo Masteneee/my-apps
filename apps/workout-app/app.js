@@ -1992,6 +1992,26 @@ function renderDailyCard() {
 // Opening the tab picks the card again, so a page left open overnight shows the new day's card.
 $('tab-learn').addEventListener('click', renderDailyCard);
 
+// ---------- A new day while the page is open ----------
+// A phone can keep this tab open for days, and nothing redrew the parts that
+// depend on the date: the muscle map kept counting a workout from 7 days ago
+// as "this week", and History still said "Today" about yesterday. Check once
+// a minute, and when you come back to the tab, and redraw those parts only
+// when the date really changed. (Not the workout in progress: redrawing it
+// could wipe a weight you are typing at midnight.)
+let drawnDay = todayString();
+function redrawIfNewDay() {
+  if (todayString() === drawnDay) return;
+  drawnDay = todayString();
+  renderHistory();
+  renderMuscleMap();
+  renderDailyCard();
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') redrawIfNewDay();
+});
+setInterval(redrawIfNewDay, 60 * 1000);
+
 // ---------- Start ----------
 
 renderDailyCard();

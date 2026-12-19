@@ -1173,3 +1173,16 @@ Read the files in this order. Each line says what the file does, then the one fu
 8. `style.css`: the "plate room" look (chalk, black iron, plate yellow). Read the colour tokens at the top.
 9. `supabase/migrations/`: the database tables and their security rules, oldest first. Read `20261204200000_workout_tables.sql` (Row Level Security).
 10. `tests.js` and `supabase/tests/`: checks for logic.js, and SQL tests that prove one account can't read or change another's rows. Read `supabase/tests/rls.sql`.
+
+## Bug hunt 3: data and time (Dec 2026)
+
+This hunt asked three things: does a backup or a link give back exactly the same data, does the app hold up after a year of workouts, and does the page notice that time passed? Two bugs found.
+
+1. **"(copy)" could cut an emoji in half, and that routine could never sync.** Routine names can be 40 characters. "Make a copy" cuts the name to fit " (copy)", and "(2)" does the same when a shared routine's name is taken. JavaScript counts most emoji as 2 characters, so a cut between them kept only the first half: a broken box on screen. Worse, the database refuses that text ("Unicode low surrogate must follow a high surrogate": checked on a real PostgreSQL), so every push of that routine would fail. *Fix:* `cutText` in logic.js drops a lone first half after cutting. Test: "bug hunt 3: "(copy)" and "(2)" never cut an emoji in half".
+2. **A page left open kept yesterday's date.** The muscle map, History ("Today", "Yesterday") and the reading card were only redrawn when you did something. Left open overnight, the map still counted a workout from 7 days ago as "this week". *Fix:* `app.js` checks once a minute (and when you come back to the tab) whether the date changed, and then redraws those three parts. Not the workout in progress, so a weight you're typing at midnight isn't wiped. Test (the rule the redraw relies on): "bug hunt 3: the muscle week rolls forward with the date".
+
+**Checked and fine (now with tests):** export then import gives back routines, workouts and settings unchanged; a copied routine keeps its exact name through a share link; an old workout with no `targetReps`, `startedAt` or `finishedAt` loads, gives no hint and no "NaN min"; an empty account gives empty lists and zeros. Measured: a year of workouts (200 workouts, 4,800 sets) is a 0.37 MB backup, and the slowest thing, `recordsByWorkout`, takes about 8 ms. It grows with the square of the number of workouts (about 365 ms at 1,300 workouts, several years of daily training), so it's fine for now but would be the first thing to speed up one day. 158 tests before, 165 now.
+
+**Concept: O(n²).** `recordsByWorkout` compares each workout with every workout before it. Double the workouts and it does about four times the work. That's called "O of n squared". It's fine while n is small; measure before rewriting it.
+
+**Try it yourself.** In node, run `require('./logic.js').cutText('ab\u{1F4AA}', 3)`. How many characters does it return, and why not 3? Then try a limit of 4.

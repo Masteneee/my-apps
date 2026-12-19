@@ -1794,6 +1794,90 @@ test('bug hunt 2: an old community answer is dropped once a newer request starte
   assert.strictEqual(loads.isLatest(fresh), true);
 });
 
+// ---------- Bug hunt 3: data and time ----------
+
+// 32 letters, then an emoji (2 JavaScript characters), then more: a 40-character name
+// where a cut at 33 lands between the emoji's two halves.
+const EMOJI_NAME = 'Leg day for the long weekend ok \u{1F4AA}xxxxxx'.slice(0, 40);
+
+test('bug hunt 3: "(copy)" and "(2)" never cut an emoji in half', () => {
+  const loneHalf = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])/;
+  assert.strictEqual(EMOJI_NAME.length, 40);
+  const copy = logic.copyName(EMOJI_NAME);
+  assert.ok(!loneHalf.test(copy), 'half an emoji in: ' + JSON.stringify(copy));
+  assert.ok(copy.length <= 40);
+  const numbered = logic.freeName(EMOJI_NAME, [{ name: EMOJI_NAME }]);
+  assert.ok(!loneHalf.test(numbered), 'half an emoji in: ' + JSON.stringify(numbered));
+  assert.ok(numbered.length <= 40);
+});
+
+test('bug hunt 3: a copied routine keeps its exact name through a share link', () => {
+  const copy = logic.forkRoutine({ ...sampleRoutine(), name: EMOJI_NAME }, 'r2', '2026-12-19T10:00:00.000Z');
+  const back = logic.routineFromHash('#' + logic.routineToLink(copy, BASE).split('#')[1]);
+  assert.strictEqual(back.routine.name, copy.name);
+});
+
+test('bug hunt 3: export then import gives back routines, workouts and settings unchanged', () => {
+  const routines = [sampleRoutine(), logic.forkRoutine(sampleRoutine(), 'r2', '2026-12-02T10:00:00.000Z')];
+  const workout = logic.startWorkout(routines[0], [], 'w1', '2026-12-03', '2026-12-03T10:00:00.000Z');
+  workout.exercises[0].sets[0] = { ...workout.exercises[0].sets[0], weightKg: 61.235, done: true };
+  workout.finishedAt = '2026-12-03T11:00:00.000Z';
+  const file = JSON.stringify(logic.makeBackup({ routines, workouts: [workout], settings: { unit: 'lb' } }, 'x'));
+  const back = logic.readBackup(file);
+  assert.deepStrictEqual(back.routines, routines);
+  assert.deepStrictEqual(back.workouts, [workout]);
+  assert.deepStrictEqual(back.settings, { unit: 'lb' });
+  assert.strictEqual(back.skipped, 0);
+});
+
+test('bug hunt 3: an old workout with no targetReps or times still loads and gives no hint', () => {
+  const old = {
+    id: 'w-old', routineName: 'Push day', date: '2026-06-01',
+    exercises: [{ exerciseId: 'bench-press', name: 'Bench press', sets: [{ weightKg: 50, reps: 8, done: true }] }],
+  };
+  assert.strictEqual(logic.isValidWorkout(old), true);
+  assert.strictEqual(logic.progressionHint([old, { ...old, id: 'w-old2', date: '2026-06-03' }], 'bench-press', 'kg'), null);
+  assert.strictEqual(logic.workoutMinutes(old), null); // no "NaN min" on the share card
+});
+
+test('bug hunt 3: a year of workouts (about 5,000 sets) fits in a backup and records count once', () => {
+  const routine = sampleRoutine();
+  const workouts = [];
+  for (let i = 0; i < 200; i += 1) {
+    const date = logic.addDaysTo('2026-01-01', Math.floor(i * 1.8));
+    const w = logic.startWorkout(routine, [], 'w' + i, date, date + 'T10:00:00.000Z');
+    // 5 sets x 5 exercises... here 5 sets per workout, all ticked, the bar going up 0.5 kg each time.
+    w.exercises.forEach((ex) => ex.sets.forEach((set) => { set.weightKg = 40 + i * 0.5; set.done = true; }));
+    workouts.push(w);
+  }
+  const text = JSON.stringify(logic.makeBackup({ routines: [routine], workouts, settings: { unit: 'kg' } }, 'x'));
+  assert.ok(text.length < 1024 * 1024, 'a year of workouts is under 1 MB: ' + text.length);
+  assert.strictEqual(logic.readBackup(text).workouts.length, 200);
+  // Every workout after the first lifts more, so each sets one record per exercise (2).
+  const records = logic.recordsByWorkout(workouts);
+  assert.strictEqual(records.w0, undefined); // the first time is never a record
+  assert.strictEqual(Object.keys(records).length, 199);
+  assert.ok(Object.values(records).every((count) => count === 2));
+});
+
+test('bug hunt 3: an empty account gives zeros and empty lists, never NaN', () => {
+  assert.deepStrictEqual(logic.weeklyMuscleSets([], EXERCISES, '2026-12-19'), {});
+  assert.deepStrictEqual(logic.recentMuscles([], EXERCISES, '2026-12-19'), {});
+  assert.deepStrictEqual(logic.loggedExercises([]), []);
+  assert.deepStrictEqual(logic.recordsByWorkout([]), {});
+  assert.strictEqual(logic.setsDonePercent(0, 0), 0);
+  assert.strictEqual(logic.lastTimeFor([], 'bench-press'), null);
+});
+
+test('bug hunt 3: the muscle week rolls forward with the date (why the page redraws at midnight)', () => {
+  const routine = sampleRoutine();
+  const w = logic.startWorkout(routine, [], 'w1', '2026-12-12', '2026-12-12T10:00:00.000Z');
+  w.exercises[0].sets.forEach((set) => { set.done = true; });
+  // Dec 18: Dec 12 is 6 days ago, still in the week. Dec 19: 7 days ago, out.
+  assert.ok(logic.weeklyMuscleSets([w], EXERCISES, '2026-12-18').chest > 0);
+  assert.strictEqual(logic.weeklyMuscleSets([w], EXERCISES, '2026-12-19').chest, undefined);
+});
+
 // Runs the async tests in order, then prints the total.
 (async () => {
   for (const { name, fn } of asyncTests) {
