@@ -910,6 +910,14 @@ test('goalStatus: judges LAST month, or this month once its share is in', () => 
   assert.strictEqual(logic.goalStatus(short, '2026-11', '2026-10'), 'on-track');
 });
 
+test('goalStatus: ahead of the first pace, a month off is still on track', () => {
+  // Made in January: $300 by March 2027 started at 30000 / 15 months = $20 a month.
+  // $250 saved in September, nothing in October or November: only $50 left over
+  // 5 months ($10 a month), below the first pace, so it's on track, not "Catching up".
+  const ahead = makeGoal({ targetDate: '2027-03-31', deposits: [{ amountCents: 25000, date: '2026-09-15' }] });
+  assert.strictEqual(logic.goalStatus(ahead, '2026-11', '2026-01'), 'on-track');
+});
+
 test('GOAL_STATUS_WORDS has a calm word for every state', () => {
   for (const state of ['on-track', 'behind', 'reached', 'empty']) {
     assert.strictEqual(typeof logic.GOAL_STATUS_WORDS[state], 'string');

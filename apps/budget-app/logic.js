@@ -1456,6 +1456,10 @@ function goalStatus(goal, key, createdKey) {
   const planNow = goalMonthlyPlanCents(goal, key);
   if (goalAddedInMonth(goal, key) >= planNow) return 'on-track';
 
+  // Ahead of the pace set when the goal was made: what's left per month is no
+  // bigger than the first monthly share. A month off is fine when you're ahead.
+  if (planNow <= goalMonthlyPlanCents(goal, createdKey)) return 'on-track';
+
   const lastKey = shiftMonth(key, -1);
   if (createdKey >= lastKey) return 'on-track'; // too new to judge a full month
   const lastPlan = goalMonthlyPlanCents(goal, lastKey);

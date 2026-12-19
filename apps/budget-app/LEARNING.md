@@ -1812,3 +1812,6 @@ A look-and-feel pass: no money maths changed. The month card now has one number 
 
 ### Try it yourself
 Make a goal of $300 due in three months and add nothing: it says NOT STARTED. Add $1: it says ON TRACK (it was made this month, so there's no full month to judge yet). Then, in `tests.js`, write a test for a goal made in September that got only $5 in October, seen in November. Which stamp do you expect?
+
+### Fix: goals ahead of schedule (Dec 2026)
+`goalStatus` first said "Catching up" for a goal that was well ahead but got nothing last month, because it only checked last month's share. It now first asks: is what's left per month still no bigger than the pace set when the goal was made? If yes, you're on track, whatever happened last month. Exercise: write a test where a goal falls behind its first pace and check it says "Catching up".
