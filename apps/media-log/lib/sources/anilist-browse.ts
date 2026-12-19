@@ -55,6 +55,9 @@ export function aniListCanBrowse(tags: readonly Tag[]): boolean {
 }
 
 export function buildAniListBrowseRequest(type: "anime" | "manga", tags: readonly Tag[], perPage = 30): { url: string; init: RequestInit } {
+  // map() gives a list with holes (undefined for tags AniList has no genre for).
+  // `(g): g is string => !!g` drops the holes AND tells TypeScript the result is
+  // string[] (a "type predicate"); a plain filter(Boolean) wouldn't change the type.
   const genres = tags.map((tag) => ANILIST_GENRE_OF[tag]).filter((g): g is string => !!g);
   const aniTags = tags.map((tag) => ANILIST_TAG_OF[tag]).filter((t): t is string => !!t);
   // genre_in / tag_in: AniList keeps media that have ALL of them. Variables, never glued into the query.
@@ -82,6 +85,9 @@ ${MEDIA_FIELDS}`;
 
 /** AniList's Page answer -> MediaResults (same converter as search). */
 export function convertAniListBrowse(type: "anime" | "manga", json: unknown): MediaResult[] {
+  // The search converter expects { data: { anime: { media: [...] } } }, while a
+  // browse answer is { data: { Page: { media: [...] } } }. Rather than write a second
+  // converter, we repackage the list in the shape the first one already knows.
   const media = (json as { data?: { Page?: { media?: unknown } } } | null)?.data?.Page?.media;
   return convertAniListResponse({ data: { [type]: { media: Array.isArray(media) ? media : [] } } });
 }

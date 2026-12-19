@@ -55,6 +55,9 @@ export function TierListView({ username }: { username: string }) {
 
   const isMe = user?.id === profile.id;
   // Only your own moves apply, and only to your own list.
+  // `moves` only remembers the tab on screen. Right after you switch tabs it still
+  // holds the old tab's moves, so we read the new tab's from localStorage instead.
+  // Someone else's board gets {} (no moves): your moves are for your list only.
   const current = isMe && user ? (moves?.kind === kind ? moves.moves : readMoves(user.id, kind)) : {};
   const rows = buildTierList(lookup.logs, kind, current);
   const total = rows.reduce((sum, row) => sum + row.items.length, 0);
@@ -62,6 +65,8 @@ export function TierListView({ username }: { username: string }) {
   const kinds = MEDIA_TYPES.filter((type) => lookup.logs.some((log) => log.media.type === type && log.rating !== null));
   // What row each title's rating gives it (needed to know when a move is undone).
   const ratingTier = new Map<string, Tier>();
+  // Logs come newest first, so `!has` keeps the FIRST one we meet: a title you
+  // rewatched and rated again uses its latest rating (same rule as buildTierList).
   for (const log of lookup.logs) {
     if (log.rating !== null && !ratingTier.has(log.media_item_id)) ratingTier.set(log.media_item_id, tierFromRating(log.rating));
   }

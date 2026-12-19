@@ -54,6 +54,9 @@ async function fetchSearch(query: string, filter: SearchFilter): Promise<Unified
 async function fetchBrowse(filter: SearchFilter, filters: BrowseFilters): Promise<MediaResult[]> {
   const types = typesForFilter(filter);
   const params = new URLSearchParams({ tags: filters.tags.join(","), types: types.join(",") });
+  // Both halves are bonuses, so each .catch turns a failure into an empty list:
+  // AniList down still browses the samples, and the samples still show if the
+  // database can't be read. Without them, one failure would make Promise.all fail.
   const [live, dbItems] = await Promise.all([
     fetch(`/api/browse?${params.toString()}`)
       .then((r) => (r.ok ? (r.json() as Promise<{ results: MediaResult[] }>) : { results: [] }))
@@ -159,6 +162,9 @@ export function MediaSearch() {
   // In browse mode they change WHAT we browse, so we browse again.
   function changeFilters(next: BrowseFilters) {
     setFilters(next);
+    // Browse again when we're already browsing, OR when the search box is empty and
+    // this change leaves at least one tag (picking a tag with no text starts browsing).
+    // Years or sort alone never start a browse: only tags do.
     if (search?.mode === "browse" || (!query.trim() && hasFilters(next) && next.tags.length > 0)) {
       if (hasFilters(next)) runSearch("", filter, next);
       else setSearch(null);

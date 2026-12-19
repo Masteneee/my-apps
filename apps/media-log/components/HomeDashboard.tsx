@@ -182,6 +182,10 @@ function Explore({ rows, onLog }: { rows: ExploreRow[]; onLog: (media: MediaResu
     );
     observer.observe(element);
     return () => observer.disconnect(); // stop watching when the page changes
+    // `visible` is in the list on purpose: after each batch the effect runs again
+    // and makes a NEW observer. A new observer always reports once at the start, so
+    // if the line is still on screen (the new rows were short), the next batch loads
+    // too. An old observer only speaks when the line enters or leaves the screen.
   }, [done, visible]);
 
   if (rows.length === 0) return null;
@@ -257,6 +261,10 @@ export function HomeDashboard() {
     return gate.cancel; // leaving the page: ignore answers still on their way
   }, [userId, gate]);
 
+  // A short way to say two things. reload() returns gate.cancel, and whatever an
+  // effect returns is its "cleanup": React calls it when the page is left or before
+  // the effect runs again. And because reload is rebuilt by useCallback only when
+  // userId changes, this effect re-runs exactly when someone else logs in.
   useEffect(() => reload(), [reload]);
 
   /** Demo mode only: add the 3 made-up people AND follow them, so the strip fills up at once. */

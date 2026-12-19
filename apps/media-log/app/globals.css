@@ -134,8 +134,8 @@ textarea:focus-visible {
 }
 
 /* A calmer, "journal" look, shared by every app.
-   Cards lose their hard outline and get a very soft shadow and rounder
-   corners instead, like Apple's Journal app. These rules are written outside
+   Cards lose their hard outline and get a very soft shadow instead, like
+   Apple's Journal app. These rules are written outside
    Tailwind's layers on purpose: plain CSS outside a layer beats Tailwind's
    utility classes, so ONE rule here restyles every card at once.
    A pressed card (aria-pressed) keeps its accent outline: that one means something. */
@@ -150,9 +150,6 @@ textarea:focus-visible {
 .bg-card.border:not([aria-pressed="true"]) {
   border-color: transparent;
   box-shadow: var(--shadow-soft);
-}
-.bg-card.rounded-2xl {
-  border-radius: 1.5rem;
 }
 
 /* Poster glow on a title page: the header sits in a soft light of the

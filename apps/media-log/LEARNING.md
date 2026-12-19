@@ -1996,3 +1996,27 @@ A full pass over the database rules (every file in `supabase/migrations/`) and t
 
 ### Exercise
 In a scratch copy of a migration (don't commit it), add an UPDATE policy on `public.lists` with only `using ((select auth.uid()) = user_id)` and no `with check`. Run `npx vitest run lib/security` and read the failure. Then explain in one sentence what an attacker could do with that rule (hint: change `user_id` on their own list). Delete the scratch file.
+
+## Map of the code (Dec 2026)
+`ARCHITECTURE.md` already has the full folder table and follows one search from the keyboard to the screen, so read it first. This map is the other half: an order to read the files in, one line each, and the one function per file to start with. Follow it top to bottom: the early files are the building blocks the later ones use.
+
+1. `lib/media/types.ts`: the shapes of everything (a log, a media item, a list) and the `MediaStore` interface. Read the `MediaStore` interface first: it's the menu of everything the app can save or load.
+2. `lib/media/index.ts` and `lib/auth/index.ts`: the switch between demo mode and Supabase. Read `getMediaStore()`.
+3. `lib/media/mock.ts`: the demo store, saved in localStorage. Read `createMockMediaStore()`, the easiest version of the menu above.
+4. `lib/media/validation.ts`: the rules a log must follow before it's saved. Read `validateLogInput()`.
+5. `lib/sources/types.ts`, then `lib/sources/tmdb.ts`: the adapter contract and one adapter. Read `tmdbMovieToMediaResult()` to see a foreign answer become our `MediaResult`.
+6. `lib/sources/shared.ts`: the cleaning helpers every adapter uses. Read `fetchJson()` (timeout + readable errors).
+7. `lib/sources/unified.ts` and `lib/sources/merge.ts`: ask every source at once, then merge. Read `unifiedSearch()`, then `isSameItem()`.
+8. `app/api/search/route.ts`: the server door the browser knocks on. Read `GET()`. The other routes in `app/api/` follow the same pattern.
+9. `components/AuthProvider.tsx`: who is logged in, shared with every page. Read `useAuth()`.
+10. `lib/ui/latest.ts`: the "only the newest answer counts" ticket counter. Read `createLatestGate()`; most screens below use it.
+11. `components/MediaSearch.tsx`: the search page. Read `runSearch()`.
+12. `components/LogMediaForm.tsx`: the form that saves a log. Read `handleSubmit()`.
+13. `components/HomeDashboard.tsx` with `lib/media/home.ts`: the home screen and its picks. Read `loadHome()`, then the `Explore` component (infinite scroll).
+14. `lib/media/recommend.ts`: "Picked for you" and the bridge picks. Read `recommend()`, then `bridgePicks()`.
+15. `lib/media/stats.ts` and `components/StatsView.tsx`: the stats page and diary heatmap. Read `diaryHeatmap()`.
+16. `lib/media/supabase.ts`: the real database version of the store. Read `readAllPages()` (why Supabase needs paging), then `findOrCreateMediaItem()`.
+17. `supabase/migrations/20261105010000_media_logs_lists_follows.sql`: the tables and their Row Level Security rules. Read the `logs` policies first, then `can_see_user` in `20261211000000_private_profiles_and_delete.sql`.
+18. The rest, once the above makes sense: `lib/import/` (Letterboxd, Goodreads, AniList, Steam; start with `matchInBatches()` in `match.ts`), `lib/export/log-csv.ts` (`csvCell()`), `lib/rate-limit.ts` (`rateLimitOrNull()`), `lib/sources/details.ts` (title pages, `getMediaDetails()`) and `lib/ui/toast-queue.ts` (the Undo messages).
+
+Each `lib/` file has a `.test.ts` next to it: reading the tests is often the quickest way to see what a function is for.

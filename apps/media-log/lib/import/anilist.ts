@@ -35,6 +35,9 @@ export type AniListListEntry = {
 
 /** AniList usernames: letters, digits and underscores, 2 to 20 long. */
 export function cleanAniListUsername(text: string): string | null {
+  // People paste their name in many forms: "@leo", "leo", or their profile link
+  // "https://anilist.co/user/leo/animelist". Each replace peels one layer: the @, the
+  // start of the link, then anything after the next "/". What's left is checked below.
   const name = text.trim().replace(/^@/, "").replace(/^https?:\/\/anilist\.co\/user\//i, "").replace(/\/.*$/, "");
   return /^[A-Za-z0-9_]{2,20}$/.test(name) ? name : null;
 }

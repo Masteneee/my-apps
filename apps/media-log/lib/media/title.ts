@@ -141,5 +141,9 @@ export function synopsisStart(text: string | null | undefined, max = 110): strin
   if (!clean) return null;
   if (clean.length <= max) return clean;
   const cut = clean.slice(0, max);
+  // Cut at the last space so no word is chopped in half. Math.max(..., max * 0.6)
+  // is a floor: if the only space is very early (one long word), we keep 60% of
+  // the text rather than almost nothing. Then trailing punctuation goes, so we
+  // never show "Dune,…".
   return `${cut.slice(0, Math.max(cut.lastIndexOf(" "), max * 0.6)).replace(/[\s,.;:!?-]+$/, "")}…`;
 }

@@ -30,7 +30,7 @@ Rule of thumb for where code goes: **logic in `lib/` (pure functions, tested), R
 | Folder | What lives there |
 |--------|------------------|
 | `app/` | The App Router: each folder is a URL, each `page.tsx` is a page. `layout.tsx` wraps every page (demo strip, nav bar, `AuthProvider`). `globals.css` holds Tailwind. `not-found.tsx` is the 404 page, `icon.svg` the tab icon. |
-| `app/api/search/` | `route.ts`: the only server endpoint, `GET /api/search?q=&type=`. Runs on the server so the TMDB and IGDB keys never reach the browser. |
+| `app/api/search/` | `route.ts`: the search endpoint, `GET /api/search?q=&type=`. Runs on the server so the TMDB and IGDB keys never reach the browser. The other folders in `app/api/` (browse, details, news, import, media/cache) are smaller server routes built the same way. |
 | `app/search/`, `app/feed/`, `app/login/`, `app/signup/`, `app/onboarding/` | One page each: search, the feed of people you follow, log in, sign up, pick a username. |
 | `app/u/[username]/` | A profile (`page.tsx`) and its `diary/`, `lists/` and `stats/` pages. `[username]` is a dynamic segment: `/u/demo_leo` gives `username = "demo_leo"`. |
 | `app/media/[type]/[id]/` | The item page, e.g. `/media/anime/anilist-154587`. The server part only checks the address; the browser part loads the item. |

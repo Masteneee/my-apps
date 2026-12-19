@@ -44,6 +44,9 @@ export function useProfileLogs(username: string): { wanted: string; lookup: Prof
   const wanted = normalizeUsername(username);
 
   useEffect(() => {
+    // If you jump to another profile before this answer arrives, the cleanup below
+    // sets `cancelled`, and the late answer is thrown away instead of showing the
+    // wrong person. Each run of the effect gets its own `cancelled` variable.
     let cancelled = false;
     loadProfileLogs(wanted)
       .then((result) => {

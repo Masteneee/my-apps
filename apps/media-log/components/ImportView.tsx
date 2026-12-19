@@ -41,10 +41,15 @@ function fromUrl(buildUrl: (text: string, demo: boolean) => string): Loader {
   return async ({ text, demo }) => {
     const response = await fetch(buildUrl(text, demo));
     const answer = (await response.json()) as Answer;
+    // Read as (ok OR error OR missingKeys) ? answer : generic. Our routes put a
+    // sentence for people in `error` (or the missing keys) even on a failed status,
+    // so we pass those on; only an answer with nothing useful becomes the generic text.
     return response.ok || answer.error || answer.missingKeys ? answer : { error: "Something went wrong." };
   };
 }
 
+// setTimeout only takes a callback, so it can't be awaited. Wrapping it in a
+// Promise that resolves when the timer fires lets us write `await wait(5000)`.
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Asks our server to find up to 20 titles. Too many at once (429)? Wait and try again, 3 times. */

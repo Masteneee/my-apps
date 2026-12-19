@@ -49,6 +49,8 @@ export function ListView({ listId }: { listId: string }) {
     return () => {
       cancelled = true;
     };
+    // `viewer` isn't used inside, but it's in the list on purpose: logging in or
+    // out changes whether a PRIVATE list is visible, so we load it again then.
   }, [listId, viewer, status]);
 
   if (!loaded || loaded.listId !== listId) return <SkeletonRows label="Loading list" />;

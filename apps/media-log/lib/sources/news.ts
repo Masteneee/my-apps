@@ -70,6 +70,10 @@ export function decodeEntities(text: string): string {
 
 /** The text inside the first <tag>...</tag> of `xml`, decoded, or null. */
 function tagText(xml: string, tag: string): string | null {
+  // The regex, piece by piece: `<title` then optional attributes (`(?:\s[^>]*)?`, e.g.
+  // `<source url="...">`), then `>`, then the text we keep. `[\s\S]` means "any
+  // character, line breaks included" (a plain `.` skips line breaks), and `*?` stops
+  // at the FIRST closing tag instead of the last one in the whole feed.
   const match = xml.match(new RegExp(`<${tag}(?:\\s[^>]*)?>([\\s\\S]*?)</${tag}>`));
   return match ? decodeEntities(match[1]) : null;
 }

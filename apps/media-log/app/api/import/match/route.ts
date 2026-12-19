@@ -16,6 +16,9 @@ const NO_STORE = { "Cache-Control": "no-store" };
 // Which catalog to search, and how to pick the right result, for each type.
 const CATALOGS = {
   movie: { source: "tmdb", pick: pickLetterboxdMatch, query: (q: MatchQuery) => q.name },
+  // The regex cuts a series note in brackets at the end: "The Way of Kings (The Stormlight
+  // Archive, #1)" -> "The Way of Kings". Open Library's search doesn't know Goodreads'
+  // series notes, so leaving them in would find nothing.
   book: { source: "openlibrary", pick: pickGoodreadsMatch, query: (q: MatchQuery) => q.name.replace(/\s*\([^)]*#[^)]*\)\s*$/, "") },
 } as const;
 
@@ -23,6 +26,9 @@ export async function POST(request: Request) {
   const blocked = rateLimitOrNull(request, "match");
   if (blocked) return blocked;
 
+  // A body that isn't JSON at all would make request.json() throw and crash the
+  // route (a 500). .catch(() => null) turns it into null, which cleanMatchRequest
+  // refuses like any other bad body, so the caller gets a clear 400 instead.
   const body = cleanMatchRequest(await request.json().catch(() => null));
   if (!body) return Response.json({ error: "Send a type and up to 20 titles." }, { status: 400, headers: NO_STORE });
 
@@ -39,6 +45,9 @@ export async function POST(request: Request) {
       try {
         return catalog.pick(item, await entry.adapter.search(query, options));
       } catch {
+        // The live search failed (down, timeout). Try the saved sample instead, if
+        // this source has one; if that fails too, .catch(() => []) means "no results",
+        // so one bad title never makes the whole batch fail.
         if (!entry.fallback) return null;
         return catalog.pick(item, await entry.fallback.search(query, options).catch(() => []));
       }

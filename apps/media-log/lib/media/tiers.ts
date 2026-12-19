@@ -42,6 +42,9 @@ export function buildTierList(logs: LogWithMedia[], kind: MediaType | "all", mov
     if (kind !== "all" && log.media.type !== kind) continue;
     if (!newest.has(log.media_item_id)) newest.set(log.media_item_id, { item: log.media, rating: log.rating });
   }
+  // Best rating first (b - a sorts high to low). When two ratings are equal the
+  // subtraction gives 0, which counts as false, so `||` moves on to the title (A to Z).
+  // That keeps each row in the same order on every visit.
   const sorted = [...newest.entries()].sort(
     ([, a], [, b]) => b.rating - a.rating || a.item.title.localeCompare(b.item.title),
   );
