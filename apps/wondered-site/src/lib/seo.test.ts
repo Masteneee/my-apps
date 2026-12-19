@@ -70,3 +70,46 @@ describe('buildSitemap', () => {
     expect(buildSitemap([{ url: 'https://x.ca/?a=1&b=2' }])).toContain('?a=1&amp;b=2');
   });
 });
+
+// ---------- Bug hunt (Dec 2026) ----------
+describe('SEO edge cases', () => {
+  it('drops a ?query, a #part and extra slashes from SITE_URL', () => {
+    expect(resolveSiteUrl('https://wondered.ca/?ref=x#top')).toBe('https://wondered.ca');
+    expect(resolveSiteUrl('https://wondered.ca//')).toBe('https://wondered.ca');
+    expect(resolveSiteUrl('  https://wondered.ca  ')).toBe('https://wondered.ca');
+  });
+
+  it('falls back to the placeholder when the https:// part is missing', () => {
+    // "wondered.ca" alone is not a full address for new URL(). See LEARNING.md (needs a choice).
+    expect(resolveSiteUrl('wondered.ca')).toBe(DEFAULT_SITE_URL);
+  });
+
+  it('gives the home page for an empty path', () => {
+    expect(absoluteUrl('https://wondered.ca', '')).toBe('https://wondered.ca/');
+  });
+
+  it('keeps text of exactly the limit as it is, and cuts one character more', () => {
+    const exact = 'a'.repeat(155) + ' bcde'; // 160 characters
+    expect(metaDescription(exact)).toBe(exact);
+    expect(metaDescription(exact + 'f').endsWith('...')).toBe(true);
+    expect(metaDescription(exact + 'f').length).toBeLessThanOrEqual(160);
+  });
+
+  it('cuts one giant word in the middle (there is no space to cut at)', () => {
+    const result = metaDescription('x'.repeat(300));
+    expect(result).toBe('x'.repeat(157) + '...');
+  });
+
+  it('gives empty text for an empty description', () => {
+    expect(metaDescription('   \n ')).toBe('');
+  });
+
+  it('writes the sitemap date from a YAML date without slipping a day', () => {
+    // z.coerce.date("2026-11-05") gives midnight UTC, and the sitemap uses the UTC day.
+    expect(buildSitemap([{ url: 'https://x.ca/', lastmod: new Date('2026-11-05') }])).toContain('<lastmod>2026-11-05</lastmod>');
+  });
+
+  it('builds a valid empty sitemap', () => {
+    expect(buildSitemap([])).toContain('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n</urlset>');
+  });
+});

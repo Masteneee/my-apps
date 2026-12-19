@@ -62,3 +62,50 @@ describe('jump to the answer', () => {
     expect(answerAtSeconds(2.5)).toBeNull();
   });
 });
+
+// ---------- Bug hunt (Dec 2026) ----------
+// youtube_id must be the bare ID. These are the ways a whole address usually gets pasted
+// by mistake; each one must be refused, so the build stops with the "11 character ID" message.
+describe('pasted YouTube addresses are refused', () => {
+  it.each([
+    'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+    'https://youtu.be/dQw4w9WgXcQ',
+    'youtu.be/dQw4w9WgXcQ',
+    'https://www.youtube.com/shorts/dQw4w9WgXcQ',
+    'https://m.youtube.com/watch?v=dQw4w9WgXcQ&t=30s',
+    'https://www.youtube.com/embed/dQw4w9WgXcQ',
+    'dQw4w9WgXcQ?si=abc',
+    ' dQw4w9WgXcQ', // a space in front
+    'dQw4w9WgXcQ1', // 12 characters
+    'dQw4w9WgXc!', // a character an ID never has
+  ])('%s', (pasted) => {
+    expect(isValidYouTubeId(pasted)).toBe(false);
+  });
+});
+
+describe('answer_at edge cases', () => {
+  it('accepts the smallest and largest real times', () => {
+    expect(answerAtSeconds('0:00')).toBe(0);
+    expect(answerAtSeconds('59:59')).toBe(3599);
+    expect(answerAtSeconds('1:00:00')).toBe(3600);
+    expect(answerAtSeconds('90:00')).toBe(5400); // no hours part: minutes may go past 59, like YouTube allows
+  });
+
+  it('refuses one-digit seconds, spaces and NaN', () => {
+    expect(answerAtSeconds('1:5')).toBeNull();
+    expect(answerAtSeconds(' 1:05')).toBeNull();
+    expect(answerAtSeconds('1:05 ')).toBeNull();
+    expect(answerAtSeconds(Number.NaN)).toBeNull();
+  });
+
+  it('round-trips: clockTime of the seconds gives back the same text', () => {
+    for (const text of ['0:07', '1:05', '59:59', '1:00:00', '1:02:30']) {
+      expect(clockTime(answerAtSeconds(text) as number)).toBe(text);
+    }
+  });
+
+  it('never adds a start time that is not a whole positive number', () => {
+    expect(youTubeEmbedUrl('dQw4w9WgXcQ', -5)).toBe('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1');
+    expect(youTubeEmbedUrl('dQw4w9WgXcQ', Number.NaN)).toBe('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1');
+  });
+});

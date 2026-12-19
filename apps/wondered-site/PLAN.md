@@ -52,6 +52,13 @@ Full explanation with headings, diagrams, maybe a small interactive demo.
 
 - Extra (marathon, Dec 11): script-to-page command that drafts a question page from a video script.
 
+## Status (Dec 2026)
+- [x] Stage 1: Skeleton + content system
+- [x] Stage 2: Discovery
+- [x] Stage 3: Video + interactivity
+- [x] Stage 4: Ship it (everything but the real deploy, which waits for you: see README "Deploy to Vercel")
+- [x] Extras: script-to-page command, end-of-page quiz, "Jump to the answer"
+
 ## Kickoff prompt
 ```
 Read CLAUDE.md and PLAN.md. Do Stage 1 only. Start with a short plan,

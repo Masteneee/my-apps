@@ -44,7 +44,8 @@ DRAFT `src/content/questions/<slug>.mdx` with the title, the source links, today
 split under the template headings. It never replaces an existing page, and it stops if the script has no
 source links. Then follow what it prints: rewrite `short_answer`, write the spelled-out numbers it lists
 as digits, delete the DRAFT comment, and run `npm test && npm run build`. In the voiceover, a "..." at the
-end of a line becomes a period and a "..." in the middle becomes "…".
+end of a line becomes a period, a "..." in the middle becomes "…", and a line that is only "..." (a pause)
+is left out of the page.
 
 ## Videos, interactive demos and the suggest form
 
@@ -125,4 +126,4 @@ After that, every push to `main` that touches the site redeploys it automaticall
 
 Stage 1 (skeleton + content system), Stage 2 (discovery: search, random, related, dark mode),
 Stage 3 (click-to-load YouTube embeds, slider demo, suggest form) and Stage 4 (SEO, share images, GitHub Actions,
-template, deploy steps) done. The site is not deployed yet: follow "Deploy to Vercel" above.
+template, deploy steps) done, plus the extras: the end-of-page quiz, "Jump to the answer" and `npm run script-to-page`. The site is not deployed yet: follow "Deploy to Vercel" above.

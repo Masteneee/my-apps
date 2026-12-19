@@ -175,3 +175,80 @@ describe('buildPage', () => {
     expect(buildPage(script, { date: DAY, slug: 'popcorn', category: 'physics' }).content).toContain('category: physics');
   });
 });
+
+// ---------- Bug hunt (Dec 2026) ----------
+
+describe('slugify edge cases', () => {
+  it('spells out letters that have no accent to remove (œ, æ, ß)', () => {
+    // Bug: these letters were deleted, so "cœur" became "c-ur".
+    expect(slugify('Why does my cœur race?')).toBe('why-does-my-coeur-race');
+    expect(slugify('Æther')).toBe('aether');
+    expect(slugify('Straße')).toBe('strasse');
+  });
+
+  it('handles curly quotes, symbols and numbers', () => {
+    expect(slugify('Why do we say “cheese”?')).toBe('why-do-we-say-cheese');
+    expect(slugify('Is 2+2=4 everywhere?')).toBe('is-2-2-4-everywhere');
+    expect(slugify('L’eau bout à 100 °C')).toBe('leau-bout-a-100-c');
+  });
+
+  it('gives an empty slug for a title with no letters, and buildPage then stops with a message', () => {
+    expect(slugify('🍿🍿')).toBe('');
+    expect(() => buildPage({ title: '🍿', voiceoverLines: ['Hi.'], sources: ['https://a.com'] }, { date: DAY }))
+      .toThrow("can't be a file name");
+  });
+});
+
+describe('cleanVoiceLine edge cases', () => {
+  it('turns a line that is only a pause ("..." or "…") into nothing, not a lone "."', () => {
+    // Bug: a pause-only line became a paragraph that was just ".".
+    expect(cleanVoiceLine('...')).toBe('');
+    expect(cleanVoiceLine('  …  ')).toBe('');
+  });
+
+  it('keeps "…" at the start and handles four dots', () => {
+    expect(cleanVoiceLine('…and then it pops.')).toBe('…and then it pops.');
+    expect(cleanVoiceLine('It pops....')).toBe('It pops.');
+  });
+
+  it('leaves no stray "." paragraph in the page for a pause line', () => {
+    const page = buildPage({ title: 'Q', voiceoverLines: ['First line.', '...', 'Second line.'], sources: ['https://a.com'] }, { date: DAY });
+    expect(page.content).not.toMatch(/\n\.\n/);
+    expect(page.shortAnswer).toBe('First line. Second line.');
+  });
+});
+
+describe('parseScript edge cases', () => {
+  it('reads a script saved with Windows line endings (\\r\\n)', () => {
+    const md = '## Script 1: Why?\r\n**Voiceover**\r\n```\r\nIce floats.\r\n```\r\n**Sources:** https://a.com\r\n';
+    expect(parseScript(md)).toEqual({ title: 'Why?', voiceoverLines: ['Ice floats.'], sources: ['https://a.com'] });
+  });
+
+  it('keeps going to the end of the section when the closing ``` is missing', () => {
+    const md = '## Q\n**Sources:** https://a.com\n**Voiceover**\n```\nLine one.\nLine two.';
+    expect(parseScript(md).voiceoverLines).toEqual(['Line one.', 'Line two.']);
+  });
+
+  it('keeps each link once and drops a final "." after it', () => {
+    const md = '## Q\n```\nHi.\n```\nSources: https://a.com/x. and https://a.com/x, https://b.com/y_(z)';
+    expect(parseScript(md).sources).toEqual(['https://a.com/x', 'https://b.com/y_(z)']);
+  });
+
+  it('does not take a "Sources:" line from inside the voiceover code block', () => {
+    const md = '## Q\n**Voiceover**\n```\nSources say ice floats.\n```\n**Sources:** https://real.com';
+    expect(parseScript(md).sources).toEqual(['https://real.com']);
+  });
+});
+
+describe('helpers edge cases', () => {
+  it('splits 0, 2 and 3 paragraphs in order', () => {
+    expect(splitInThree([])).toEqual([[], [], []]);
+    expect(splitInThree([1, 2])).toEqual([[1], [2], []]);
+    expect(splitInThree([1, 2, 3])).toEqual([[1], [2], [3]]);
+  });
+
+  it('uses the local date late at night (not tomorrow in UTC)', () => {
+    expect(localDateString(new Date(2026, 11, 19, 23, 59))).toBe('2026-12-19');
+    expect(localDateString(new Date(2028, 1, 29, 12))).toBe('2028-02-29');
+  });
+});

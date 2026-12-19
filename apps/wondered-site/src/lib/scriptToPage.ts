@@ -138,6 +138,11 @@ export function slugify(title: string): string {
     .normalize('NFD') // splits "é" into "e" + an accent mark...
     .replace(/[̀-ͯ]/g, '') // ...so we can delete the accent marks
     .toLowerCase()
+    // œ, æ and ß are letters of their own, not a letter + an accent, so NFD can't split them.
+    // Spell them out, or the next step would turn "cœur" into "c-ur".
+    .replace(/œ/g, 'oe')
+    .replace(/æ/g, 'ae')
+    .replace(/ß/g, 'ss')
     .replace(/['’]/g, '') // "doesn't" -> "doesnt", not "doesn-t"
     .replace(/[^a-z0-9]+/g, '-') // every run of other characters becomes one dash
     .replace(/^-+|-+$/g, ''); // no dash at the start or end
@@ -150,6 +155,9 @@ function isValidSlug(slug: string): boolean {
 // The voice script uses "..." for pauses. On the page:
 // "..." at the end of a line becomes a period, "..." in the middle becomes the single "…" character.
 export function cleanVoiceLine(line: string): string {
+  // A line that is only a pause ("..." or "…") has no words for the page: return "" so
+  // buildPage drops it, instead of the rule below turning it into a lone ".".
+  if (/^[.…\s]*$/.test(line)) return '';
   return line
     .trim()
     .replace(/\s*(\.\.\.|…)$/, (_match, _dots, offset: number, whole: string) =>

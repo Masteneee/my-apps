@@ -55,3 +55,18 @@ describe('ogSvg', () => {
     expect(svg).not.toContain('1 < 2');
   });
 });
+
+// ---------- Bug hunt (Dec 2026) ----------
+describe('share image edge cases', () => {
+  it('ignores extra spaces and line breaks in the title', () => {
+    expect(wrapText('  Why   is\nthe sky  blue? ', 30, 3)).toEqual(['Why is the sky blue?']);
+  });
+
+  it('removes a trailing comma or ? before adding "..."', () => {
+    expect(wrapText('one two, three four five', 8, 1)).toEqual(['one two...']);
+  });
+
+  it('escapes the category label too', () => {
+    expect(ogSvg({ title: 'Q', label: 'R&D' })).toContain('R&amp;D');
+  });
+});

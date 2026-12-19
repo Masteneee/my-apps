@@ -527,3 +527,18 @@ The first thing in the page is now a "Skip to content" link that stays hidden (`
 Follow-ups: each question in a list is a heading again (h3 under the page's h2, h2 on category pages), so screen-reader users can jump between questions. And the phone's browser bar now follows the site's own Dark/Light toggle, not just the system setting: one `theme-color` tag whose colour the startup script and the toggle update.
 
 Follow-up: on phones the question title is 36px (not 48px) and can hyphenate, because one long word at 48px is wider than a 320px screen.
+
+## Bug hunt (Dec 2026)
+
+Two bugs found in `src/lib/scriptToPage.ts`, each shown first by a failing test, then fixed with a small change.
+
+**1. "cœur" became "c-ur" in a slug.** `slugify` removes accents with a trick: `normalize('NFD')` splits "é" into "e" plus a separate accent mark, and then the accent marks are deleted. But œ, æ and ß are not "a letter plus an accent": they are letters of their own, so NFD leaves them whole, and the next step (every character that isn't a-z or 0-9 becomes a dash) cut them out of the word. Fix: spell them out first (œ -> oe, æ -> ae, ß -> ss). Test: `scriptToPage.test.ts`, "spells out letters that have no accent to remove (œ, æ, ß)".
+
+**2. A pause line in the voiceover left a lone "." on the page.** ElevenLabs scripts use "..." for pauses, sometimes on a line of their own. `cleanVoiceLine` turns a "..." at the end of a line into a period, so a line that was ONLY "..." became ".", and `buildPage` kept it as a paragraph (its filter only drops empty text). Fix: a line made only of dots and "…" now returns "", which `buildPage` already drops. Tests: "turns a line that is only a pause into nothing" and "leaves no stray "." paragraph in the page for a pause line".
+
+**Tests added (76 -> 119).** Pasted YouTube addresses that must be refused (`youtu.be/...`, `watch?v=...&t=30s`, `/shorts/`, `/embed/`, a space in front), `answer_at` edges and a round trip with `clockTime`, SEO edges (a `SITE_URL` with `?query` or `#part`, text of exactly 160 characters, one giant word, an empty sitemap), related and random questions with only one or two questions on the site, slugs for titles with symbols or no letters at all, scripts saved with Windows line endings, a missing closing ```, and links listed twice.
+
+**Needs your choice (not changed).** `SITE_URL=wondered.ca` (without `https://`) is not a full address, so the site quietly uses the placeholder `https://wondered-site.vercel.app` instead. Adding `https://` in front by itself would be friendlier, but it changes a rule you set ("better a working placeholder than a broken build"), so it's your call. A test pins today's behaviour.
+
+### Try it yourself
+In `scriptToPage.test.ts`, add a test for `slugify('Ça coûte 5 $ ?')`. Write what you expect first. Then try the Turkish dotted capital `İ`: what does `toLowerCase()` give, and does the slug still look right?

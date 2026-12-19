@@ -46,3 +46,35 @@ describe('pickRandomSlug', () => {
     expect(pickRandomSlug([], null, () => 0.5)).toBeNull();
   });
 });
+
+// ---------- Bug hunt (Dec 2026): tiny collections ----------
+describe('discovery with very few questions', () => {
+  it('related: nothing when the site has only this question', () => {
+    expect(relatedQuestions([sky], sky)).toEqual([]);
+  });
+
+  it('related: limit 0 gives an empty list', () => {
+    expect(relatedQuestions(all, sky, 0)).toEqual([]);
+  });
+
+  it('related: two questions with the same date keep their file order', () => {
+    const first = q('first', 'math', '2026-06-01');
+    const second = q('second', 'math', '2026-06-01');
+    const current = q('current', 'math', '2026-01-01');
+    expect(relatedQuestions([first, second, current], current).map((x) => x.id)).toEqual(['first', 'second']);
+  });
+
+  it('random: two questions always go to the other one', () => {
+    expect(pickRandomSlug(['a', 'b'], 'a', () => 0)).toBe('b');
+    expect(pickRandomSlug(['a', 'b'], 'a', () => 0.999)).toBe('b');
+  });
+
+  it('random: works when the current page is not in the list (e.g. the 404 page)', () => {
+    expect(pickRandomSlug(['a', 'b'], 'not-a-question', () => 0.5)).toBe('b');
+  });
+
+  it('random: the largest value random() can give still picks the last slug', () => {
+    // Math.random() is always below 1; this is the closest a number gets to 1.
+    expect(pickRandomSlug(['a', 'b', 'c'], null, () => 1 - Number.EPSILON)).toBe('c');
+  });
+});
