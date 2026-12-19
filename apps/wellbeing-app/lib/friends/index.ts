@@ -4,7 +4,7 @@
 // mock.ts or supabase.ts themselves.
 
 import { authMode, getAuthService } from "../auth";
-import { createMemoryStorage } from "../auth/mock";
+import { browserStorage } from "../auth/mock";
 import { getSupabaseClient } from "../supabase/client";
 import { createMockFriendsStore, type DemoFriendTools } from "./mock";
 import { createSupabaseFriendsStore } from "./supabase";
@@ -20,7 +20,8 @@ function getStore(): FriendsStore & Partial<DemoFriendTools> {
   if (authMode === "supabase") {
     store = createSupabaseFriendsStore(getSupabaseClient());
   } else {
-    const storage = typeof window === "undefined" ? createMemoryStorage() : window.localStorage;
+    // browserStorage: also works when the browser blocks localStorage (see ../auth/mock.ts).
+    const storage = browserStorage();
     store = createMockFriendsStore({
       storage,
       getCurrentUserId: async () => (await getAuthService().getCurrentUser())?.id ?? null,

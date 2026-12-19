@@ -5,6 +5,17 @@
 import { validateUsername } from "../auth/validation";
 import type { Friendship, FriendshipView, PublicProfile, SharedStreak, SharedStreakView } from "./types";
 
+/**
+ * Which item a picker (a <select>) really has chosen: `chosen` if it's still
+ * in the list, otherwise the first one ("" = nothing picked yet). Why: if you
+ * pick a friend, then remove that friend, React shows the FIRST option in the
+ * menu, but the old id stayed in state, so "Invite" went to the removed
+ * friend. Null when the list is empty.
+ */
+export function chosenOrFirst(ids: string[], chosen: string): string | null {
+  return ids.includes(chosen) ? chosen : (ids[0] ?? null);
+}
+
 /** The other person in a pair: if I'm user_a it's user_b, and the other way round. */
 export function otherPerson(row: { user_a: string; user_b: string }, me: string): string {
   return row.user_a === me ? row.user_b : row.user_a;

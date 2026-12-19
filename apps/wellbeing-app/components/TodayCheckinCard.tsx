@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { getCheckinStore } from "@/lib/checkin";
 import { todayKey } from "@/lib/checkin/date";
 import { fieldsOf } from "@/lib/checkin/merge";
+import { savesSettled } from "@/lib/checkin/save-tracker";
 import { answeredCount, moodFor, STEPS } from "@/lib/checkin/steps";
 import { buttonPrimary, buttonSecondary, card } from "./ui";
 import { SkeletonLines } from "@/components/Skeleton";
@@ -14,6 +15,7 @@ import { SkeletonLines } from "@/components/Skeleton";
 type Summary = { started: boolean; answered: number; moodValue: number | null; waiting: number };
 
 async function loadSummary(): Promise<Summary> {
+  await savesSettled(); // the check-in you just left may still be saving
   const store = getCheckinStore();
   const date = todayKey();
   const checkin = await store.getCheckin(date); // also sends anything waiting from offline

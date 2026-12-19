@@ -2,11 +2,13 @@
 // Pages and components call `getAuthService()` and never import mock.ts or
 // supabase.ts themselves.
 
-import { createMemoryStorage, createMockAuthService } from "./mock";
+import { browserStorage, createMockAuthService } from "./mock";
 import { getSupabaseClient } from "../supabase/client";
 import { createSupabaseAuthService } from "./supabase";
 import type { AuthMode, AuthService } from "./types";
 
+// For the few components that touch localStorage themselves (safe when blocked).
+export { browserStorage };
 export type { AuthMode, AuthService, AuthUser, NewProfile, Profile } from "./types";
 
 /** Real Supabase only if BOTH values are filled in, otherwise the mock. */
@@ -33,9 +35,9 @@ export function getAuthService(): AuthService {
     service = createSupabaseAuthService(getSupabaseClient());
   } else {
     // localStorage only exists in the browser. On the server (during the
-    // build or the first render) we fall back to a throwaway in-memory store.
-    const storage = typeof window === "undefined" ? createMemoryStorage() : window.localStorage;
-    service = createMockAuthService(storage);
+    // build or the first render), or when the browser blocks it, we fall
+    // back to an in-memory store (see browserStorage in ./mock.ts).
+    service = createMockAuthService(browserStorage());
   }
   return service;
 }

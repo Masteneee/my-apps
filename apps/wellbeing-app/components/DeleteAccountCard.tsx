@@ -6,7 +6,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { getAuthService } from "@/lib/auth";
+import { browserStorage, getAuthService } from "@/lib/auth";
 import { PENDING_SYNC_PREFIX } from "@/lib/checkin/offline";
 import { useAuth } from "./AuthProvider";
 import { card, input, label } from "./ui";
@@ -30,7 +30,9 @@ export function DeleteAccountCard() {
       await getAuthService().deleteAccount();
       // Check-ins saved while offline wait in this browser. The account is
       // gone, so they can never be sent: throw them away too.
-      window.localStorage.removeItem(PENDING_SYNC_PREFIX + user.id);
+      // browserStorage(), not window.localStorage: with storage blocked, the
+      // latter threw AFTER the account was deleted, and the page said it failed.
+      browserStorage().removeItem(PENDING_SYNC_PREFIX + user.id);
       router.replace("/");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not delete the account. Try again.");

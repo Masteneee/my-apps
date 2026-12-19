@@ -14,6 +14,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getCheckinStore, type CheckinFields, type CheckinPatch, type Habit } from "@/lib/checkin";
 import { diffCheckin } from "@/lib/checkin/merge";
+import { trackSave } from "@/lib/checkin/save-tracker";
 
 /** idle = nothing to save yet; waiting = saved on this device, will sync when online. */
 export type SaveStatus = "idle" | "saving" | "saved" | "waiting" | "error";
@@ -31,8 +32,10 @@ export function useCheckinSaver(date: string, initial: CheckinFields) {
   const chainRef = useRef<Promise<void>>(Promise.resolve());
 
   // Runs one save after the previous ones, and shows how it went.
+  // trackSave: other screens (Home, streaks...) wait for this chain before
+  // they load, so they never show the check-in from before your last answer.
   const queue = useCallback((save: () => Promise<boolean>) => {
-    chainRef.current = chainRef.current.then(async () => {
+    chainRef.current = trackSave(chainRef.current.then(async () => {
       try {
         const didSave = await save();
         if (!didSave) return;
@@ -43,7 +46,7 @@ export function useCheckinSaver(date: string, initial: CheckinFields) {
         setStatus("error");
         setError(err instanceof Error ? err.message : "Couldn't save. Try again.");
       }
-    });
+    }));
     return chainRef.current;
   }, []);
 

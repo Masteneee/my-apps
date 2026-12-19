@@ -44,6 +44,37 @@ export function createMemoryStorage(): Pick<Storage, "getItem" | "setItem" | "re
   };
 }
 
+// One shared memory storage for when the browser refuses localStorage.
+// Shared (not one per call) so the login, the check-ins and the friends,
+// which each ask for storage, still see each other's data during this visit.
+let fallbackStorage: ReturnType<typeof createMemoryStorage> | null = null;
+
+/**
+ * The browser's localStorage, or a memory stand-in when it can't be used.
+ * `read` is `() => window.localStorage`. Just READING window.localStorage
+ * throws a SecurityError when cookies/site data are blocked (Chrome, Safari),
+ * and it is null in Firefox with storage turned off. Without this, the app
+ * crashed on its first page. With it, the app works; in demo mode nothing
+ * survives a reload, which is the best a blocked browser allows.
+ */
+export function pickStorage(
+  read: () => Pick<Storage, "getItem" | "setItem" | "removeItem"> | null | undefined,
+): Pick<Storage, "getItem" | "setItem" | "removeItem"> {
+  try {
+    const storage = read();
+    if (storage) return storage;
+  } catch {
+    // blocked: use the fallback below
+  }
+  fallbackStorage ??= createMemoryStorage();
+  return fallbackStorage;
+}
+
+/** localStorage in the browser, a throwaway memory store on the server (during the build). */
+export function browserStorage(): Pick<Storage, "getItem" | "setItem" | "removeItem"> {
+  return typeof window === "undefined" ? createMemoryStorage() : pickStorage(() => window.localStorage);
+}
+
 export function createMockAuthService(
   storage: KeyValueStorage,
   // How new ids are made. Tests can pass a predictable one.

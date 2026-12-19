@@ -908,3 +908,22 @@ New tests: 381 before, 401 after.
 
 ### Exercise
 In the browser console, type `3.8 - 3.5`, then `Number((3.8 - 3.5).toFixed(6))`. Then find two moods averages you could really get (like 4.2 and 3.9) and check if their difference is "exactly" 0.3 for the computer.
+
+## Bug hunt 2: the screens (Dec 2026)
+
+The first bug hunt checked the maths in `lib/`. This one checked the screens in `components/`: double taps, offline, a removed friend, a browser that blocks storage. When a bug lived in a screen, its decision was moved into a small pure function so a test could catch it (`lib/screens.test.ts` and `lib/checkin/save-tracker.test.ts`; each failed before its fix).
+
+**1. A browser that blocks storage crashed the app (`lib/auth/mock.ts`).** With cookies/site data blocked, just reading `window.localStorage` throws an error (in Firefox with storage off, it's `null`). The login, the check-ins and the friends all read it on the first page, so nothing worked, not even in Supabase mode. Fix: `browserStorage()` uses one shared memory stand-in instead (shared, so the three parts still see each other's data). The app works; in demo mode nothing survives a reload. Same fix in "Delete my account", which said it failed AFTER the account was deleted.
+
+**2. Home could show your check-in from before your last answer (`lib/checkin/save-tracker.ts`).** Pick a mood and tap Home right away: the check-in saves as it closes, and at the same moment Home asks for today's check-in. With Supabase those are two requests racing, and if the read wins, Home is out of date. Fix: the check-in's saves are tracked, and Home, the check-in page, streaks and friends wait for them (3 seconds at most, so a stuck connection can't block them) before loading.
+
+**3. "Invite" could go to a friend you removed (`lib/friends/views.ts`, `SharedStreaksSection.tsx`).** Pick Sam in "Start a shared streak", then remove Sam: the menu now shows your first friend, but Sam's id stayed in the page's memory, so Invite went to Sam (the demo then refused it: "You can only share a streak with a friend."). The habit menu already handled this; the friend menu didn't. Fix: `chosenOrFirst` uses your choice only if it's still in the list, otherwise the first one, which is what the menu shows.
+
+**4. Accepting an invite twice made two habits (`SharedStreaksSection.tsx`).** "New yes/no habit" first creates the habit, then accepts. If the accept failed (no network), tapping Accept again created ANOTHER habit with the same name. Fix: the page remembers the habit it already made and reuses it. No test: it's page behaviour.
+
+Checked and fine: the check-in's save-as-you-go (saves run one after the other, each sends only what changed, so a double tap or `visibilitychange` + `pagehide` together never save twice; offline changes wait in the queue), the habits form (the button is disabled while saving), the export (same), friends' buttons (disabled while busy), the breathing timer (its interval is cleared), the service worker and the offline page, the reminder (a calendar file: it never asks for notification permission). No text you or a friend typed is ever put in the page as HTML.
+
+New tests: 401 before, 413 after.
+
+### Exercise
+Open `lib/checkin/save-tracker.ts`. Why does `trackSave` remove a save from the set when it FAILS too, not only when it works? Write what would happen to the Home screen if it didn't.

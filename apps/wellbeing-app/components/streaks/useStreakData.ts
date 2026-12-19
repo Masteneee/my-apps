@@ -6,6 +6,7 @@
 import { useEffect, useState } from "react";
 import { getCheckinStore, type CheckinDay, type Habit, type HabitEntry } from "@/lib/checkin";
 import { todayKey } from "@/lib/checkin/date";
+import { savesSettled } from "@/lib/checkin/save-tracker";
 import { HISTORY_START, summarizeStreaks, type StreakSummary } from "@/lib/streaks";
 
 export type StreakData = {
@@ -19,6 +20,7 @@ export type StreakData = {
 export type Loaded = { data: StreakData; error: null } | { data: null; error: string };
 
 async function loadStreakData(): Promise<StreakData> {
+  await savesSettled(); // the check-in you just left may still be saving
   // "Today" in this phone's time zone, worked out here in the browser.
   const today = todayKey();
   const store = getCheckinStore();

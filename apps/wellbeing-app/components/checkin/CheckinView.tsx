@@ -5,6 +5,7 @@
 import { useEffect, useState } from "react";
 import { getCheckinStore, type Checkin, type Habit, type HabitEntry } from "@/lib/checkin";
 import { todayKey } from "@/lib/checkin/date";
+import { savesSettled } from "@/lib/checkin/save-tracker";
 import { buttonSecondary, card } from "../ui";
 import { useRequireAccount } from "../useRequireAccount";
 import { CheckinFlow } from "./CheckinFlow";
@@ -14,6 +15,7 @@ type Day = { date: string; checkin: Checkin | null; entries: HabitEntry[]; habit
 type Loaded = { day: Day; error: null } | { day: null; error: string };
 
 async function loadToday(): Promise<Day> {
+  await savesSettled(); // a check-in you just left may still be saving
   // Worked out in the browser, never on the server: only the phone knows its time zone.
   const date = todayKey();
   const store = getCheckinStore();

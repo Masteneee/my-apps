@@ -4,10 +4,11 @@
 // the form to start a new one.
 
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { getCheckinStore } from "@/lib/checkin";
 import { getFriendsStore, type FriendshipView, type SharedStreakView } from "@/lib/friends";
 import { friendName, sharedStreakHint } from "@/lib/friends/shared-streaks";
+import { chosenOrFirst } from "@/lib/friends/views";
 import { buttonPrimary, card, input, label, link } from "../ui";
 import { smallButton, useAction } from "./useAction";
 import type { FriendsData } from "./useFriendsData";
@@ -102,6 +103,10 @@ function Invite({ view, data, busy, run }: { view: SharedStreakView; data: Frien
   // Start on your habit with the same name, if you have one; else "make a new one".
   const match = data.habits.find((h) => sameName(h.name, view.habit_name));
   const [choice, setChoice] = useState(match?.id ?? NEW_HABIT);
+  // The habit made by a first try that then failed (e.g. the network dropped
+  // before the accept went through). Tapping Accept again reuses it: before,
+  // each try made one more habit with the same name.
+  const createdHabitId = useRef<string | null>(null);
 
   async function accept() {
     await run(async () => {
@@ -109,7 +114,8 @@ function Invite({ view, data, busy, run }: { view: SharedStreakView; data: Frien
       if (choice === NEW_HABIT) {
         // A simple yes/no habit with the same name. You can't see your
         // friend's habit (its type or goal), only its name.
-        habitId = (await getCheckinStore().createHabit({ name: view.habit_name, type: "checkbox" })).id;
+        createdHabitId.current ??= (await getCheckinStore().createHabit({ name: view.habit_name, type: "checkbox" })).id;
+        habitId = createdHabitId.current;
       }
       await getFriendsStore().acceptSharedStreak(view.id, habitId);
     });
@@ -167,8 +173,10 @@ function StartSharedStreak({ data, friends, busy, run }: { data: FriendsData; fr
     );
   }
 
-  // Empty choice = the first one in the list (so the form works without touching the selects).
-  const chosenFriend = friendId || friends[0].friend.id;
+  // Empty choice = the first one in the list (so the form works without touching
+  // the selects). A friend you removed since also falls back to the first one,
+  // which is what the menu shows (see chosenOrFirst).
+  const chosenFriend = chosenOrFirst(friends.map((f) => f.friend.id), friendId) ?? friends[0].friend.id;
   const chosenHabit = data.habits.find((h) => h.id === habitId) ?? data.habits[0];
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {

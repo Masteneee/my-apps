@@ -4,7 +4,7 @@
 // import mock.ts, supabase.ts or offline.ts themselves.
 
 import { authMode, getAuthService } from "../auth";
-import { createMemoryStorage } from "../auth/mock";
+import { browserStorage } from "../auth/mock";
 import { getSupabaseClient } from "../supabase/client";
 import { createMockCheckinStore } from "./mock";
 import { createOfflineAwareStore } from "./offline";
@@ -29,8 +29,9 @@ let store: CheckinStore | null = null;
 export function getCheckinStore(): CheckinStore {
   if (store) return store;
 
-  // localStorage only exists in the browser (not during the build on the server).
-  const storage = typeof window === "undefined" ? createMemoryStorage() : window.localStorage;
+  // localStorage only exists in the browser (not during the build on the
+  // server), and a browser can block it: browserStorage handles both.
+  const storage = browserStorage();
   // Both stores ask the auth service who is signed in.
   const getCurrentUserId = async () => (await getAuthService().getCurrentUser())?.id ?? null;
 

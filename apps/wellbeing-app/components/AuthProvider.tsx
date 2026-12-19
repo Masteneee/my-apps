@@ -4,7 +4,7 @@
 // Copied from apps/media-log, plus the offline profile cache (lib/auth/profile-cache.ts).
 
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { getAuthService, type AuthUser, type Profile } from "@/lib/auth";
+import { browserStorage, getAuthService, type AuthUser, type Profile } from "@/lib/auth";
 import { clearCachedProfile, loadCachedProfile, saveCachedProfile } from "@/lib/auth/profile-cache";
 
 type AuthState = {
@@ -28,8 +28,10 @@ const AuthContext = createContext<AuthState | null>(null);
 type LoadedProfile = { userId: string; profile: Profile | null; error: string | null };
 
 // localStorage only exists in the browser (not during the build on the server).
+// browserStorage(): reading window.localStorage directly throws when the
+// browser blocks it, which crashed every page (see lib/auth/mock.ts).
 function storage() {
-  return typeof window === "undefined" ? null : window.localStorage;
+  return typeof window === "undefined" ? null : browserStorage();
 }
 
 /** Loads the profile; if the network fails, falls back to the copy saved last time. */

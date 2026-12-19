@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { getCheckinStore, type Habit } from "@/lib/checkin";
 import { todayKey } from "@/lib/checkin/date";
+import { savesSettled } from "@/lib/checkin/save-tracker";
 import { getFriendsStore, type FriendshipView, type SharedDay, type SharedStreakView } from "@/lib/friends";
 import { summarizeSharedStreaks, type SharedStreakSummary } from "@/lib/friends/shared-streaks";
 import { HISTORY_START } from "@/lib/streaks";
@@ -24,6 +25,7 @@ export type FriendsData = {
 type Loaded = { data: FriendsData; error: null } | { data: null; error: string };
 
 async function loadFriendsData(myId: string): Promise<FriendsData> {
+  await savesSettled(); // a habit you just ticked may still be saving ("done today")
   const today = todayKey(); // in this phone's time zone
   const friends = getFriendsStore();
   const friendships = await friends.listFriendships();
