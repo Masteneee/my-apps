@@ -254,8 +254,11 @@ board.addEventListener('click', (event) => {
   // Tapping the box that's already selected flips across/down. Not on the very
   // first tap, though: the cursor starts on the top-left box, and tapping it
   // to begin shouldn't secretly switch you to "down".
+  // event.detail is 0 for a "click" made by Enter or Space on a focused box:
+  // that keyboard press means "start typing here", never "flip direction".
   const sameBox = row === state.row && col === state.col;
-  if (sameBox && hasTapped && !state.grid.cells[i].block) {
+  const fromKeyboard = event.detail === 0;
+  if (sameBox && hasTapped && !fromKeyboard && !state.grid.cells[i].block) {
     toggleDirection();
   } else {
     moveTo({ row: row, col: col });
@@ -282,7 +285,8 @@ function toggleDirection() {
   save(state);
   render();
   keepTyping();
-  announceCursor();
+  // No announceCursor() here: the click handler that calls this announces the
+  // new direction once, right after (calling it here too read it twice).
 }
 
 // ---------- typing ----------
@@ -646,7 +650,7 @@ function deleteFromShelf(entry) {
   if (storeShelf(removeFromShelf(shelf, entry.id))) setStatus('Deleted "' + entry.name + '".');
   // The list was redrawn: land on the next grid's Delete, or the heading.
   const nextId = neighbourAfterRemoval(ids, entry.id);
-  const nextButton = nextId === null ? null : shelfList.querySelector('[data-delete="' + nextId + '"]');
+  const nextButton = nextId === null ? null : shelfList.querySelector('[data-delete="' + CSS.escape(nextId) + '"]'); // escape: an imported id may hold " or \
   if (nextButton) nextButton.focus();
   else {
     const title = document.getElementById('shelf-title');

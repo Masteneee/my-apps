@@ -374,3 +374,9 @@ Fuzzed: share links (thousands of random grids, every size from 3 to 25, with le
 **Concept: roving tabindex.** In a widget with many items (a grid, a toolbar), only one item is in the Tab order at a time (`tabindex="0"`), the rest have `-1`. Tab enters and leaves the widget in one press; the arrow keys move inside it, and the code moves the `0` along.
 
 **Try it yourself.** In `cellLabel`, the word "block" is said for a black box. Add a test in tests.js for a block that also has a clue number (can that happen?), then try it with the keyboard: Tab to the grid and arrow onto a block.
+
+### Review fixes
+
+- **Enter or Space on the selected box opens typing again.** A keyboard "click" has `event.detail === 0`; only a real tap on the selected box flips across/down now (the arrow keys still switch direction).
+- **Flipping direction is announced once**, not twice (`toggleDirection` no longer announces; the click handler does).
+- **`CSS.escape(nextId)`** in the `[data-delete="..."]` selector, so an odd imported id can't make it throw.
