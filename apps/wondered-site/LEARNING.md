@@ -561,3 +561,5 @@ The first hunt checked the pure helpers in `src/lib`. This one checked the code 
 
 ### Try it yourself
 Open any question page, switch the theme, click a link, then press Back. Now open DevTools, Application panel, "Back/forward cache" section, and click "Test back/forward cache" to see if the browser could keep the page. Then read the `pageshow` part of `ThemeToggle.astro` and explain in one sentence why a normal page load doesn't need it.
+
+Follow-ups: the suggest form refuses a question made only of spaces (`required` lets them through, so the script checks `trim()` and uses `setCustomValidity`), and after a quiz answer keyboard focus moves to the explanation instead of falling to the top of the page.

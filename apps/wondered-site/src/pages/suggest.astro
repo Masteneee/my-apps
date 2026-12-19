@@ -58,11 +58,23 @@ const inputClass =
   let lastSentAt: number | null = null;
   form?.addEventListener('submit', (event) => {
     // "submit" only fires once the browser's own checks (required, email) passed.
+    // But "required" accepts a box full of spaces, so check for real words too.
+    const question = document.getElementById('question') as HTMLTextAreaElement | null;
+    if (question && question.value.trim() === '') {
+      event.preventDefault();
+      question.setCustomValidity('Write your question first.');
+      question.reportValidity(); // shows the message next to the box
+      return;
+    }
     if (isDoubleSubmit(lastSentAt, Date.now())) {
       event.preventDefault(); // the first send is already on its way
       return;
     }
     lastSentAt = Date.now();
+  });
+  // Clear the "write your question first" message as soon as they type.
+  document.getElementById('question')?.addEventListener('input', (event) => {
+    (event.target as HTMLTextAreaElement).setCustomValidity('');
   });
   // Coming back with Back can show this page from memory, with lastSentAt
   // still set. Clear it so a new question can go straight away.
