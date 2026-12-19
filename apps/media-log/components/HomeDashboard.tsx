@@ -11,7 +11,6 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { authMode } from "@/lib/auth";
 import { getDemoStorage } from "@/lib/auth/mock";
-import { DEMO_PEOPLE, seedDemoPeople } from "@/lib/demo/seed";
 import { getMediaStore, type MediaResult, type SocialLog } from "@/lib/media";
 import { logProgressLabel, TYPE_LABELS } from "@/lib/media/display";
 import { displayName } from "@/lib/media/feed";
@@ -28,7 +27,7 @@ import { mediaItemPath } from "@/lib/media/links";
 import { fillLogGenres, mediaResultKey } from "@/lib/media/recommend";
 import { TAG_LABELS } from "@/lib/media/tags";
 import { synopsisStart } from "@/lib/media/title";
-import { sampleCatalog } from "@/lib/sources/catalog";
+import { loadSampleCatalog } from "@/lib/sources/load-catalog";
 import { useAuth } from "./AuthProvider";
 import { Avatar } from "./Avatar";
 import { FirstSteps } from "./FirstSteps";
@@ -54,14 +53,15 @@ const EXPLORE_BATCH = 3;
 async function loadHome(userId: string): Promise<Loaded> {
   const store = getMediaStore();
   // Five requests at the same time instead of one after the other.
-  const [myLogs, feed, dbItems, following, ratings] = await Promise.all([
+  // (The sample catalog loads at the same time: see lib/sources/load-catalog.ts.)
+  const [myLogs, feed, dbItems, following, ratings, catalog] = await Promise.all([
     store.getLogsForUser(userId),
     store.getFeed(),
     store.listMediaItems(),
     store.getFollowing(userId),
     store.listRatings(),
+    loadSampleCatalog().catch((): MediaResult[] => []), // extras only: a failed download = no samples
   ]);
-  const catalog = sampleCatalog();
   // Older cached items have no genres: borrow them from the samples.
   const filledFeed = fillLogGenres(feed, catalog) as SocialLog[];
   const input = { myLogs: fillLogGenres(myLogs, catalog), feed: filledFeed, dbItems, catalog, me: userId, ratings };
@@ -271,6 +271,9 @@ export function HomeDashboard() {
   async function addAndFollowDemoPeople() {
     setError(null);
     try {
+      // Speed pass (Dec 2026): the demo seed is only needed when this button is
+      // pressed, so it's loaded here with import() instead of with the page.
+      const { DEMO_PEOPLE, seedDemoPeople } = await import("@/lib/demo/seed");
       seedDemoPeople(getDemoStorage()); // does nothing if they're already there
       const store = getMediaStore();
       for (const person of DEMO_PEOPLE) await store.follow(person.id);

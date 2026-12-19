@@ -24,7 +24,7 @@ import { ratingToStars, statusLabel, TYPE_LABELS, unitsLabel } from "@/lib/media
 import { getMediaStore } from "@/lib/media";
 import { genresToTags, TAG_LABELS, type Tag } from "@/lib/media/tags";
 import { mediaItemToResult } from "@/lib/media/validation";
-import { sampleCatalog } from "@/lib/sources/catalog";
+import { loadSampleCatalog } from "@/lib/sources/load-catalog";
 import { mediaItemPath } from "@/lib/media/links";
 import type { LogWithMedia, MediaResult } from "@/lib/media";
 import {
@@ -57,7 +57,8 @@ async function fetchBrowse(filter: SearchFilter, filters: BrowseFilters): Promis
   // Both halves are bonuses, so each .catch turns a failure into an empty list:
   // AniList down still browses the samples, and the samples still show if the
   // database can't be read. Without them, one failure would make Promise.all fail.
-  const [live, dbItems] = await Promise.all([
+  // The sample catalog downloads at the same time (lib/sources/load-catalog.ts).
+  const [live, dbItems, catalog] = await Promise.all([
     fetch(`/api/browse?${params.toString()}`)
       .then((r) => (r.ok ? (r.json() as Promise<{ results: MediaResult[] }>) : { results: [] }))
       .then((answer) => answer.results)
@@ -65,8 +66,9 @@ async function fetchBrowse(filter: SearchFilter, filters: BrowseFilters): Promis
     getMediaStore()
       .listMediaItems()
       .catch(() => []),
+    loadSampleCatalog().catch(() => [] as MediaResult[]),
   ]);
-  return browse([...live, ...sampleCatalog(), ...dbItems.map(mediaItemToResult)], types, filters);
+  return browse([...live, ...catalog, ...dbItems.map(mediaItemToResult)], types, filters);
 }
 
 const FILTER_LABELS: Record<SearchFilter, string> = {

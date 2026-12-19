@@ -31,7 +31,7 @@ import { genresToTags, TAG_LABELS } from "@/lib/media/tags";
 import { crossMediaPicks, friendsOnItem, otherFormats, similarTitles } from "@/lib/media/title";
 import type { MediaItem, MediaItemRef, MediaResult } from "@/lib/media/types";
 import { mediaItemToResult } from "@/lib/media/validation";
-import { sampleCatalog } from "@/lib/sources/catalog";
+import { loadSampleCatalog } from "@/lib/sources/load-catalog";
 import type { MediaDetails, RelatedWork } from "@/lib/sources/details";
 import { AddToList } from "./AddToList";
 import { useAuth } from "./AuthProvider";
@@ -56,6 +56,7 @@ type Loaded = {
   following: string[]; // ids of the people you follow (for "Friends")
   friendProfiles: Record<string, Profile>; // their names, by id
   pool: Candidate[]; // what "More like this" and "In other formats" pick from
+  catalog: MediaResult[]; // the saved samples (loaded with the data: lib/sources/load-catalog.ts)
   error: string | null;
 };
 
@@ -76,11 +77,13 @@ async function fetchDetails(ref: MediaItemRef): Promise<MediaDetails | null> {
 async function loadItem(ref: MediaItemRef, userId: string | null): Promise<Loaded> {
   const store = getMediaStore();
   // Everything that doesn't depend on something else, at the same time.
-  const [item, details, dbItems, following] = await Promise.all([
+  const [item, details, dbItems, following, catalog] = await Promise.all([
     store.getMediaItem(ref),
     fetchDetails(ref),
     store.listMediaItems(),
     userId ? store.getFollowing(userId) : Promise.resolve([]),
+    // Speed pass (Dec 2026): no longer part of the first download. Extras only, so a failed download = no samples.
+    loadSampleCatalog().catch((): MediaResult[] => []),
   ]);
   const [logs, reviews] = item
     ? await Promise.all([store.getLogsForItem(item.id), store.getReviewsForItem(item.id)])
@@ -89,8 +92,8 @@ async function loadItem(ref: MediaItemRef, userId: string | null): Promise<Loade
   const friendIds = [...new Set(logs.map((log) => log.user_id))].filter((id) => following.includes(id));
   const profiles = await Promise.all(friendIds.map((id) => getAuthService().getProfileForUser(id).catch(() => null)));
   const friendProfiles = Object.fromEntries(profiles.filter((p): p is Profile => p !== null).map((p) => [p.id, p]));
-  const pool = buildCandidatePool(dbItems, sampleCatalog());
-  return { key: keyOf(ref), item, details, logs, reviews, following, friendProfiles, pool, error: null };
+  const pool = buildCandidatePool(dbItems, catalog);
+  return { key: keyOf(ref), item, details, logs, reviews, following, friendProfiles, pool, catalog, error: null };
 }
 
 /** A small poster card that links to another title's page. */
@@ -164,7 +167,7 @@ export function MediaItemView({ itemRef }: { itemRef: MediaItemRef }) {
       .catch((err: unknown) => {
         const message = err instanceof Error ? err.message : "Could not load this title.";
         if (gate.isLatest(ticket)) {
-          setLoaded({ key: keyOf(ref), item: null, details: null, logs: [], reviews: [], following: [], friendProfiles: {}, pool: [], error: message });
+          setLoaded({ key: keyOf(ref), item: null, details: null, logs: [], reviews: [], following: [], friendProfiles: {}, pool: [], catalog: [], error: message });
         }
       });
     // The "cleanup": if the item changes before the answer arrives, ignore the old answer.
@@ -182,7 +185,7 @@ export function MediaItemView({ itemRef }: { itemRef: MediaItemRef }) {
     );
   }
 
-  const { item, details, reviews, following, friendProfiles, pool } = loaded;
+  const { item, details, reviews, following, friendProfiles, pool, catalog } = loaded;
   const logs = loaded.logs.filter((log) => !deleting.includes(log.id));
   // What we show: the source's version when we have it (it has the most), else our database's copy.
   const media: MediaResult | null = details?.media ?? (item ? mediaItemToResult(item) : null);
@@ -206,7 +209,7 @@ export function MediaItemView({ itemRef }: { itemRef: MediaItemRef }) {
   const friends = friendsOnItem(logs, following);
   const canLog = status === "signed-in" && !profileLoading && profile !== null;
   // Older cached items borrow genres from the samples.
-  const tags = genresToTags(media.genres.length ? media.genres : item ? fillGenres(item, sampleCatalog()).genres : []);
+  const tags = genresToTags(media.genres.length ? media.genres : item ? fillGenres(item, catalog).genres : []);
   const byline = [media.creators.join(", "), unitsLabel(media.type, media.totalUnits)].filter(Boolean).join(" · ");
   const facts = details?.facts ?? [];
   const formats = otherFormats(media, pool);

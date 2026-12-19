@@ -16,11 +16,10 @@ import { fillLogGenres } from "@/lib/media/recommend";
 import { TAG_LABELS } from "@/lib/media/tags";
 import type { LogWithMedia } from "@/lib/media/types";
 import { shareLines, yearInReview } from "@/lib/media/year-review";
-import { sampleCatalog } from "@/lib/sources/catalog";
 import { Poster } from "./Poster";
 import { SkeletonRows } from "./Skeleton";
 import { useProfileLogs } from "./useProfileLogs";
-import { makeYearImage, shareOrDownload } from "./yearShareImage";
+import { useSampleCatalog } from "./useSampleCatalog";
 
 /** One block of the credits. `step` sets how late it rolls in. */
 function Scene({ step, label, children }: { step: number; label: string; children: React.ReactNode }) {
@@ -62,6 +61,9 @@ function SaveImage({ name, year, lines }: { name: string; year: number; lines: R
   async function save() {
     setState("busy");
     try {
+      // Speed pass (Dec 2026): the picture-drawing code loads only when you
+      // press the button (import() = a separate file, fetched on demand).
+      const { makeYearImage, shareOrDownload } = await import("./yearShareImage");
       const file = await makeYearImage({ name, year, lines });
       if (!file) return setState("failed");
       const result = await shareOrDownload(file);
@@ -92,8 +94,9 @@ function SaveImage({ name, year, lines }: { name: string; year: number; lines: R
 
 export function YearReviewView({ username, year }: { username: string; year: number }) {
   const { wanted, lookup } = useProfileLogs(username);
+  const catalog = useSampleCatalog(); // loads alongside the logs (speed pass, Dec 2026)
 
-  if (!lookup) return <SkeletonRows label="Rolling the credits" />;
+  if (!lookup || !catalog) return <SkeletonRows label="Rolling the credits" />;
   if (lookup.error) return <p className="text-danger">{lookup.error}</p>;
   const profile = lookup.profile;
   if (!profile) {
@@ -105,7 +108,7 @@ export function YearReviewView({ username, year }: { username: string; year: num
     );
   }
 
-  const logs = fillLogGenres(lookup.logs, sampleCatalog());
+  const logs = fillLogGenres(lookup.logs, catalog);
   const review = yearInReview(logs, year);
   const name = profile.display_name || profile.username;
   const back = (

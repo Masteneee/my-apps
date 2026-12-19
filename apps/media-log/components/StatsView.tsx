@@ -14,9 +14,9 @@ import { formatShortDate } from "@/lib/media/diary";
 import { localToday } from "@/lib/media/validation";
 import { TAG_LABELS } from "@/lib/media/tags";
 import { MEDIA_TYPES } from "@/lib/media/types";
-import { sampleCatalog } from "@/lib/sources/catalog";
 import { Poster } from "./Poster";
 import { useProfileLogs } from "./useProfileLogs";
+import { useSampleCatalog } from "./useSampleCatalog";
 import { useAuth } from "./AuthProvider";
 import { EmptyState } from "./EmptyState";
 import { SkeletonRows } from "./Skeleton";
@@ -80,11 +80,12 @@ function Card({ title, children }: { title: string; children: React.ReactNode })
 
 export function StatsView({ username }: { username: string }) {
   const { wanted, lookup } = useProfileLogs(username);
+  const catalog = useSampleCatalog(); // loads alongside the logs (speed pass, Dec 2026)
   const { user } = useAuth();
   // Which year the recap shows. null = "the newest year with entries".
   const [pickedYear, setPickedYear] = useState<number | null>(null);
 
-  if (!lookup) return <SkeletonRows label="Loading stats" />;
+  if (!lookup || !catalog) return <SkeletonRows label="Loading stats" />;
   if (lookup.error) return <p className="text-danger">{lookup.error}</p>;
 
   const profile = lookup.profile;
@@ -98,7 +99,7 @@ export function StatsView({ username }: { username: string }) {
   }
 
   // Older items have no genres yet: borrow them from the samples when possible.
-  const logs = fillLogGenres(lookup.logs, sampleCatalog());
+  const logs = fillLogGenres(lookup.logs, catalog);
   const counts = countByType(logs);
   const typeRows = MEDIA_TYPES.map((type) => ({ type, count: counts[type] }));
   const ratings = ratingDistribution(logs);

@@ -22,7 +22,7 @@ import {
   type BridgeAudience,
   type Recommendation,
 } from "@/lib/media/recommend";
-import { sampleCatalog } from "@/lib/sources/catalog";
+import { loadSampleCatalog } from "@/lib/sources/load-catalog";
 import { useAuth } from "./AuthProvider";
 import { LogMediaForm } from "./LogMediaForm";
 import { Poster } from "./Poster";
@@ -35,8 +35,7 @@ type Picks = {
 };
 
 /** Everything the section needs, from your logs + the pool (database items and samples). */
-function computePicks(userId: string, rawLogs: LogWithMedia[], dbItems: MediaItem[]): Picks {
-  const catalog = sampleCatalog();
+function computePicks(userId: string, rawLogs: LogWithMedia[], dbItems: MediaItem[], catalog: MediaResult[]): Picks {
   const logs = fillLogGenres(rawLogs, catalog);
   const pool = buildCandidatePool(dbItems, catalog);
   return { userId, audience: bridgeAudience(logs), bridge: bridgePicks(logs, pool) };
@@ -93,10 +92,11 @@ export function HomePicks({ onLogged }: { onLogged?: () => void } = {}) {
     let cancelled = false;
     const store = getMediaStore();
     // Two requests at the same time: your logs, and the cached items (the pool).
-    Promise.all([store.getLogsForUser(userId), store.listMediaItems()])
-      .then(([logs, items]) => {
+    // The sample catalog loads alongside them (lib/sources/load-catalog.ts).
+    Promise.all([store.getLogsForUser(userId), store.listMediaItems(), loadSampleCatalog().catch((): MediaResult[] => [])])
+      .then(([logs, items, catalog]) => {
         if (!cancelled) {
-          setPicks(computePicks(userId, logs, items));
+          setPicks(computePicks(userId, logs, items, catalog));
           setError(null);
         }
       })

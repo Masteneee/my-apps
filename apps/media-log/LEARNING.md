@@ -2020,3 +2020,36 @@ In a scratch copy of a migration (don't commit it), add an UPDATE policy on `pub
 18. The rest, once the above makes sense: `lib/import/` (Letterboxd, Goodreads, AniList, Steam; start with `matchInBatches()` in `match.ts`), `lib/export/log-csv.ts` (`csvCell()`), `lib/rate-limit.ts` (`rateLimitOrNull()`), `lib/sources/details.ts` (title pages, `getMediaDetails()`) and `lib/ui/toast-queue.ts` (the Undo messages).
 
 Each `lib/` file has a `.test.ts` next to it: reading the tests is often the quickest way to see what a function is for.
+
+## Speed pass (Dec 2026)
+
+Goal: send less JavaScript before a page can start. "First Load JS" is what the browser downloads (gzipped) before a page works. Next.js 16 no longer prints it after `npm run build`, so it was measured from the build files (`.next/`), before and after, in demo mode (no Supabase keys).
+
+| Route | Before | After |
+|---|---|---|
+| every page (shared part) | ~201 KB | ~138 KB |
+| `/` | 245 KB | 161 KB |
+| `/media/[type]/[id]` | 244 KB | 165 KB |
+| `/search` | 238 KB | 157 KB |
+| `/u/[username]/stats` | 238 KB | 158 KB |
+| `/u/[username]/year/[year]` | 237 KB | 156 KB |
+| `/feed` | 224 KB | 159 KB |
+
+**New concepts**
+
+- **Dynamic import, `import("...")`.** A normal `import` at the top of a file puts that code in the page's first download. `await import("./file")` puts it in its own chunk, fetched only when that line runs.
+- **A stand-in object (Proxy).** `lib/lazy.ts` makes an object that looks exactly like the auth service or the media store. Calling a method first waits for the real one to download, then calls it. Nothing else in the app had to change. TypeScript makes you write the non-async members by hand (`mode`, `onAuthChange`).
+- **Load extras alongside the data.** The sample catalog (saved search answers) used to be in every page that recommends things. Now each page's loader asks for it in the same `Promise.all` as its database calls, so it downloads at the same time instead of before the page can start.
+- **Load on click.** The demo-people seed (home) and the year-in-review picture code only run when you press a button, so they load inside the click handler.
+
+**Files**
+
+- `lib/lazy.ts` (+ `lazy.test.ts`): `once()` and `lazyService()`.
+- `lib/auth/index.ts`, `lib/media/index.ts`: the Supabase backends (and the demo media store) load with `import()`.
+- `lib/sources/load-catalog.ts`: `loadSampleCatalog()`, the lazy version of `sampleCatalog()`.
+- `components/useSampleCatalog.ts`: the catalog for pages that use it while drawing (stats, year review). They keep their skeleton until it's here.
+- `components/HomeDashboard.tsx`, `HomePicks.tsx`, `MediaSearch.tsx`, `MediaItemView.tsx`, `StatsView.tsx`, `YearReviewView.tsx`: use the lazy catalog; the seed and the share picture load on click.
+
+**Looked at and left alone:** covers already use `next/image` with `fill` inside a 2:3 box plus `sizes` (no layout shift); the title font is one variable file; the demo seed on `/feed` is used while drawing, so splitting it gave nothing.
+
+**Exercise:** `components/SettingsView.tsx` imports `logsToCsv` from `lib/export/log-csv.ts`, used only when you press "Download". Move that import into the click handler with `await import(...)`, rebuild, and compare the `/settings` chunks in `.next/static/chunks`. Did it shrink by more than 1 KB? If not, undo it and write down why (small files often aren't worth their own chunk).
