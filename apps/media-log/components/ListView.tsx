@@ -95,11 +95,17 @@ export function ListView({ listId }: { listId: string }) {
 
   async function remove(item: ListItemWithMedia) {
     if (!list) return;
+    // `saving` disables every ↑ ↓ ✕ button (and dragging) until the remove is done.
+    // Without it, a move pressed during the remove still listed the removed
+    // title, so the store refused it with "This list changed somewhere else".
+    setSaving(true);
     setError(null);
     try {
       showList(await getMediaStore().removeFromList(list.id, item.media_item_id));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not remove it.");
+    } finally {
+      setSaving(false);
     }
   }
 

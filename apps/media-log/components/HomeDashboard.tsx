@@ -10,6 +10,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { authMode } from "@/lib/auth";
+import { getDemoStorage } from "@/lib/auth/mock";
 import { DEMO_PEOPLE, seedDemoPeople } from "@/lib/demo/seed";
 import { getMediaStore, type MediaResult, type SocialLog } from "@/lib/media";
 import { logProgressLabel, TYPE_LABELS } from "@/lib/media/display";
@@ -35,6 +36,7 @@ import { HomePicks } from "./HomePicks";
 import { LogMediaForm } from "./LogMediaForm";
 import { Poster } from "./Poster";
 import { SkeletonRows } from "./Skeleton";
+import { createLatestGate } from "@/lib/ui/latest";
 import { StarRating } from "./StarRating";
 
 type Loaded = {
@@ -233,24 +235,27 @@ export function HomeDashboard() {
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<MediaResult | null>(null);
   const userId = user?.id ?? null;
+  // reload() runs on page load AND after you log something or press Undo.
+  // Two reloads can answer in either order; the gate keeps only the newest,
+  // so a slow answer from before Undo can't bring back what you just undid.
+  // useState(createLatestGate): one gate for the life of this component.
+  const [gate] = useState(createLatestGate);
 
   const reload = useCallback(() => {
     if (!userId) return;
-    let cancelled = false;
+    const ticket = gate.start();
     loadHome(userId)
       .then((result) => {
-        if (!cancelled) {
+        if (gate.isLatest(ticket)) {
           setLoaded(result);
           setError(null);
         }
       })
       .catch((err: unknown) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : "Could not load your home screen.");
+        if (gate.isLatest(ticket)) setError(err instanceof Error ? err.message : "Could not load your home screen.");
       });
-    return () => {
-      cancelled = true;
-    };
-  }, [userId]);
+    return gate.cancel; // leaving the page: ignore answers still on their way
+  }, [userId, gate]);
 
   useEffect(() => reload(), [reload]);
 
@@ -258,7 +263,7 @@ export function HomeDashboard() {
   async function addAndFollowDemoPeople() {
     setError(null);
     try {
-      seedDemoPeople(window.localStorage); // does nothing if they're already there
+      seedDemoPeople(getDemoStorage()); // does nothing if they're already there
       const store = getMediaStore();
       for (const person of DEMO_PEOPLE) await store.follow(person.id);
       reload();
@@ -399,7 +404,7 @@ export function HomeDashboard() {
       </section>
 
       {/* The cross-media "bridge" picks, the app's bigger mission. */}
-      <HomePicks />
+      <HomePicks onLogged={reload} />
 
       <Explore rows={loaded.explore} onLog={setSelected} />
     </div>

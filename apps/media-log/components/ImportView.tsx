@@ -15,7 +15,7 @@ import { mediaItemPath } from "@/lib/media/links";
 import { countLabel, planImport, toLogInput, type ImportEntry, type ImportPlan } from "@/lib/import/plan";
 import { GOODREADS_DEMO_CSV, matchGoodreadsRows, parseGoodreadsCsv } from "@/lib/import/goodreads";
 import { LETTERBOXD_DEMO_CSV, matchLetterboxdRows, parseLetterboxdCsv } from "@/lib/import/letterboxd";
-import type { MatchBatch, MatchType } from "@/lib/import/match";
+import { readMatchAnswer, type MatchBatch, type MatchType } from "@/lib/import/match";
 import { useAuth } from "./AuthProvider";
 import { SkeletonRows } from "./Skeleton";
 
@@ -64,9 +64,7 @@ function matchOnServer(type: MatchType): MatchBatch {
         await wait(seconds * 1000);
         continue;
       }
-      const answer = (await response.json()) as { matches?: (ImportEntry["media"] | null)[]; error?: string };
-      if (!response.ok || !answer.matches) throw new Error(answer.error ?? "Couldn't match the titles.");
-      return answer.matches;
+      return readMatchAnswer(response); // throws a sentence for people on any error
     }
     throw new Error("The server is busy. Wait a minute and try again.");
   };
@@ -138,6 +136,12 @@ function ImportPanel({
   const [value, setValue] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [stage, setStage] = useState<Stage>({ step: "idle" });
+  // While a list loads or an import runs, BOTH buttons wait (Preview always
+  // did; "Try a demo list" didn't). A demo preview started during an import
+  // read your diary half-way through, so its Import button could save the
+  // same titles a second time. During a slow AniList preview, the two answers
+  // raced and the slower one won, whichever you asked for last.
+  const working = stage.step === "loading" || stage.step === "importing";
 
   async function preview(demo: boolean) {
     if (!user) return;
@@ -206,14 +210,19 @@ function ImportPanel({
         )}
         <button
           type="submit"
-          disabled={(fileAccept ? !file : !value.trim()) || stage.step === "loading" || stage.step === "importing"}
+          disabled={(fileAccept ? !file : !value.trim()) || working}
           className="rounded-md bg-accent px-4 py-2 text-sm font-medium text-accent-ink hover:bg-accent-hover disabled:opacity-50"
         >
           Preview
         </button>
       </form>
       {extra}
-      <button type="button" onClick={() => void preview(true)} className="mt-2 text-xs text-accent hover:underline">
+      <button
+        type="button"
+        onClick={() => void preview(true)}
+        disabled={working}
+        className="mt-2 text-xs text-accent hover:underline disabled:opacity-50 disabled:no-underline"
+      >
         Try a demo list
       </button>
 

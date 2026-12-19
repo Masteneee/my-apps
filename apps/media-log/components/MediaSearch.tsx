@@ -109,7 +109,12 @@ export function MediaSearch() {
   // sources use sample data, so the note shows before the first search.
   useEffect(() => {
     fetchSearch("", "all")
-      .then((data) => setSources(data.sources))
+      // Only if no real search started meanwhile: this empty search never has
+      // errors, so a late answer would hide a real search's "couldn't reach TMDB".
+      // (The first call can be slow: `next dev` builds the route on first use.)
+      .then((data) => {
+        if (latestRequest.current === 0) setSources(data.sources);
+      })
       .catch(() => {}); // not important: the first real search will tell us
   }, []);
 

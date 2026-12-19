@@ -51,7 +51,15 @@ export function createMockAuthService(
     const raw = storage.getItem(MOCK_STORAGE_KEY);
     if (!raw) return emptyDatabase();
     try {
-      return JSON.parse(raw) as MockDatabase;
+      // JSON.parse("null") or an older save can parse fine and still not be
+      // a database, so each part is checked and anything odd becomes empty.
+      // (Without this, one bad save crashed every call and the app stayed on "Loading".)
+      const parsed = JSON.parse(raw) as Partial<MockDatabase> | null;
+      return {
+        users: Array.isArray(parsed?.users) ? parsed.users : [],
+        profiles: Array.isArray(parsed?.profiles) ? parsed.profiles : [],
+        currentUserId: typeof parsed?.currentUserId === "string" ? parsed.currentUserId : null,
+      };
     } catch {
       // Corrupted data (e.g. edited by hand): start over instead of crashing.
       return emptyDatabase();
@@ -203,4 +211,34 @@ export function createMockAuthService(
       notify(null);
     },
   };
+}
+
+/**
+ * The storage the demo uses: the browser's localStorage when it works, else an
+ * in-memory one (data then lasts until the tab closes, but the app runs).
+ * Why a function that GETS it: with cookies blocked, merely reading
+ * `window.localStorage` throws, so that read must happen inside the try.
+ * We also try one getItem, because some browsers only throw on use.
+ */
+export function pickStorage(getBrowserStorage: () => KeyValueStorage | undefined): KeyValueStorage {
+  try {
+    const storage = getBrowserStorage();
+    if (storage) {
+      storage.getItem(MOCK_STORAGE_KEY);
+      return storage;
+    }
+  } catch {
+    // blocked: use memory below
+  }
+  return createMemoryStorage();
+}
+
+// One shared choice for the whole demo (logins, logs, the demo people seed),
+// so they all read and write the SAME place even when it's the memory fallback.
+let demoStorage: KeyValueStorage | null = null;
+
+/** The demo's storage, chosen once. On the server (no window) it's in memory. */
+export function getDemoStorage(): KeyValueStorage {
+  if (!demoStorage) demoStorage = pickStorage(() => (typeof window === "undefined" ? undefined : window.localStorage));
+  return demoStorage;
 }

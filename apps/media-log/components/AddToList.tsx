@@ -11,6 +11,9 @@ export function AddToList({ media, mediaItemId, userId, username }: Props) {
   const [lists, setLists] = useState<ListWithItems[] | null>(null);
   const [chosen, setChosen] = useState("");
   const [message, setMessage] = useState<{ text: string; listId?: string; error?: boolean } | null>(null);
+  // True while an add is saving. A double click used to send two adds; the
+  // second one failed ("It's already in this list.") and its error replaced "Added".
+  const [adding, setAdding] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -46,6 +49,7 @@ export function AddToList({ media, mediaItemId, userId, username }: Props) {
 
   async function add() {
     if (!selected) return;
+    setAdding(true);
     try {
       const updated = await getMediaStore().addToList(selected, media);
       setLists((previous) => previous && previous.map((list) => (list.id === updated.id ? updated : list)));
@@ -53,6 +57,8 @@ export function AddToList({ media, mediaItemId, userId, username }: Props) {
       setMessage({ text: `Added to "${updated.title}".`, listId: updated.id });
     } catch (err) {
       setMessage({ text: err instanceof Error ? err.message : "Could not add it.", error: true });
+    } finally {
+      setAdding(false);
     }
   }
 
@@ -77,7 +83,7 @@ export function AddToList({ media, mediaItemId, userId, username }: Props) {
       <button
         type="button"
         onClick={add}
-        disabled={!selected || lists.every(hasIt)}
+        disabled={adding || !selected || lists.every(hasIt)}
         className="rounded-md border border-line-strong px-3 py-1.5 hover:bg-raised disabled:opacity-50"
       >
         Add

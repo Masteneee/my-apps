@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { createMemoryStorage, createMockAuthService, MOCK_STORAGE_KEY, type KeyValueStorage } from "./mock";
+import { createMemoryStorage, createMockAuthService, MOCK_STORAGE_KEY, pickStorage, type KeyValueStorage } from "./mock";
 import type { AuthService } from "./types";
 
 // Predictable ids ("user-1", "user-2", ...) make the expectations easy to read.
@@ -186,5 +186,65 @@ describe("mock auth: privacy and deleting the account", () => {
 
   it("refuses to delete when nobody is signed in", async () => {
     await expect(auth.deleteAccount()).rejects.toThrow("logged in");
+  });
+});
+
+// Bug hunt 2 (Dec 2026): localStorage can hold anything. JSON.parse("null")
+// works (no error) but gives null, and an older save may lack "profiles".
+// Before the fix, both crashed every call, and the whole app sat on "Loading..."
+// because the very first call (getCurrentUser) failed.
+describe("mock auth: odd saved data", () => {
+  it("treats a saved 'null' as an empty database instead of crashing", async () => {
+    storage.setItem(MOCK_STORAGE_KEY, "null");
+    expect(await auth.getCurrentUser()).toBeNull();
+    expect(await auth.getProfileByUsername("anyone")).toBeNull();
+    // And you can still sign up on top of it.
+    await auth.signUp("me@example.com", "secret1");
+    expect(await auth.getCurrentUser()).toEqual({ id: "user-1", email: "me@example.com" });
+  });
+
+  it("keeps the accounts of a save that has no profiles part", async () => {
+    storage.setItem(
+      MOCK_STORAGE_KEY,
+      JSON.stringify({ users: [{ id: "old", email: "old@example.com", password: "secret1" }], currentUserId: "old" }),
+    );
+    expect(await auth.getCurrentUser()).toEqual({ id: "old", email: "old@example.com" });
+    expect(await auth.getProfileForUser("old")).toBeNull();
+    expect(await auth.listProfiles()).toEqual([]);
+  });
+
+  it("ignores parts with the wrong shape (a users object, a number as the session)", async () => {
+    storage.setItem(MOCK_STORAGE_KEY, JSON.stringify({ users: {}, profiles: "x", currentUserId: 7 }));
+    expect(await auth.getCurrentUser()).toBeNull();
+    expect(await auth.listProfiles()).toEqual([]);
+  });
+});
+
+// Bug hunt 2 (Dec 2026): with "block all cookies" (or some private modes),
+// just READING window.localStorage throws a SecurityError. Demo mode used it
+// directly, so the whole app crashed on the error page.
+describe("pickStorage", () => {
+  it("uses the browser's storage when it works", () => {
+    const local = createMemoryStorage();
+    expect(pickStorage(() => local)).toBe(local);
+  });
+
+  it("falls back to an in-memory storage when the browser blocks it", () => {
+    const storage = pickStorage(() => {
+      throw new Error("SecurityError: access is denied for this document");
+    });
+    storage.setItem("a", "1");
+    expect(storage.getItem("a")).toBe("1");
+  });
+
+  it("falls back when getItem itself throws, and on the server (no window)", () => {
+    const broken: KeyValueStorage = {
+      getItem: () => {
+        throw new Error("denied");
+      },
+      setItem: () => {},
+    };
+    expect(pickStorage(() => broken)).not.toBe(broken);
+    expect(pickStorage(() => undefined).getItem("x")).toBeNull();
   });
 });

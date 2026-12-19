@@ -3,7 +3,7 @@
 // Pages call `getMediaStore()` and never import mock.ts or supabase.ts.
 
 import { authMode, getAuthService } from "../auth";
-import { createMemoryStorage } from "../auth/mock";
+import { getDemoStorage } from "../auth/mock";
 import { getSupabaseClient } from "../supabase/client";
 import { createMockMediaStore } from "./mock";
 import { createSupabaseMediaStore } from "./supabase";
@@ -27,9 +27,9 @@ export function getMediaStore(): MediaStore {
   if (authMode === "supabase") {
     store = createSupabaseMediaStore(getSupabaseClient());
   } else {
-    const storage = typeof window === "undefined" ? createMemoryStorage() : window.localStorage;
     store = createMockMediaStore({
-      storage,
+      // The same storage as the demo logins (localStorage, or memory if it's blocked).
+      storage: getDemoStorage(),
       // The demo auth knows who is signed in; the demo store just asks it.
       getCurrentUserId: async () => (await getAuthService().getCurrentUser())?.id ?? null,
       // Names on the feed, reviews and lists come from the demo profiles.

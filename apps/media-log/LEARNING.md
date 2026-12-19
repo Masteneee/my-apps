@@ -1960,3 +1960,29 @@ A pass over `lib/` looking for the odd cases real data brings: time zones, empty
 
 ### Exercise
 Run `TZ=Pacific/Kiritimati npx vitest run` (a real time zone at UTC+14). A few tests fail: they use noon UTC, which is the next day there. Read one failing test and explain in one sentence why noon UTC is "the same day everywhere" only from UTC-11 to UTC+11. Then change that test to use a `finished_at` day instead, so it passes in every time zone.
+
+## Bug hunt 2: the screens (Dec 2026)
+A second pass, this time over the screens (`components/`) and the demo storage, looking for what goes wrong with real people: double clicks, slow answers, broken saved data, blocked storage. Where the decision could live in a pure function, it moved there and got a test that failed first. Tests went from 675 to 690. No `innerHTML` or `dangerouslySetInnerHTML` anywhere: React escapes every title and review, so no XSS found.
+
+**1. One broken demo save froze the whole app on "Loading".** `localStorage` can hold anything. `JSON.parse("null")` doesn't throw, it gives `null`, and an older save may have no `profiles`. The demo login code trusted the shape, so every call crashed, including the very first one (`getCurrentUser`), and `AuthProvider` had no `.catch`, so it never left "Loading". Fix (`lib/auth/mock.ts`, `lib/demo/seed.ts`): check each part with `Array.isArray` and fall back to empty, like the media store already did. `AuthProvider` now treats a failure as "signed out". Tests: "treats a saved 'null' as an empty database instead of crashing", "keeps the accounts of a save that has no profiles part", "ignores parts with the wrong shape", "hasDemoPeople answers false instead of throwing".
+
+**2. Blocked storage crashed demo mode.** With "block all cookies", just READING `window.localStorage` throws. Fix: `pickStorage()` tries it inside a `try` and falls back to memory (the demo then works until you close the tab). `getDemoStorage()` makes that choice once for the logins, the logs and the demo people, so they all use the same place. Tests: the three `pickStorage` tests.
+
+**3. A slow old answer could overwrite a newer one.** The home screen, a title's page, the feed and the profile counters reload after you log, undo or follow. Two reloads can answer in either order (a title's page always asks our server, so even demo mode waits on the network). The older answer arriving last showed old data, like a log you had just undone. Fix: `lib/ui/latest.ts`, a ticket counter: each load takes a number and its answer is used only if no newer load started. Test: "a slow OLD answer can't replace a newer one".
+
+**4. The search page's first call could hide a real search's errors.** On load the page asks with an empty search to learn which sources use samples. In `next dev` that first call can be slow (the route is built on first use). If it came back after your real search, it replaced "TMDB: couldn't reach it" with nothing. Fix (`MediaSearch.tsx`): use it only if no search started yet.
+
+**5. "Try a demo list" worked while an import was running.** The Preview button waited, this one didn't. A demo preview made during an import read your diary half-way through, so its Import button could save the same titles twice. Fix (`ImportView.tsx`): both buttons wait while loading or importing.
+
+**6. An error page from the server showed "Unexpected token '<'".** The file imports read the match answer with `response.json()`. An HTML error page (a 504 from the host) isn't JSON, so you saw a message for programmers. Fix: `readMatchAnswer()` in `lib/import/match.ts` reads the text, parses it in a `try`, and says "Couldn't match the titles (error 504). Try again in a minute." Tests: the four `readMatchAnswer` tests (the HTML one failed on the old code).
+
+**7. Removing a list item left ↑ ↓ live.** A move pressed during the remove still listed the removed title, so the store refused it with "This list changed somewhere else (another tab?)", about your own click. Fix (`ListView.tsx`): a remove sets `saving` too, which already disables every button.
+
+**8. Double clicking "Add" (to a list) added twice.** The second add failed with "It's already in this list." and that error could replace "Added". Fix (`AddToList.tsx`, `ListAddSearch.tsx`): the button waits while an add saves.
+
+**9. Logging from the bridge picks didn't refresh the home rows.** The rows above kept offering the title you'd just logged. Fix: `HomePicks` takes an `onLogged` callback, and the home screen reloads.
+
+Bugs 3, 4, 5, 7 and 8 need a slow network to show up, so they mostly hit the real Supabase mode, not the demo (where saves finish before your next click). They were found by reading the code and following the order things happen in, not by a failing test of the screen (tests here run without a browser).
+
+### Exercise
+Open `lib/ui/latest.test.ts`. Write a new test with THREE loads (a, b, c) that answer in the order c, a, b. Before running it, write down which ones you expect in `shown`. Then run `npx vitest run lib/ui` and check your guess.

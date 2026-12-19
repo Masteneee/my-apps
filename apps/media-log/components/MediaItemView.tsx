@@ -43,6 +43,7 @@ import { SocialLogCard } from "./SocialLogCard";
 import { TitleNews } from "./TitleNews";
 import { useToast } from "./Toaster";
 import { SkeletonItem } from "./Skeleton";
+import { createLatestGate } from "@/lib/ui/latest";
 import { StarRating } from "./StarRating";
 
 // What we loaded, and for which item (same "stale answer" trick as the profile page).
@@ -148,25 +149,27 @@ export function MediaItemView({ itemRef }: { itemRef: MediaItemRef }) {
   // `itemRef` could be a new object on every render, so the hooks below depend
   // on its three parts (plain strings) instead of the object itself.
   const { type, source, sourceId } = itemRef;
+  // reload() also runs after you log this title and after Undo. Each load asks
+  // our server for the details (real network time, even in demo mode), so two
+  // loads can answer in either order. The gate keeps only the newest answer.
+  const [gate] = useState(createLatestGate);
 
   const reload = useCallback(() => {
-    let cancelled = false;
+    const ticket = gate.start();
     const ref = { type, source, sourceId };
     loadItem(ref, userId)
       .then((result) => {
-        if (!cancelled) setLoaded(result);
+        if (gate.isLatest(ticket)) setLoaded(result);
       })
       .catch((err: unknown) => {
         const message = err instanceof Error ? err.message : "Could not load this title.";
-        if (!cancelled) {
+        if (gate.isLatest(ticket)) {
           setLoaded({ key: keyOf(ref), item: null, details: null, logs: [], reviews: [], following: [], friendProfiles: {}, pool: [], error: message });
         }
       });
     // The "cleanup": if the item changes before the answer arrives, ignore the old answer.
-    return () => {
-      cancelled = true;
-    };
-  }, [type, source, sourceId, userId]);
+    return gate.cancel;
+  }, [type, source, sourceId, userId, gate]);
 
   useEffect(() => reload(), [reload]);
 

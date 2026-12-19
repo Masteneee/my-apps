@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { createMemoryStorage, createMockAuthService, type KeyValueStorage } from "../auth/mock";
+import { createMemoryStorage, createMockAuthService, MOCK_STORAGE_KEY, type KeyValueStorage } from "../auth/mock";
 import type { AuthService } from "../auth/types";
 import { createMockMediaStore } from "../media/mock";
 import type { MediaStore } from "../media/types";
@@ -169,5 +169,18 @@ describe("demo items", () => {
       );
       expect(match, `${item.title} should be in the samples`).toEqual(item);
     }
+  });
+});
+
+// Bug hunt 2 (Dec 2026): a demo login save with a part of the wrong shape
+// (here "users" is an object, not a list) made hasDemoPeople throw, so the
+// feed page showed an error instead of the "add demo people" button.
+describe("demo seed: odd saved login data", () => {
+  it("hasDemoPeople answers false instead of throwing", () => {
+    const storage = createMemoryStorage();
+    storage.setItem(MOCK_STORAGE_KEY, JSON.stringify({ users: {}, profiles: null }));
+    expect(hasDemoPeople(storage)).toBe(false);
+    storage.setItem(MOCK_STORAGE_KEY, "null");
+    expect(hasDemoPeople(storage)).toBe(false);
   });
 });

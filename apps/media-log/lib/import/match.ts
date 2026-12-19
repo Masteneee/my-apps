@@ -72,3 +72,20 @@ export async function matchInBatches<Row>(
   }
   return { entries, unmatched };
 }
+
+/**
+ * Reads the server's answer to one batch (POST /api/import/match).
+ * The body is read as text first, then parsed in a try: an error page from
+ * the server or the host is HTML, and response.json() would throw a message
+ * meant for programmers ("Unexpected token '<'...").
+ */
+export async function readMatchAnswer(response: Response): Promise<(MediaResult | null)[]> {
+  let answer: { matches?: unknown; error?: unknown } | null = null;
+  try {
+    answer = JSON.parse(await response.text());
+  } catch {
+    throw new Error(`Couldn't match the titles (error ${response.status}). Try again in a minute.`);
+  }
+  if (response.ok && Array.isArray(answer?.matches)) return answer.matches as (MediaResult | null)[];
+  throw new Error(typeof answer?.error === "string" && answer.error ? answer.error : "Couldn't match the titles.");
+}

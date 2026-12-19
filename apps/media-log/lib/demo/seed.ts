@@ -179,8 +179,13 @@ function loadAuthDatabase(storage: KeyValueStorage): MockDatabase {
   const empty: MockDatabase = { users: [], profiles: [], currentUserId: null };
   if (!raw) return empty;
   try {
-    const parsed = JSON.parse(raw) as Partial<MockDatabase>;
-    return { users: parsed.users ?? [], profiles: parsed.profiles ?? [], currentUserId: parsed.currentUserId ?? null };
+    const parsed = JSON.parse(raw) as Partial<MockDatabase> | null;
+    // Array.isArray, not `?? []`: a part saved with the wrong shape ({} instead of a list) must count as empty too.
+    return {
+      users: Array.isArray(parsed?.users) ? parsed.users : [],
+      profiles: Array.isArray(parsed?.profiles) ? parsed.profiles : [],
+      currentUserId: typeof parsed?.currentUserId === "string" ? parsed.currentUserId : null,
+    };
   } catch {
     return empty;
   }

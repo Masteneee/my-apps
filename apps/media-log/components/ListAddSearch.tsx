@@ -23,6 +23,9 @@ export function ListAddSearch({ list, onAdded }: Props) {
   const [results, setResults] = useState<MediaResult[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // True while an add is saving, so the Add buttons wait. A double click used
+  // to send two adds, and the second showed "It's already in this list."
+  const [adding, setAdding] = useState(false);
 
   async function search(event: React.FormEvent) {
     event.preventDefault();
@@ -43,11 +46,14 @@ export function ListAddSearch({ list, onAdded }: Props) {
   }
 
   async function add(result: MediaResult) {
+    setAdding(true);
     setError(null);
     try {
       onAdded(await getMediaStore().addToList(list.id, result));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not add it.");
+    } finally {
+      setAdding(false);
     }
   }
 
@@ -94,7 +100,7 @@ export function ListAddSearch({ list, onAdded }: Props) {
                 </p>
                 <button
                   type="button"
-                  disabled={already}
+                  disabled={already || adding}
                   onClick={() => add(result)}
                   className="rounded-md border border-line-strong px-3 py-1 text-sm hover:bg-raised disabled:opacity-50"
                 >

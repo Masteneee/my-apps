@@ -13,6 +13,7 @@ import { useProfileLogs } from "./useProfileLogs";
 import { EmptyState } from "./EmptyState";
 import { SkeletonProfile } from "./Skeleton";
 import { TasteMatchCard } from "./TasteMatchCard";
+import { createLatestGate } from "@/lib/ui/latest";
 
 // Who follows this profile and whom it follows, for the counters and the button.
 type Follows = { profileId: string; followers: string[]; following: string[] };
@@ -20,21 +21,22 @@ type Follows = { profileId: string; followers: string[]; following: string[] };
 /** Loads the follow lists of a profile. `reload` is called after you follow/unfollow. */
 function useFollows(profileId: string | null) {
   const [follows, setFollows] = useState<Follows | null>(null);
+  // Follow then unfollow fast = two reloads that can answer in either order:
+  // only the newest counts (lib/ui/latest.ts), so the counter can't go back.
+  const [gate] = useState(createLatestGate);
 
   const reload = useCallback(() => {
     if (!profileId) return;
-    let cancelled = false;
+    const ticket = gate.start();
     const store = getMediaStore();
     Promise.all([store.getFollowers(profileId), store.getFollowing(profileId)])
       .then(([followers, following]) => {
-        if (!cancelled) setFollows({ profileId, followers, following });
+        if (gate.isLatest(ticket)) setFollows({ profileId, followers, following });
       })
       // Counters are a bonus: if they fail to load (e.g. offline), the profile still shows.
       .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [profileId]);
+    return gate.cancel;
+  }, [profileId, gate]);
 
   useEffect(() => reload(), [reload]);
   // Same "stale answer" rule as useProfileLogs: an answer for another profile counts as loading.

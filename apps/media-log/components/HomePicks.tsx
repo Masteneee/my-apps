@@ -76,7 +76,12 @@ function PickCard({ rec, onLog }: { rec: Recommendation; onLog: (media: MediaRes
   );
 }
 
-export function HomePicks() {
+/**
+ * `onLogged` runs after you log (or undo) something from here, so the home
+ * screen around it can refresh too. Without it, the "Picked for you" rows
+ * above kept offering the title you had just logged.
+ */
+export function HomePicks({ onLogged }: { onLogged?: () => void } = {}) {
   const { user, profile } = useAuth();
   const [picks, setPicks] = useState<Picks | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -128,10 +133,14 @@ export function HomePicks() {
           media={selected}
           cancelLabel="Back to picks"
           onCancel={() => setSelected(null)}
-          onUndone={load}
+          onUndone={() => {
+            load();
+            onLogged?.();
+          }}
           onSaved={() => {
             setSelected(null);
             load(); // it's logged now, so it leaves the picks
+            onLogged?.();
           }}
         />
       </section>

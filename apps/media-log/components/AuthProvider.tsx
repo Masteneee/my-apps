@@ -33,11 +33,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const auth = getAuthService();
     let cancelled = false; // avoids setting state after the component is gone
 
-    auth.getCurrentUser().then((current) => {
-      if (cancelled) return;
-      setUser(current);
-      setUserLoaded(true);
-    });
+    auth
+      .getCurrentUser()
+      .then((current) => {
+        if (cancelled) return;
+        setUser(current);
+        setUserLoaded(true);
+      })
+      // If we can't tell who you are (broken saved data, offline...), show the
+      // app as signed out. Without this catch, every page stayed on "Loading" forever.
+      .catch(() => {
+        if (cancelled) return;
+        setUser(null);
+        setUserLoaded(true);
+      });
 
     const stopListening = auth.onAuthChange((changed) => {
       setUser(changed);

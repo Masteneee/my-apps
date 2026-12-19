@@ -6,6 +6,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { authMode, getAuthService, type Profile } from "@/lib/auth";
+import { getDemoStorage } from "@/lib/auth/mock";
 import { DEMO_PASSWORD, DEMO_PEOPLE, hasDemoPeople, seedDemoPeople } from "@/lib/demo/seed";
 import { getMediaStore, type SocialLog } from "@/lib/media";
 import { applyLikeChange, displayName } from "@/lib/media/feed";
@@ -15,6 +16,7 @@ import { FollowButton } from "./FollowButton";
 import { SocialLogCard } from "./SocialLogCard";
 import { EmptyState } from "./EmptyState";
 import { SkeletonRows } from "./Skeleton";
+import { createLatestGate } from "@/lib/ui/latest";
 
 type Loaded = {
   userId: string; // whose feed this is (stale if someone else logs in)
@@ -39,7 +41,7 @@ async function loadFeed(userId: string): Promise<Loaded> {
     following,
     people: profiles.filter((profile) => profile.id !== userId),
     // localStorage only exists in the browser, so we read it here (in the effect), not while rendering.
-    demoSeeded: authMode === "mock" && hasDemoPeople(window.localStorage),
+    demoSeeded: authMode === "mock" && hasDemoPeople(getDemoStorage()),
     error: null,
   };
 }
@@ -49,22 +51,24 @@ export function FeedView() {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [seedError, setSeedError] = useState<string | null>(null);
   const userId = user?.id ?? null;
+  // Following two people quickly starts two reloads; answers can come back in
+  // either order. The gate keeps only the newest (see lib/ui/latest.ts), so the
+  // older answer, without your second follow, can't win.
+  const [gate] = useState(createLatestGate);
 
   const reload = useCallback(() => {
     if (!userId) return;
-    let cancelled = false;
+    const ticket = gate.start();
     loadFeed(userId)
       .then((result) => {
-        if (!cancelled) setLoaded(result);
+        if (gate.isLatest(ticket)) setLoaded(result);
       })
       .catch((err: unknown) => {
         const message = err instanceof Error ? err.message : "Could not load your feed.";
-        if (!cancelled) setLoaded({ userId, feed: [], following: [], people: [], demoSeeded: false, error: message });
+        if (gate.isLatest(ticket)) setLoaded({ userId, feed: [], following: [], people: [], demoSeeded: false, error: message });
       });
-    return () => {
-      cancelled = true;
-    };
-  }, [userId]);
+    return gate.cancel; // leaving the page: ignore answers still on their way
+  }, [userId, gate]);
 
   useEffect(() => reload(), [reload]);
 
@@ -97,7 +101,7 @@ export function FeedView() {
   function addDemoPeople() {
     setSeedError(null);
     try {
-      seedDemoPeople(window.localStorage);
+      seedDemoPeople(getDemoStorage());
       reload();
     } catch (err) {
       setSeedError(err instanceof Error ? err.message : "Could not add the demo people.");
