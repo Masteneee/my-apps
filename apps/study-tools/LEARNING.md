@@ -706,3 +706,5 @@ New tests: 178 before, 189 after.
 
 ### Exercise
 In the browser console, type `new TextDecoder().decode(new Uint8Array([0x44, 0xe9]))`, then the same with `new TextDecoder("windows-1252")`. Which one says "Dé"? Then explain why `{ fatal: true }` is what lets `decodeImportFile` know it should try the second one.
+
+Follow-up: the .ics download uses the safer pattern from wellbeing-app: the link is added to the page before the click (Firefox), and the file address is freed a second later instead of right away (Safari could cancel the download).

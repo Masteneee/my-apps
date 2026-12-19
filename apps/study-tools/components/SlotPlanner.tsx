@@ -71,8 +71,12 @@ export function SlotPlanner({ store, courses, footer }: { store: StudyStore; cou
     const a = document.createElement("a");
     a.href = url;
     a.download = "plages-etude.ics";
+    document.body.appendChild(a); // Firefox only clicks links that are on the page
     a.click();
-    URL.revokeObjectURL(url);
+    a.remove();
+    // Free the memory a moment later: revoking right away can cancel the
+    // download in Safari before it has read the file.
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   return (
