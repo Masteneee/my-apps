@@ -119,6 +119,8 @@ cd apps/wellbeing-app
 npm install
 npm run dev        # http://localhost:3001
 npm test           # the logic tests (Vitest)
+# the database rule tests (RLS), from the repo root, needs PostgreSQL installed:
+#   tools/supabase-test/run.sh apps/wellbeing-app
 npm run lint
 npm run build      # the production build (also checks the TypeScript types)
 ```

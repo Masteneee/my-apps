@@ -997,3 +997,18 @@ New tests: 418 before, 427 after.
 
 ### Exercise
 Open `components/HomeView.tsx` and find `key={day}`. In your own words, what does React do when a component's `key` changes? Then try it: give a component a `key={Math.random()}` in a test page, type something in one of its inputs, and click a button that re-renders the parent. What happened to what you typed, and why is that exactly what Home wants at midnight?
+
+## Database tests (Dec 2026)
+
+**What RLS is.** Row Level Security is a rule list that Postgres checks on every single row, for every request. The browser talks to Supabase with a public key, so anyone could send their own requests; RLS is what makes the database answer "you only get your own rows" no matter what the request says. Each rule (a "policy") says who may read, add, change or delete which rows, for example `auth.uid() = user_id`.
+
+**How to run the tests.** From the repo root: `tools/supabase-test/run.sh apps/wellbeing-app`. It starts a throwaway Postgres, loads a tiny fake of Supabase's login system, runs every file in `supabase/migrations/`, then every file in `supabase/tests/`. Each check prints `ok - ...`; the first failing check stops the run. The test files (`supabase/tests/1_profiles.sql` to `5_delete_my_account.sql`) pretend to be different people with `select test_login('<their id>')` and then try things they should and should not be able to do.
+
+**What they cover:** profiles, habits, check-ins and habit entries (owner-only, nobody can write in someone else's name or move a row into someone else's account), friend requests and shared streaks (only the right person can accept, only friends, only your own habits), `shared_streak_days` (friends get only who and which day, never journal, mood or values), logged-out visitors (nothing), and `delete_my_account` (removes exactly the caller's data).
+
+**Needs your choice:**
+- Any logged-in user can read every profile's bio and avatar, not only friends (RLS opens whole rows). If the bio should be private, it needs its own owner-only table, like the journal.
+- `habit_entries` has the key (habit_id, date), shared by everyone. Someone who knows one of your habit ids (only a shared-streak friend, now or past, ever sees one) can tell from an error message whether that habit has an entry on a given day. The fix is a key of (user_id, habit_id, date), but the app's save (`onConflict: "habit_id,date"` in `lib/checkin/supabase.ts`) must change at the same moment, so it's your call when.
+
+### Exercise
+In `supabase/tests/2_checkins_habits.sql`, add a check that Eli cannot archive Dee's habit (`update habits set is_archived = true where id = 'd1000000-...'`). Before running it, predict: will it raise an error, or quietly change 0 rows? Why?
