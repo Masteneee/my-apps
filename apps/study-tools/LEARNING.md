@@ -708,3 +708,24 @@ New tests: 178 before, 189 after.
 In the browser console, type `new TextDecoder().decode(new Uint8Array([0x44, 0xe9]))`, then the same with `new TextDecoder("windows-1252")`. Which one says "Dé"? Then explain why `{ fatal: true }` is what lets `decodeImportFile` know it should try the second one.
 
 Follow-up: the .ics download uses the safer pattern from wellbeing-app: the link is added to the page before the click (Firefox), and the file address is freed a second later instead of right away (Safari could cancel the download).
+
+## Map of the code (Dec 2026)
+
+Read the files in this order. The function in brackets is the one to read first.
+
+1. `lib/study/types.ts`: the shapes of a course, deck, card and review, and the `StudyStore` list of everything the app can save or load.
+2. `lib/study/index.ts`: picks the real database or the demo store in your browser (`getStudyStore`).
+3. `lib/study/mock.ts`: the demo store, easiest to read because it is plain JavaScript objects (`createMockStudyStore`).
+4. `lib/study/sm2.ts`: spaced repetition, when each card comes back (`nextState`, then `dueDate`).
+5. `lib/study/review.ts`: one review session, card after card (`answer`).
+6. `components/ReviewView.tsx`: the review page that uses the two files above (`grade`).
+7. `components/useStudy.ts` and `components/AuthProvider.tsx`: who is signed in, and the store for that account (`useStudy`).
+8. `components/CoursesView.tsx`, `components/TodayPlan.tsx` and `lib/study/today.ts`: the home page and today's plan (`planToday`).
+9. `components/CourseView.tsx` and `components/DeckView.tsx`: one course, one deck, adding and importing cards.
+10. `lib/study/csv.ts`: reads a CSV or Anki file into cards (`parseCardsCsv`).
+11. `lib/study/mastery.ts` and `lib/study/readiness.ts`: how well you know each card, and the exam readiness line (`cardMastery`).
+12. `lib/study/focus.ts` with `components/FocusView.tsx`: the focus timer and its stats (`sessionFrom`).
+13. `lib/study/slots.ts` and `lib/study/ics.ts`: weekly study slots and the calendar file (`slotsToIcs`).
+14. `lib/practice/random.ts`, then `lib/practice/calculus.ts` and `lib/practice/chemistry.ts`: exercises built from a seed (`seeded`).
+15. `lib/lab/uncertainty.ts` with `components/LabView.tsx`: lab uncertainties (`productUncertainty`).
+16. `lib/study/supabase.ts` and `supabase/migrations/`: the real database and its security rules (`createSupabaseStudyStore`).

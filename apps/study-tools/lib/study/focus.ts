@@ -105,6 +105,8 @@ export function cleanTimer(value: unknown, nowMs: number): FocusTimer | null {
   if (typeof t.startedAt !== "number" || typeof t.endsAt !== "number") return null;
   if (!Number.isFinite(t.startedAt) || !Number.isFinite(t.endsAt)) return null;
   if (t.startedAt > nowMs + 5 * MINUTE) return null; // starts in the future
+  // A real timer always lasts exactly its kind's length. Any other gap means the
+  // saved value was edited by hand (or is from an old version), so we drop it.
   if (t.endsAt - t.startedAt !== lengthOf(t.kind) * MINUTE) return null;
   return { kind: t.kind, courseId: t.courseId as string | null, startedAt: t.startedAt, endsAt: t.endsAt };
 }
@@ -126,6 +128,8 @@ export function sameTimer(stored: unknown, timer: FocusTimer): boolean {
 /** The Monday of the week of `today` ("YYYY-MM-DD"). Weeks start on Monday, like at the cégep. */
 export function weekStart(today: string): string {
   const day = new Date(`${today}T00:00:00Z`).getUTCDay(); // 0 = Sunday
+  // How many days since Monday: Monday (1) -> 0, Tuesday (2) -> 1, ... Sunday (0) -> 6.
+  // "+ 6" then "% 7" is what turns Sunday's 0 into 6 instead of -1.
   return addDays(today, -((day + 6) % 7));
 }
 
@@ -160,6 +164,7 @@ export function focusStreak(sessions: FocusSession[], today: string): { current:
   let best = 0;
   let run = 0;
   for (let i = 0; i < days.length; i++) {
+    // The day right after the previous one: the streak grows. A gap: start again at 1.
     run = i > 0 && daysBetween(days[i - 1], days[i]) === 1 ? run + 1 : 1;
     best = Math.max(best, run);
   }

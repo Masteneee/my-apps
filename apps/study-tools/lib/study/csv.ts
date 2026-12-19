@@ -35,6 +35,8 @@ export function detectDelimiter(text: string): string {
   // one number, and French Excel doesn't put quotes around it).
   const outside = firstLine.replace(/"[^"]*"/g, "");
   const semi = (outside.match(/;/g) ?? []).length;
+  // (?<!\d), = a comma NOT right after a digit; ,(?!\d) = a comma NOT right before
+  // one. So "1,5" doesn't count, but "a,b" and "1, b" do.
   const comma = (outside.match(/(?<!\d),|,(?!\d)/g) ?? []).length;
   return semi > 0 && semi >= comma ? ";" : ",";
 }
@@ -50,6 +52,8 @@ export function parseRows(text: string, delimiter: string): string[][] {
   let quoted = false;
   for (let i = 0; i < text.length; i += 1) {
     const ch = text[i];
+    // Read one character at a time. `quoted` remembers if we are inside "...",
+    // where the delimiter and line breaks are just text, not separators.
     if (quoted) {
       if (ch === '"' && text[i + 1] === '"') {
         field += '"';

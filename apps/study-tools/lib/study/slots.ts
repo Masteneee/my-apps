@@ -41,6 +41,8 @@ export function slotsOn(slots: StudySlot[], date: string): StudySlot[] {
 
 /** The first date on or after `from` that falls on `weekday`. */
 export function nextDateFor(weekday: number, from: string): string {
+  // Days to wait: Tuesday (2) from Friday (5) is (2 - 5 + 7) % 7 = 4. The "+ 7"
+  // keeps the number positive; "% 7" turns a full week (7) into 0 (today).
   return addDays(from, (weekday - weekdayOf(from) + 7) % 7);
 }
 

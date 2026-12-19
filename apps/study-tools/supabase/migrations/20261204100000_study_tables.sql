@@ -60,6 +60,15 @@ alter table public.study_decks enable row level security;
 alter table public.study_cards enable row level security;
 alter table public.study_reviews enable row level security;
 
+-- How to read a policy:
+-- * "using (...)" filters the rows you can SEE (select, update, delete).
+-- * "with check (...)" tests the row you are WRITING (insert, update): if it is
+--   false, the write is refused.
+-- * (select auth.uid()) instead of plain auth.uid(): the same answer, but
+--   Postgres works it out once per query instead of once per row (faster).
+-- * "exists (select 1 from ... )" asks "is there at least one such row?", here:
+--   "is the parent (course, deck, card) mine?".
+
 -- Courses: only yours.
 drop policy if exists "Own courses: read" on public.study_courses;
 create policy "Own courses: read" on public.study_courses for select to authenticated

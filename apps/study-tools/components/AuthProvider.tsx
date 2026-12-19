@@ -14,6 +14,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const auth = getAuthService();
     let cancelled = false;
+    // After the cleanup below runs, `cancelled` is true and late answers are ignored.
     const set = (user: AuthUser | null) => !cancelled && setState({ status: user ? "signed-in" : "signed-out", user });
     auth.getCurrentUser().then(set);
     const stop = auth.onAuthChange(set);

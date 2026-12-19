@@ -99,6 +99,9 @@ export function FocusView({ initialCourseId }: { initialCourseId: string | null 
   );
 
   // First load: courses, past sessions, and a timer left running earlier.
+  // `cancelled` guards against a late answer: if you leave the page (or the
+  // account changes) before the data arrives, the cleanup sets it to true and
+  // the old answer is thrown away instead of filling a page that's gone.
   useEffect(() => {
     if (!store || !storageKey) return;
     let cancelled = false;
@@ -107,6 +110,8 @@ export function FocusView({ initialCourseId }: { initialCourseId: string | null 
       if (cancelled) return;
       setCourses(list);
       // A course in the link (?cours=...) that isn't yours is ignored.
+      // The function form (c) => ... reads the CURRENT value, not the one from when
+      // this effect started.
       setCourseId((c) => (c && list.some((x) => x.id === c) ? c : null));
       const saved = cleanTimer(safeRead(storageKey), Date.now());
       if (saved) persisted.current = true; // it came from storage
@@ -139,6 +144,8 @@ export function FocusView({ initialCourseId }: { initialCourseId: string | null 
       }
       if (isOver(timer, t)) finish(timer, timer.endsAt);
     }, 1000);
+    // Cleanup: runs when the timer stops or changes (timer is in the dependency
+    // list), so the old ticking is stopped and the tab gets its normal title back.
     return () => {
       window.clearInterval(id);
       document.title = title;

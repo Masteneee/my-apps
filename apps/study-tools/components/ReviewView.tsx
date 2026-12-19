@@ -79,6 +79,8 @@ export function ReviewView({ source, all = false, max = null }: { source: Review
     const id = currentCard(session);
     if (!id) return;
     const next = nextState(states.get(id) ?? NEW_CARD, g, localDate(new Date().toISOString()));
+    // A NEW Map, not states.set(...) on the old one: React only re-draws when
+    // the value is a different object.
     setStates(new Map(states).set(id, next));
     // Saved in the background: the next card shows right away.
     store.recordReview(id, g, { intervalDays: next.intervalDays, ease: next.ease }).catch((e: Error) => setError(e.message));
@@ -108,7 +110,7 @@ export function ReviewView({ source, all = false, max = null }: { source: Review
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  });
+  }); // no dependency list on purpose: this runs after EVERY render
 
   if (!ready || target === undefined || (target && !session)) return <SkeletonPage label="Chargement des cartes" />;
   if (target === null || !session) return <p className={card}>Ces cartes n&apos;existent pas (ou ne sont pas à toi). <Link href="/" className={link}>Retour</Link></p>;

@@ -17,6 +17,8 @@ export const GRADE_LABELS: Record<Grade, string> = { 1: "À revoir", 2: "Diffici
 export function shuffle<T>(items: T[], random: () => number = Math.random): T[] {
   const copy = items.slice();
   for (let i = copy.length - 1; i > 0; i -= 1) {
+    // Pick a random spot from 0 to i (the part not shuffled yet) and swap it to i.
+    // Going from the end down means every order is equally likely.
     const j = Math.floor(random() * (i + 1));
     [copy[i], copy[j]] = [copy[j], copy[i]];
   }

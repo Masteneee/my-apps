@@ -64,6 +64,8 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 
 /** A card's state today = all its answers replayed in order. */
 export function stateFromReviews(reviews: Review[]): CardState {
+  // slice() makes a copy first: sort() changes the array it is called on, and
+  // the caller's list of reviews must stay as it was.
   return reviews
     .slice()
     .sort((a, b) => a.reviewedAt.localeCompare(b.reviewedAt))
@@ -90,6 +92,8 @@ export function dueDate(state: CardState, exam: string | null): string | null {
   if (state.lastReviewed === null) return null; // new card
   const normal = addDays(state.lastReviewed, state.intervalDays);
   if (!exam || exam <= state.lastReviewed) return normal;
+  // Example: reviewed Dec 1, exam Dec 12: eve is Dec 11, 10 days away, so wait
+  // at most 5 days. Math.max(1, ...) keeps it from ever being "today again".
   const daysToEve = daysBetween(state.lastReviewed, addDays(exam, -1));
   const maxWait = Math.max(1, Math.ceil(daysToEve / 2));
   const capped = addDays(state.lastReviewed, maxWait);
@@ -115,6 +119,8 @@ export function planDeck(
   exam: string | null,
   newAlreadyToday = 0,
 ): DeckPlan {
+  // Group the reviews by card: cardId -> that card's reviews. "?? []" gives an
+  // empty list the first time a card shows up.
   const byCard = new Map<string, Review[]>();
   for (const r of reviews) byCard.set(r.cardId, [...(byCard.get(r.cardId) ?? []), r]);
   const due: { id: string; date: string }[] = [];
