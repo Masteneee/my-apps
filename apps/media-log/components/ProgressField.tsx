@@ -16,12 +16,19 @@ type Props = {
   unit: ProgressUnit;
   onValueChange: (value: string) => void;
   onUnitChange: (unit: ProgressUnit) => void;
+  /** True when the form's error is about this box: it gets aria-invalid. */
+  invalid?: boolean;
+  /** The id of the form's error message, read out with the box when it's invalid. */
+  errorId?: string;
 };
 
-export function ProgressField({ id, label, type, totalUnits, value, unit, onValueChange, onUnitChange }: Props) {
+export function ProgressField({ id, label, type, totalUnits, value, unit, onValueChange, onUnitChange, invalid, errorId }: Props) {
   const units = progressUnitsFor(type);
   // "of 24" for parts we can count; nothing for percent and hours.
   const outOf = unit === "percent" ? "%" : unit === "hour" ? "hours" : `of ${totalUnits ?? "?"} ${UNIT_LABELS[unit].many}`;
+  // The box is read with "of 24 episodes" next to it (aria-describedby), so a
+  // screen reader user knows the scale too. With the error's id when it's wrong.
+  const describedBy = [units.length > 1 ? null : `${id}-of`, invalid && errorId ? errorId : null].filter(Boolean).join(" ");
 
   return (
     <div>
@@ -32,12 +39,15 @@ export function ProgressField({ id, label, type, totalUnits, value, unit, onValu
         <input
           id={id}
           type="number"
-          inputMode="decimal" // phones show a number keyboard
+          // Hours can be 12.5, so phones need the keypad with a dot; the rest are whole numbers.
+          inputMode={unit === "hour" ? "decimal" : "numeric"}
           min={0}
           max={unit === "percent" ? 100 : (totalUnits ?? undefined)}
           step={unit === "hour" ? 0.1 : 1}
           value={value}
           onChange={(e) => onValueChange(e.target.value)}
+          aria-invalid={invalid || undefined}
+          aria-describedby={describedBy || undefined}
           className="w-24 rounded-md border border-line-strong bg-page px-3 py-2 outline-none focus:border-accent"
         />
         {units.length > 1 ? (
@@ -60,7 +70,9 @@ export function ProgressField({ id, label, type, totalUnits, value, unit, onValu
             </select>
           </>
         ) : (
-          <span className="text-sm text-muted">{outOf}</span>
+          <span id={`${id}-of`} className="text-sm text-muted">
+            {outOf}
+          </span>
         )}
       </div>
     </div>

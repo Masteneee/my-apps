@@ -8,7 +8,7 @@
 //   toast.show({ message: "Deleted", actionLabel: "Undo", onAction: ..., onExpire: ... });
 // The timing rules live in lib/ui/toast-queue.ts (and are tested there).
 
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { createToastQueue, type Toast, type ToastInput } from "@/lib/ui/toast-queue";
 
 type ToastApi = { show: (input: ToastInput) => void };
@@ -44,6 +44,20 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
 
   const api = useMemo<ToastApi>(() => ({ show: (input) => void queue.show(input) }), [queue]);
 
+  // Keyboard users (Accessibility pass 2, Dec 2026): pressing Undo removes the
+  // message, and with it the button that had focus. We remember where focus
+  // came FROM when it entered the message, and put it back there afterwards.
+  const box = useRef<HTMLDivElement>(null);
+  const cameFrom = useRef<HTMLElement | null>(null);
+  function leave(run: () => void) {
+    const hadFocus = box.current?.contains(document.activeElement) ?? false;
+    run();
+    if (!hadFocus) return;
+    const back = cameFrom.current;
+    // The element we came from may be gone too (a deleted row): then the page's <main>.
+    (back && back.isConnected ? back : document.getElementById("main"))?.focus();
+  }
+
   return (
     <ToastContext.Provider value={api}>
       {children}
@@ -58,16 +72,27 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
           <div
             key={toast.id}
             className="ticket pointer-events-auto flex max-w-md items-stretch overflow-hidden rounded-md bg-ink text-page shadow-xl"
+            ref={box}
             onMouseEnter={queue.pause}
             onMouseLeave={queue.resume}
-            onFocus={queue.pause}
+            onFocus={(event) => {
+              queue.pause();
+              // relatedTarget = the element focus just left (null if none).
+              if (!box.current?.contains(event.relatedTarget as Node | null)) {
+                cameFrom.current = event.relatedTarget as HTMLElement | null;
+              }
+            }}
             onBlur={queue.resume}
+            // Escape closes the message, like the × (a waiting delete then happens).
+            onKeyDown={(event) => {
+              if (event.key === "Escape") leave(queue.dismiss);
+            }}
           >
             <p className="min-w-0 px-4 py-3 text-sm">{toast.message}</p>
             {toast.actionLabel ? (
               <button
                 type="button"
-                onClick={queue.act}
+                onClick={() => leave(queue.act)}
                 className="ticket-stub font-display shrink-0 px-4 text-base font-extrabold tracking-wider uppercase hover:bg-page/10 focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-page"
               >
                 {toast.actionLabel}
@@ -75,7 +100,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             ) : (
               <button
                 type="button"
-                onClick={queue.dismiss}
+                onClick={() => leave(queue.dismiss)}
                 aria-label="Close message"
                 className="ticket-stub shrink-0 px-3 text-lg leading-none text-page/70 hover:text-page"
               >

@@ -5,12 +5,12 @@
 // The rules (rating in half steps, no rating for "Want to watch"...) live in
 // lib/media/validation.ts; the store checks them and throws a friendly error.
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ratingToStars, TYPE_LABELS, unitsLabel, wordsFor } from "@/lib/media/display";
 import { getMediaStore, type LogStatus, type LogWithMedia, type MediaResult } from "@/lib/media";
 import { defaultProgressUnit, parseProgressText, progressFieldLabel } from "@/lib/media/progress";
 import { LOG_STATUSES, type ProgressUnit } from "@/lib/media/types";
-import { localToday, RATING_OPTIONS, REVIEW_MAX } from "@/lib/media/validation";
+import { localToday, RATING_OPTIONS, REVIEW_MAX, validateLogInput, type LogField } from "@/lib/media/validation";
 import { Poster } from "./Poster";
 import { useToast } from "./Toaster";
 import { ProgressField } from "./ProgressField";
@@ -36,7 +36,25 @@ export function LogMediaForm({ media, onSaved, onCancel, cancelLabel = "Back to 
   const [progressText, setProgressText] = useState("");
   const [progressUnit, setProgressUnit] = useState<ProgressUnit | null>(() => defaultProgressUnit(media.type));
   const [error, setError] = useState<string | null>(null);
+  // Which box the error is about ("rating"...), so that box is marked (aria-invalid). null = a general error.
+  const [errorField, setErrorField] = useState<LogField | null>(null);
   const [busy, setBusy] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+
+  // The form replaces what was on screen (the results, the title page), so the
+  // button you pressed is gone. Move focus to the form's title, so keyboard and
+  // screen reader users start here instead of at the top of the page.
+  useEffect(() => {
+    heading.current?.focus();
+  }, []);
+
+  // aria-invalid + aria-describedby for one box: a screen reader then reads
+  // "invalid" and the error's sentence when you land on that box.
+  const invalid = (field: LogField, hint?: string) => {
+    const bad = errorField === field;
+    const describedBy = [hint, bad ? "log-error" : null].filter(Boolean).join(" ");
+    return { "aria-invalid": bad || undefined, "aria-describedby": describedBy || undefined };
+  };
 
   const words = wordsFor(media.type);
   const finished = status === "completed";
@@ -55,20 +73,33 @@ export function LogMediaForm({ media, onSaved, onCancel, cancelLabel = "Back to 
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (busy) return; // the button stays focusable while saving (aria-disabled), so a second press lands here
+    const input = {
+      media,
+      status,
+      rating,
+      reviewText: review,
+      finishedAt: finished && finishedAt ? finishedAt : null,
+      rewatch,
+      // A hidden progress box is not sent, even if something was typed before.
+      progress: showProgress ? parseProgressText(progressText) : null,
+      progressUnit,
+    };
+    // Check here first (same rules as the store), so we know WHICH box is wrong:
+    // it gets marked and the cursor moves to it.
+    const check = validateLogInput(input, localToday());
+    if (!check.ok) {
+      setError(check.error);
+      setErrorField(check.field ?? null);
+      const box = check.field === "status" ? `status-${status}` : check.field;
+      if (box) document.getElementById(box)?.focus();
+      return;
+    }
     setError(null);
+    setErrorField(null);
     setBusy(true);
     try {
-      const log = await getMediaStore().addLog({
-        media,
-        status,
-        rating,
-        reviewText: review,
-        finishedAt: finished && finishedAt ? finishedAt : null,
-        rewatch,
-        // A hidden progress box is not sent, even if something was typed before.
-        progress: showProgress ? parseProgressText(progressText) : null,
-        progressUnit,
-      });
+      const log = await getMediaStore().addLog(input);
       onSaved(log);
       // A short message with Undo. Undo deletes the log we just made; if that
       // fails (offline...), a second message says so.
@@ -101,7 +132,8 @@ export function LogMediaForm({ media, onSaved, onCancel, cancelLabel = "Back to 
         </div>
         <div className="min-w-0">
           <p className="text-sm text-muted">Log this {TYPE_LABELS[media.type].one.toLowerCase()}</p>
-          <h2 className="text-xl font-bold sm:text-2xl">
+          {/* tabIndex -1: the code can focus it (see the effect above), Tab still skips it. */}
+          <h2 ref={heading} tabIndex={-1} className="text-xl font-bold outline-none sm:text-2xl">
             {media.title} {media.year && <span className="font-normal text-muted">({media.year})</span>}
           </h2>
           {media.originalTitle && <p className="text-sm text-muted">{media.originalTitle}</p>}
@@ -124,6 +156,7 @@ export function LogMediaForm({ media, onSaved, onCancel, cancelLabel = "Back to 
             >
               {/* The real radio is hidden (sr-only) but still works with the keyboard. */}
               <input
+                id={`status-${value}`}
                 type="radio"
                 name="status"
                 value={value}
@@ -146,6 +179,7 @@ export function LogMediaForm({ media, onSaved, onCancel, cancelLabel = "Back to 
             id="rating"
             value={rating ?? ""}
             disabled={!canRate}
+            {...invalid("rating", canRate ? undefined : "rating-hint")}
             // A <select> always gives text: "" means no rating, "3.5" becomes 3.5.
             onChange={(e) => setRating(e.target.value === "" ? null : Number(e.target.value))}
             className="mt-1 w-full rounded-md border border-line-strong bg-page px-3 py-2 outline-none focus:border-accent disabled:opacity-50"
@@ -157,7 +191,7 @@ export function LogMediaForm({ media, onSaved, onCancel, cancelLabel = "Back to 
               </option>
             ))}
           </select>
-          {!canRate && <p className="mt-1 text-xs text-muted">Rate it once you&apos;ve started it.</p>}
+          {!canRate && <p id="rating-hint" className="mt-1 text-xs text-muted">Rate it once you&apos;ve started it.</p>}
         </div>
 
         {finished && (
@@ -170,6 +204,7 @@ export function LogMediaForm({ media, onSaved, onCancel, cancelLabel = "Back to 
               type="date"
               value={finishedAt}
               max={localToday()} // the date picker won't offer future days
+              {...invalid("finished-at")}
               onChange={(e) => setFinishedAt(e.target.value)}
               className="mt-1 w-full rounded-md border border-line-strong bg-page px-3 py-2 outline-none focus:border-accent"
             />
@@ -188,6 +223,8 @@ export function LogMediaForm({ media, onSaved, onCancel, cancelLabel = "Back to 
             unit={progressUnit}
             onValueChange={setProgressText}
             onUnitChange={setProgressUnit}
+            invalid={errorField === "progress"}
+            errorId="log-error"
           />
         </div>
       )}
@@ -215,15 +252,16 @@ export function LogMediaForm({ media, onSaved, onCancel, cancelLabel = "Back to 
           value={review}
           onChange={(e) => setReview(e.target.value)}
           placeholder="What did you think?"
+          {...invalid("review", "review-count")}
           className="mt-1 w-full rounded-md border border-line-strong bg-page px-3 py-2 outline-none placeholder:text-muted focus:border-accent"
         />
-        <p className="mt-1 text-right text-xs text-muted">
+        <p id="review-count" className="mt-1 text-right text-xs text-muted">
           {review.length}/{REVIEW_MAX}
         </p>
       </div>
 
       {error && (
-        <p role="alert" className="mt-3 text-sm text-danger">
+        <p id="log-error" role="alert" className="mt-3 text-sm text-danger">
           {error}
         </p>
       )}
@@ -238,8 +276,10 @@ export function LogMediaForm({ media, onSaved, onCancel, cancelLabel = "Back to 
         </button>
         <button
           type="submit"
-          disabled={busy}
-          className="rounded-md bg-accent px-5 py-2.5 font-medium text-accent-ink hover:bg-accent-hover disabled:opacity-60"
+          // aria-disabled (not disabled) while saving: a disabled button loses
+          // keyboard focus, which drops you at the top of the page.
+          aria-disabled={busy}
+          className="rounded-md bg-accent px-5 py-2.5 font-medium text-accent-ink hover:bg-accent-hover aria-disabled:opacity-60"
         >
           {busy ? "Saving..." : "Save to my log"}
         </button>

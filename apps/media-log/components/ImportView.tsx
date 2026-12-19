@@ -8,9 +8,9 @@
 //    same way the "Log it" form saves (same checks). One failure doesn't stop the rest.
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { getMediaStore } from "@/lib/media";
-import { ratingToStars, statusLabel, TYPE_LABELS } from "@/lib/media/display";
+import { statusLabel, TYPE_LABELS } from "@/lib/media/display";
 import { mediaItemPath } from "@/lib/media/links";
 import { countLabel, planImport, toLogInput, type ImportEntry, type ImportPlan } from "@/lib/import/plan";
 import { GOODREADS_DEMO_CSV, matchGoodreadsRows, parseGoodreadsCsv } from "@/lib/import/goodreads";
@@ -18,6 +18,8 @@ import { LETTERBOXD_DEMO_CSV, matchLetterboxdRows, parseLetterboxdCsv } from "@/
 import { readMatchAnswer, type MatchBatch, type MatchType } from "@/lib/import/match";
 import { useAuth } from "./AuthProvider";
 import { SkeletonRows } from "./Skeleton";
+import { StarsText } from "./StarRating";
+import { importProgressAnnouncement } from "@/lib/ui/a11y";
 
 type Answer = { entries?: ImportEntry[]; unmatched?: string[]; demo?: boolean; error?: string; missingKeys?: string[] };
 
@@ -29,6 +31,30 @@ type Stage =
   | { step: "preview"; plan: ImportPlan; unmatched: string[]; demo: boolean }
   | { step: "importing"; done: number; total: number }
   | { step: "finished"; added: number; failed: { title: string; reason: string }[] };
+
+/**
+ * The one short sentence a screen reader hears for each stage (Accessibility
+ * pass 2). Before, the whole panel was a live region: it read the full preview
+ * list aloud, and "Importing 1 of 300, 2 of 300..." for every single title.
+ */
+function stageAnnouncement(stage: Stage): string {
+  switch (stage.step) {
+    case "loading":
+      return "Reading the list...";
+    case "missing-keys":
+      return "This import needs keys on the server first.";
+    case "preview": {
+      const { toAdd, alreadyLogged } = stage.plan;
+      const skipped = alreadyLogged.length > 0 ? ` ${alreadyLogged.length} already in your diary.` : "";
+      const unmatched = stage.unmatched.length > 0 ? ` ${stage.unmatched.length} couldn't be matched.` : "";
+      return `${toAdd.length} new ${toAdd.length === 1 ? "title" : "titles"} ready to import.${skipped}${unmatched}`;
+    }
+    case "importing":
+      return importProgressAnnouncement(stage.done, stage.total);
+    default:
+      return ""; // errors use role="alert"; "finished" gets focus, so it's read anyway
+  }
+}
 
 /** How many preview lines we show before "...and N more". */
 const PREVIEW_LINES = 12;
@@ -147,9 +173,22 @@ function ImportPanel({
   // same titles a second time. During a slow AniList preview, the two answers
   // raced and the slower one won, whichever you asked for last.
   const working = stage.step === "loading" || stage.step === "importing";
+  // The Import button vanishes when the import starts, so focus moves to the
+  // progress line, then to the result when it's done (not the top of the page).
+  const progressLine = useRef<HTMLParagraphElement>(null);
+  const resultLine = useRef<HTMLParagraphElement>(null);
+  const importStarted = useRef(false);
+  useEffect(() => {
+    if (!importStarted.current) return;
+    if (stage.step === "importing" && document.activeElement !== progressLine.current) progressLine.current?.focus();
+    if (stage.step === "finished") {
+      importStarted.current = false;
+      resultLine.current?.focus();
+    }
+  }, [stage]);
 
   async function preview(demo: boolean) {
-    if (!user) return;
+    if (!user || working) return; // buttons stay focusable while working (aria-disabled)
     setStage({ step: "loading" });
     try {
       const answer = await load({ text: value, file, demo }, (note) => setStage({ step: "loading", note }));
@@ -163,6 +202,7 @@ function ImportPanel({
   }
 
   async function runImport(entries: ImportEntry[]) {
+    importStarted.current = true;
     const store = getMediaStore();
     const failed: { title: string; reason: string }[] = [];
     let added = 0;
@@ -202,6 +242,8 @@ function ImportPanel({
             type="file"
             accept={fileAccept}
             onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+            aria-invalid={stage.step === "error" || undefined}
+            aria-describedby={stage.step === "error" ? `${id}-error` : undefined}
             className="min-w-0 flex-1 rounded-md border border-line-strong bg-page px-3 py-2 text-sm text-ink file:mr-3 file:rounded file:border-0 file:bg-line file:px-2 file:py-1 file:text-ink"
           />
         ) : (
@@ -210,13 +252,21 @@ function ImportPanel({
             value={value}
             onChange={(event) => setValue(event.target.value)}
             placeholder={placeholder}
+            // A user name or a link: no capital letter or spell check from the phone.
+            autoCapitalize="none"
+            autoComplete="off"
+            spellCheck={false}
+            aria-invalid={stage.step === "error" || undefined}
+            aria-describedby={stage.step === "error" ? `${id}-error` : undefined}
             className="min-w-0 flex-1 rounded-md border border-line-strong bg-page px-3 py-2 text-ink"
           />
         )}
         <button
           type="submit"
-          disabled={(fileAccept ? !file : !value.trim()) || working}
-          className="rounded-md bg-accent px-4 py-2 text-sm font-medium text-accent-ink hover:bg-accent-hover disabled:opacity-50"
+          disabled={fileAccept ? !file : !value.trim()}
+          // While working: aria-disabled, so a focused button keeps keyboard focus.
+          aria-disabled={working}
+          className="rounded-md bg-accent px-4 py-2 text-sm font-medium text-accent-ink hover:bg-accent-hover disabled:opacity-50 aria-disabled:opacity-50"
         >
           Preview
         </button>
@@ -225,16 +275,19 @@ function ImportPanel({
       <button
         type="button"
         onClick={() => void preview(true)}
-        disabled={working}
-        className="mt-2 text-xs text-accent hover:underline disabled:opacity-50 disabled:no-underline"
+        aria-disabled={working}
+        className="mt-2 text-xs text-accent hover:underline aria-disabled:opacity-50 aria-disabled:no-underline"
       >
         Try a demo list
       </button>
 
-      <div className="mt-4" aria-live="polite">
+      <p role="status" className="sr-only">
+        {stageAnnouncement(stage)}
+      </p>
+      <div className="mt-4">
         {stage.step === "loading" && <p className="text-sm text-muted">{stage.note ?? "Reading the list..."}</p>}
         {stage.step === "error" && (
-          <p role="alert" className="text-sm text-danger">
+          <p id={`${id}-error`} role="alert" className="text-sm text-danger">
             {stage.message}
           </p>
         )}
@@ -256,13 +309,13 @@ function ImportPanel({
           />
         )}
         {stage.step === "importing" && (
-          <p className="text-sm text-ink">
+          <p ref={progressLine} tabIndex={-1} className="text-sm text-ink outline-none">
             Importing {stage.done + 1} of {stage.total}...
           </p>
         )}
         {stage.step === "finished" && (
           <div className="text-sm">
-            <p role="status" className="text-ok">
+            <p ref={resultLine} tabIndex={-1} className="text-ok outline-none">
               Added {stage.added} {stage.added === 1 ? "title" : "titles"} to your diary.
             </p>
             {stage.failed.length > 0 && (
@@ -313,7 +366,12 @@ function Preview({ plan, unmatched, demo, onImport }: { plan: ImportPlan; unmatc
                 <span className="ml-auto text-xs text-muted">
                   {statusLabel(clean.status, entry.media.type)}
                   {clean.progress !== null && clean.progress !== undefined && ` · ${clean.progress}${entry.media.type === "game" ? " h" : ""}`}
-                  {clean.rating !== null && <span className="text-ink"> · {ratingToStars(clean.rating)}</span>}
+                  {clean.rating !== null && (
+                    <span className="text-ink">
+                      {" "}
+                      · <StarsText rating={clean.rating} />
+                    </span>
+                  )}
                 </span>
               </li>
             );

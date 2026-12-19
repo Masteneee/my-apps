@@ -2113,3 +2113,27 @@ In `04_lists.sql`, add a check that Ben cannot see Ana's private list by its id 
 
 ### Exercise
 Open `lib/fuzz.test.ts` and change `mulberry32(1)` to `mulberry32(2)`. Run `npx vitest run lib/fuzz.test.ts`: it still passes, with completely different inputs. Now break something on purpose: in `lib/import/goodreads.ts`, put back `SHELF_STATUS[shelf] ?? "completed"` and run the fuzz file again. Which test fails, and what was the input? Before you look, write down which of the words in `PIECES` you think caused it. Undo your change afterwards.
+
+## Accessibility pass 2 (Dec 2026)
+The automatic checker (axe) already passed, so this pass read every screen the way a keyboard user and a screen reader user would use it. axe can see that a button has a name; it can't see that pressing it throws you back to the top of the page.
+
+**Focus that got lost.** When the element that has keyboard focus disappears, the browser drops focus on `<body>`, and the next Tab starts again from the nav bar. That happened a lot:
+- "Log it" (search, home rows, bridge picks, title page) swaps the page for the log form. Now the form's title takes focus when it opens (`LogMediaForm`), Cancel puts focus back on the very "Log it" you pressed, and Save goes to the "Logged Dune" message (search), the greeting (home), the section title (picks) or "My log" (title page). The helper is `components/useReturnFocus.ts`: it remembers the button's position among all `[data-return-focus]` buttons and focuses the same position once the list is back.
+- A button with `disabled` loses focus the moment it turns off. Every "saving..." button (Save, +1 ep, Follow, Like, Add, the private switch, Download CSV, Save as image, Preview, Search...) now uses `aria-disabled` instead: it looks and reads as off, keeps focus, and its handler ignores the press (`if (busy) return`). `disabled` is kept only for buttons that can't be used at all (an empty search box, the top row's ↑).
+- List page: after ↑ or ↓ focus stays on the moved row's button (or its other arrow at the top or bottom, `focusAfterMove`), and after ✕ it goes to the next row's ✕ (`focusAfterRemoval`), or the add box when the list is empty.
+- Tier list: a dropped poster is a new button in another row, so it gets focus back by id; Escape puts a picked-up poster down; "Put everything back" focuses the page title.
+- The Undo message: pressing Undo or × (or Escape, new) removes the message with your focus inside it, so `Toaster` remembers where focus came from and returns it there.
+- Also: deleting a log, hiding "first steps", removing a challenge, the +1 ep button vanishing at the end, and the Import button vanishing when the import starts.
+
+**What gets read out.** `role="status"` (or `aria-live="polite"`) is read when its text changes, without moving focus. Added: the search result count, "Dune is now number 2 of 5", "Removed Dune", "Added Dune to the list", "Saved: Episode 10/24" on the tracker, challenge added/removed (and why a duplicate didn't appear, which was silent before). Fixed the opposite problem on Import: the whole panel was live, so it read the entire preview list and "Importing 1 of 300, 2 of 300..." for every title. Now one hidden sentence per stage, and the import progress only changes every 25 % (`importProgressAnnouncement`).
+
+**Forms.** The log form, the tracker and the new-list form now run the same check as the store BEFORE saving (`validateLogInput`, `planLogUpdate`, `validateListInput`), and those checks now say which box is wrong (`field: "rating"`). That box gets `aria-invalid`, `aria-describedby` pointing at the error, and the cursor. The list title says it's needed (`aria-required`), the progress box reads "of 24 episodes" with it and only offers a decimal keypad for hours, login and username errors are tied to their boxes, and import boxes don't auto-capitalize names.
+
+**Words instead of pictures.** "★★★½" is read as "black star, black star..." so `StarsText` hides it and says "3.5 out of 5 stars". The rating chart now lists its bars in words, the heatmap has a hidden total ("14 titles on 9 different days"; the per-day counts were only in mouse tooltips), repeated "Log it", "Add" and "Remove" buttons say which title they're for, tag buttons in results say on/off (`aria-pressed`), "Read more" says open/closed (`aria-expanded`), the nav marks the page you're on (`aria-current`), and the like count no longer relies on `aria-label` on a plain `<span>` (most screen readers ignore it there).
+
+**Files.** `lib/ui/a11y.ts` (+ tests): the small rules above. `components/useReturnFocus.ts`. `lib/media/validation.ts` and `lists.ts`: errors carry `field`. Plus small changes in most components listed above.
+
+**Left for you to decide.** The Undo message still goes away after 6 s (8 s for a delete) unless you hover or focus it; a keyboard shortcut to jump to it (or a longer time) would help people who Tab slowly. Drag and drop on lists stays mouse-only, with ↑ ↓ as the keyboard way.
+
+### Exercise
+On a list with at least three titles, use only the keyboard: Tab to the second title's ↓ and press Enter three times. Where is focus after each press, and what does the screen reader (or the hidden `role="status"` line in the browser's dev tools) say? Then open `components/ListView.tsx`, replace `aria-disabled={saving}` on the ↓ button with `disabled={saving || index === items.length - 1}` like before, and try again: watch `document.activeElement` in the console after a press. Undo your change afterwards.

@@ -7,13 +7,14 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { getMediaStore, type ListWithItems } from "@/lib/media";
 import { TYPE_LABELS } from "@/lib/media/display";
 import { displayName } from "@/lib/media/feed";
 import { mediaItemPath } from "@/lib/media/links";
 import { itemCountLabel } from "@/lib/media/lists";
 import { moveDown, moveItem, moveUp } from "@/lib/media/reorder";
+import { focusAfterMove, focusAfterRemoval, moveAnnouncement } from "@/lib/ui/a11y";
 import type { ListItemWithMedia } from "@/lib/media/types";
 import { useAuth } from "./AuthProvider";
 import { ListAddSearch } from "./ListAddSearch";
@@ -33,6 +34,19 @@ export function ListView({ listId }: { listId: string }) {
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [overIndex, setOverIndex] = useState<number | null>(null);
   const viewer = user?.id ?? null;
+  // Keyboard users (Accessibility pass 2): after ↑ ↓ ✕ the row moves or goes
+  // away, so we say where focus should land next (a button's id) and what to
+  // read out ("Dune is now number 2 of 5."). The effect below does the focusing.
+  const focusNext = useRef<string | null>(null);
+  const [announcement, setAnnouncement] = useState("");
+
+  // Runs after every render; only acts when a move or remove asked for it.
+  useEffect(() => {
+    if (!focusNext.current) return;
+    const element = document.getElementById(focusNext.current);
+    focusNext.current = null;
+    element?.focus();
+  });
 
   useEffect(() => {
     if (status === "loading") return; // wait to know who is looking (private lists)
@@ -79,8 +93,15 @@ export function ListView({ listId }: { listId: string }) {
    * Saves a new order. The screen changes right away ("optimistic"), then we
    * save; if saving fails, the old order comes back with the reason.
    */
-  async function saveOrder(next: ListItemWithMedia[]) {
+  async function saveOrder(next: ListItemWithMedia[], moved?: { id: string; pressed: "up" | "down" }) {
+    if (saving) return; // the buttons stay focusable while saving (aria-disabled), so check here
     if (!list || next.every((item, i) => item.media_item_id === items[i].media_item_id)) return; // nothing moved
+    if (moved) {
+      const newIndex = next.findIndex((item) => item.media_item_id === moved.id);
+      // Keep focus on the moved row's button (or its other one, at the top or bottom).
+      focusNext.current = `move-${focusAfterMove(newIndex, next.length, moved.pressed)}-${moved.id}`;
+      setAnnouncement(moveAnnouncement(next[newIndex].media.title, newIndex, next.length));
+    }
     const before = list;
     showList({ ...list, items: next });
     setSaving(true);
@@ -96,7 +117,11 @@ export function ListView({ listId }: { listId: string }) {
   }
 
   async function remove(item: ListItemWithMedia) {
-    if (!list) return;
+    if (!list || saving) return;
+    // Where focus goes once the row is gone: the next row's ✕ (or the one
+    // before), or the search box when the list is empty.
+    const ids = items.map((i) => i.media_item_id);
+    const neighbour = focusAfterRemoval(ids, ids.indexOf(item.media_item_id));
     // `saving` disables every ↑ ↓ ✕ button (and dragging) until the remove is done.
     // Without it, a move pressed during the remove still listed the removed
     // title, so the store refused it with "This list changed somewhere else".
@@ -104,6 +129,8 @@ export function ListView({ listId }: { listId: string }) {
     setError(null);
     try {
       showList(await getMediaStore().removeFromList(list.id, item.media_item_id));
+      focusNext.current = neighbour ? `remove-${neighbour}` : "list-add-search";
+      setAnnouncement(`Removed ${item.media.title}.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not remove it.");
     } finally {
@@ -161,6 +188,10 @@ export function ListView({ listId }: { listId: string }) {
           {error}
         </p>
       )}
+      {/* Read out after a move or a remove; hidden on screen (the list itself shows it). */}
+      <p role="status" className="sr-only">
+        {announcement}
+      </p>
 
       {items.length === 0 ? (
         <EmptyState picture="shelf" title="This list is waiting" className="mt-8">
@@ -209,30 +240,37 @@ export function ListView({ listId }: { listId: string }) {
               </div>
               {isOwner && (
                 <div className="flex shrink-0 items-center gap-1">
+                  {/* disabled only at the ends; while saving it's aria-disabled, so a
+                      button you're on keeps keyboard focus. */}
                   <button
+                    id={`move-up-${item.media_item_id}`}
                     type="button"
-                    onClick={() => saveOrder(moveUp(items, index))}
-                    disabled={saving || index === 0}
+                    onClick={() => saveOrder(moveUp(items, index), { id: item.media_item_id, pressed: "up" })}
+                    disabled={index === 0}
+                    aria-disabled={saving}
                     aria-label={`Move ${item.media.title} up`}
-                    className="rounded-md border border-line-strong px-2.5 py-1.5 text-sm hover:bg-raised disabled:opacity-30"
+                    className="rounded-md border border-line-strong px-2.5 py-1.5 text-sm hover:bg-raised disabled:opacity-30 aria-disabled:opacity-30"
                   >
                     ↑
                   </button>
                   <button
+                    id={`move-down-${item.media_item_id}`}
                     type="button"
-                    onClick={() => saveOrder(moveDown(items, index))}
-                    disabled={saving || index === items.length - 1}
+                    onClick={() => saveOrder(moveDown(items, index), { id: item.media_item_id, pressed: "down" })}
+                    disabled={index === items.length - 1}
+                    aria-disabled={saving}
                     aria-label={`Move ${item.media.title} down`}
-                    className="rounded-md border border-line-strong px-2.5 py-1.5 text-sm hover:bg-raised disabled:opacity-30"
+                    className="rounded-md border border-line-strong px-2.5 py-1.5 text-sm hover:bg-raised disabled:opacity-30 aria-disabled:opacity-30"
                   >
                     ↓
                   </button>
                   <button
+                    id={`remove-${item.media_item_id}`}
                     type="button"
                     onClick={() => remove(item)}
-                    disabled={saving}
+                    aria-disabled={saving}
                     aria-label={`Remove ${item.media.title} from the list`}
-                    className="rounded-md px-2.5 py-1.5 text-sm text-muted hover:bg-raised hover:text-danger disabled:opacity-30"
+                    className="rounded-md px-2.5 py-1.5 text-sm text-muted hover:bg-raised hover:text-danger aria-disabled:opacity-30"
                   >
                     ✕
                   </button>

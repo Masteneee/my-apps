@@ -39,6 +39,7 @@ import { Avatar } from "./Avatar";
 import { LogMediaForm } from "./LogMediaForm";
 import { Poster } from "./Poster";
 import { ProgressTracker } from "./ProgressTracker";
+import { useReturnFocus } from "./useReturnFocus";
 import { SocialLogCard } from "./SocialLogCard";
 import { TitleNews } from "./TitleNews";
 import { useToast } from "./Toaster";
@@ -126,9 +127,17 @@ function Synopsis({ text }: { text: string }) {
   const long = text.length > 600;
   return (
     <div>
-      <p className={`whitespace-pre-line leading-relaxed text-ink ${long && !open ? "line-clamp-6" : ""}`}>{text}</p>
+      <p id="synopsis-text" className={`whitespace-pre-line leading-relaxed text-ink ${long && !open ? "line-clamp-6" : ""}`}>
+        {text}
+      </p>
       {long && (
-        <button type="button" onClick={() => setOpen(!open)} className="mt-1 text-sm text-accent hover:underline">
+        <button
+          type="button"
+          onClick={() => setOpen(!open)}
+          aria-expanded={open}
+          aria-controls="synopsis-text"
+          className="mt-1 text-sm text-accent hover:underline"
+        >
           {open ? "Show less" : "Read more"}
         </button>
       )}
@@ -147,6 +156,7 @@ export function MediaItemView({ itemRef }: { itemRef: MediaItemRef }) {
   // until the "Undo" message goes away (see deleteMyLog below).
   const [deleting, setDeleting] = useState<string[]>([]);
   const toast = useToast();
+  const focusBack = useReturnFocus();
   const key = keyOf(itemRef);
   const userId = user?.id ?? null;
   // `itemRef` could be a new object on every render, so the hooks below depend
@@ -222,6 +232,9 @@ export function MediaItemView({ itemRef }: { itemRef: MediaItemRef }) {
   function deleteMyLog(logId: string) {
     const show = () => setDeleting((ids) => ids.filter((id) => id !== logId));
     setDeleting((ids) => [...ids, logId]);
+    // The log's card (with this button) disappears, so focus goes to the
+    // "My log" heading instead of the top of the page.
+    focusBack.toId("my-log");
     toast.show({
       message: "Log deleted",
       actionLabel: "Undo",
@@ -251,10 +264,14 @@ export function MediaItemView({ itemRef }: { itemRef: MediaItemRef }) {
       <LogMediaForm
         media={media}
         onSaved={() => {
+          focusBack.toId("my-log");
           setLogging(false);
           reload();
         }}
-        onCancel={() => setLogging(false)}
+        onCancel={() => {
+          focusBack.toId("log-it-button"); // back to the button that opened the form
+          setLogging(false);
+        }}
         onUndone={reload}
         cancelLabel="Cancel"
       />
@@ -318,6 +335,7 @@ export function MediaItemView({ itemRef }: { itemRef: MediaItemRef }) {
             </div>
             {canLog && (
               <button
+                id="log-it-button"
                 type="button"
                 onClick={() => setLogging(true)}
                 className="rounded-md bg-accent px-4 py-2 text-sm font-medium text-accent-ink hover:bg-accent-hover"
@@ -372,7 +390,10 @@ export function MediaItemView({ itemRef }: { itemRef: MediaItemRef }) {
           )}
 
           <section className="mt-10">
-            <h2 className="text-xl font-semibold">My log</h2>
+            {/* tabIndex -1: focus lands here after saving or deleting a log (Tab skips it). */}
+            <h2 id="my-log" tabIndex={-1} className="text-xl font-semibold outline-none">
+              My log
+            </h2>
             {status === "signed-out" && (
               <p className="mt-3 text-muted">
                 <Link href="/login" className="text-accent hover:underline">

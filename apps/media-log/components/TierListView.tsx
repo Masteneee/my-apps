@@ -5,7 +5,7 @@
 // (Tapping works on phones, where dragging is fiddly.) Moves stay on this device.
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { TYPE_LABELS } from "@/lib/media/display";
 import {
   buildTierList,
@@ -40,6 +40,16 @@ export function TierListView({ username }: { username: string }) {
   // Moves for the kind on screen. null = not read yet (read on first use below).
   const [moves, setMoves] = useState<{ kind: Kind; moves: TierMoves } | null>(null);
   const [picked, setPicked] = useState<string | null>(null); // the media item id you tapped
+  // Keyboard and screen readers (Accessibility pass 2): a dropped poster lands
+  // in another row, which is a NEW button, so focus would fall to the top of
+  // the page. We remember where focus should go, and what to read out.
+  const focusNext = useRef<string | null>(null);
+  const [said, setSaid] = useState<string | null>(null);
+  useEffect(() => {
+    if (!focusNext.current) return;
+    document.getElementById(focusNext.current)?.focus();
+    focusNext.current = null;
+  });
 
   if (!lookup) return <SkeletonRows label="Loading tier list" />;
   if (lookup.error) return <p className="text-danger">{lookup.error}</p>;
@@ -71,6 +81,8 @@ export function TierListView({ username }: { username: string }) {
     if (log.rating !== null && !ratingTier.has(log.media_item_id)) ratingTier.set(log.media_item_id, tierFromRating(log.rating));
   }
 
+  const pickedTitle = picked ? rows.flatMap((r) => r.items).find((i) => i.id === picked)?.title : null;
+
   function save(next: TierMoves) {
     if (!user) return;
     setMoves({ kind, moves: next });
@@ -84,10 +96,18 @@ export function TierListView({ username }: { username: string }) {
   function dropInto(tier: Tier) {
     if (!picked) return;
     save(moveToTier(current, picked, tier, ratingTier.get(picked) ?? tier));
+    setSaid(`Moved "${pickedTitle}" to row ${tier}.`);
+    focusNext.current = `tier-item-${picked}`; // the poster again, in its new row
     setPicked(null);
   }
 
-  const pickedTitle = picked ? rows.flatMap((r) => r.items).find((i) => i.id === picked)?.title : null;
+  // Escape puts a picked-up poster back down without moving it.
+  function cancelPick(event: React.KeyboardEvent) {
+    if (event.key !== "Escape" || !picked) return;
+    focusNext.current = `tier-item-${picked}`;
+    setSaid(`"${pickedTitle}" stays where it was.`);
+    setPicked(null);
+  }
 
   return (
     <div>
@@ -96,7 +116,9 @@ export function TierListView({ username }: { username: string }) {
           ← @{profile.username}
         </Link>
       </p>
-      <h1 className="mt-2 text-4xl leading-tight sm:text-5xl">{profile.display_name || profile.username}&apos;s tier list</h1>
+      <h1 id="tier-title" tabIndex={-1} className="mt-2 text-4xl leading-tight outline-none sm:text-5xl">
+        {profile.display_name || profile.username}&apos;s tier list
+      </h1>
 
       {kinds.length > 1 && (
         <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="What to rank">
@@ -108,6 +130,7 @@ export function TierListView({ username }: { username: string }) {
               onClick={() => {
                 setKind(k);
                 setPicked(null);
+                setSaid(null);
               }}
               className={`min-h-11 rounded-full border px-4 text-sm ${kind === k ? "border-accent bg-accent text-accent-ink" : "border-line"}`}
             >
@@ -125,10 +148,13 @@ export function TierListView({ username }: { username: string }) {
         <>
           {isMe && (
             <p className="mt-4 min-h-6 text-sm text-muted" aria-live="polite">
-              {pickedTitle ? `Now tap a row to move "${pickedTitle}".` : "Tap a poster, then a row, to move it. Rows start from your star ratings."}
+              {pickedTitle
+                ? `Now tap a row to move "${pickedTitle}". Escape puts it back.`
+                : (said ?? "Tap a poster, then a row, to move it. Rows start from your star ratings.")}
             </p>
           )}
-          <ol className="mt-4 space-y-2">
+          {/* onKeyDown here catches Escape from any poster or row button inside. */}
+          <ol className="mt-4 space-y-2" onKeyDown={cancelPick}>
             {rows.map((row) => (
               <li key={row.tier} className="flex min-h-24 gap-2">
                 <button
@@ -151,8 +177,12 @@ export function TierListView({ username }: { username: string }) {
                     <li key={item.id} className="w-14 sm:w-16">
                       {isMe ? (
                         <button
+                          id={`tier-item-${item.id}`}
                           type="button"
-                          onClick={() => setPicked(picked === item.id ? null : item.id)}
+                          onClick={() => {
+                            setSaid(null);
+                            setPicked(picked === item.id ? null : item.id);
+                          }}
                           aria-pressed={picked === item.id}
                           aria-label={`${item.title}${picked === item.id ? ", picked up" : ""}`}
                           className={`block w-full rounded-md ${picked === item.id ? "ring-4 ring-accent" : ""}`}
@@ -169,7 +199,16 @@ export function TierListView({ username }: { username: string }) {
             ))}
           </ol>
           {isMe && Object.keys(current).length > 0 && (
-            <button type="button" className="mt-4 min-h-11 text-sm text-muted underline hover:text-ink" onClick={() => save({})}>
+            <button
+              type="button"
+              className="mt-4 min-h-11 text-sm text-muted underline hover:text-ink"
+              onClick={() => {
+                save({});
+                // This button disappears once nothing is moved, so focus goes to the page title.
+                setSaid("Every title is back in the row its rating gives.");
+                focusNext.current = "tier-title";
+              }}
+            >
               Put everything back by rating
             </button>
           )}

@@ -118,12 +118,23 @@ describe("validateLogInput", () => {
 
   it("refuses a bad rating with the rating's own message", () => {
     const result = validateLogInput({ ...base, rating: 3.7 }, TODAY);
-    expect(result).toEqual({ ok: false, error: "The rating must be in half stars (like 3 or 3.5)." });
+    expect(result).toEqual({ ok: false, error: "The rating must be in half stars (like 3 or 3.5).", field: "rating" });
   });
 
   it("refuses rating a movie you only plan to watch", () => {
     expect(validateLogInput({ ...base, status: "planned", rating: 4 }, TODAY).ok).toBe(false);
     expect(validateLogInput({ ...base, status: "planned", rating: null }, TODAY).ok).toBe(true);
+  });
+
+  it("names the box each problem is about, so the form can point at it", () => {
+    const field = (input: NewLogInput) => {
+      const result = validateLogInput(input, TODAY);
+      return result.ok ? null : result.field;
+    };
+    expect(field({ ...base, status: "binged" as NewLogInput["status"] })).toBe("status");
+    expect(field({ ...base, rating: 9 })).toBe("rating");
+    expect(field({ ...base, reviewText: "a".repeat(5001) })).toBe("review");
+    expect(field({ ...base, finishedAt: "2099-01-01" })).toBe("finished-at");
   });
 
   it("refuses a review that's too long", () => {
@@ -135,7 +146,7 @@ describe("validateLogInput", () => {
   it("allows today but not the future as the watched date", () => {
     expect(validateLogInput({ ...base, finishedAt: TODAY }, TODAY).ok).toBe(true);
     const future = validateLogInput({ ...base, finishedAt: "2026-11-06" }, TODAY);
-    expect(future).toEqual({ ok: false, error: "The finished date can't be in the future." });
+    expect(future).toEqual({ ok: false, error: "The finished date can't be in the future.", field: "finished-at" });
     expect(validateLogInput({ ...base, finishedAt: "2026-02-30" }, TODAY).ok).toBe(false);
   });
 
@@ -189,7 +200,7 @@ describe("validateLogInput with progress", () => {
 
   it("refuses progress on something you haven't started", () => {
     const result = validateLogInput({ ...base, media: anime, status: "planned", rating: null, progress: 3 }, TODAY);
-    expect(result).toEqual({ ok: false, error: expect.stringContaining("haven't started") });
+    expect(result).toEqual({ ok: false, error: expect.stringContaining("haven't started"), field: "progress" });
   });
 
   it("passes on progress errors (past the last episode, movies)", () => {
@@ -257,7 +268,7 @@ describe("planLogUpdate (the progress tracker)", () => {
   it("refuses 'Want to watch' on a rated log (same rule as the form)", () => {
     const log = animeLog({ rating: 4 });
     const result = planLogUpdate(log, { status: "planned", progress: null, progressUnit: null }, TODAY);
-    expect(result).toEqual({ ok: false, error: expect.stringContaining("can't rate") });
+    expect(result).toEqual({ ok: false, error: expect.stringContaining("can't rate"), field: "status" });
   });
 
   it("keeps the finished date you entered, and clears it if you start again", () => {
@@ -281,7 +292,7 @@ describe("planLogUpdate (the progress tracker)", () => {
       media: { ...animeLog().media, type: "game", source: "igdb", total_units: null },
     });
     const result = planLogUpdate(finishedGame, { status: "planned", progress: 60.5, progressUnit: "hour" }, TODAY);
-    expect(result).toEqual({ ok: false, error: expect.stringContaining("can't rate") });
+    expect(result).toEqual({ ok: false, error: expect.stringContaining("can't rate"), field: "status" });
   });
 
   it("lets you go back to 'Watching' at 25/25 (a rewatch) without finishing it again", () => {

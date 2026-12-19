@@ -22,7 +22,14 @@ export const REVIEW_MAX = 5000; // KEEP IN SYNC with logs.review_text in the mig
 /** 0.5, 1, 1.5, ... 5: every rating the form offers. */
 export const RATING_OPTIONS: number[] = Array.from({ length: RATING_MAX / RATING_STEP }, (_, i) => (i + 1) * RATING_STEP);
 
-export type Result<T> = { ok: true; value: T } | { ok: false; error: string };
+/**
+ * `field` (optional) names the form box the problem is about, like "rating",
+ * so the form can mark that box and move the cursor to it (Accessibility pass 2).
+ */
+export type Result<T> = { ok: true; value: T } | { ok: false; error: string; field?: LogField };
+
+/** The boxes of the log form and the progress tracker an error can point at. */
+export type LogField = "status" | "rating" | "progress" | "review" | "finished-at" | "title" | "description";
 
 /**
  * A rating is optional (null = "not rated"). If given, it must be between 0.5
@@ -89,27 +96,31 @@ const PLANNED_RATING_ERROR =
  */
 export function validateLogInput(input: NewLogInput, today: string): Result<CleanLogFields> {
   if (!isLogStatus(input.status)) {
-    return { ok: false, error: "Pick a status." };
+    return { ok: false, error: "Pick a status.", field: "status" };
   }
 
   const rating = validateRating(input.rating);
-  if (!rating.ok) return rating;
+  if (!rating.ok) return { ...rating, field: "rating" };
   // You can't rate what you haven't seen yet.
   if (input.status === "planned" && rating.value !== null) {
-    return { ok: false, error: PLANNED_RATING_ERROR };
+    return { ok: false, error: PLANNED_RATING_ERROR, field: "rating" };
   }
 
   // Progress. "Want to watch" means you haven't started, so no progress.
   const hasProgress = input.progress !== null && input.progress !== undefined;
   if (input.status === "planned" && hasProgress) {
-    return { ok: false, error: "You haven't started it yet, so there's no progress to save. Clear it or change the status." };
+    return {
+      ok: false,
+      error: "You haven't started it yet, so there's no progress to save. Clear it or change the status.",
+      field: "progress",
+    };
   }
   const progress = validateProgress(input.media.type, input.progress, input.progressUnit, input.media.totalUnits);
-  if (!progress.ok) return progress;
+  if (!progress.ok) return { ...progress, field: "progress" };
 
   const review = (input.reviewText ?? "").trim();
   if (review.length > REVIEW_MAX) {
-    return { ok: false, error: `Your review is too long (${review.length}/${REVIEW_MAX} characters).` };
+    return { ok: false, error: `Your review is too long (${review.length}/${REVIEW_MAX} characters).`, field: "review" };
   }
 
   // A "finished on" date and the rewatch flag only make sense once it's finished.
@@ -117,11 +128,11 @@ export function validateLogInput(input: NewLogInput, today: string): Result<Clea
   let finishedAt: string | null = null;
   if (finished && input.finishedAt) {
     if (!isValidDate(input.finishedAt)) {
-      return { ok: false, error: "That date doesn't look right. Use the date picker." };
+      return { ok: false, error: "That date doesn't look right. Use the date picker.", field: "finished-at" };
     }
     // "YYYY-MM-DD" strings sort like dates, so plain > works here.
     if (input.finishedAt > today) {
-      return { ok: false, error: "The finished date can't be in the future." };
+      return { ok: false, error: "The finished date can't be in the future.", field: "finished-at" };
     }
     finishedAt = input.finishedAt;
   }
@@ -153,10 +164,10 @@ export type LogUpdateFields = Pick<CleanLogFields, "status" | "progress" | "prog
  * Dropped and Paused are left alone: that's a choice you made on purpose.
  */
 export function planLogUpdate(log: LogWithMedia, change: LogUpdateInput, today: string): Result<LogUpdateFields> {
-  if (!isLogStatus(change.status)) return { ok: false, error: "Pick a status." };
+  if (!isLogStatus(change.status)) return { ok: false, error: "Pick a status.", field: "status" };
 
   const checked = validateProgress(log.media.type, change.progress, change.progressUnit, log.media.total_units);
-  if (!checked.ok) return checked;
+  if (!checked.ok) return { ...checked, field: "progress" };
   const { progress, progress_unit } = checked.value;
 
   // The automatic status changes only happen when you CHANGED the progress.
@@ -170,7 +181,7 @@ export function planLogUpdate(log: LogWithMedia, change: LogUpdateInput, today: 
     status = "completed";
   }
 
-  if (status === "planned" && log.rating !== null) return { ok: false, error: PLANNED_RATING_ERROR };
+  if (status === "planned" && log.rating !== null) return { ok: false, error: PLANNED_RATING_ERROR, field: "status" };
 
   const completed = status === "completed";
   return {

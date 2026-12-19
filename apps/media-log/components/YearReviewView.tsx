@@ -11,6 +11,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { formatShortDate, diaryDate } from "@/lib/media/diary";
 import { ratingToStars, TYPE_LABELS } from "@/lib/media/display";
+import { ratingWords } from "@/lib/ui/a11y";
 import { mediaItemPath } from "@/lib/media/links";
 import { fillLogGenres } from "@/lib/media/recommend";
 import { TAG_LABELS } from "@/lib/media/tags";
@@ -73,6 +74,7 @@ function SaveImage({ name, year, lines }: { name: string; year: number; lines: R
   }, []);
 
   async function save() {
+    if (state === "busy") return;
     setState("busy");
     try {
       const { makeYearImage, shareOrDownload } = shareCode.current ?? (await import("./yearShareImage"));
@@ -90,8 +92,9 @@ function SaveImage({ name, year, lines }: { name: string; year: number; lines: R
       <button
         type="button"
         onClick={save}
-        disabled={state === "busy"}
-        className="rounded-full bg-[var(--credits-accent)] px-6 py-3 font-display text-lg font-bold uppercase tracking-wider text-[#1a0508] hover:brightness-110 disabled:opacity-60"
+        // aria-disabled (not disabled) while printing, so the button keeps keyboard focus.
+        aria-disabled={state === "busy"}
+        className="rounded-full bg-[var(--credits-accent)] px-6 py-3 font-display text-lg font-bold uppercase tracking-wider text-[#1a0508] hover:brightness-110 aria-disabled:opacity-60"
       >
         {state === "busy" ? "Printing…" : "Save as image"}
       </button>
@@ -182,7 +185,10 @@ export function YearReviewView({ username, year }: { username: string; year: num
                   <Link href={mediaItemPath(log.media)} className="block">
                     <Poster src={log.media.cover_url} title={log.media.title} sizes="(min-width: 640px) 150px, 30vw" />
                     <span className="mt-2 block truncate text-sm">{log.media.title}</span>
-                    <span className="text-sm text-[#e8c25a]">{ratingToStars(log.rating)}</span>
+                    <span className="text-sm text-[#e8c25a]" aria-hidden="true">
+                      {ratingToStars(log.rating)}
+                    </span>
+                    {log.rating !== null && <span className="sr-only">{ratingWords(log.rating)}</span>}
                   </Link>
                 </li>
               ))}

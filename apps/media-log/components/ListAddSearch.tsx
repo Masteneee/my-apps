@@ -26,10 +26,12 @@ export function ListAddSearch({ list, onAdded }: Props) {
   // True while an add is saving, so the Add buttons wait. A double click used
   // to send two adds, and the second showed "It's already in this list."
   const [adding, setAdding] = useState(false);
+  // What a screen reader hears after a search or an add (the list itself only shows it).
+  const [announcement, setAnnouncement] = useState("");
 
   async function search(event: React.FormEvent) {
     event.preventDefault();
-    if (!query.trim()) return;
+    if (!query.trim() || busy) return;
     setBusy(true);
     setError(null);
     try {
@@ -37,7 +39,9 @@ export function ListAddSearch({ list, onAdded }: Props) {
       const response = await fetch(`/api/search?${params.toString()}`);
       if (!response.ok) throw new Error(await searchErrorMessage(response));
       const answer = (await response.json()) as UnifiedSearchResponse;
-      setResults(answer.results.slice(0, 8)); // a short list is enough here
+      const shown = answer.results.slice(0, 8); // a short list is enough here
+      setResults(shown);
+      setAnnouncement(shown.length === 0 ? "Nothing found." : `${shown.length} ${shown.length === 1 ? "result" : "results"}.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Search failed.");
     } finally {
@@ -46,10 +50,12 @@ export function ListAddSearch({ list, onAdded }: Props) {
   }
 
   async function add(result: MediaResult) {
+    if (adding) return; // the Add buttons stay focusable while saving (aria-disabled)
     setAdding(true);
     setError(null);
     try {
       onAdded(await getMediaStore().addToList(list.id, result));
+      setAnnouncement(`Added ${result.title} to the list.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not add it.");
     } finally {
@@ -73,10 +79,17 @@ export function ListAddSearch({ list, onAdded }: Props) {
         />
         <button
           type="submit"
-          disabled={busy}
-          className="rounded-md bg-accent px-4 py-2 text-sm font-medium text-accent-ink hover:bg-accent-hover disabled:opacity-60"
+          aria-disabled={busy}
+          className="rounded-md bg-accent px-4 py-2 text-sm font-medium text-accent-ink hover:bg-accent-hover aria-disabled:opacity-60"
         >
-          {busy ? "..." : "Search"}
+          {busy ? (
+            <>
+              <span aria-hidden="true">...</span>
+              <span className="sr-only">Searching</span>
+            </>
+          ) : (
+            "Search"
+          )}
         </button>
       </form>
       {error && (
@@ -84,6 +97,9 @@ export function ListAddSearch({ list, onAdded }: Props) {
           {error}
         </p>
       )}
+      <p role="status" className="sr-only">
+        {announcement}
+      </p>
       {results && results.length === 0 && <p className="mt-3 text-sm text-muted">Nothing found.</p>}
       {results && results.length > 0 && (
         <ul className="mt-3 divide-y divide-line">
@@ -98,13 +114,18 @@ export function ListAddSearch({ list, onAdded }: Props) {
                   {result.title} <span className="text-muted">{result.year}</span>
                   <span className="block text-xs text-accent">{TYPE_LABELS[result.type].one}</span>
                 </p>
+                {/* aria-disabled, not disabled: right after you press Add the button
+                    turns into "Added", and a disabled button would drop keyboard focus. */}
                 <button
                   type="button"
-                  disabled={already || adding}
-                  onClick={() => add(result)}
-                  className="rounded-md border border-line-strong px-3 py-1 text-sm hover:bg-raised disabled:opacity-50"
+                  aria-disabled={already || adding}
+                  onClick={() => {
+                    if (!already) void add(result);
+                  }}
+                  className="rounded-md border border-line-strong px-3 py-1 text-sm hover:bg-raised aria-disabled:opacity-50"
                 >
                   {already ? "Added" : "Add"}
+                  <span className="sr-only">: {result.title}</span>
                 </button>
               </li>
             );

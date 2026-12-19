@@ -20,6 +20,8 @@ describe("validateListInput", () => {
     const result = validateListInput({ title: "   ", description: "", isPublic: true });
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.error).toContain("title");
+    // It names the box, so the form can mark it and move the cursor there.
+    if (!result.ok) expect(result.field).toBe("title");
   });
 
   it("refuses a title or description that is too long", () => {

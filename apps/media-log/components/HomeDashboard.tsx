@@ -33,6 +33,7 @@ import { Avatar } from "./Avatar";
 import { FirstSteps } from "./FirstSteps";
 import { HomePicks } from "./HomePicks";
 import { LogMediaForm } from "./LogMediaForm";
+import { useReturnFocus } from "./useReturnFocus";
 import { Poster } from "./Poster";
 import { SkeletonRows } from "./Skeleton";
 import { createLatestGate } from "@/lib/ui/latest";
@@ -119,7 +120,7 @@ function FriendCard({ log }: { log: SocialLog }) {
 }
 
 /** One card in a "Picked for you" row: cover, title, why, and a Log button. */
-function PickCard({ pick, onLog }: { pick: HomePick; onLog: (media: MediaResult) => void }) {
+function PickCard({ pick, onLog }: { pick: HomePick; onLog: (media: MediaResult, button: HTMLElement) => void }) {
   const { media } = pick.candidate;
   // Every title has its own page now, even if nobody logged it yet.
   const href = mediaItemPath({ type: media.type, source: media.source, source_id: media.sourceId });
@@ -150,10 +151,12 @@ function PickCard({ pick, onLog }: { pick: HomePick; onLog: (media: MediaResult)
       {synopsis && <p className="mt-1 line-clamp-2 text-xs leading-snug text-muted">{synopsis}</p>}
       <button
         type="button"
-        onClick={() => onLog(media)}
+        data-return-focus
+        onClick={(event) => onLog(media, event.currentTarget)}
         className="mt-auto self-start pt-2 text-xs font-medium text-accent hover:underline"
       >
-        + Log it
+        {/* The title is read too: a page of "Log it" buttons is useless to a screen reader. */}
+        + Log it<span className="sr-only">: {media.title}</span>
       </button>
     </li>
   );
@@ -165,7 +168,7 @@ function PickCard({ pick, onLog }: { pick: HomePick; onLog: (media: MediaResult)
  * into view, IntersectionObserver tells us, and we show the next few rows.
  * That's how "infinite scroll" works: no button, the page just keeps going.
  */
-function Explore({ rows, onLog }: { rows: ExploreRow[]; onLog: (media: MediaResult) => void }) {
+function Explore({ rows, onLog }: { rows: ExploreRow[]; onLog: (media: MediaResult, button: HTMLElement) => void }) {
   const [visible, setVisible] = useState(EXPLORE_BATCH);
   const sentinel = useRef<HTMLDivElement>(null);
   const done = visible >= rows.length;
@@ -239,6 +242,15 @@ export function HomeDashboard() {
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<MediaResult | null>(null);
   const userId = user?.id ?? null;
+  // The log form replaces the whole home screen; this puts focus back afterwards.
+  const focusBack = useReturnFocus();
+  const openLog = useCallback(
+    (media: MediaResult, button: HTMLElement) => {
+      focusBack.remember(button);
+      setSelected(media);
+    },
+    [focusBack],
+  );
   // reload() runs on page load AND after you log something or press Undo.
   // Two reloads can answer in either order; the gate keeps only the newest,
   // so a slow answer from before Undo can't bring back what you just undid.
@@ -299,9 +311,14 @@ export function HomeDashboard() {
         <LogMediaForm
           media={selected}
           cancelLabel="Back to home"
-          onCancel={() => setSelected(null)}
+          onCancel={() => {
+            // Back to the "Log it" you pressed (or the greeting if that row isn't shown any more).
+            focusBack.toTrigger("home-title");
+            setSelected(null);
+          }}
           onUndone={reload}
           onSaved={() => {
+            focusBack.toId("home-title"); // the title leaves the rows, so not its button
             setSelected(null);
             reload(); // it's logged now, so it leaves the rows
           }}
@@ -318,7 +335,9 @@ export function HomeDashboard() {
         <div>
           {/* "back" only makes sense once you've been here before. */}
           <p className="text-sm text-muted">{loaded.myLogCount === 0 ? "Welcome," : "Welcome back,"}</p>
-          <h1 className="text-4xl leading-tight sm:text-5xl">{name}.</h1>
+          <h1 id="home-title" tabIndex={-1} className="text-4xl leading-tight outline-none sm:text-5xl">
+            {name}.
+          </h1>
         </div>
         <div className="flex gap-2 text-sm">
           <Link
@@ -406,7 +425,7 @@ export function HomeDashboard() {
               </h3>
               <Strip label={`Picked for you: ${TYPE_LABELS[row.type].many}`}>
                 {row.picks.map((pick) => (
-                  <PickCard key={mediaResultKey(pick.candidate.media)} pick={pick} onLog={setSelected} />
+                  <PickCard key={mediaResultKey(pick.candidate.media)} pick={pick} onLog={openLog} />
                 ))}
               </Strip>
             </div>
@@ -417,7 +436,7 @@ export function HomeDashboard() {
       {/* The cross-media "bridge" picks, the app's bigger mission. */}
       <HomePicks onLogged={reload} />
 
-      <Explore rows={loaded.explore} onLog={setSelected} />
+      <Explore rows={loaded.explore} onLog={openLog} />
     </div>
   );
 }

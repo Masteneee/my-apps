@@ -23,6 +23,7 @@ export function AuthForm({ kind }: Props) {
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     // Without this the browser would reload the page (old-school form submit).
     event.preventDefault();
+    if (busy) return;
     setError(null);
     setBusy(true);
     try {
@@ -72,6 +73,9 @@ export function AuthForm({ kind }: Props) {
             autoComplete="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
+            // The server's error (wrong password, taken email) is about both boxes.
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? "auth-error" : undefined}
             className="mt-1 w-full rounded-md border border-line-strong bg-page px-3 py-2 outline-none focus:border-accent"
           />
         </div>
@@ -88,22 +92,28 @@ export function AuthForm({ kind }: Props) {
             autoComplete={isSignup ? "new-password" : "current-password"}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={[isSignup ? "password-hint" : null, error ? "auth-error" : null].filter(Boolean).join(" ") || undefined}
             className="mt-1 w-full rounded-md border border-line-strong bg-page px-3 py-2 outline-none focus:border-accent"
           />
-          {isSignup && <p className="mt-1 text-xs text-muted">At least 6 characters.</p>}
+          {isSignup && (
+            <p id="password-hint" className="mt-1 text-xs text-muted">
+              At least 6 characters.
+            </p>
+          )}
         </div>
 
         {/* role="alert" makes screen readers announce the error right away. */}
         {error && (
-          <p role="alert" className="text-sm text-danger">
+          <p id="auth-error" role="alert" className="text-sm text-danger">
             {error}
           </p>
         )}
 
         <button
           type="submit"
-          disabled={busy}
-          className="w-full rounded-md bg-accent px-4 py-2.5 font-medium text-accent-ink hover:bg-accent-hover disabled:opacity-60"
+          aria-disabled={busy}
+          className="w-full rounded-md bg-accent px-4 py-2.5 font-medium text-accent-ink hover:bg-accent-hover aria-disabled:opacity-60"
         >
           {busy ? "Please wait..." : isSignup ? "Create account" : "Log in"}
         </button>

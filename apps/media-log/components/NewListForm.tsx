@@ -4,7 +4,8 @@
 
 import { useState } from "react";
 import { getMediaStore } from "@/lib/media";
-import { LIST_DESCRIPTION_MAX, LIST_TITLE_MAX } from "@/lib/media/lists";
+import { LIST_DESCRIPTION_MAX, LIST_TITLE_MAX, validateListInput } from "@/lib/media/lists";
+import type { LogField } from "@/lib/media/validation";
 import type { MediaList } from "@/lib/media/types";
 
 export function NewListForm({ onCreated }: { onCreated: (list: MediaList) => void }) {
@@ -13,11 +14,23 @@ export function NewListForm({ onCreated }: { onCreated: (list: MediaList) => voi
   const [isPublic, setIsPublic] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Which box the error is about ("title" or "description"), so it gets marked.
+  const [errorField, setErrorField] = useState<LogField | null>(null);
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault(); // stop the browser from reloading the page
+    if (busy) return;
+    // Same check as the store, done first so we know which box to point at.
+    const check = validateListInput({ title, description, isPublic });
+    if (!check.ok) {
+      setError(check.error);
+      setErrorField(check.field ?? null);
+      document.getElementById(check.field === "description" ? "list-description" : "list-title")?.focus();
+      return;
+    }
     setBusy(true);
     setError(null);
+    setErrorField(null);
     try {
       const list = await getMediaStore().createList({ title, description, isPublic });
       setTitle("");
@@ -44,6 +57,11 @@ export function NewListForm({ onCreated }: { onCreated: (list: MediaList) => voi
         value={title}
         maxLength={LIST_TITLE_MAX}
         onChange={(e) => setTitle(e.target.value)}
+        // Not `required`: the browser's own bubble would replace our message.
+        // aria-required still tells screen readers it's needed.
+        aria-required="true"
+        aria-invalid={errorField === "title" || undefined}
+        aria-describedby={errorField === "title" ? "list-error" : undefined}
         placeholder="Best anime for people who don't watch anime"
         className={input}
       />
@@ -56,6 +74,8 @@ export function NewListForm({ onCreated }: { onCreated: (list: MediaList) => voi
         value={description}
         maxLength={LIST_DESCRIPTION_MAX}
         onChange={(e) => setDescription(e.target.value)}
+        aria-invalid={errorField === "description" || undefined}
+        aria-describedby={errorField === "description" ? "list-error" : undefined}
         className={input}
       />
       <label className="mt-3 flex items-center gap-2 text-sm text-ink">
@@ -68,14 +88,14 @@ export function NewListForm({ onCreated }: { onCreated: (list: MediaList) => voi
         Public (anyone can see it). Unticked = only you.
       </label>
       {error && (
-        <p role="alert" className="mt-3 text-sm text-danger">
+        <p id="list-error" role="alert" className="mt-3 text-sm text-danger">
           {error}
         </p>
       )}
       <button
         type="submit"
-        disabled={busy}
-        className="mt-4 rounded-md bg-accent px-4 py-2 text-sm font-medium text-accent-ink hover:bg-accent-hover disabled:opacity-60"
+        aria-disabled={busy}
+        className="mt-4 rounded-md bg-accent px-4 py-2 text-sm font-medium text-accent-ink hover:bg-accent-hover aria-disabled:opacity-60"
       >
         {busy ? "Creating..." : "Create list"}
       </button>

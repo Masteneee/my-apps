@@ -20,6 +20,7 @@ export function UsernameForm({ email }: { email: string }) {
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (busy) return;
     if (!check.ok) return;
     setError(null);
     setBusy(true);
@@ -31,6 +32,7 @@ export function UsernameForm({ email }: { email: string }) {
       // e.g. "That username is taken" (only the backend can know that)
       setError(err instanceof Error ? err.message : "Could not save your username.");
       setBusy(false);
+      document.getElementById("username")?.focus(); // straight back to the box to fix
     }
   }
 
@@ -51,7 +53,10 @@ export function UsernameForm({ email }: { email: string }) {
             spellCheck={false}
             value={username}
             onChange={(e) => setUsername(e.target.value)}
-            aria-describedby="username-help"
+            // The help line turns into the problem when there is one; a server
+            // error ("taken") is about this box too.
+            aria-describedby={error ? "username-help username-error" : "username-help"}
+            aria-invalid={!check.ok || !!error || undefined}
             className="w-full bg-transparent px-1 py-2 outline-none"
           />
         </div>
@@ -75,15 +80,16 @@ export function UsernameForm({ email }: { email: string }) {
       </div>
 
       {error && (
-        <p role="alert" className="text-sm text-danger">
+        <p id="username-error" role="alert" className="text-sm text-danger">
           {error}
         </p>
       )}
 
       <button
         type="submit"
-        disabled={busy || !check.ok}
-        className="w-full rounded-md bg-accent px-4 py-2.5 font-medium text-accent-ink hover:bg-accent-hover disabled:opacity-60"
+        disabled={!check.ok}
+        aria-disabled={busy}
+        className="w-full rounded-md bg-accent px-4 py-2.5 font-medium text-accent-ink hover:bg-accent-hover disabled:opacity-60 aria-disabled:opacity-60"
       >
         {busy ? "Saving..." : "Save and see my profile"}
       </button>

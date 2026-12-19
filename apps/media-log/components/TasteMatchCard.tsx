@@ -7,7 +7,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { getMediaStore, type LogWithMedia } from "@/lib/media";
-import { ratingToStars } from "@/lib/media/display";
+import { StarsText } from "./StarRating";
 import { mediaItemPath } from "@/lib/media/links";
 import { tasteMatch, tasteSentence, tasteWord } from "@/lib/media/taste";
 
@@ -51,8 +51,8 @@ export function TasteMatchCard({ myId, theirLogs, theirName }: { myId: string; t
                       {d.item.title}
                     </Link>
                     <span className="text-muted">
-                      You <span className="text-accent">{ratingToStars(d.mine)}</span> · {theirName}{" "}
-                      <span className="text-accent">{ratingToStars(d.theirs)}</span>
+                      You <StarsText rating={d.mine} className="text-accent" /> · {theirName}{" "}
+                      <StarsText rating={d.theirs} className="text-accent" />
                     </span>
                   </li>
                 ))}

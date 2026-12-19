@@ -25,6 +25,7 @@ import {
 import { loadSampleCatalog } from "@/lib/sources/load-catalog";
 import { useAuth } from "./AuthProvider";
 import { LogMediaForm } from "./LogMediaForm";
+import { useReturnFocus } from "./useReturnFocus";
 import { Poster } from "./Poster";
 import { Loading, SkeletonPosterGrid } from "./Skeleton";
 
@@ -41,7 +42,7 @@ function computePicks(userId: string, rawLogs: LogWithMedia[], dbItems: MediaIte
   return { userId, audience: bridgeAudience(logs), bridge: bridgePicks(logs, pool) };
 }
 
-function PickCard({ rec, onLog }: { rec: Recommendation; onLog: (media: MediaResult) => void }) {
+function PickCard({ rec, onLog }: { rec: Recommendation; onLog: (media: MediaResult, button: HTMLElement) => void }) {
   const { media } = rec.candidate;
   // Every title has its own page, even if nobody logged it yet.
   const href: string | null = mediaItemPath({ type: media.type, source: media.source, source_id: media.sourceId });
@@ -65,10 +66,11 @@ function PickCard({ rec, onLog }: { rec: Recommendation; onLog: (media: MediaRes
         <p className="mt-1 text-sm text-muted">{reasonText(rec)}</p>
         <button
           type="button"
-          onClick={() => onLog(media)}
+          data-return-focus
+          onClick={(event) => onLog(media, event.currentTarget)}
           className="mt-2 rounded-md border border-line-strong px-3 py-1 text-xs hover:bg-raised"
         >
-          Log it
+          Log it<span className="sr-only">: {media.title}</span>
         </button>
       </div>
     </li>
@@ -86,6 +88,7 @@ export function HomePicks({ onLogged }: { onLogged?: () => void } = {}) {
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<MediaResult | null>(null);
   const userId = profile ? (user?.id ?? null) : null; // picks need a profile (logs point to it)
+  const focusBack = useReturnFocus(); // focus goes back after the log form closes
 
   const load = useCallback(() => {
     if (!userId) return;
@@ -132,12 +135,16 @@ export function HomePicks({ onLogged }: { onLogged?: () => void } = {}) {
         <LogMediaForm
           media={selected}
           cancelLabel="Back to picks"
-          onCancel={() => setSelected(null)}
+          onCancel={() => {
+            focusBack.toTrigger("bridge-picks");
+            setSelected(null);
+          }}
           onUndone={() => {
             load();
             onLogged?.();
           }}
           onSaved={() => {
+            focusBack.toId("bridge-picks"); // the pick leaves the list, so its section's title
             setSelected(null);
             load(); // it's logged now, so it leaves the picks
             onLogged?.();
@@ -152,7 +159,7 @@ export function HomePicks({ onLogged }: { onLogged?: () => void } = {}) {
     <div className="mb-10 space-y-10">
 
       <section aria-labelledby="bridge-picks">
-        <h2 id="bridge-picks" className="text-xs font-bold uppercase tracking-[0.18em] text-ink">
+        <h2 id="bridge-picks" tabIndex={-1} className="text-xs font-bold uppercase tracking-[0.18em] text-ink outline-none">
           Bridge picks
         </h2>
         <p className="mt-1 text-sm text-muted">
@@ -181,7 +188,14 @@ export function HomePicks({ onLogged }: { onLogged?: () => void } = {}) {
         {bridge.length > 0 && (
           <ul className="mt-4 grid gap-3 md:grid-cols-3">
             {bridge.map((rec) => (
-              <PickCard key={mediaResultKey(rec.candidate.media)} rec={rec} onLog={setSelected} />
+              <PickCard
+                key={mediaResultKey(rec.candidate.media)}
+                rec={rec}
+                onLog={(media, button) => {
+                  focusBack.remember(button);
+                  setSelected(media);
+                }}
+              />
             ))}
           </ul>
         )}

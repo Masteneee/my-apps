@@ -23,13 +23,17 @@ export function LikeButton({ log, onChange }: Props) {
 
   if (!canLike) {
     return (
-      <span className="text-sm text-muted" aria-label={label}>
-        ♥ {log.likeCount}
+      // aria-label on a plain <span> is ignored by most screen readers, so the
+      // words go in a hidden span and the heart is hidden from them instead.
+      <span className="text-sm text-muted">
+        <span aria-hidden="true">♥ {log.likeCount}</span>
+        <span className="sr-only">{label}</span>
       </span>
     );
   }
 
   async function toggle() {
+    if (busy) return;
     setBusy(true);
     setError(null);
     const liked = log.likedByMe;
@@ -52,10 +56,12 @@ export function LikeButton({ log, onChange }: Props) {
       <button
         type="button"
         onClick={toggle}
-        disabled={busy}
+        aria-disabled={busy}
         aria-pressed={log.likedByMe}
-        aria-label={`${log.likedByMe ? "Unlike" : "Like"} this review (${label})`}
-        className={`rounded-md px-2 py-1 text-sm hover:bg-raised disabled:opacity-60 ${
+        // The name stays "Like" either way: aria-pressed already says whether it's on.
+        // ("Unlike, pressed" sounded like the opposite of what was true.)
+        aria-label={`Like this review (${label})`}
+        className={`rounded-md px-2 py-1 text-sm hover:bg-raised aria-disabled:opacity-60 ${
           log.likedByMe ? "text-pink-400" : "text-muted"
         }`}
       >

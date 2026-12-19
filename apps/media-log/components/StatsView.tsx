@@ -22,6 +22,7 @@ import { EmptyState } from "./EmptyState";
 import { SkeletonRows } from "./Skeleton";
 import { ChallengesCard } from "./ChallengesCard";
 import { StarRating } from "./StarRating";
+import { heatmapSummary, ratingHistogramLabel } from "@/lib/ui/a11y";
 
 /** One horizontal bar: a label, a bar, a number. */
 function Bar({ label, count, max }: { label: string; count: number; max: number }) {
@@ -60,6 +61,9 @@ function DiaryHeatmap({ grid }: { grid: HeatDay[][] }) {
           </div>
         ))}
       </div>
+      {/* The squares are hidden from screen readers (and their counts were only
+          in mouse tooltips), so the totals are said in words here. */}
+      <p className="sr-only">{heatmapSummary(grid.flat())}</p>
       <p className="mt-3 text-sm text-muted">
         {busiest
           ? `Busiest day: ${formatShortDate(busiest.date)}, with ${busiest.count} ${busiest.count === 1 ? "title" : "titles"}.`
@@ -173,7 +177,8 @@ export function StatsView({ username }: { username: string }) {
                 <div
                   className="flex h-28 items-end gap-1"
                   role="img"
-                  aria-label={`Rating distribution of ${ratings.rated} rated items`}
+                  // The bars' numbers in words (before, only "Rating distribution of 12 rated items").
+                  aria-label={`Rating distribution. ${ratingHistogramLabel(ratings.buckets)}`}
                 >
                   {ratings.buckets.map((bucket) => (
                     <div

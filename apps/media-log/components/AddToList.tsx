@@ -48,7 +48,7 @@ export function AddToList({ media, mediaItemId, userId, username }: Props) {
   const selected = chosen || lists.find((list) => !hasIt(list))?.id || "";
 
   async function add() {
-    if (!selected) return;
+    if (!selected || adding) return;
     setAdding(true);
     try {
       const updated = await getMediaStore().addToList(selected, media);
@@ -83,8 +83,10 @@ export function AddToList({ media, mediaItemId, userId, username }: Props) {
       <button
         type="button"
         onClick={add}
-        disabled={adding || !selected || lists.every(hasIt)}
-        className="rounded-md border border-line-strong px-3 py-1.5 hover:bg-raised disabled:opacity-50"
+        disabled={!selected || lists.every(hasIt)}
+        // While saving: aria-disabled, so the button keeps keyboard focus.
+        aria-disabled={adding}
+        className="rounded-md border border-line-strong px-3 py-1.5 hover:bg-raised disabled:opacity-50 aria-disabled:opacity-50"
       >
         Add
       </button>

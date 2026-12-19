@@ -38,6 +38,8 @@ import { useAuth } from "./AuthProvider";
 import { LogMediaForm } from "./LogMediaForm";
 import { Poster } from "./Poster";
 import { searchErrorMessage } from "@/lib/sources/api-errors";
+import { ratingWords } from "@/lib/ui/a11y";
+import { useReturnFocus } from "./useReturnFocus";
 
 async function fetchSearch(query: string, filter: SearchFilter): Promise<UnifiedSearchResponse> {
   // URLSearchParams turns spaces, "&", accents... into URL-safe text.
@@ -112,6 +114,8 @@ export function MediaSearch() {
   // True once a real text search has set `sources`. A tag browse doesn't count:
   // it never sets sources, so it must not block the startup answer below.
   const sourcesFromRealSearch = useRef(false);
+  // Opening the log form hides the results; this puts focus back afterwards.
+  const focusBack = useReturnFocus();
 
   // On page load, ask the server with an empty search just to learn which
   // sources use sample data, so the note shows before the first search.
@@ -156,6 +160,7 @@ export function MediaSearch() {
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (busy) return;
     const wanted = query.trim();
     if (wanted || hasFilters(filters)) runSearch(wanted, filter);
   }
@@ -197,8 +202,14 @@ export function MediaSearch() {
   }
 
   function handleSaved(log: LogWithMedia) {
+    focusBack.toId("log-saved"); // the "Logged Dune" message, with its links
     setSaved(log);
     setSelected(null);
+  }
+
+  function pick(media: MediaResult, button: HTMLElement) {
+    focusBack.remember(button);
+    setSelected(media);
   }
 
   // Only someone signed in WITH a username can log (logs belong to a profile).
@@ -267,8 +278,10 @@ export function MediaSearch() {
           />
           <button
             type="submit"
-            disabled={busy || (!query.trim() && !hasFilters(filters))}
-            className="rounded-md bg-accent px-5 py-2.5 font-medium text-accent-ink hover:bg-accent-hover disabled:opacity-60"
+            disabled={!query.trim() && !hasFilters(filters)}
+            // While searching: aria-disabled, so the button keeps keyboard focus.
+            aria-disabled={busy}
+            className="rounded-md bg-accent px-5 py-2.5 font-medium text-accent-ink hover:bg-accent-hover disabled:opacity-60 aria-disabled:opacity-60"
           >
             {busy ? "Searching..." : query.trim() || !hasFilters(filters) ? "Search" : "Browse"}
           </button>
@@ -300,9 +313,17 @@ export function MediaSearch() {
       {/* aria-live: screen readers read out this message when it changes. */}
       <div aria-live="polite">
         {saved && (
-          <p className="mt-6 rounded-md border border-ok/40 bg-ok/10 px-4 py-3 text-sm text-ok">
+          // tabIndex -1: focus lands here after saving (Tab skips it).
+          <p id="log-saved" tabIndex={-1} className="mt-6 rounded-md border border-ok/40 bg-ok/10 px-4 py-3 text-sm text-ok outline-none">
             Logged <strong>{saved.media.title}</strong> as &ldquo;{statusLabel(saved.status, saved.media.type)}&rdquo;
-            {saved.rating !== null && ` ${ratingToStars(saved.rating)}`}.{" "}
+            {saved.rating !== null && (
+              <>
+                {" "}
+                <span aria-hidden="true">{ratingToStars(saved.rating)}</span>
+                <span className="sr-only">{ratingWords(saved.rating)}</span>
+              </>
+            )}
+            .{" "}
             <Link href={mediaItemPath(saved.media)} className="font-medium underline">
               Open its page
             </Link>
@@ -321,7 +342,10 @@ export function MediaSearch() {
           <LogMediaForm
             media={selected}
             onSaved={handleSaved}
-            onCancel={() => setSelected(null)}
+            onCancel={() => {
+              focusBack.toTrigger("media-query"); // back to the "Log it" you pressed
+              setSelected(null);
+            }}
             onUndone={() => setSaved(null)}
           />
         </div>
@@ -331,7 +355,7 @@ export function MediaSearch() {
           filters={filters}
           canLog={canLog}
           signedIn={status === "signed-in"}
-          onPick={setSelected}
+          onPick={pick}
           onTag={toggleTag}
         />
       )}
@@ -433,6 +457,7 @@ function FiltersPanel({ open, onToggle, filters, yearText, counts, onTag, onYear
             <input
               id="year-from"
               inputMode="numeric"
+              maxLength={4}
               placeholder="from"
               value={yearText.from}
               onChange={(event) => onYear("from", event.target.value)}
@@ -445,6 +470,7 @@ function FiltersPanel({ open, onToggle, filters, yearText, counts, onTag, onYear
             <input
               id="year-to"
               inputMode="numeric"
+              maxLength={4}
               placeholder="to"
               value={yearText.to}
               onChange={(event) => onYear("to", event.target.value)}
@@ -462,7 +488,7 @@ type ResultsProps = {
   filters: BrowseFilters;
   canLog: boolean;
   signedIn: boolean;
-  onPick: (media: MediaResult) => void;
+  onPick: (media: MediaResult, button: HTMLElement) => void;
   onTag: (tag: Tag) => void;
 };
 
@@ -482,7 +508,7 @@ function SearchResults({ search: raw, filters, canLog, signedIn, onPick, onTag }
   if (search.results.length === 0) {
     const what = search.filter === "all" ? "Nothing" : `No ${FILTER_LABELS[search.filter].toLowerCase()}`;
     return (
-      <p className="mt-6 text-muted">
+      <p role="status" className="mt-6 text-muted">
         {search.mode === "browse"
           ? `${what} with all these tags yet. Remove a tag, or search a title.`
           : hidden > 0
@@ -494,7 +520,9 @@ function SearchResults({ search: raw, filters, canLog, signedIn, onPick, onTag }
 
   return (
     <>
-    <p className="mt-6 text-sm text-muted">
+    {/* role="status": the count is read out when a search finishes (one sentence,
+        not the whole list). The year boxes only change it for a full year like 1999. */}
+    <p role="status" className="mt-6 text-sm text-muted">
       {search.mode === "browse"
         ? `${search.results.length} ${search.results.length === 1 ? "title has" : "titles have"} all these tags.`
         : hidden > 0
@@ -538,6 +566,8 @@ function SearchResults({ search: raw, filters, canLog, signedIn, onPick, onTag }
                       key={tag}
                       type="button"
                       onClick={() => onTag(tag)}
+                      // A tag filter is on or off, like the chips in the filters panel.
+                      aria-pressed={filters.tags.includes(tag)}
                       className={`rounded-full border px-2 py-0.5 text-xs ${
                         filters.tags.includes(tag) ? "border-accent bg-accent-soft text-accent" : "border-line text-muted hover:text-ink"
                       }`}
@@ -551,10 +581,11 @@ function SearchResults({ search: raw, filters, canLog, signedIn, onPick, onTag }
                 {canLog ? (
                   <button
                     type="button"
-                    onClick={() => onPick(item)}
+                    data-return-focus
+                    onClick={(event) => onPick(item, event.currentTarget)}
                     className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-accent-ink hover:bg-accent-hover"
                   >
-                    Log it
+                    Log it<span className="sr-only">: {item.title}</span>
                   </button>
                 ) : signedIn ? (
                   <Link href="/onboarding" className="text-sm text-accent hover:underline">

@@ -53,6 +53,7 @@ function PrivacySection({ isPrivate, onSaved }: { isPrivate: boolean; onSaved: (
   const [error, setError] = useState<string | null>(null);
 
   async function toggle() {
+    if (busy) return; // aria-disabled while saving, so the switch keeps keyboard focus
     setBusy(true);
     setError(null);
     try {
@@ -80,9 +81,9 @@ function PrivacySection({ isPrivate, onSaved }: { isPrivate: boolean; onSaved: (
           role="switch"
           aria-checked={isPrivate}
           aria-label="Private profile"
-          disabled={busy}
+          aria-disabled={busy}
           onClick={toggle}
-          className={`relative h-7 w-12 shrink-0 rounded-full transition-colors disabled:opacity-60 ${
+          className={`relative h-7 w-12 shrink-0 rounded-full transition-colors aria-disabled:opacity-60 ${
             isPrivate ? "bg-accent" : "bg-line-strong"
           }`}
         >
@@ -122,6 +123,7 @@ function ExportSection({ userId, username }: { userId: string; username: string 
   const [message, setMessage] = useState<{ text: string; isError: boolean } | null>(null);
 
   async function handleDownload() {
+    if (busy) return;
     setBusy(true);
     setMessage(null);
     try {
@@ -145,8 +147,8 @@ function ExportSection({ userId, username }: { userId: string; username: string 
       <button
         type="button"
         onClick={handleDownload}
-        disabled={busy}
-        className="mt-4 w-full rounded-md border border-line-strong bg-page px-4 py-2.5 font-medium text-ink hover:border-accent disabled:opacity-60"
+        aria-disabled={busy}
+        className="mt-4 w-full rounded-md border border-line-strong bg-page px-4 py-2.5 font-medium text-ink hover:border-accent aria-disabled:opacity-60"
       >
         {busy ? "Getting your log..." : "Download CSV"}
       </button>
@@ -171,7 +173,7 @@ function DeleteSection({ username }: { username: string | null }) {
 
   async function handleDelete(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!ready) return;
+    if (!ready || busy) return;
     setBusy(true);
     setError(null);
     try {
@@ -200,17 +202,19 @@ function DeleteSection({ username }: { username: string | null }) {
         spellCheck={false}
         value={typed}
         onChange={(e) => setTyped(e.target.value)}
+        aria-describedby={error ? "delete-error" : undefined}
         className="mt-1 w-full rounded-md border border-line-strong bg-page px-3 py-2 outline-none focus:border-danger"
       />
       {error && (
-        <p role="alert" className="mt-3 text-sm text-danger">
+        <p id="delete-error" role="alert" className="mt-3 text-sm text-danger">
           {error}
         </p>
       )}
       <button
         type="submit"
-        disabled={!ready || busy}
-        className="mt-4 w-full rounded-md bg-danger px-4 py-2.5 font-medium text-page hover:opacity-90 disabled:opacity-40"
+        disabled={!ready}
+        aria-disabled={busy}
+        className="mt-4 w-full rounded-md bg-danger px-4 py-2.5 font-medium text-page hover:opacity-90 disabled:opacity-40 aria-disabled:opacity-40"
       >
         {busy ? "Deleting..." : "Delete my account"}
       </button>

@@ -3,7 +3,7 @@
 // The counting is in lib/media/challenges.ts (tested). This file draws the
 // bars, the small "add" form, and remembers the list on this device.
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   challengeLabel,
   challengeProgress,
@@ -17,6 +17,7 @@ import {
 } from "@/lib/media/challenges";
 import { TYPE_LABELS } from "@/lib/media/display";
 import { MEDIA_TYPES, type LogWithMedia } from "@/lib/media/types";
+import { focusAfterRemoval } from "@/lib/ui/a11y";
 import { useToday } from "./useToday";
 
 function readChallenges(userId: string): Challenge[] {
@@ -42,6 +43,15 @@ export function ChallengesCard({ userId, logs }: { userId: string; logs: LogWith
   const [list, setList] = useState(() => readChallenges(userId));
   const [kind, setKind] = useState<ChallengeKind>("movie");
   const [goal, setGoal] = useState("");
+  // Accessibility pass 2: what to read out after add/remove, and where focus
+  // goes when the button you pressed disappears (the effect does the focusing).
+  const [said, setSaid] = useState("");
+  const focusNext = useRef<string | null>(null);
+  useEffect(() => {
+    if (!focusNext.current) return;
+    document.getElementById(focusNext.current)?.focus();
+    focusNext.current = null;
+  });
 
   const mine = list.filter((c) => c.year === year);
 
@@ -53,13 +63,35 @@ export function ChallengesCard({ userId, logs }: { userId: string; logs: LogWith
   function add(event: React.FormEvent) {
     event.preventDefault(); // stay on the page instead of reloading it
     // cleanChallenges does the checking: a bad number or a duplicate just doesn't stick.
-    update(cleanChallenges([...list, { kind, goal: Number(goal), year }]));
+    const next = cleanChallenges([...list, { kind, goal: Number(goal), year }]);
+    // Before, a duplicate or a bad number just didn't appear, with no word why.
+    if (next.length === list.length) {
+      setSaid(`You already have a ${challengeLabel(kind, TYPE_LABELS).toLowerCase()} challenge this year. Remove it first to change the goal.`);
+      return;
+    }
+    update(next);
     setGoal("");
+    setSaid("Challenge added.");
+    // The form hides at the limit, taking the button you pressed with it.
+    if (next.filter((c) => c.year === year).length >= CHALLENGES_MAX) focusNext.current = "challenges-title";
+  }
+
+  function remove(challenge: Challenge) {
+    const kinds = mine.map((c) => c.kind);
+    const neighbour = focusAfterRemoval(kinds, kinds.indexOf(challenge.kind));
+    update(list.filter((c) => c !== challenge));
+    setSaid(`Removed the ${challengeLabel(challenge.kind, TYPE_LABELS).toLowerCase()} challenge.`);
+    focusNext.current = neighbour ? `challenge-remove-${neighbour}` : "challenges-title";
   }
 
   return (
     <section className="rounded-lg border border-line bg-card p-4 sm:p-5">
-      <h2 className="mb-4 text-lg font-semibold">Your {year} challenges</h2>
+      <h2 id="challenges-title" tabIndex={-1} className="mb-4 text-lg font-semibold outline-none">
+        Your {year} challenges
+      </h2>
+      <p role="status" className="sr-only">
+        {said}
+      </p>
 
       {mine.length === 0 && <p className="text-sm text-muted">Set a goal, like 52 movies this year, and watch the bar fill up.</p>}
 
@@ -90,11 +122,12 @@ export function ChallengesCard({ userId, logs }: { userId: string; logs: LogWith
               <div className="mt-1 flex items-baseline justify-between gap-3 text-sm text-muted">
                 <span>{challengeSentence(p)}</span>
                 <button
+                  id={`challenge-remove-${challenge.kind}`}
                   type="button"
                   className="min-h-11 text-xs underline hover:text-ink"
-                  onClick={() => update(list.filter((c) => c !== challenge))}
+                  onClick={() => remove(challenge)}
                 >
-                  Remove
+                  Remove<span className="sr-only"> the {label.toLowerCase()} challenge</span>
                 </button>
               </div>
             </li>
@@ -108,6 +141,7 @@ export function ChallengesCard({ userId, logs }: { userId: string; logs: LogWith
             <span className="block text-muted">Goal</span>
             <input
               type="number"
+              inputMode="numeric"
               min={1}
               max={CHALLENGE_GOAL_MAX}
               required

@@ -16,6 +16,7 @@ export function FollowButton({ userId, following, onChange }: Props) {
   const [error, setError] = useState<string | null>(null);
 
   async function toggle() {
+    if (busy) return;
     setBusy(true);
     setError(null);
     try {
@@ -36,13 +37,14 @@ export function FollowButton({ userId, following, onChange }: Props) {
       <button
         type="button"
         onClick={toggle}
-        disabled={busy}
+        // aria-disabled (not disabled) while saving: a disabled button drops keyboard focus.
+        aria-disabled={busy}
         // aria-pressed tells screen readers this is an on/off button, and whether it's on.
         aria-pressed={following}
         className={
           following
-            ? "rounded-md border border-line-strong px-4 py-1.5 text-sm font-medium text-ink hover:border-danger hover:text-danger disabled:opacity-60"
-            : "rounded-md bg-accent px-4 py-1.5 text-sm font-medium text-accent-ink hover:bg-accent-hover disabled:opacity-60"
+            ? "rounded-md border border-line-strong px-4 py-1.5 text-sm font-medium text-ink hover:border-danger hover:text-danger aria-disabled:opacity-60"
+            : "rounded-md bg-accent px-4 py-1.5 text-sm font-medium text-accent-ink hover:bg-accent-hover aria-disabled:opacity-60"
         }
       >
         {following ? "Following" : "Follow"}

@@ -25,6 +25,9 @@ export function FirstSteps({ userId, logCount, followingCount }: Props) {
   if (!showFirstSteps(steps, hidden)) return null;
 
   function hide() {
+    // This whole card (and the Hide button with focus) disappears, so move
+    // focus to the page's title first instead of losing it.
+    document.getElementById("home-title")?.focus();
     setHidden(true);
     try {
       window.localStorage.setItem(firstStepsKey(userId), "1");
@@ -42,7 +45,7 @@ export function FirstSteps({ userId, logCount, followingCount }: Props) {
           Three things to start
         </h2>
         <button type="button" onClick={hide} className="rounded-md px-2 py-1 text-sm text-muted hover:text-ink">
-          Hide
+          Hide<span className="sr-only"> these first steps</span>
         </button>
       </div>
       <p className="mt-1 text-sm text-muted">{left === 1 ? "One left." : `${left} left.`}</p>

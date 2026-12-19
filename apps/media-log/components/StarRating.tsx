@@ -6,13 +6,14 @@
 // the label instead, "3.5 out of 5 stars". role="img" makes the whole row
 // count as one picture with that label.
 
-import { starFills } from "@/lib/media/display";
+import { ratingToStars, starFills } from "@/lib/media/display";
+import { ratingWords } from "@/lib/ui/a11y";
 
 export function StarRating({ rating, className = "" }: { rating: number | null; className?: string }) {
   // Not rated: draw nothing, like before (an empty row would read as "0 stars").
   if (rating === null) return null;
   return (
-    <span role="img" aria-label={`${rating} out of 5 stars`} className={`star-row ${className}`}>
+    <span role="img" aria-label={ratingWords(rating)} className={`star-row ${className}`}>
       {starFills(rating).map((fill, i) =>
         fill === 0.5 ? (
           // A half star: an empty star with a gold star on top, cut at half its
@@ -27,6 +28,21 @@ export function StarRating({ rating, className = "" }: { rating: number | null; 
           </span>
         ),
       )}
+    </span>
+  );
+}
+
+/**
+ * The plain-text stars ("★★★½") used inside sentences, in the colour of the
+ * text around them. A screen reader hears "3.5 out of 5 stars" instead of
+ * "black star, black star, black star, vulgar fraction one half".
+ */
+export function StarsText({ rating, className }: { rating: number | null; className?: string }) {
+  if (rating === null) return null;
+  return (
+    <span className={className}>
+      <span aria-hidden="true">{ratingToStars(rating)}</span>
+      <span className="sr-only">{ratingWords(rating)}</span>
     </span>
   );
 }

@@ -17,15 +17,16 @@ export type CleanListFields = {
 export function validateListInput(input: NewListInput): Result<CleanListFields> {
   // trim() removes spaces at both ends, so "   " counts as empty.
   const title = (input.title ?? "").trim();
-  if (title === "") return { ok: false, error: "Give your list a title." };
+  if (title === "") return { ok: false, error: "Give your list a title.", field: "title" };
   if (title.length > LIST_TITLE_MAX) {
-    return { ok: false, error: `The title is too long (${title.length}/${LIST_TITLE_MAX} characters).` };
+    return { ok: false, error: `The title is too long (${title.length}/${LIST_TITLE_MAX} characters).`, field: "title" };
   }
   const description = (input.description ?? "").trim();
   if (description.length > LIST_DESCRIPTION_MAX) {
     return {
       ok: false,
       error: `The description is too long (${description.length}/${LIST_DESCRIPTION_MAX} characters).`,
+      field: "description",
     };
   }
   return {
