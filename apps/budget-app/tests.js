@@ -2056,6 +2056,110 @@ test('bug hunt 3: the first visit (nothing saved) gives zeros, never NaN', () =>
   assert.strictEqual(logic.goalPercent(0, 30000), 0); // a goal's target is never 0 (cleanGoal refuses it)
 });
 
+// ---------- Bug hunt 4: fuzzing (Dec 2026) ----------
+// "Fuzzing" = throwing thousands of random, broken or weird inputs at a
+// function to see if it crashes. The random numbers come from a tiny "seeded"
+// generator (mulberry32): the same seed always gives the same numbers, so a
+// failure can be repeated exactly, and the test never passes by luck.
+function mulberry32(seed) {
+  let a = seed;
+  return () => {
+    a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+// Random text built from pieces that often break parsers: separators, quotes,
+// signs, emoji halves, accents, right-to-left marks, null characters...
+const FUZZ_PIECES = ['', '0', '1', '12', '2026', '-', '+', '.', ',', ';', '\t', '\n', '\r\n', '"', '(', ')', '$',
+  ' ', '\u00a0', 'CAD', 'e', 'é', '\u0301', '\u202e', '\u0000', '\uD83D', '\uDE00', '😀', '/', 'T', '1e400', '٣'];
+function fuzzText(random, maxPieces) {
+  let text = '';
+  const count = Math.floor(random() * maxPieces);
+  for (let i = 0; i < count; i += 1) {
+    text += random() < 0.7
+      ? FUZZ_PIECES[Math.floor(random() * FUZZ_PIECES.length)]
+      : String.fromCharCode(Math.floor(random() * 0x10000));
+  }
+  return text;
+}
+
+test('bug hunt 4: a goal name cut at 40 characters has no space or half an emoji at the end', () => {
+  // The smallest input the fuzzer found: 39 letters, a space, one more letter.
+  // slice(0, 40) kept the space, and the next import trimmed it away, so the
+  // same goal read back as a different name each time.
+  const goal = logic.cleanGoal({ id: 'g1', name: 'x'.repeat(39) + ' y', targetCents: 100, targetDate: null, deposits: [], createdAt: 1 });
+  assert.strictEqual(goal.name, 'x'.repeat(39));
+  assert.deepStrictEqual(logic.cleanGoal(goal), goal); // cleaning twice changes nothing
+  const emoji = logic.cleanGoal({ id: 'g2', name: 'x'.repeat(39) + '😀', targetCents: 100, targetDate: null, deposits: [], createdAt: 1 });
+  assert.strictEqual(emoji.name, 'x'.repeat(39)); // not 'x' * 39 + half an emoji
+});
+
+test('bug hunt 4: a bill name cut at 40 characters has no space or half an emoji at the end', () => {
+  const bill = { id: 'b1', name: 'x'.repeat(39) + ' y', amountCents: 999, period: 'month', firstDue: '2026-12-05', createdAt: 1 };
+  assert.strictEqual(logic.cleanBill(bill).name, 'x'.repeat(39));
+  assert.strictEqual(logic.cleanBill({ ...bill, name: 'x'.repeat(39) + '😀' }).name, 'x'.repeat(39));
+});
+
+test('bug hunt 4: goals and bills come back from a backup exactly the same, even with long names', () => {
+  const text = JSON.stringify({
+    app: 'pocket-budget', version: 2, entries: [],
+    goals: [{ id: 'g1', name: 'Trip '.repeat(10), targetCents: 100, targetDate: null, deposits: [], createdAt: 1 }],
+    bills: [{ id: 'b1', name: 'Phone '.repeat(10), amountCents: 999, period: 'month', firstDue: '2026-12-05', createdAt: 1 }],
+  });
+  const first = logic.parseBackup(text);
+  const again = logic.parseBackup(JSON.stringify(logic.buildBackup([], null, 'x', { goals: first.goals, bills: first.bills })));
+  assert.deepStrictEqual(again.goals, first.goals);
+  assert.deepStrictEqual(again.bills, first.bills);
+});
+
+test('bug hunt 4: parseCsv reads back what a spreadsheet would write, for random cells', () => {
+  const random = mulberry32(42);
+  for (let i = 0; i < 300; i += 1) {
+    const separator = [',', ';', '\t'][i % 3];
+    // Cells with the separator, quotes or spaces at the ends are put in quotes,
+    // with " doubled, the way Excel and banks write them.
+    const quote = (cell) => (/[",;\t]/.test(cell) || cell !== cell.trim() ? '"' + cell.replace(/"/g, '""') + '"' : cell);
+    const rows = [0, 1, 2].map(() => [0, 1, 2].map(() => fuzzText(random, 6).replace(/[\r\n]/g, '').trim()));
+    const text = rows.map((row) => row.map(quote).join(separator)).join('\r\n');
+    const expected = rows.filter((row) => row.some((cell) => cell !== '')); // empty lines are dropped
+    assert.deepStrictEqual(logic.parseCsv(text), expected, JSON.stringify(text));
+  }
+});
+
+test('bug hunt 4 (fuzz): bank lines and backups never crash, and what comes out is valid', () => {
+  const random = mulberry32(2026);
+  for (let i = 0; i < 2000; i += 1) {
+    const text = fuzzText(random, 12);
+    const amount = logic.parseBankAmount(text);
+    assert.ok(amount === null || (Number.isInteger(amount) && Math.abs(amount) <= 100000000), JSON.stringify(text));
+    const date = logic.parseBankDate(text, ['ymd', 'dmy', 'mdy'][i % 3]);
+    assert.ok(date === null || logic.isRealDate(date), JSON.stringify(text));
+    const rows = logic.parseCsv(text);
+    const mapping = logic.guessBankColumns(rows);
+    const { items } = logic.bankRowsToItems(rows, { ...mapping, dateOrder: logic.guessDateOrder(rows.map((r) => r[mapping.date] || '')), outIsNegative: true });
+    for (const item of items) {
+      assert.ok(item.amountCents > 0 && logic.isRealDate(item.date) && item.note.length <= 80);
+    }
+    assert.strictEqual(typeof logic.parseBackup(text).ok, 'boolean');
+  }
+});
+
+test('bug hunt 4: 10,000-character bank cells are read fast (no regex that gets stuck)', () => {
+  // Some regexes take exponential time on inputs like "1,1,1,1,...x". 50 ms is
+  // a generous limit: each of these takes about 1 ms.
+  const inputs = ['1,'.repeat(5000) + 'x', '('.repeat(5000) + ')'.repeat(5000), '1.'.repeat(5000), '"'.repeat(10000), '1/'.repeat(5000)];
+  for (const input of inputs) {
+    const start = Date.now();
+    logic.parseBankAmount(input);
+    logic.parseBankDate(input, 'dmy');
+    logic.parseCsv(input);
+    logic.parseAmountToCents(input);
+    assert.ok(Date.now() - start < 50, input.slice(0, 10) + ' took ' + (Date.now() - start) + ' ms');
+  }
+});
+
 (async () => {
   for (const [name, fn] of priceTests) {
     try {

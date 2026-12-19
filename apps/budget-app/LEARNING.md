@@ -1877,3 +1877,15 @@ Three new questions this time: does a backup give back EXACTLY what you had, doe
 **Concept: a round trip.** Export, then import, then compare with what you started with. If anything differs (even an invisible space), the trip isn't exact, and every trip can lose a little more. A round-trip test is the cheapest way to catch it.
 
 **Try it yourself.** In tests.js, copy the "export then import gives back every part" test and give one goal the name `'  Bike  '` (spaces around it). Run it. Does it still pass? Read `cleanGoal` to see why, then decide: is that a bug, or is trimming a name fine?
+
+## Bug hunt 4: fuzzing (Dec 2026)
+
+**What fuzzing is.** Instead of writing inputs by hand, a small program throws thousands of random, broken and weird ones at a function (emoji halves, right-to-left marks, null characters, 10,000-character lines, `1e400`, doubled separators) and checks that nothing crashes and every answer still makes sense. The random numbers come from `mulberry32`, a "seeded" generator: the same seed always gives the same numbers, so any failure can be repeated exactly.
+
+Fuzzed: `parseCsv`, `parseBankAmount`, `parseBankDate`, `guessDateOrder`, `guessBankColumns`, `bankRowsToItems`, `parseAmountToCents`, `parseBackup` (random files and real backups with broken parts), plus the clean-up functions for goals, bills, budgets, settings and the practice portfolio. None of them crashed or returned `NaN`, and none took more than a millisecond or two on a 10,000-character line (some regexes can take minutes on inputs like `1,1,1,...x`; these don't).
+
+**Bug found: a goal or bill name cut at 40 characters could end with a space or half an emoji.** `cleanGoal` and `cleanBill` did `name.trim().slice(0, 40)`. A 41-character name like 39 letters, a space and a letter was cut right after the space, so the name kept a space at the end; the next import trimmed it away, so the same goal read back as a different name each time. A cut through an emoji kept half of it (a broken box). It only happens with a backup or saved data edited by hand (the name box stops at 40 characters). Fix: the same one notes already had, `cutText(name.trim(), 40).trim()`. Tests: "bug hunt 4: a goal name cut at 40 characters...", "...a bill name...", "...goals and bills come back from a backup exactly the same".
+
+Also added: a CSV round trip (random cells written the way a spreadsheet writes them, quotes and all, come back identical), a small seeded fuzz test, and a speed test for 10,000-character bank cells. 212 tests before, 218 now.
+
+**Try it yourself.** In the fuzz test, change the seed `2026` to your birthday and run `node tests.js`. It should still pass. Then add `'1e5'` to `FUZZ_PIECES`: what does `parseBankAmount('1e5')` give, and is that what a bank file would mean?

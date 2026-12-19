@@ -520,7 +520,9 @@ function cleanBill(raw) {
   if (!Number.isFinite(raw.createdAt)) return null;
   return {
     id: raw.id,
-    name: raw.name.trim().slice(0, MAX_BILL_NAME_LENGTH),
+    // cutText (not slice) so a cut never keeps half an emoji, and trim() again
+    // after the cut so the name never ends with a space (same fix as notes).
+    name: cutText(raw.name.trim(), MAX_BILL_NAME_LENGTH).trim(),
     amountCents: raw.amountCents,
     period: raw.period,
     firstDue: raw.firstDue,
@@ -1190,7 +1192,8 @@ function cleanGoal(raw) {
 
   return {
     id: raw.id,
-    name: raw.name.trim().slice(0, MAX_GOAL_NAME_LENGTH),
+    // Same as bills: cut without half an emoji, then trim the space a cut can leave.
+    name: cutText(raw.name.trim(), MAX_GOAL_NAME_LENGTH).trim(),
     targetCents: raw.targetCents,
     targetDate: raw.targetDate,
     deposits,
