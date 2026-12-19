@@ -319,5 +319,35 @@ test('isUsablePlan: missing, wrong or broken parts make it unusable', () => {
   assert.strictEqual(logic.isUsablePlan({ ...plan, cancelledAt: true }), false);
 });
 
+// ---------- Bug hunt 3: data and time ----------
+test('bug hunt 3: a plan saved as text and read back is the same plan, at every stage', () => {
+  // The page saves with JSON.stringify and reads with JSON.parse: nothing may change on the way.
+  const open = samplePlan();
+  const on = respond(respond(open, 'lina', 'yes', BEFORE_CLOSE), 'omar', 'yes', BEFORE_CLOSE);
+  const cancelled = cancel(samplePlan(), 'host', BEFORE_CLOSE);
+  for (const plan of [open, on, cancelled]) {
+    const back = JSON.parse(JSON.stringify(plan));
+    assert.deepStrictEqual(back, plan);
+    assert.strictEqual(logic.isUsablePlan(back), true);
+    assert.deepStrictEqual(viewFor(back, 'lina', AFTER_CLOSE), viewFor(plan, 'lina', AFTER_CLOSE));
+  }
+});
+
+test('bug hunt 3: the same plan, asked again later, flips from open to expired (why the page redraws)', () => {
+  // Nothing about the plan changes, only the clock: the page has to ask again
+  // to see it. Before, a page left open kept showing Yes and No after closing.
+  const plan = samplePlan();
+  assert.strictEqual(viewFor(plan, 'lina', CLOSES).canAnswer, true); // exactly at closing: still open
+  const oneMsLater = new Date(Date.parse(CLOSES) + 1).toISOString();
+  assert.strictEqual(viewFor(plan, 'lina', oneMsLater).status, 'expired');
+  assert.strictEqual(viewFor(plan, 'lina', oneMsLater).canAnswer, false);
+});
+
+test('bug hunt 3: a plan closing just after midnight on New Year expires on the right side of it', () => {
+  const plan = samplePlan({ closesAt: '2027-01-01T00:05:00.000Z', startsAt: '2027-01-01T02:00:00.000Z' });
+  assert.strictEqual(status(plan, '2026-12-31T23:59:00.000Z'), 'open');
+  assert.strictEqual(status(plan, '2027-01-01T00:06:00.000Z'), 'expired');
+});
+
 console.log(passed + ' passed, ' + failed + ' failed');
 if (failed > 0) process.exit(1); // a non-zero exit code tells other tools the tests failed

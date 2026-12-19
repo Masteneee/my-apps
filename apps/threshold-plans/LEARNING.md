@@ -133,3 +133,13 @@ Read the files in this order. Each line says what the file does, then the one fu
 3. `app.js`: the prototype page, where one device plays five friends and a pretend clock. Read `act` (every button goes through it), then `drawTicket`.
 4. `index.html`: the controls, the create form and the ticket; the two script tags at the bottom load logic.js then app.js.
 5. `style.css`: the ticket look and the rubber stamp. Read the `.stamp` rules.
+
+## Bug hunt 3: data and time (Dec 2026)
+
+**Bug: the page didn't notice the clock.** The rules were right (a plan past `closesAt` is "expired" and takes no answers), but the page only redrew after a button press. Leave a plan on screen until after its closing time: the stamp still said "waiting", the clock was stuck, and Yes/No were still there (pressing one only said "Answers are closed"). *Fix:* `setInterval(render, 60 * 1000)` in app.js redraws once a minute. `render()` only reads the state, so redrawing changes no data. Test (the rule the redraw relies on): "bug hunt 3: the same plan, asked again later, flips from open to expired".
+
+**Checked and fine (now with tests):** a plan saved as text and read back is the same plan, open, on or cancelled, and shows the same view; a plan closing just after midnight on New Year expires on the right side of it. There are no big lists here (one plan, five friends), so a year of use isn't a worry. 31 tests before, 34 now.
+
+**Concept: data vs the clock.** Some answers change even when no data changes, because they depend on "now". A page that shows such an answer has to ask again from time to time.
+
+**Try it yourself.** Change the 60 in the `setInterval` line to 5 and post a plan that closes in two minutes. Watch the stamp change without touching anything. Put it back to 60 after: why is once a minute enough for a plan?

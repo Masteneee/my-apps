@@ -233,4 +233,11 @@ $('cancel').addEventListener('click', () => act(() => { state.plan = cancel(stat
 // `state` is declared with let (not const) exactly so this line can replace it.
 $('start-over').addEventListener('click', () => act(() => { state = freshState(); }));
 
+// The clock moves even when nobody presses anything. Before, the page only
+// redrew after a button, so a plan left open on screen past its closing time
+// still said "waiting" and showed Yes and No (which then only said "Answers
+// are closed"). Redrawing once a minute keeps the clock, the stamp and the
+// buttons honest. render() only reads the state, so this changes no data.
+setInterval(render, 60 * 1000);
+
 render();
