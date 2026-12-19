@@ -281,3 +281,10 @@ body {
 /* The skip link moves focus to <main> (tabindex -1 lets it take focus).
    A ring around the whole page would just look broken, so main shows none. */
 #main:focus { outline: none; }
+
+/* Phones and tablets (a finger, "coarse" pointer): fields at 16px or more.
+   Below 16px, an iPhone zooms the whole page in when you tap a field, and
+   the page stays zoomed. Unlayered, so it wins over text-sm on any field. */
+@media (pointer: coarse) {
+  input, select, textarea { font-size: max(16px, 1em); }
+}

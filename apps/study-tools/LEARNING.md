@@ -660,3 +660,5 @@ An automated checker (axe) flagged content sitting outside any "landmark". Landm
 ### Skip link (Dec 2026)
 The first thing in the page is now a "Skip to content" link that stays hidden (`sr-only`) until you press Tab. Then it appears in the corner, and pressing Enter jumps past the banner and the nav straight to `<main id="main">`. Without it, a keyboard user tabs through every nav link on every page. Exercise: press Tab once on any page and follow the link.
 Follow-up: the card's `aria-live` region used to re-read the question on every flip (the back repeats it in small type) and read the whole explanation when you opened it. The repeated question now has `aria-hidden="true"`, and the explanation sits in a nested `aria-live="off"` box, so a flip announces just the answer.
+
+Follow-up: on touch screens every field is at least 16px (`@media (pointer: coarse)` in globals.css), so an iPhone never zooms the page when you tap a small field. Same rule as media-log.
