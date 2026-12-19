@@ -525,3 +525,6 @@ pause, not a lock.
 In blocked.css, change `--breath: 4s` to `8s` and reload the block page
 (open `tiktok.com`). Then try a 3-part breath: in, hold, out. Hint: in the
 `breathe` keyframes, keep `scale(1.15)` from 33% to 66%.
+
+### Landmarks (accessibility check, Dec 2026)
+An automated checker (axe) flagged content sitting outside any "landmark". Landmarks are the big regions a screen reader can jump between: header, nav, main, aside, footer, or a section with a label. Everything on the page should live inside one, so nothing gets skipped. Exercise: open the page with your browser's accessibility tree (DevTools, Accessibility panel) and list the landmarks you see.
