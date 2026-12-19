@@ -103,3 +103,15 @@ No bugs found. Checked: the "next 3 hours" crossing midnight and New Year (Open-
 One thing for you to decide (not changed): on a computer where the tab stays visible all day, the forecast reloads only when you come back to the tab, so it can be hours old. A once-every-30-minutes reload would fix it, at the cost of more requests.
 
 **Try it yourself.** In the midnight test, change the hour to 22:00 (`2027-01-01T03:30:00Z`). Which reasons do you expect now? Run it to check.
+
+## Bug hunt 4: fuzzing (Dec 2026)
+
+**What fuzzing is.** A small program throws thousands of random inputs at a function and checks that nothing crashes and every answer is right. `mulberry32` makes the random numbers from a "seed", so the same seed always gives the same inputs. For routes, each answer is compared with a slow but obviously right one: grow the set of places reachable in 0, 1, 2... steps.
+
+**Bug 1: a place with the id `__proto__` was lost.** Every plain `{}` object has a hidden parent, reachable through the special name `__proto__`. `graph['__proto__'] = []` changed that parent instead of adding a place, so `buildGraph` said "Unknown place" for a place that was in the list (and `findRoute` couldn't use it either). Today's map has no such id, but data typed by hand can. Fix: the three lookup objects (`graph`, `cameFrom`, `nameOf`) are made with `Object.create(null)`, an object with no hidden parent, where every id is a normal key. Test: "bug hunt 4: a place whose id is "__proto__" is a normal place".
+
+**Bug 2: one broken hour in the forecast threw away the whole verdict.** If an hour in Open-Meteo's `time` list wasn't text (say `null`), `.slice()` on it threw, and the page said "Couldn't load the forecast" even when the hour we needed was fine. Fix: a broken hour ends the forecast there, the same way the end of the list does. Test: "bug hunt 4: a forecast with a broken hour in the list gives a verdict, not a crash".
+
+Also added: a route fuzz test with odd ids (`constructor`, `toString`, `''`, emoji) and a weather fuzz test (no crash, never "NaN" or "undefined" in a reason). 24 tests before, 28 now.
+
+**Try it yourself.** In Node, compare `const a = {}; a['__proto__'] = []; Object.keys(a)` with `const b = Object.create(null); b['__proto__'] = []; Object.keys(b)`. Which one kept the key? Then guess what `graph.hasOwnProperty(id)` would do on a place whose id is `'hasOwnProperty'`, and why the code uses `Object.hasOwn(graph, id)` instead.

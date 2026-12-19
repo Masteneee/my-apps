@@ -6,7 +6,11 @@
 // "adjacency list": for each place id, the list of places you can reach in one
 // step, and how (walking inside, or riding the métro one stop).
 function buildGraph(places, walkLinks, metroLines) {
-  const graph = {};
+  // Object.create(null) makes an object with NO hidden parent. A plain {} has
+  // one, and "__proto__" is a special name on it: graph['__proto__'] = []
+  // changed that parent instead of adding a place, so a place with that id
+  // was lost. With no parent, every id is just a normal key.
+  const graph = Object.create(null);
   for (const place of places) {
     graph[place.id] = [];
   }
@@ -45,7 +49,7 @@ function findRoute(graph, fromId, toId) {
   if (!Object.hasOwn(graph, fromId) || !Object.hasOwn(graph, toId)) return null;
   if (fromId === toId) return [];
 
-  const cameFrom = {};          // place id -> the step that reached it
+  const cameFrom = Object.create(null); // place id -> the step that reached it (no hidden parent, see buildGraph)
   cameFrom[fromId] = null;
   const queue = [fromId];       // places to explore, oldest first
 
@@ -78,7 +82,7 @@ function findRoute(graph, fromId, toId) {
 // Back-to-back rides on the same line become one sentence ("3 stops").
 // Returns [{ how: 'walk' or the line's name, text: 'Walk inside from ...' }].
 function describeRoute(steps, places) {
-  const nameOf = {};
+  const nameOf = Object.create(null); // no hidden parent, so any id works (see buildGraph)
   for (const place of places) nameOf[place.id] = place.name;
 
   const lines = [];
@@ -154,6 +158,9 @@ function weatherVerdict(hourly, hourKey) {
   // Math.min stops us at the end of the forecast if fewer than 3 hours are left.
   const end = Math.min(start + HOURS_AHEAD, hourly.time.length);
   for (let i = start; i < end; i++) {
+    // A broken hour (not text) ends the forecast there, like the end of the
+    // list does. Before, .slice() on it threw and we lost the whole verdict.
+    if (typeof hourly.time[i] !== 'string') break;
     const feels = value(hourly.apparent_temperature, i);
     if (feels !== null) {
       numbersSeen += 1;
@@ -163,7 +170,7 @@ function weatherVerdict(hourly, hourKey) {
       }
     }
     // What falls during this hour is stored at the next hour (see above).
-    if (i + 1 >= hourly.time.length) continue;
+    if (i + 1 >= hourly.time.length || typeof hourly.time[i + 1] !== 'string') continue;
     const between = ' from ' + hourly.time[i].slice(11, 16) + ' to ' + hourly.time[i + 1].slice(11, 16) + '.';
     const snow = value(hourly.snowfall, i + 1);
     const rain = value(hourly.precipitation, i + 1);

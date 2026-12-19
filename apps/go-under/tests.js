@@ -240,5 +240,97 @@ test('fall back night: the hour listed twice is read from its first time', () =>
   assert.strictEqual(logic.weatherVerdict(hourly, secondOne).goUnder, true);
 });
 
+// ---------- Bug hunt 4: fuzzing (Dec 2026) ----------
+// "Fuzzing" = throwing thousands of random or broken inputs at a function to
+// see if it crashes. mulberry32 is a tiny "seeded" random generator: the same
+// seed always gives the same numbers, so a failure can be repeated exactly.
+function mulberry32(seed) {
+  let a = seed;
+  return () => {
+    a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+test('bug hunt 4: a place whose id is "__proto__" is a normal place', () => {
+  // The smallest map the fuzzer found. In a plain {} object, "__proto__" is a
+  // special name: graph["__proto__"] = [] changed the object's hidden parent
+  // instead of adding a place, so buildGraph said "Unknown place" for a real one.
+  const places = [{ id: '__proto__', name: 'Odd' }, { id: 'b', name: 'B' }];
+  const graph = logic.buildGraph(places, [{ a: '__proto__', b: 'b' }], []);
+  const steps = logic.findRoute(graph, 'b', '__proto__');
+  assert.deepStrictEqual(steps, [{ from: 'b', to: '__proto__', how: 'walk' }]);
+  assert.deepStrictEqual(logic.findRoute(graph, '__proto__', '__proto__'), []);
+  assert.strictEqual(logic.describeRoute(steps, places)[0].text, 'Walk inside from B to Odd.');
+});
+
+test('bug hunt 4 (fuzz): routes with odd ids are always the shortest, both ways', () => {
+  const random = mulberry32(2026);
+  const odd = ['__proto__', 'constructor', 'toString', 'hasOwnProperty', 'valueOf', '', '0', 'a', 'é', '😀'];
+  for (let i = 0; i < 500; i += 1) {
+    const ids = [...new Set(odd.filter(() => random() < 0.5))];
+    if (ids.length < 2) continue;
+    const pick = () => ids[Math.floor(random() * ids.length)];
+    const places = ids.map((id) => ({ id, name: 'Place ' + id }));
+    const walks = Array.from({ length: 4 }, () => ({ a: pick(), b: pick() }));
+    const graph = logic.buildGraph(places, walks, []);
+    // A slow but obviously right answer to compare with: grow the set of
+    // places reachable in 0, 1, 2... steps (a Map has no special names).
+    const distance = (from, to) => {
+      let reached = new Set([from]);
+      for (let steps = 0; steps <= ids.length; steps += 1) {
+        if (reached.has(to)) return steps;
+        const next = new Set(reached);
+        for (const { a, b } of walks) {
+          if (reached.has(a)) next.add(b);
+          if (reached.has(b)) next.add(a);
+        }
+        reached = next;
+      }
+      return null;
+    };
+    for (const from of ids) {
+      for (const to of ids) {
+        const steps = logic.findRoute(graph, from, to);
+        assert.strictEqual(steps === null ? null : steps.length, distance(from, to), JSON.stringify({ walks, from, to }));
+        if (steps && steps.length > 0) {
+          assert.ok(steps[0].from === from && steps[steps.length - 1].to === to);
+          assert.ok(logic.describeRoute(steps, places).every((line) => !line.text.includes('undefined')));
+        }
+      }
+    }
+  }
+});
+
+test('bug hunt 4: a forecast with a broken hour in the list gives a verdict, not a crash', () => {
+  // The smallest input the fuzzer found: the hour after "now" is 0, not text.
+  // hourly.time[1].slice(...) threw, and the page said "Couldn't load the
+  // forecast" even though the hour we need was fine. Now a broken hour ends
+  // the forecast there, like the end of the list does.
+  const hourly = { time: ['2026-12-11T10:00', 0], apparent_temperature: [-20, -20], precipitation: [0, 0], snowfall: [0, 0] };
+  assert.deepStrictEqual(logic.weatherVerdict(hourly, '2026-12-11T10:00'), { goUnder: true, reasons: ['Feels like -20 °C at 10:00.'] });
+});
+
+test('bug hunt 4 (fuzz): weatherVerdict never crashes and never writes NaN or undefined', () => {
+  const random = mulberry32(7);
+  const odd = [null, undefined, 0, '', 'x', NaN, Infinity, -1e21, [], {}, true];
+  const maybe = (good) => (random() < 0.15 ? odd[Math.floor(random() * odd.length)] : good);
+  for (let i = 0; i < 3000; i += 1) {
+    const n = Math.floor(random() * 6);
+    const list = (make) => maybe(Array.from({ length: n }, (_, k) => maybe(make(k))));
+    const hourly = maybe({
+      time: list((k) => '2026-12-11T' + String(10 + k).padStart(2, '0') + ':00'),
+      apparent_temperature: list(() => Math.round(random() * 40 - 30)),
+      precipitation: list(() => random() * 2),
+      snowfall: list(() => random()),
+    });
+    const verdict = logic.weatherVerdict(hourly, '2026-12-11T1' + Math.floor(random() * 3) + ':00');
+    assert.ok([true, false, null].includes(verdict.goUnder));
+    assert.ok(verdict.reasons.every((reason) => typeof reason === 'string' && !/NaN|undefined/.test(reason)), JSON.stringify(verdict));
+  }
+});
+
 console.log(passed + ' passed, ' + failed + ' failed');
 if (failed > 0) process.exit(1);
