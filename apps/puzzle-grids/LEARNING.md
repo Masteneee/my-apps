@@ -287,3 +287,24 @@ An automated checker (axe) flagged content sitting outside any "landmark". Landm
 
 ### Why the board is role="group"
 A real ARIA "grid" must contain "row" and "gridcell" roles. Our board is a flat list of labelled buttons, so "group" is the honest role: it says "these belong together" without promising keyboard grid behaviour.
+
+## Bug hunt (Dec 2026)
+
+One bug found, with a failing test first, then the fix.
+
+**Half an emoji at the end of a long clue or name.** Clues are cut to 120 characters and grid
+names to 40 with `slice`. JavaScript counts most emoji as TWO characters (a "surrogate pair":
+two halves that only mean something together). A cut that lands between the halves keeps
+only the first one, which shows as a broken box, and it was saved and sent in share links.
+*Fix:* a small `cutText` function in logic.js cuts as before, then drops a lone first half
+if one is left at the end. Test: "bug hunt: cutting a long clue or name never leaves half an
+emoji".
+
+Checked and fine: share links go there and back for 50 random grids (blocks, colours,
+accents, clues with dots and quotes), bad colour digits and broken clue text don't break a
+link, mirror blocks on an even grid, numbering on a rectangle, and old "My grids" entries
+with no name or no clues. 46 tests before, 52 now.
+
+**Try it:** in the node console (`node`, then `require('./logic.js')`), compare
+`'🎉'.length` with `[...'🎉'].length`. Which one counts what you see on screen, and why does
+`cutText` not just use the second one? (Hint: what would 120 emoji cost in a link?)

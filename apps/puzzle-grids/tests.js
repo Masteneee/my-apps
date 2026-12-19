@@ -449,6 +449,87 @@ test('isGridComplete is true only when every white box holds something', () => {
   assert.strictEqual(logic.isGridComplete(gridFrom(['##', '##'])), false, 'all blocks: nothing to fill');
 });
 
+// ---------- bug hunt (Dec 2026) ----------
+
+test('bug hunt: cutting a long clue or name never leaves half an emoji', () => {
+  // An emoji is 2 "characters" to JavaScript. Cutting at 120 used to keep
+  // only its first half, which shows as a broken box (and travels in links).
+  const clue = 'a'.repeat(logic.CLUE_LIMIT - 1) + '🎉';
+  const kept = logic.cleanClues({ across: { 0: clue }, down: {} }).across['0'];
+  assert.strictEqual(kept, 'a'.repeat(logic.CLUE_LIMIT - 1));
+  assert.ok(!/[\uD800-\uDBFF]$/.test(kept), 'ends on half an emoji');
+  const name = logic.cleanName('b'.repeat(39) + '🎉', []);
+  assert.strictEqual(name, 'b'.repeat(39));
+  // A whole emoji that fits stays.
+  assert.strictEqual(logic.cleanClues({ across: { 0: 'Party 🎉' } }).across['0'], 'Party 🎉');
+});
+
+test('share link round trip: random grids with blocks, colours, accents and clues', () => {
+  // A fixed "random" sequence, so the test does the same thing every run.
+  let seed = 7;
+  const next = (n) => { seed = (seed * 9301 + 49297) % 233280; return Math.floor((seed / 233280) * n); };
+  const texts = ['', 'A', 'É', '12', 'Ñ', '7'];
+  const colors = ['', 'sun', 'mint', 'sky', 'rose', 'lilac'];
+  for (let round = 0; round < 50; round += 1) {
+    let grid = logic.createGrid(5 + next(11), 5 + next(11));
+    grid = { ...grid, cells: grid.cells.map(() => (next(5) === 0
+      ? { text: '', block: true, color: '' }
+      : { text: texts[next(texts.length)], block: false, color: colors[next(colors.length)] })) };
+    const clues = round % 2 ? { across: { 0: 'Dr. Who "quoted" -_*.' }, down: { 1: 'Été 🎉' } } : null;
+    // The page adds encodeURIComponent on the way out and decodeURIComponent on the way in.
+    const text = decodeURIComponent(encodeURIComponent(logic.encodeGrid(grid, clues)));
+    assert.deepStrictEqual(logic.decodeGrid(text), grid);
+    assert.deepStrictEqual(logic.decodeClues(text), logic.cleanClues(clues));
+  }
+});
+
+test('decodeGrid: a bad colour digit means no colour, broken clue JSON keeps the grid', () => {
+  const grid = logic.decodeGrid('1.3.3.A-_-*-_-_-_-_-_-_.0001x0009');
+  assert.ok(grid);
+  assert.strictEqual(grid.cells[3].color, 'sun');
+  assert.strictEqual(grid.cells[4].color, '', 'x is not a colour');
+  assert.strictEqual(grid.cells[8].color, '', '9 is past the list');
+  assert.strictEqual(grid.cells[2].block, true);
+  const v2 = '2.3.3.' + Array(9).fill('_').join('-') + '.000000000.{broken';
+  assert.ok(logic.decodeGrid(v2));
+  assert.deepStrictEqual(logic.decodeClues(v2), { across: {}, down: {} });
+  assert.strictEqual(logic.decodeGrid('1.0.0..'), null, 'a 0 x 0 grid');
+  assert.strictEqual(logic.decodeGrid(''), null);
+});
+
+test('symmetry: mirrored blocks on an even grid, and turning a pair back to white', () => {
+  let grid = logic.createGrid(6, 6);
+  grid = logic.toggleBlockMirrored(grid, 0, 2);
+  assert.strictEqual(grid.cells[logic.indexOf(grid, 5, 3)].block, true);
+  grid = logic.toggleBlockMirrored(grid, 5, 3);
+  assert.strictEqual(grid.cells[logic.indexOf(grid, 0, 2)].block, false, 'the twin turns white too');
+  assert.strictEqual(grid.cells[logic.indexOf(grid, 5, 3)].block, false);
+});
+
+test('clueNumbers on a rectangle with blocks matches wordStarts', () => {
+  const grid = gridFrom([
+    '..#....',
+    '.......',
+    '....#..',
+  ]);
+  const numbers = logic.clueNumbers(grid);
+  const words = logic.wordStarts(grid);
+  // Every word start carries the number of its box, and numbers go up in reading order.
+  words.across.concat(words.down).forEach((word) => assert.strictEqual(word.number, numbers[word.index]));
+  const used = numbers.filter((n) => n > 0);
+  assert.deepStrictEqual(used, used.slice().sort((a, b) => a - b));
+  assert.deepStrictEqual(words.across.map((w) => [w.number, w.length]), [[1, 2], [3, 4], [7, 7], [9, 4], [10, 2]]);
+  // 8 is a down word only: the box under the top block.
+  assert.deepStrictEqual(words.down.map((w) => w.number), [1, 2, 3, 4, 5, 6, 8]);
+});
+
+test('cleanShelf: names left empty by an older version get free "Grid N" names', () => {
+  const g = logic.createGrid(5, 5);
+  const shelf = logic.cleanShelf([{ id: 'a', name: '', grid: g }, { id: 'b', name: '  ', grid: g }]);
+  assert.deepStrictEqual(shelf.map((e) => e.name), ['Grid 1', 'Grid 2']);
+  assert.deepStrictEqual(shelf[0].clues, { across: {}, down: {} }, 'no clues saved yet = empty clues');
+});
+
 // ---------- results ----------
 
 console.log(passed + ' passed, ' + failed + ' failed');

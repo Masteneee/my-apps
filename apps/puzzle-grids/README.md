@@ -23,8 +23,9 @@ Your grid is saved in this browser on this device.
 - When every white box is filled in, a blue **Complete** stamp lands on the grid's corner (it checks that boxes are filled, not that answers are right).
 
 ## Test it
-`node tests.js` checks the grid logic (numbering, cursor moves, typing,
-cleaning saved data).
+`node tests.js` (from inside `apps/puzzle-grids`) checks the grid logic:
+numbering, cursor moves, typing, undo, mirror blocks, share links (round trip
+and broken links), My grids, clues and cleaning saved data.
 
 ### Test it by hand
 1. Open `index.html` on your phone (or with the browser's phone view).

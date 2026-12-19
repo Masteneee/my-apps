@@ -159,6 +159,15 @@ function wordStarts(grid) {
   return words;
 }
 
+// Cuts text to at most `limit` characters without breaking an emoji in two.
+// JavaScript counts an emoji as 2 characters (a "surrogate pair"); a cut
+// between them leaves half an emoji, which shows as a broken box. So if the
+// last kept character is a first half (code D800 to DBFF), drop it too.
+function cutText(text, limit) {
+  const cut = text.slice(0, limit);
+  return /[\uD800-\uDBFF]$/.test(cut) ? cut.slice(0, -1) : cut;
+}
+
 // Checks clues from storage: { across: { "0": "Feline pet" }, down: {...} }.
 // Keys must be whole numbers (a start box), texts are cut to 120 characters.
 const CLUE_LIMIT = 120;
@@ -170,7 +179,7 @@ function cleanClues(raw) {
     if (!list || typeof list !== 'object') return;
     Object.keys(list).forEach((key) => {
       if (!/^[0-9]{1,3}$/.test(key) || typeof list[key] !== 'string') return;
-      const text = list[key].slice(0, CLUE_LIMIT);
+      const text = cutText(list[key], CLUE_LIMIT);
       if (text.trim() !== '') clean[direction][key] = text;
     });
   });
@@ -360,7 +369,7 @@ const NAME_LIMIT = 40;
 // Tidies a typed name: spaces at the ends removed, at most 40 characters.
 // An empty name becomes "Grid 1", "Grid 2"... whichever is free.
 function cleanName(typed, shelf) {
-  const name = typeof typed === 'string' ? typed.trim().slice(0, NAME_LIMIT) : '';
+  const name = typeof typed === 'string' ? cutText(typed.trim(), NAME_LIMIT) : '';
   if (name) return name;
   // The first "Grid N" nobody has yet, so a blank name never replaces a saved grid.
   const taken = shelf.map((entry) => (entry.name || '').toLowerCase());
