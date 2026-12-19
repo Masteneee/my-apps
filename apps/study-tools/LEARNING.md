@@ -833,5 +833,12 @@ Files: `lib/a11y.ts` + `lib/a11y.test.ts` (new), `components/useAnnounce.tsx` (n
 
 Tests: 231 before, 250 after.
 
+### Review fixes
+
+- **An error is read once.** Where the focus moves to the box an error is about, the message no longer also has `role="alert"` (the box reads it through `aria-describedby`; with both, it was said twice). It keeps `role="alert"` only when no box is to blame.
+- **A network error doesn't blame the Name box.** `courseErrorField` in `lib/study/validation.ts` (tested) points only `checkCourse`'s exact sentences at a box. In Labo, a box that isn't a number always shows « mal écrit » first, so its `aria-describedby` points to a sentence that exists and is about it.
+- **Grading the last card** sends the focus to « Terminé ! » instead of a button that no longer exists.
+- Checked and left: « Nouvel exercice » did not lose its `useRef` in this Next version (16.4.5 keeps the page mounted when only `?graine=` changes), so no change there.
+
 ### Exercise
 Turn on VoiceOver (Mac: Cmd+F5) or NVDA (Windows, free). On a deck page, delete two cards in a row with the keyboard only. Listen: is « Carte supprimée » said both times? Now, in `useAnnounce.tsx`, replace `freshMessage(prev, text)` by just `text` and try again. Explain in one sentence why the second delete went silent.

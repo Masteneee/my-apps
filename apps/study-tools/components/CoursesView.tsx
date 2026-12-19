@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { Course } from "@/lib/study";
 import { loadOverview, type Overview } from "@/lib/study/overview";
 import { NO_PROGRESS } from "@/lib/study/progress";
+import { courseErrorField } from "@/lib/study/validation";
 import { useAuth } from "./AuthProvider";
 import { EmptyPage } from "./EmptyPage";
 import { FirstSteps } from "./FirstSteps";
@@ -74,15 +75,18 @@ export function CoursesView() {
     } catch (e) {
       const message = (e as Error).message;
       setError(message);
-      // The checks (checkCourse) name the field in their sentence: put the focus there.
-      focusSoon(/code/i.test(message) ? "course-code" : "course-name");
+      // Review fix: only a checkCourse sentence moves the focus to its box.
+      // A network error isn't the Name box's fault: the focus stays put and
+      // role="alert" below reads it.
+      const field = courseErrorField(message);
+      if (field) focusSoon(`course-${field}`);
     }
   }
 
   if (!ready || courses === null) return <SkeletonPage label="Chargement de tes cours" />;
 
-  // Which field the error is about (the code's own messages say "code").
-  const errorOn = error ? (/code/i.test(error) ? "code" : "name") : null;
+  // Which field the error is about (null: not about a field, see add()).
+  const errorOn = error ? courseErrorField(error) : null;
 
   return (
     <div className="space-y-6">
@@ -123,7 +127,9 @@ export function CoursesView() {
           <label htmlFor="course-code" className={label}>Code <span className="font-normal text-muted">(facultatif)</span></label>
           <input id="course-code" aria-invalid={errorOn === "code" ? true : undefined} aria-describedby={errorOn === "code" ? "course-error" : undefined} maxLength={20} value={code} onChange={(e) => setCode(e.target.value)} placeholder="201-NYB-05" className={input} />
         </div>
-        {error && <p id="course-error" role="alert" className="text-sm text-danger">{error}</p>}
+        {/* role="alert" only when the focus did NOT move to a box: a focused box
+            already reads this through aria-describedby (no double reading). */}
+        {error && <p id="course-error" role={errorOn ? undefined : "alert"} className="text-sm text-danger">{error}</p>}
         <button type="submit" className={buttonPrimary}>Ajouter</button>
       </form>
     </div>

@@ -19,6 +19,17 @@ export function checkCourse(input: CourseInput): Checked<CourseInput> {
   return { ok: true, value: { name, code } };
 }
 
+/**
+ * Which box of the "Ajouter un cours" form an error is about (review fix).
+ * Only checkCourse's exact sentences point at a box; anything else (no
+ * network, storage full) is nobody's typo, so it gives null.
+ */
+export function courseErrorField(message: string): "name" | "code" | null {
+  if (message === "Donne un nom au cours." || message === `Le nom doit faire au plus ${LIMITS.courseName} caractères.`) return "name";
+  if (message === `Le code doit faire au plus ${LIMITS.courseCode} caractères.`) return "code";
+  return null;
+}
+
 export function checkDeckName(raw: string): Checked<string> {
   const name = raw.trim();
   if (!name) return { ok: false, error: "Donne un nom au paquet." };

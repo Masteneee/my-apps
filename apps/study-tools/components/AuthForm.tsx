@@ -83,7 +83,9 @@ export function AuthForm({ kind }: { kind: "login" | "signup" }) {
           />
           {isSignup && <p id="password-hint" className="mt-1 text-xs text-muted">Au moins {PASSWORD_MIN} caractères.</p>}
         </div>
-        {error && <p id="auth-error" role="alert" className="text-sm text-danger">{error}</p>}
+        {/* role="alert" only when the focus didn't move to a box: that box
+            already reads it (aria-describedby), so it would be said twice. */}
+        {error && <p id="auth-error" role={errorField ? undefined : "alert"} className="text-sm text-danger">{error}</p>}
         <button type="submit" disabled={busy} className={buttonPrimary}>
           {busy ? "Un instant..." : isSignup ? "Créer mon compte" : "Me connecter"}
         </button>

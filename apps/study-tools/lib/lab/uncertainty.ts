@@ -33,9 +33,12 @@ export function productUncertainty(terms: ProductTerm[]): LabResult {
 }
 
 /** What's wrong with the rows, in French, or null if they're fine. */
+/** Shared with the lab page, which shows it as soon as a box isn't a number. */
+export const BAD_NUMBER = "Un nombre est mal écrit (exemple : 2,45).";
+
 export function labProblem(terms: { value: number; delta: number; power?: number }[], rule: "sum" | "product"): string | null {
   if (terms.length === 0) return "Ajoute au moins une mesure.";
-  if (terms.some((t) => !Number.isFinite(t.value) || !Number.isFinite(t.delta))) return "Un nombre est mal écrit (exemple : 2,45).";
+  if (terms.some((t) => !Number.isFinite(t.value) || !Number.isFinite(t.delta))) return BAD_NUMBER;
   if (terms.some((t) => t.delta < 0)) return "Une incertitude ne peut pas être négative.";
   if (rule === "product" && terms.some((t) => t.value === 0)) return "Une mesure vaut 0 : la règle des produits ne s'applique pas.";
   // (−4)^0.5 is NaN in JavaScript: a square root of a negative number has no real answer.

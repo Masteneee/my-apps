@@ -242,7 +242,9 @@ export function CourseView({ courseId }: { courseId: string }) {
           aria-invalid={deckError ? true : undefined}
           aria-describedby={deckError ? "deck-error" : undefined}
         />
-        {deckError && <p id="deck-error" role="alert" className="text-sm text-danger">{deckError}</p>}
+        {/* No role="alert": the focus goes back to the box, which reads this
+            through aria-describedby (with both, it was read twice). */}
+        {deckError && <p id="deck-error" className="text-sm text-danger">{deckError}</p>}
         <button type="submit" disabled={adding} className={buttonPrimary}>Créer le paquet</button>
       </form>
 
@@ -310,7 +312,8 @@ function ExamDates(props: {
           value={props.value} onChange={(e) => props.onChange(e.target.value)} className={`${input} mt-0 min-w-0 flex-1`} />
         <button type="submit" className={buttonSecondaryInline}>Ajouter</button>
       </form>
-      {props.error && <p id="exam-error" role="alert" className="text-sm text-danger">{props.error}</p>}
+      {/* No role="alert": the focus goes to the date box, which reads this (see deck-error). */}
+      {props.error && <p id="exam-error" className="text-sm text-danger">{props.error}</p>}
     </section>
   );
 }

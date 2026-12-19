@@ -6,7 +6,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { labProblem, percentText, productUncertainty, resultProblem, roundResult, sumUncertainty } from "@/lib/lab/uncertainty";
+import { BAD_NUMBER, labProblem, percentText, productUncertainty, resultProblem, roundResult, sumUncertainty } from "@/lib/lab/uncertainty";
 import { parseFrNumber } from "@/lib/practice/tex";
 import { buttonSecondaryInline, card, input, label, link } from "./ui";
 import { focusSoon, useAnnounce } from "./useAnnounce";
@@ -40,12 +40,22 @@ export function LabView() {
   const [unit, setUnit] = useState("");
   const [digits, setDigits] = useState<1 | 2>(1);
 
+  // A box with something typed that isn't a number: marked invalid (and the
+  // message below is tied to it). An EMPTY box isn't marked while you type.
+  const badNumber = (text: string) => text.trim() !== "" && Number.isNaN(parseFrNumber(text));
+
   const terms = rows.map((r) => ({ value: parseFrNumber(r.value), delta: parseFrNumber(r.delta), how: Number(r.how) }));
   const anyTyped = rows.some((r) => r.value.trim() !== "");
   // An empty box also becomes NaN (not a number), and labProblem only sees numbers,
   // so it would say "mal écrit". Check for empty boxes here first, with their own message.
   const anyEmpty = rows.some((r) => r.value.trim() === "" || r.delta.trim() === "");
-  const problem = !anyTyped
+  // A box that isn't a number. Review fix: checked FIRST, so the message the
+  // box points to (aria-describedby="lab-problem") is always "mal écrit",
+  // never "il manque un nombre" about another row, and is always on the page.
+  const anyBad = rows.some((r) => badNumber(r.value) || badNumber(r.delta));
+  const problem = anyBad
+    ? BAD_NUMBER
+    : !anyTyped
     ? null
     : anyEmpty
       ? "Il manque un nombre : remplis chaque mesure et son incertitude."
@@ -65,7 +75,7 @@ export function LabView() {
   // reader read the whole box again after EVERY key typed. Now the result is
   // read once you stop typing for a moment (900 ms).
   const { announce, region } = useAnnounce();
-  const spoken = !anyTyped
+  const spoken = !anyTyped && !anyBad
     ? ""
     : (problem ?? tooFar) ?? (shown ? `Résultat : (${shown.value} ± ${shown.delta})${unit.trim() && ` ${unit.trim()}`}` : "");
   useEffect(() => {
@@ -73,10 +83,6 @@ export function LabView() {
     const id = window.setTimeout(() => announce(spoken), 900);
     return () => window.clearTimeout(id); // typed again before 900 ms: start over
   }, [spoken, announce]);
-
-  // A box with something typed that isn't a number: marked invalid (and the
-  // message below is tied to it). An EMPTY box isn't marked while you type.
-  const badNumber = (text: string) => text.trim() !== "" && Number.isNaN(parseFrNumber(text));
 
   function addRow() {
     setRows([...rows, emptyRow()]);

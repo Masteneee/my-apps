@@ -5,7 +5,7 @@ import { createMockStudyStore, dataKey } from "./mock";
 import { answer, currentCard, isFinished, keyAction, mixedQueue, sameAnswer, shuffle, startSession } from "./review";
 import { renderMath } from "./math";
 import { tokenize } from "./rich-text";
-import { checkCard, checkCourse, checkDeckName } from "./validation";
+import { checkCard, checkCourse, checkDeckName, courseErrorField } from "./validation";
 
 function newStore(storage = createMemoryStorage(), userId = "u1") {
   let n = 0;
@@ -23,6 +23,18 @@ describe("validation", () => {
     expect(checkCard({ front: "Q", back: " " }).ok).toBe(false);
     expect(checkCard({ front: "x".repeat(4001), back: "a" }).ok).toBe(false);
     expect(checkDeckName("  Intégrales ")).toEqual({ ok: true, value: "Intégrales" });
+  });
+  it("points only checkCourse's own sentences at a box (review fix)", () => {
+    const errorOf = (name: string, code: string) => {
+      const r = checkCourse({ name, code });
+      return r.ok ? "" : r.error;
+    };
+    expect(courseErrorField(errorOf(" ", ""))).toBe("name");
+    expect(courseErrorField(errorOf("x".repeat(81), ""))).toBe("name");
+    expect(courseErrorField(errorOf("Calcul", "x".repeat(21)))).toBe("code");
+    // A network error is nobody's typo: no box gets the blame.
+    expect(courseErrorField("Failed to fetch")).toBeNull();
+    expect(courseErrorField("Le stockage du navigateur est plein (code 22).")).toBeNull();
   });
 });
 

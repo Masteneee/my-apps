@@ -85,7 +85,8 @@ export function ReviewView({ source, all = false, max = null }: { source: Review
     setStates(new Map(states).set(id, next));
     // Saved in the background: the next card shows right away.
     store.recordReview(id, g, { intervalDays: next.intervalDays, ease: next.ease }).catch((e: Error) => setError(e.message));
-    setSession(answer(session, g));
+    const after = answer(session, g);
+    setSession(after);
     setFlipped(false);
     setAttempt("");
     setShowExplain(false);
@@ -93,7 +94,9 @@ export function ReviewView({ source, all = false, max = null }: { source: Review
     // Space or Enter still flips the next card and a screen reader doesn't
     // fall back to the top of the page. (Not the answer box: on a phone that
     // would pop the keyboard up on every card.)
-    focusSoon("flip-button");
+    // Review fix: after the LAST card there's no "J'ai ma réponse" any more
+    // (the finished screen replaces it), so the focus goes to its title.
+    focusSoon(isFinished(after) ? "review-done" : "flip-button");
   }
 
   function flip() {
@@ -144,7 +147,8 @@ export function ReviewView({ source, all = false, max = null }: { source: Review
           ) : (
             <>
               {/* pop: a small bounce when the session ends (off with reduce motion). */}
-              <h1 className="pop text-2xl font-bold">Terminé !</h1>
+              {/* id + tabIndex -1: grading the last card sends the focus here. */}
+              <h1 id="review-done" tabIndex={-1} className="pop text-2xl font-bold">Terminé !</h1>
               <p className="mt-2 text-muted">
                 <span className="mark text-ink tabular-nums">{session.seen} réponse{session.seen === 1 ? "" : "s"}</span> aujourd&apos;hui.
               </p>

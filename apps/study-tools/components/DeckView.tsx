@@ -29,10 +29,10 @@ export function DeckView({ deckId }: { deckId: string }) {
   // Up to three versions of the explanation, all optional.
   const [explain, setExplain] = useState<Explanations>(NO_EXPLANATIONS);
   const [error, setError] = useState<string | null>(null);
-  // A failed deck delete, shown next to its button (not in the card form, where
-  // it would mark the card's fields as wrong).
   // Which side made the save fail (empty), so only that field is marked invalid.
   const [badSide, setBadSide] = useState<"front" | "back" | null>(null);
+  // A failed deck delete, shown next to its button (not in the card form, where
+  // it would mark the card's fields as wrong).
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [reviews, setReviews] = useState<Review[]>([]);
   const [course, setCourse] = useState<Course | null>(null);
