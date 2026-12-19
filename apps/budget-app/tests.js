@@ -1336,7 +1336,7 @@ test('cleanPortfolio ignores a hand-edited startCents and broken deposits', () =
 
 // prices.js with a fake fetch (no internet needed). These are async, so
 // they run at the very end, before the summary.
-const { makePriceSource } = require('./prices.js');
+const { makePriceSource, newestQuote } = require('./prices.js');
 global.quoteFromFinnhub = logic.quoteFromFinnhub; // prices.js uses it like in the browser
 function fakeResponse(status, body) {
   return { ok: status >= 200 && status < 300, status, json: async () => body };
@@ -1787,6 +1787,160 @@ test('safeToSpend: on Feb 29 of a leap year, 1 day is left', () => {
   const safe = logic.safeToSpend([makeEntry({ type: 'income', category: 'Job', amountCents: 1000, date: '2028-02-01' })], [], {}, '2028-02-29');
   assert.strictEqual(safe.daysLeft, 1);
   assert.strictEqual(safe.perDayCents, 1000);
+});
+
+// ---------- Bug hunt 2: the screens ----------
+
+// A request that never answers. Before the fix, getQuote waited forever and
+// the Look up button stayed greyed out on "Looking up SPY..." until a reload.
+// The test gives up after half a second, so a hang shows up as a failure.
+function settlesWithin(promise, ms) {
+  let timer;
+  const tooLong = new Promise((resolve) => { timer = setTimeout(() => resolve('still waiting'), ms); });
+  return Promise.race([promise, tooLong]).finally(() => clearTimeout(timer));
+}
+priceTests.push(
+  ['getQuote gives up on a request that never answers', async () => {
+    const neverAnswers = () => new Promise(() => {});
+    const result = await settlesWithin(makePriceSource(neverAnswers, () => 7, 20).getQuote('SPY', 'k'), 500);
+    assert.notStrictEqual(result, 'still waiting');
+    assert.strictEqual(result.ok, false);
+    assert.match(result.message, /taking too long/);
+  }],
+  ['getQuote gives up when the answer starts but its body never finishes', async () => {
+    const slowBody = async () => ({ ok: true, status: 200, json: () => new Promise(() => {}) });
+    const result = await settlesWithin(makePriceSource(slowBody, () => 7, 20).getQuote('SPY', 'k'), 500);
+    assert.notStrictEqual(result, 'still waiting');
+    assert.strictEqual(result.ok, false);
+  }],
+  ['getQuote still answers normally when Finnhub is quick (the timer does not get in the way)', async () => {
+    const quick = async () => fakeResponse(200, { c: 12.34, dp: null });
+    const result = await makePriceSource(quick, () => 7, 1000).getQuote('SPY', 'k');
+    assert.strictEqual(result.ok, true);
+    assert.strictEqual(result.quote.priceCents, 1234);
+  }],
+  ['getQuote says "had a problem" for a 500 and copes with a body that is not JSON', async () => {
+    const badJson = async () => ({ ok: true, status: 200, json: async () => { throw new SyntaxError('Unexpected token <'); } });
+    assert.match((await makePriceSource(badJson).getQuote('SPY', 'k')).message, /No price found/);
+    const serverDown = async () => fakeResponse(500, {});
+    assert.match((await makePriceSource(serverDown).getQuote('SPY', 'k')).message, /code 500/);
+  }],
+);
+
+// storage.js with a pretend localStorage, so we can test the hard cases:
+// broken saved text, storage that is full, and storage that is blocked
+// (some private modes throw on every call). storage.js uses the logic.js
+// functions as globals, like in the browser, so we hand them over first.
+Object.assign(global, logic);
+function fakeStorage(start) {
+  const data = new Map(Object.entries(start || {}));
+  return {
+    getItem: (key) => (data.has(key) ? data.get(key) : null),
+    setItem: (key, value) => { data.set(key, String(value)); },
+    removeItem: (key) => { data.delete(key); },
+    data,
+  };
+}
+const blockedStorage = {
+  getItem() { throw new Error('SecurityError: blocked'); },
+  setItem() { throw new Error('SecurityError: blocked'); },
+  removeItem() { throw new Error('SecurityError: blocked'); },
+};
+const fullStorage = { ...fakeStorage(), setItem() { throw new Error('QuotaExceededError'); } };
+const storage = require('./storage.js');
+// storage.js prints a warning each time it gives up (handy in the browser's
+// console). Here those warnings are expected, so we hush them for these tests.
+const realWarn = console.warn;
+console.warn = () => {};
+
+test('storage: broken saved text loads as empty, never crashes', () => {
+  global.localStorage = fakeStorage({
+    'budget-app.v1.entries': '{not json',
+    'budget-app.v1.goals': 'null',
+    'budget-app.v1.budgets': '[1,2]',
+    'budget-app.v1.settings': '"text"',
+    'budget-app.v1.bills': '{"a":1}',
+    'budget-app.v1.hourlyWageCents': '"15.75"',
+    'budget-app.v1.priceCache': '"abc"',
+    'budget-app.v1.practicePortfolio': '42',
+    'budget-app.v1.price-dismissed': '{"x":1}',
+    'budget-app.v1.punches-seen': '"first-entry"',
+  });
+  assert.deepStrictEqual(storage.loadEntries(), []);
+  assert.deepStrictEqual(storage.loadGoals(), []);
+  assert.deepStrictEqual(storage.loadBudgets(), {});
+  assert.deepStrictEqual(storage.loadSettings(), logic.cleanSettings({}));
+  assert.deepStrictEqual(storage.loadBills(), []);
+  assert.strictEqual(storage.loadHourlyWageCents(), null);
+  assert.deepStrictEqual(storage.loadQuotes(), {});
+  assert.deepStrictEqual(storage.loadPortfolio(), logic.newPortfolio());
+  assert.deepStrictEqual(storage.loadPriceDismissed(), []);
+  assert.strictEqual(storage.loadPunchesSeen(), null);
+});
+
+test('storage: one broken entry is dropped, the good ones stay', () => {
+  const good = makeEntry({});
+  global.localStorage = fakeStorage({ 'budget-app.v1.entries': JSON.stringify([good, null, { id: 'x' }, 'text']) });
+  assert.deepStrictEqual(storage.loadEntries(), [good]);
+});
+
+test('storage: blocked storage (private mode) loads defaults and every save says false', () => {
+  global.localStorage = blockedStorage;
+  assert.deepStrictEqual(storage.loadEntries(), []);
+  assert.deepStrictEqual(storage.loadSettings(), logic.cleanSettings({}));
+  assert.strictEqual(storage.loadFinnhubKey(), null);
+  assert.strictEqual(storage.loadRecapClosed(), null);
+  assert.strictEqual(storage.loadFirstStepsHidden(), false);
+  assert.strictEqual(storage.saveEntries([]), false);
+  assert.strictEqual(storage.saveGoals([]), false);
+  assert.strictEqual(storage.saveHourlyWageCents(1500), false);
+  assert.strictEqual(storage.savePortfolio(logic.newPortfolio()), false);
+  // These only hide a card or a note: they must not throw either.
+  storage.saveRecapClosed('2026-11');
+  storage.saveFirstStepsHidden();
+  storage.savePunchesSeen([]);
+  storage.savePriceDismissed([]);
+  storage.clearFinnhubKey();
+});
+
+test('storage: full storage refuses the save but keeps what was saved before', () => {
+  const old = makeEntry({});
+  global.localStorage = { ...fullStorage, getItem: () => JSON.stringify([old]) };
+  assert.strictEqual(storage.saveEntries([old, makeEntry({})]), false);
+  assert.deepStrictEqual(storage.loadEntries(), [old]);
+});
+
+test('storage: what is saved comes back the same', () => {
+  global.localStorage = fakeStorage();
+  const entry = makeEntry({ note: '<b>hi</b>' });
+  assert.strictEqual(storage.saveEntries([entry]), true);
+  assert.deepStrictEqual(storage.loadEntries(), [entry]);
+  assert.strictEqual(storage.saveHourlyWageCents(1575), true);
+  assert.strictEqual(storage.loadHourlyWageCents(), 1575);
+  assert.strictEqual(storage.saveHourlyWageCents(null), true);
+  assert.strictEqual(storage.loadHourlyWageCents(), null);
+  storage.savePriceDismissed(Array.from({ length: 250 }, (_, i) => 'e' + i));
+  assert.strictEqual(storage.loadPriceDismissed().length, 200); // only the newest 200 are kept
+  assert.strictEqual(storage.loadPriceDismissed()[0], 'e50');
+});
+
+console.warn = realWarn;
+
+test('isAppStorageKey: only this app\'s keys (or "everything cleared") mean "reload"', () => {
+  assert.strictEqual(storage.isAppStorageKey('budget-app.v1.entries'), true);
+  assert.strictEqual(storage.isAppStorageKey('budget-app.v1.practicePortfolio'), true);
+  assert.strictEqual(storage.isAppStorageKey(null), true); // localStorage.clear() in another tab
+  assert.strictEqual(storage.isAppStorageKey('threshold-plans-prototype'), false);
+  assert.strictEqual(storage.isAppStorageKey(''), false);
+});
+
+test('newestQuote keeps the newer of the shown price and the saved one', () => {
+  const old = { symbol: 'SPY', priceCents: 50000, at: 1000, sample: true, changePercent: null };
+  const fresh = { symbol: 'SPY', priceCents: 51000, at: 2000, sample: false, changePercent: 1 };
+  assert.strictEqual(newestQuote(old, { SPY: fresh }), fresh);
+  assert.strictEqual(newestQuote(fresh, { SPY: old }), fresh); // an older saved one never replaces it
+  assert.strictEqual(newestQuote(old, {}), old);
+  assert.strictEqual(newestQuote(null, { SPY: fresh }), null); // nothing shown stays nothing
 });
 
 (async () => {

@@ -1831,3 +1831,21 @@ A check of the pure logic, looking hard at dates, months, CSV files and the prac
 **Concept: a "heuristic".** Guessing the separator from the first line is a heuristic: a rule of thumb that is right most of the time, not a proof. Heuristics need tests for the tricky cases (quotes, ties), because those are exactly where a rule of thumb breaks.
 
 **Try it yourself.** Some banks print money out as `12.50 DR` and money in as `12.50 CR`. Write a test showing what `parseBankAmount('12.50 DR')` gives today. Then decide: should the app understand it? (Hint: look at how the `-` at the END of `12.50-` is handled.)
+
+## Bug hunt 2: the screens (Dec 2026)
+
+The first hunt checked the maths in `logic.js`. This one checked the screens and what's around them: `app.js`, `practice.js`, `prices.js` (the internet) and `storage.js` (the browser's notebook). Each bug below was shown first (a failing test, or a step-by-step story you can repeat by hand), then fixed at the root.
+
+1. **Two open tabs could erase each other's entries.** Every tab loads the list once and later saves the WHOLE list. Open the app in tab A and tab B, add "Lunch" in A, then add "Bus" in B: B saves its old list plus "Bus", and "Lunch" is gone for good. Fix: the browser fires a `storage` event in the other tabs whenever one tab saves. `app.js` and `practice.js` now listen for it, reload from storage and redraw. `isAppStorageKey` (storage.js) decides which saves are ours. Test: "isAppStorageKey: only this app's keys...".
+2. **A price request could hang forever.** `fetch` has no time limit. On a bad connection the Look up button stayed grey on "Looking up SPY..." until a reload. Fix: `getQuote` races Finnhub against a 15-second timer (`Promise.race`) and gives a calm "taking too long" message. Tests: "getQuote gives up on a request that never answers" and "...body never finishes" (both failed before: the test gave up waiting).
+3. **Buying at an old price.** Look up SPY, then press "Refresh prices": your holdings showed the new price, but the Look up card and Buy still used the old one. Fix: `newestQuote` (prices.js) swaps in the newer saved price each time the tab redraws. Test: "newestQuote keeps the newer of the shown price and the saved one".
+4. **"Goal deleted" when nothing was saved.** Deleting a goal, removing a budget, updating a bill from a price slip and "Start over" on the practice wallet said they worked even when the browser refused to save (storage full or blocked), so the item came back on the next visit. They now use the same "for now, but this browser would not save it" message as everything else (Start over changes nothing at all, like a trade).
+5. **Bank CSV: a file that can't be read did nothing at all**, and if you picked a second file before the first finished loading, the first one could arrive last and replace it. Fix: a `try/catch` with a message, and "is this still the file you picked?" after the wait.
+
+**Checked and fine (now with tests):** broken saved text for every key (`{not json`, `null`, a number, a list where an object goes) loads as empty or the defaults; blocked storage loads defaults and every save answers `false`; full storage keeps what was saved before; a non-JSON or 500 answer from Finnhub gets a calm message. Every bit of text you type or that comes from a file or Finnhub goes in with `textContent`, never `innerHTML` (the only `innerHTML` left is `= ''`, which just empties a list).
+
+**Concept: the "storage" event.** localStorage is shared by every tab of the same site, but each tab's variables are its own. When one tab writes, the browser sends a `storage` event to the OTHER tabs (never to the one that wrote), with `event.key` saying which key changed. That's the signal to reload.
+
+**Concept: `Promise.race`.** It takes several promises and settles with whichever finishes first. Racing a request against a timer is the classic way to give a request a time limit.
+
+**Try it yourself.** Open the app in two tabs side by side. Add an entry in one and watch the other redraw. Then open `prices.js`, change `QUOTE_TIMEOUT_MS` to `1`, add a Finnhub key and look up a ticker: you should see the "taking too long" message. Put it back to `15000` after.

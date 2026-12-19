@@ -782,9 +782,11 @@ budgetList.addEventListener('click', (event) => {
   const button = event.target.closest('button[data-category]');
   if (!button) return;
   const category = button.dataset.category;
-  commitBudgets(setBudget(budgets, category, null));
+  const ok = commitBudgets(setBudget(budgets, category, null));
   if (budgetCategorySelect.value === category) fillBudgetAmount();
-  budgetMessage.textContent = category + ' budget removed.';
+  // Like every other save: if the browser refused, say so instead of "removed"
+  // (otherwise the budget would quietly come back on the next visit).
+  budgetMessage.textContent = ok ? category + ' budget removed.' : 'Removed for now, but this browser would not save it.';
 });
 
 // ---------- Rollover ----------
@@ -1119,8 +1121,8 @@ goalList.addEventListener('click', (event) => {
     renderGoals();
   } else if (action === 'delete-goal') {
     confirmingGoalId = null;
-    commitGoals(deleteGoal(goals, button.dataset.id));
-    goalMessage.textContent = 'Goal deleted.';
+    const ok = commitGoals(deleteGoal(goals, button.dataset.id));
+    goalMessage.textContent = ok ? 'Goal deleted.' : 'Deleted for now, but this browser would not save the change.';
   }
 });
 
@@ -1323,7 +1325,19 @@ bankFile.addEventListener('change', async () => {
     bankMessage.textContent = 'That file is bigger than 1 MB. Download a shorter period from your bank.';
     return;
   }
-  bankRows = parseCsv(await file.text());
+  let text;
+  try {
+    text = await file.text();
+  } catch (error) {
+    // The file was moved or deleted after picking it, or can't be read.
+    // Without this, nothing at all happened on the screen.
+    bankMessage.textContent = 'This file couldn\'t be opened. Nothing was changed.';
+    return;
+  }
+  // Reading takes a moment. If you picked ANOTHER file meanwhile, this older
+  // answer arrives late: drop it, so it can't replace the file you picked last.
+  if (bankFile.files[0] !== file) return;
+  bankRows = parseCsv(text);
   const guess = guessBankColumns(bankRows);
   if (bankRows.length === 0 || (bankRows[0] || []).length < 2) {
     bankMessage.textContent = 'This doesn\'t look like a CSV file with columns. Nothing was changed.';
@@ -1541,8 +1555,8 @@ priceAlerts.addEventListener('click', (event) => {
   if (!button) return;
   if (button.dataset.priceAction === 'update') {
     const cents = Number(button.dataset.cents);
-    commitBills(bills.map((bill) => (bill.id === button.dataset.billId ? billWithAmount(bill, cents) : bill)));
-    billMessage.textContent = 'Bill updated to ' + formatCents(cents) + '.';
+    const ok = commitBills(bills.map((bill) => (bill.id === button.dataset.billId ? billWithAmount(bill, cents) : bill)));
+    billMessage.textContent = ok ? 'Bill updated to ' + formatCents(cents) + '.' : 'Updated for now, but this browser would not save it.';
   } else {
     priceDismissed = [...priceDismissed, button.dataset.entryId];
     savePriceDismissed(priceDismissed);
@@ -1585,6 +1599,33 @@ billList.addEventListener('click', (event) => {
 exportButton.addEventListener('click', handleExport);
 importButton.addEventListener('click', () => importFile.click()); // opens the file picker
 importFile.addEventListener('change', handleImportFile);
+
+// ---------- Another tab saved something ----------
+// Each open tab keeps its own copy of the data in memory and saves the WHOLE
+// list. With two tabs open, adding an entry in one and then another entry in
+// the other used to wipe out the first one (the second tab never knew about
+// it). The browser fires "storage" in the other tabs when one tab saves, so
+// we reload from storage and redraw. isAppStorageKey is in storage.js.
+window.addEventListener('storage', (event) => {
+  if (!isAppStorageKey(event.key)) return;
+  entries = loadEntries();
+  goals = loadGoals();
+  bills = loadBills();
+  budgets = loadBudgets();
+  settings = loadSettings();
+  priceDismissed = loadPriceDismissed();
+  // Only touch the boxes whose own data changed, so nothing you are typing
+  // in this tab gets replaced. (null = another tab cleared everything.)
+  if (event.key === WAGE_KEY || event.key === null) {
+    hourlyWageCents = loadHourlyWageCents();
+    renderWage();
+  }
+  if (event.key === BUDGETS_KEY || event.key === null) fillBudgetAmount();
+  // Editing an entry the other tab deleted: close the sheet (its "close"
+  // listener forgets the edit), instead of "saving" an entry that's gone.
+  if (editingId !== null && !entries.some((entry) => entry.id === editingId)) closeSheet();
+  render();
+});
 
 // ---------- Start ----------
 renderBudgetOptions();

@@ -338,3 +338,26 @@ function savePriceDismissed(ids) {
     // not saved: the note may come back next visit, no harm done
   }
 }
+
+// ---------- Another tab changed something ----------
+// Every key this app saves starts with "budget-app.". The browser tells the
+// OTHER open tabs of this page when one tab saves (the "storage" event, with
+// the key that changed). key is null when a tab cleared all of localStorage.
+// Without listening, two open tabs each kept their own copy of the list, and
+// the second tab to save wrote over the first one's new entries for good.
+function isAppStorageKey(key) {
+  return key === null || (typeof key === 'string' && key.startsWith('budget-app.'));
+}
+
+// In Node (tests.js) "module" exists, so we share the functions for testing.
+// In the browser it doesn't, and these functions are simply global.
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = {
+    loadEntries, saveEntries, loadHourlyWageCents, saveHourlyWageCents,
+    loadGoals, saveGoals, loadBudgets, saveBudgets, loadSettings, saveSettings,
+    loadFinnhubKey, saveFinnhubKey, clearFinnhubKey, loadPortfolio, savePortfolio,
+    loadQuotes, saveQuotes, loadBills, saveBills, loadRecapClosed, saveRecapClosed,
+    loadFirstStepsHidden, saveFirstStepsHidden, loadPunchesSeen, savePunchesSeen,
+    loadPriceDismissed, savePriceDismissed, isAppStorageKey,
+  };
+}

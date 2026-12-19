@@ -54,5 +54,5 @@ It prints `All tests passed (N tests)`. GitHub Actions runs the same command on 
 - `charts.js` the pace line, spending calendar, six-month bars and doughnut, drawn with SVG
 - `practice.js` the Practice investing tab (phase 4)
 - `prices.js` the Finnhub price request, the only file that uses the internet
-- `tests.js` tests for `logic.js`
+- `tests.js` tests for `logic.js`, plus `storage.js` (with a pretend localStorage) and `prices.js` (with a pretend fetch)
 - `LEARNING.md` study notes for each task

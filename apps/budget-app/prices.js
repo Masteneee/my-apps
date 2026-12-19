@@ -11,11 +11,36 @@
 
 const FINNHUB_QUOTE_URL = 'https://finnhub.io/api/v1/quote';
 
-function makePriceSource(fetchFn, nowFn) {
-  const now = nowFn || Date.now;
+// How long to wait for Finnhub before giving up. Without a limit, a request
+// that never answers (a bad Wi-Fi, a stuck server) kept the Look up button
+// greyed out on "Looking up..." until you reloaded the page.
+const QUOTE_TIMEOUT_MS = 15000;
 
-  // Always answers { ok: true, quote } or { ok: false, message }. Never throws.
+function makePriceSource(fetchFn, nowFn, timeoutMs) {
+  const now = nowFn || Date.now;
+  const waitMs = timeoutMs || QUOTE_TIMEOUT_MS;
+
+  // Always answers { ok: true, quote } or { ok: false, message }. Never throws,
+  // and never waits more than waitMs.
   async function getQuote(symbol, apiKey) {
+    // Promise.race: whichever finishes first wins. Either Finnhub answers, or
+    // the timer does. clearTimeout in "finally" stops the timer once we have an
+    // answer, so it doesn't keep running for nothing. A late Finnhub answer is
+    // simply ignored: askFinnhub only returns a value, it saves nothing.
+    let timer;
+    const tooSlow = new Promise((resolve) => {
+      timer = setTimeout(() => resolve({
+        ok: false, message: 'Finnhub is taking too long to answer. Try again in a moment.',
+      }), waitMs);
+    });
+    try {
+      return await Promise.race([askFinnhub(symbol, apiKey), tooSlow]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async function askFinnhub(symbol, apiKey) {
     const url = FINNHUB_QUOTE_URL + '?symbol=' + encodeURIComponent(symbol) + '&token=' + encodeURIComponent(apiKey);
     let response;
     try {
@@ -48,6 +73,16 @@ function makePriceSource(fetchFn, nowFn) {
   return { getQuote };
 }
 
+// The "Look up" card keeps the quote it got. When "Refresh prices" (or another
+// tab) saves a newer price for the same ticker, the card and Buy/Sell must use
+// the newer one, or you'd buy at an old price while your holdings show the new one.
+// Returns the newer of the two by time; nothing shown stays nothing.
+function newestQuote(shown, savedQuotes) {
+  if (!shown) return null;
+  const saved = savedQuotes[shown.symbol];
+  return saved && saved.at > shown.at ? saved : shown;
+}
+
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { makePriceSource, FINNHUB_QUOTE_URL };
+  module.exports = { makePriceSource, newestQuote, FINNHUB_QUOTE_URL };
 }

@@ -158,9 +158,14 @@ byId('keep-wallet').addEventListener('click', () => {
   byId('reset-confirm').hidden = true;
 });
 byId('confirm-reset').addEventListener('click', () => {
-  practice.portfolio = newPortfolio();
-  savePortfolio(practice.portfolio);
   byId('reset-confirm').hidden = true;
+  // Same rule as a trade: if the browser won't save, change nothing, so the
+  // screen never says "Fresh start" while the old wallet is still saved.
+  if (!savePortfolio(newPortfolio())) {
+    byId('holdings-message').textContent = 'Could not save on this browser (storage full or blocked). Nothing changed.';
+    return;
+  }
+  practice.portfolio = newPortfolio();
   byId('holdings-message').textContent = 'Fresh start: $1,000 of pretend cash (money added from goals is removed too).';
   renderPractice();
 });
@@ -243,8 +248,20 @@ byId('whatif-close').addEventListener('click', () => {
   renderWhatIf();
 });
 
+// Another tab traded or refreshed prices: reload, so this tab doesn't save
+// its older wallet over the newer one (see the same listener in app.js).
+window.addEventListener('storage', (event) => {
+  if (event.key !== PORTFOLIO_KEY && event.key !== QUOTES_KEY && event.key !== null) return;
+  practice.portfolio = loadPortfolio();
+  practice.quotes = loadQuotes();
+  renderPractice();
+});
+
 // ---------- Drawing ----------
 function renderPractice() {
+  // If a newer price for the looked-up ticker was saved since (Refresh prices,
+  // or another tab), the card and Buy/Sell use it. newestQuote is in prices.js.
+  practice.shown = newestQuote(practice.shown, practice.quotes);
   const totals = portfolioTotals(practice.portfolio, practice.quotes);
   byId('wallet-cash').textContent = formatCents(totals.cashCents);
   byId('wallet-invested').textContent = formatCents(totals.investedCents);
