@@ -598,3 +598,22 @@ Tests: 126 before, 135 after.
 
 ### Try it yourself
 In the browser console, type `new Date(Date.UTC(2026, 1, 30)).toISOString()`. Which day do you get, and why? Then write `isRealDateKey('2100-02-29')` in a test: is 2100 a leap year? Guess first (hint: years divisible by 100 are not, unless divisible by 400).
+
+## Bug hunt 4: fuzzing (Dec 2026)
+
+Fourth pass, with a new tool: **fuzzing**. Instead of writing each test input by hand, a small program makes thousands of strange ones (random scripts, emoji, right-to-left text, lone `{` and `<`, thousands of spaces, numbers with 400 digits) and checks simple rules on every answer: never crash with a `TypeError`, a slug is always a valid file name, a draft page never contains raw `{`, `}` or `<`, nothing takes more than 50 ms on 10 KB of text. The random numbers come from a **seeded** generator (mulberry32), so every run throws the same inputs and a failure can be replayed. Tests: `src/lib/fuzz.test.ts`.
+
+**1. A voiceover line starting with "export" or "import" broke the whole build (`src/lib/scriptToPage.ts`).** MDX files can import components with a line like `import Demo from '...'`, so MDX reads ANY paragraph that starts with the word `import` or `export` as JavaScript. A voiceover line such as "export prices went up..." made `npm run build` stop with "Could not parse esm with oxc", which doesn't point at the real cause (checked with a real build: `export` alone on its line breaks it too). Fix: `escapeMdx` writes the first letter as an HTML code, `&#101;xport`, the same trick it already used for `{` and `}`. The page still shows "export" (checked in the built HTML).
+
+**2. Some letters vanished from slugs (`slugify`).** "How did Ørsted find magnetism?" gave `how-did-rsted-find-magnetism`. Like œ and ß (already handled), the letters ø, ł, đ and the dotless ı are letters of their own, so NFD can't split them into "letter + accent", and the next step deleted them. Fix: spell them out (o, l, d, i).
+
+**3. A line full of spaces was slow to clean (`cleanVoiceLine`).** Both regexes started with `\s*` ("any spaces"). On a line with thousands of spaces and no "...", the regex engine retried from EVERY space, each time reading all the spaces again: 10,000 spaces took 0,07 s and 20,000 took 4 times longer (that's what "quadratic" means: double the input, 4 times the work). Fix: the same rules with plain string steps (`endsWith`, `split('...')`, `trimStart`/`trimEnd`) that read each character once. A fuzz test compares the new version with the old one on 3,000 random lines: same answer every time.
+
+**4. `answer_at` accepted times too big to be real (`src/lib/youtube.ts`).** `answer_at: 1e21` is a whole number, so it passed, and the button would show "277777777777777800:46:40". With 400 digits of minutes the seconds became `Infinity` and the button would show "Infinity:NaN:NaN". Fix: the seconds must be a "safe" integer (`Number.isSafeInteger`), so the build stops with the usual clear `answer_at` message instead.
+
+Checked and fine: `parseScript` on 4,000 random scripts (every failure is one of its plain messages), the Sources link pattern (no slow cases), `resolveSiteUrl`, `metaDescription` (never over 160), `formspreeAction` (only letters and digits get through), the share image SVG (titles are escaped), `isRealDateKey`.
+
+Tests: 135 before, 143 after.
+
+### Exercise
+In the browser console, time this: `console.time('a'); ('a' + ' '.repeat(20000) + 'b').replace(/\s*\.\.\.\s*/g, '… '); console.timeEnd('a')`. Then try 40,000 spaces. How much longer did it take, and why is that not 2 times? Then write `split('...')` by hand on `"wait ... what"` and say which piece gets `trimEnd` and which gets `trimStart`.

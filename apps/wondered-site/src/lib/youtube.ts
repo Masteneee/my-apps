@@ -33,7 +33,9 @@ export function clockTime(seconds: number): string {
 const CLOCK = /^(?:(\d+):)?(\d+):(\d{2})$/;
 
 export function answerAtSeconds(value: number | string): number | null {
-  if (typeof value === 'number') return Number.isInteger(value) && value >= 0 ? value : null;
+  // isSafeInteger (bug hunt 4): 1e21 is a whole number too, but far past what a
+  // computer counts exactly; the button would show "277777777777777800:46:40".
+  if (typeof value === 'number') return Number.isSafeInteger(value) && value >= 0 ? value : null;
   const match = CLOCK.exec(value);
   if (!match) return null; // "abc", "", "-1:05", "65" as text...
   const hours = Number(match[1] ?? 0); // ?? 0: no hours part written means 0 hours
@@ -42,7 +44,9 @@ export function answerAtSeconds(value: number | string): number | null {
   if (secs > 59) return null; // "1:75" is not a real time
   // Without an hours part, minutes may go past 59: "75:00" means 75 minutes.
   if (match[1] !== undefined && minutes > 59) return null; // after an hour, minutes stop at 59 too
-  return hours * 3600 + minutes * 60 + secs;
+  const total = hours * 3600 + minutes * 60 + secs;
+  // 400 digits of minutes is Infinity seconds, which the button would show as "Infinity:NaN:NaN".
+  return Number.isSafeInteger(total) ? total : null;
 }
 
 // A normal link for people who'd rather watch on YouTube itself.

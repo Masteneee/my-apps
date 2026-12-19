@@ -147,6 +147,11 @@ export function slugify(title: string): string {
     .replace(/œ/g, 'oe')
     .replace(/æ/g, 'ae')
     .replace(/ß/g, 'ss')
+    // Same for ø, ł, đ and the dotless ı (bug hunt 4: "Ørsted" became "rsted").
+    .replace(/ø/g, 'o')
+    .replace(/ł/g, 'l')
+    .replace(/đ/g, 'd')
+    .replace(/ı/g, 'i')
     .replace(/['’]/g, '') // "doesn't" -> "doesnt", not "doesn-t"
     .replace(/[^a-z0-9]+/g, '-') // every run of other characters becomes one dash
     .replace(/^-+|-+$/g, ''); // no dash at the start or end
@@ -162,23 +167,45 @@ export function cleanVoiceLine(line: string): string {
   // A line that is only a pause ("..." or "…") has no words for the page: return "" so
   // buildPage drops it, instead of the rule below turning it into a lone ".".
   if (/^[.…\s]*$/.test(line)) return '';
-  return line
-    .trim()
-    .replace(/\s*(\.\.\.|…)$/, (_match, _dots, offset: number, whole: string) =>
-      // replace() calls this function with: the matched text, the (...) group, where the
-      // match starts (offset) and the whole line. whole.slice(0, offset) is the text BEFORE
-      // the dots: if it already ends with . ? or !, the dots just vanish, otherwise they
-      // become one period.
-      /[.?!]$/.test(whole.slice(0, offset)) ? '' : '.',
-    )
-    .replace(/\s*\.\.\.\s*/g, '… ')
+  // Bug hunt 4: this used to be two regexes starting with \s* ("any spaces"). On a
+  // line with thousands of spaces and no "...", the regex retried from EVERY space
+  // (10,000 spaces took 0,07 s, 20,000 took 4 times longer). Same rules, done with
+  // plain string steps that look at each character once.
+  let text = line.trim();
+  // 1. "..." (or "…") at the END: drop it if the text before already ends with . ? or !,
+  //    otherwise it becomes one period.
+  const endDots = text.endsWith('...') ? 3 : text.endsWith('…') ? 1 : 0;
+  if (endDots > 0) {
+    const before = text.slice(0, -endDots).trimEnd();
+    text = /[.?!]$/.test(before) ? before : before + '.';
+  }
+  // 2. "..." in the MIDDLE becomes "… ": cut the line at each "...", remove the
+  //    spaces on both sides of the cut, and glue the pieces back with "… ".
+  const pieces = text.split('...');
+  return pieces
+    .map((piece, i) => {
+      let clean = i > 0 ? piece.trimStart() : piece;
+      if (i < pieces.length - 1) clean = clean.trimEnd();
+      return clean;
+    })
+    .join('… ')
     .trim();
 }
 
 // Curly braces and "<" have a special meaning in MDX ({code} and <Component>), so we write them as
 // HTML codes. The reader still sees { } and <, but MDX doesn't try to run them.
 export function escapeMdx(text: string): string {
-  return text.replace(/\{/g, '&#123;').replace(/\}/g, '&#125;').replace(/</g, '&lt;');
+  return (
+    text
+      .replace(/\{/g, '&#123;')
+      .replace(/\}/g, '&#125;')
+      .replace(/</g, '&lt;')
+      // Bug hunt 4: a paragraph that STARTS with the word "import" or "export" is read by MDX
+      // as JavaScript code (that's how MDX files import components), so a voiceover line
+      // like "export prices went up" stopped the whole build. Writing the first letter
+      // as an HTML code (&#105; is "i", &#101; is "e") keeps it plain text on the page.
+      .replace(/^(import|export)(?=\s|$)/gm, (word) => `&#${word.charCodeAt(0)};${word.slice(1)}`)
+  );
 }
 
 // A JSON string is also a valid YAML string: JSON.stringify adds the quotes and puts a \ before

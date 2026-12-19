@@ -46,7 +46,8 @@ split under the template headings. It never replaces an existing page, and it st
 source links. Then follow what it prints: rewrite `short_answer`, write the spelled-out numbers it lists
 as digits, delete the DRAFT comment, and run `npm test && npm run build`. In the voiceover, a "..." at the
 end of a line becomes a period, a "..." in the middle becomes "…", and a line that is only "..." (a pause)
-is left out of the page.
+is left out of the page. A line that starts with the word "import" or "export" gets its first letter written
+as an HTML code (`&#105;mport`), because MDX would read it as code and stop the build; the page still shows the word.
 
 ## Videos, interactive demos and the suggest form
 
@@ -112,6 +113,9 @@ After that, every push to `main` that touches the site redeploys it automaticall
 - `src/lib/og.ts` draws the share image as SVG (title wrapping, layout), tested in `og.test.ts`
 - `src/lib/scriptToPage.ts` reads a video script and builds a draft page, tested in `scriptToPage.test.ts`
 - `scripts/script-to-page.mjs` the `npm run script-to-page` command (reads the script, writes the page)
+- `src/lib/dates.ts` checks the `date:` line of every question, tested in `dates.test.ts`
+- `src/lib/quiz.ts` checks and grades the end-of-page quiz, tested in `quiz.test.ts`
+- `src/lib/fuzz.test.ts` random-input ("fuzz") tests for the helpers above (bug hunt 4)
 - `src/lib/theme.ts` reads/saves the theme choice (wrapped in try/catch in case storage is blocked)
 - `src/layouts/Base.astro` shared page frame (head, header with Search/Random/theme buttons, footer)
 - `src/components/RandomButton.astro`, `src/components/ThemeToggle.astro` the header buttons
