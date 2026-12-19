@@ -58,7 +58,10 @@ export function createSupabaseAuthService(supabase: SupabaseClient): AuthService
     mode: "supabase",
 
     async getCurrentUser() {
-      // getSession reads the saved session in this browser (fast, no network).
+      // getSession reads the saved session in this browser (no request to
+      // Supabase, unless the session needs refreshing). Note: since the speed
+      // pass, the FIRST call in a visit also downloads this code file (see
+      // lib/auth/index.ts), so it can fail offline; AuthProvider handles that.
       // It is fine for deciding what the UI shows. The database's RLS rules are
       // what really protect the data, because the server checks the token.
       const { data } = await supabase.auth.getSession();

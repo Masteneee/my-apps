@@ -37,6 +37,31 @@ export const RANGE_OFFLINE_MESSAGE = "You're offline. Streaks and calendars will
 export const EXPORT_OFFLINE_MESSAGE =
   "You're offline. The export needs the internet so it can include all your days. Try again once you're back online.";
 
+/** Saving offline before the app ever learned who you are (see currentUserId below). */
+export const UNKNOWN_USER_OFFLINE_MESSAGE =
+  "You're offline and the app hasn't finished loading your account. Try again once you're back online.";
+
+/**
+ * True if `error` means "couldn't reach the internet" rather than a real
+ * problem (a refused save, a bug). Pure, tested in offline.test.ts.
+ * - OfflineError: our own stores already decided so.
+ * - deviceOnline false: the device knows it has no network, so any failure is that.
+ * - ChunkLoadError: the bundler couldn't download a code file (lazy chunk).
+ * - TypeError with a network message: what fetch() and import() throw when
+ *   the download fails ("Failed to fetch", Firefox's "NetworkError...",
+ *   Safari's "Load failed"). Other TypeErrors are bugs, so they are NOT
+ *   treated as offline: a bug in the queue would retry forever.
+ */
+export function isOfflineFailure(error: unknown, deviceOnline: boolean): boolean {
+  if (error instanceof OfflineError || !deviceOnline) return true;
+  if (!(error instanceof Error)) return false;
+  if (error.name === "ChunkLoadError") return true;
+  return (
+    error instanceof TypeError &&
+    /failed to fetch|networkerror|load failed|dynamically imported module|importing a module script failed/i.test(error.message)
+  );
+}
+
 export type SyncStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
 /** One habit value waiting to be sent. value null = "remove it". */
@@ -154,17 +179,53 @@ export function createOfflineAwareStore({
     else storage.setItem(keyFor(userId), JSON.stringify(state));
   }
 
+  // Bug hunt (Dec 2026): since the speed pass, asking "who is signed in?" can
+  // first download a code file, and that download fails offline. The failure
+  // wasn't an OfflineError, so a save showed an error instead of waiting in
+  // the queue. Now: remember the last answer, and use it when asking fails
+  // for a network reason. With no last answer we can't know whose queue to
+  // use, so we say "offline" (a clear message) instead of a confusing error.
+  let lastUserId: string | null = null;
+  async function currentUserId(): Promise<string | null> {
+    try {
+      lastUserId = await getCurrentUserId();
+      return lastUserId;
+    } catch (error) {
+      if (!isOfflineFailure(error, isOnline())) throw error;
+      if (lastUserId) return lastUserId;
+      throw new OfflineError(UNKNOWN_USER_OFFLINE_MESSAGE);
+    }
+  }
+
   async function requireUser(): Promise<string> {
-    const userId = await getCurrentUserId();
+    const userId = await currentUserId();
     if (!userId) throw new Error("You need to be logged in to check in.");
     return userId;
   }
 
+  // For counting and sending the queue: offline with no known user simply
+  // means "nothing to send right now", not an error.
+  async function userIdForSync(): Promise<string | null> {
+    try {
+      return await currentUserId();
+    } catch (error) {
+      if (error instanceof OfflineError) return null;
+      throw error;
+    }
+  }
+
   // Runs a network request, unless we already know there's no connection
   // (then we fail at once instead of waiting for supabase-js's retries).
+  // A failure that LOOKS like a network problem (see isOfflineFailure) is
+  // turned into an OfflineError, so the change waits on this device.
   async function online<T>(request: () => Promise<T>): Promise<T> {
     if (!isOnline()) throw new OfflineError();
-    return request();
+    try {
+      return await request();
+    } catch (error) {
+      if (isOfflineFailure(error, isOnline())) throw new OfflineError();
+      throw error;
+    }
   }
 
   // Removes a waiting change once it has been sent, but only if it wasn't
@@ -191,7 +252,7 @@ export function createOfflineAwareStore({
   }
 
   async function syncPending(): Promise<number> {
-    const userId = await getCurrentUserId();
+    const userId = await userIdForSync();
     if (!userId) return 0;
     const state = load(userId);
 
@@ -377,7 +438,7 @@ export function createOfflineAwareStore({
     },
 
     async pendingSyncCount() {
-      const userId = await getCurrentUserId();
+      const userId = await userIdForSync();
       return userId ? countPending(load(userId)) : 0;
     },
 

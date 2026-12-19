@@ -3,10 +3,12 @@ import { createMemoryStorage } from "../auth/mock";
 import { createMockCheckinStore } from "./mock";
 import {
   createOfflineAwareStore,
+  isOfflineFailure,
   overlayCheckinDays,
   overlayEntries,
   overlayEntryRange,
   PENDING_SYNC_PREFIX,
+  UNKNOWN_USER_OFFLINE_MESSAGE,
 } from "./offline";
 import { OfflineError, type CheckinStore } from "./types";
 
@@ -325,5 +327,65 @@ describe("offline-aware store: whole check-ins for the export", () => {
   it("offline, it says the export needs the internet", async () => {
     goOffline();
     await expect(store.listCheckins("2026-11-01", "2026-11-30")).rejects.toThrow("export needs the internet");
+  });
+});
+
+// Bug hunt (Dec 2026, review of the speed pass): a code file that couldn't be
+// downloaded (lazy chunk) gave a plain error, so a save showed an error
+// instead of waiting on this device.
+describe("offline-aware store: code file (chunk) that can't download", () => {
+  const chunkError = () => Object.assign(new Error("Loading chunk 123 failed."), { name: "ChunkLoadError" });
+
+  it("knows which failures mean 'no internet'", () => {
+    expect(isOfflineFailure(new OfflineError(), true)).toBe(true);
+    expect(isOfflineFailure(chunkError(), true)).toBe(true);
+    expect(isOfflineFailure(new TypeError("Failed to fetch dynamically imported module: /x.js"), true)).toBe(true);
+    expect(isOfflineFailure(new Error("anything"), false)).toBe(true); // the device says it's offline
+    // A refused save or a real bug is NOT offline (it would retry forever).
+    expect(isOfflineFailure(new Error("refused"), true)).toBe(false);
+    expect(isOfflineFailure(new TypeError("x is not a function"), true)).toBe(false);
+  });
+
+  it("queues the save when the user lookup fails offline, using the last known user", async () => {
+    let lookupFails = false;
+    const flaky = createOfflineAwareStore({
+      inner: flakyServer(server),
+      storage: deviceStorage,
+      getCurrentUserId: async () => {
+        if (lookupFails) throw new TypeError("Failed to fetch dynamically imported module");
+        return currentUser;
+      },
+      isOnline: () => deviceOnline,
+    });
+    await flaky.getCheckin(DAY); // online: learns who is signed in
+    goOffline();
+    lookupFails = true;
+    await flaky.saveCheckin(DAY, { mood: 4 });
+    expect(await flaky.pendingSyncCount()).toBe(1);
+  });
+
+  it("says 'offline' (not a strange error) when it never learned who is signed in", async () => {
+    goOffline();
+    const flaky = createOfflineAwareStore({
+      inner: flakyServer(server),
+      storage: deviceStorage,
+      getCurrentUserId: async () => Promise.reject(chunkError()),
+      isOnline: () => deviceOnline,
+    });
+    await expect(flaky.saveCheckin(DAY, { mood: 4 })).rejects.toThrow(UNKNOWN_USER_OFFLINE_MESSAGE);
+    expect(await flaky.pendingSyncCount()).toBe(0); // nothing to count, but no error either
+  });
+
+  it("queues the save when the check-in code file fails to download, even if the phone says online", async () => {
+    const flaky = createOfflineAwareStore({
+      inner: { ...server, saveCheckin: async () => Promise.reject(chunkError()) },
+      storage: deviceStorage,
+      getCurrentUserId: async () => currentUser,
+      isOnline: () => true,
+    });
+    await flaky.saveCheckin(DAY, { mood: 2 });
+    expect(await flaky.pendingSyncCount()).toBe(1);
+    // ...and the waiting change is kept (not dropped) while the file still can't load.
+    expect(await flaky.syncPending()).toBe(1);
   });
 });

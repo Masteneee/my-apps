@@ -995,6 +995,12 @@ New tests: 418 before, 427 after.
 
 **Needs your choice:** a journal or gratitude line that starts with `-`, `=`, `+` or `@` (like "- went running") is a formula for Excel, which then shows `#NAME?` in that cell. The file itself is correct (Google Sheets and a text editor show it fine). The usual fix is to put an apostrophe in front of such cells, but that changes your text for every other program, so it's your call.
 
+### Review of the speed pass (Dec 2026)
+
+**Login stuck on "loading" offline (`components/AuthProvider.tsx`, `lib/auth/index.ts`, `lib/lazy.ts`).** Since the speed pass, the first "who is signed in?" downloads a code file. If that download failed (offline, wifi blip), the promise was rejected with no `.catch`, so the page stayed on "loading" forever, and the sign-in listener was never attached, so later sign-in events were lost. Fix: the provider ends loading as "signed out" on failure, and `lazyListen` (tested in `lib/lazy.test.ts`) attaches the listener later, on the "online" event or the next successful download.
+
+**A save offline showed an error instead of waiting (`lib/checkin/offline.ts`).** A code file that failed to download threw a plain error (a `ChunkLoadError`, or a `TypeError` "Failed to fetch"), not an `OfflineError`, so the change wasn't queued (and a waiting change could even be dropped). `isOfflineFailure` now treats those as offline, and the store remembers the last signed-in user in case asking fails. Other errors (a refused save, a real bug) still show, or the queue would retry them forever. Tests at the end of `lib/checkin/offline.test.ts`.
+
 ### Exercise
 Open `components/HomeView.tsx` and find `key={day}`. In your own words, what does React do when a component's `key` changes? Then try it: give a component a `key={Math.random()}` in a test page, type something in one of its inputs, and click a button that re-renders the parent. What happened to what you typed, and why is that exactly what Home wants at midnight?
 

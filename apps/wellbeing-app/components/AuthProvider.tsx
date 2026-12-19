@@ -62,13 +62,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const auth = getAuthService();
     let cancelled = false; // avoids setting state after the component is gone
 
-    auth.getCurrentUser().then((current) => {
-      if (cancelled) return;
-      setUser(current);
-      setUserLoaded(true);
-    });
+    let heard = false; // true once the listener below has given a real answer
+    auth.getCurrentUser().then(
+      (current) => {
+        if (cancelled) return;
+        setUser(current);
+        setUserLoaded(true);
+      },
+      () => {
+        // Bug hunt (Dec 2026): the first call can download a code file, which
+        // fails offline. Before, the app stayed on "loading" forever. Now we
+        // end loading as "signed out", unless the listener already said who
+        // you are. The listener retries by itself when the connection returns
+        // (lib/lazy.ts, lazyListen) and then fixes the state.
+        if (cancelled || heard) return;
+        setUser(null);
+        setUserLoaded(true);
+      },
+    );
 
     const stopListening = auth.onAuthChange((changed) => {
+      heard = true;
       // Logged out: forget the saved profile so the next person on this device doesn't see it.
       const saved = storage();
       if (!changed && saved) clearCachedProfile(saved);
