@@ -8,14 +8,26 @@ function showPanel(tabButton) {
   document.querySelectorAll('[role="tab"]').forEach((button) => {
     const isThisOne = button === tabButton;
     button.setAttribute('aria-selected', String(isThisOne));
+    // "Roving tabindex": only the chosen tab is a Tab stop, the arrows reach the others.
+    button.tabIndex = isThisOne ? 0 : -1;
     // Each tab button's aria-controls names the id of its panel, so this line
     // shows the pressed tab's panel and hides the others without a list of ids.
     document.getElementById(button.getAttribute('aria-controls')).hidden = !isThisOne;
   });
   window.scrollTo(0, 0);
 }
-document.querySelectorAll('[role="tab"]').forEach((button) => {
+const tabButtons = [...document.querySelectorAll('[role="tab"]')];
+tabButtons.forEach((button) => {
   button.addEventListener('click', () => showPanel(button));
+  // role="tab" promises arrow keys: Left/Right (and Home/End) move between the
+  // tabs, the way screen-reader users expect. tabIndexForKey is in logic.js.
+  button.addEventListener('keydown', (event) => {
+    const index = tabIndexForKey(tabButtons.indexOf(button), tabButtons.length, event.key);
+    if (index === null) return;
+    event.preventDefault();
+    showPanel(tabButtons[index]);
+    tabButtons[index].focus();
+  });
 });
 
 // ---------- State ----------
@@ -75,8 +87,9 @@ byId('quote-form').addEventListener('submit', async (event) => {
   // (The busy check just above: while a price is on its way, a second Enter or
   // tap is ignored, so two answers can't arrive out of order.)
   const symbol = cleanTicker(byId('ticker').value);
+  clearFieldErrors(byId('quote-form'));
   if (!symbol) {
-    byId('quote-message').textContent = 'Type a ticker: letters (and maybe a dot), like SPY or BRK.B.';
+    showFieldError(byId('ticker'), byId('quote-message'), 'Type a ticker: letters (and maybe a dot), like SPY or BRK.B.');
     return;
   }
   practice.busy = true;
@@ -102,8 +115,9 @@ function trade(side) {
   if (!quote) return;
   const shares = parseShares(byId('shares').value);
   const problem = tradeProblem(practice.portfolio, side, quote.symbol, shares, quote.priceCents);
+  clearFieldErrors(byId('trade-form'));
   if (problem) {
-    byId('trade-message').textContent = problem;
+    showFieldError(byId('shares'), byId('trade-message'), problem);
     return;
   }
   // Build the new wallet, then save it BEFORE putting it in practice.portfolio:
@@ -167,9 +181,15 @@ byId('reset-wallet').addEventListener('click', () => {
 });
 byId('keep-wallet').addEventListener('click', () => {
   byId('reset-confirm').hidden = true;
+  byId('reset-wallet').focus(); // back where you started
+});
+// Escape in the question means "Keep it".
+byId('reset-confirm').addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') byId('keep-wallet').click();
 });
 byId('confirm-reset').addEventListener('click', () => {
   byId('reset-confirm').hidden = true;
+  byId('reset-wallet').focus(); // the button you were on just hid itself
   // Same rule as a trade: if the browser won't save, change nothing, so the
   // screen never says "Fresh start" while the old wallet is still saved.
   if (!savePortfolio(newPortfolio())) {
@@ -185,8 +205,9 @@ byId('confirm-reset').addEventListener('click', () => {
 byId('key-form').addEventListener('submit', (event) => {
   event.preventDefault();
   const key = cleanApiKey(byId('finnhub-key').value);
+  clearFieldErrors(byId('key-form'));
   if (!key) {
-    byId('key-message').textContent = 'That doesn\'t look like a Finnhub key (letters and digits, no spaces).';
+    showFieldError(byId('finnhub-key'), byId('key-message'), 'That doesn\'t look like a Finnhub key (letters and digits, no spaces).');
     return;
   }
   if (!saveFinnhubKey(key)) {

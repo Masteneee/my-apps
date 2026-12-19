@@ -499,14 +499,15 @@ function billsTotalText(bills) {
   return 'About ' + formatCentsShort(yearly) + ' a year, or ' + formatCentsShort(Math.round(yearly / 12)) + ' a month.';
 }
 
-// Reads the "New bill" form. Returns { ok: true, fields } or { ok: false, message }.
+// Reads the "New bill" form. Returns { ok: true, fields } or { ok: false, field, message }.
+// field names the box to fix, so app.js can mark it and put the cursor there.
 function validateBillInput(nameText, amountText, period, dateText) {
   const name = nameText.trim();
-  if (name === '') return { ok: false, message: 'Give it a name, like "Phone".' };
+  if (name === '') return { ok: false, field: 'name', message: 'Give it a name, like "Phone".' };
   const amountCents = parseAmountToCents(amountText);
-  if (amountCents === null) return { ok: false, message: 'Type an amount, like 12.99.' };
-  if (!BILL_PERIODS.includes(period)) return { ok: false, message: 'Pick monthly or yearly.' };
-  if (!isRealDate(dateText)) return { ok: false, message: 'Pick the next date it\'s due.' };
+  if (amountCents === null) return { ok: false, field: 'amount', message: 'Type an amount, like 12.99.' };
+  if (!BILL_PERIODS.includes(period)) return { ok: false, field: 'period', message: 'Pick monthly or yearly.' };
+  if (!isRealDate(dateText)) return { ok: false, field: 'date', message: 'Pick the next date it\'s due.' };
   return { ok: true, fields: { name: name.slice(0, MAX_BILL_NAME_LENGTH), amountCents, period, firstDue: dateText } };
 }
 
@@ -1137,21 +1138,22 @@ function goalPercent(savedCents, targetCents) {
 
 // Checks what was typed in the "New goal" form.
 // Returns { ok: true, fields: { name, targetCents, targetDate } }
-// or { ok: false, message } with a calm hint about what to fix.
+// or { ok: false, field, message } with a calm hint about what to fix
+// (field = 'name', 'amount' or 'date': the box app.js marks and focuses).
 // todayIsoDate is passed in so the function stays pure (and testable).
 function validateGoalInput(nameText, amountText, dateText, todayIsoDate) {
   const name = String(nameText || '').trim().slice(0, MAX_GOAL_NAME_LENGTH);
-  if (name === '') return { ok: false, message: 'Give your goal a name, like "New bike".' };
+  if (name === '') return { ok: false, field: 'name', message: 'Give your goal a name, like "New bike".' };
 
   const targetCents = parseAmountToCents(String(amountText || ''));
-  if (targetCents === null) return { ok: false, message: 'Type the amount you want to save, like 300 or 299,99.' };
+  if (targetCents === null) return { ok: false, field: 'amount', message: 'Type the amount you want to save, like 300 or 299,99.' };
 
   // The date is optional: an empty box means "no date, whenever I get there".
   let targetDate = null;
   if (dateText) {
-    if (!isRealDate(dateText)) return { ok: false, message: 'That date doesn\'t look right. Pick one, or leave it empty.' };
+    if (!isRealDate(dateText)) return { ok: false, field: 'date', message: 'That date doesn\'t look right. Pick one, or leave it empty.' };
     // "2026-11-04" < "2026-11-05" works as text because of the YYYY-MM-DD format.
-    if (dateText < todayIsoDate) return { ok: false, message: 'Pick today or a later date, or leave it empty.' };
+    if (dateText < todayIsoDate) return { ok: false, field: 'date', message: 'Pick today or a later date, or leave it empty.' };
     targetDate = dateText;
   }
   return { ok: true, fields: { name, targetCents, targetDate } };
@@ -2052,6 +2054,42 @@ function showFirstSteps(steps, hidden) {
   return !hidden && steps.some((step) => !step.done);
 }
 
+// ---------- Keyboard and focus (accessibility pass 2) ----------
+
+// After an item leaves a list, which one should the keyboard focus land on?
+// The one that slid into its place (the next one), or the one before it if it
+// was last, or null if the list is now empty (then the caller focuses the
+// list's heading). Without this, focus falls back to the top of the page and a
+// keyboard or screen-reader user has to find their place again.
+function neighbourAfterRemoval(ids, removedId) {
+  const index = ids.indexOf(removedId);
+  if (index === -1) return null;
+  if (index + 1 < ids.length) return ids[index + 1];
+  if (index > 0) return ids[index - 1];
+  return null;
+}
+
+// A screen reader only speaks a live region (role="status") when its text
+// CHANGES. Saving $5 twice in a row would set the same sentence twice and the
+// second one would be silent. So when the text is the same, add an invisible
+// no-break space at the end: different for the browser, identical to the ear.
+function freshMessage(previous, next) {
+  if (next === '') return '';
+  return previous === next ? next + '\u00a0' : next;
+}
+
+// Tabs promise arrow keys: Right/Left move to the next/previous tab (wrapping
+// around), Home/End jump to the first/last. Returns the new index, or null for
+// any other key so the browser keeps doing its normal thing.
+function tabIndexForKey(index, count, key) {
+  if (count <= 0) return null;
+  if (key === 'ArrowRight') return (index + 1) % count;
+  if (key === 'ArrowLeft') return (index - 1 + count) % count;
+  if (key === 'Home') return 0;
+  if (key === 'End') return count - 1;
+  return null;
+}
+
 // ---------- Sharing with Node ----------
 // In the browser, the functions above are simply global: app.js can call them
 // because logic.js is loaded first. In Node (tests.js), each file is a "module"
@@ -2059,6 +2097,9 @@ function showFirstSteps(steps, hidden) {
 // variable, so this check makes the same file work in both places.
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
+    neighbourAfterRemoval,
+    freshMessage,
+    tabIndexForKey,
     cutText,
     followToday,
     goalStatus,

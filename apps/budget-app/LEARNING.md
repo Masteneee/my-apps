@@ -1889,3 +1889,20 @@ Fuzzed: `parseCsv`, `parseBankAmount`, `parseBankDate`, `guessDateOrder`, `guess
 Also added: a CSV round trip (random cells written the way a spreadsheet writes them, quotes and all, come back identical), a small seeded fuzz test, and a speed test for 10,000-character bank cells. 212 tests before, 218 now.
 
 **Try it yourself.** In the fuzz test, change the seed `2026` to your birthday and run `node tests.js`. It should still pass. Then add `'1e5'` to `FUZZ_PIECES`: what does `parseBankAmount('1e5')` give, and is that what a bank file would mean?
+
+## Accessibility pass 2 (Dec 2026)
+
+The automatic checker (axe) already passed: every box had a label, every card a heading. This pass is what a person testing with only a keyboard and a screen reader would still trip on. Each fix is small; most live in app.js, the decisions that can be tested in logic.js.
+
+- **Focus came back to nowhere.** Closing the add/edit sheet, deleting a goal, a bill or a budget, pressing Keep, Hide or Got it: each time, the button you were on vanished (the list is redrawn, or the button hides itself), so the browser dropped the focus at the top of the page. Now the sheet remembers what opened it and goes back there (finding the redrawn entry by its id), a delete lands on the next item's button (`neighbourAfterRemoval` in logic.js) or the list's heading, and Keep goes back to Delete.
+- **Escape** backs out of "Delete for good?" (sheet, goals, wallet reset) like Keep, instead of closing everything.
+- **Errors are tied to their box.** `showFieldError` marks the box `aria-invalid`, links the message with `aria-describedby`, and puts the cursor in it. The goal and bill checks now say which box is wrong (`field` in `validateGoalInput` / `validateBillInput`). "Pick a category" focuses the first category button.
+- **Messages that were never heard.** "Goal deleted" and "budget removed" went into a box inside a closed `<details>`, which a screen reader can't read: they use the toast now. A message identical to the last one isn't read again by screen readers, so `freshMessage` adds an invisible space. The "Add money" notice is rebuilt on every redraw, so a hidden `#announcer` says it. The punch card's news line was `display: none` when empty, which takes it out of the accessibility tree; now it is only moved out of sight.
+- **Tabs and arrow keys.** `role="tab"` promises Left/Right/Home/End; they work now (`tabIndexForKey`), and only the open tab is a Tab stop.
+- Required boxes say so to screen readers (`aria-required`).
+
+**Concept: focus management.** The focus is where the keyboard "is". When you remove or hide the element that has it, the browser doesn't move it somewhere useful; it gives up and starts over at the top. So whenever code hides or redraws the thing you just pressed, it should decide where the focus goes next.
+
+**Left for you:** the big amount box in the sheet has no focus ring (`.sheet .amount-input:focus { outline: 0 }`), only its blinking cursor. That was a design choice; if you want a ring, remove that line.
+
+**Try it yourself.** Make two goals, then with the keyboard only (Tab, Enter, Escape) delete the first one. Where does the focus land? Now read `focusAfterRemoval` in app.js and change it so it lands on the "New goal" box instead. Which do you prefer, and why?

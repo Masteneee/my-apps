@@ -1277,7 +1277,10 @@ h2 { font-size: 0.85rem; font-weight: 700; }
 .punch-how { font-size: .8rem; color: var(--muted); }
 .punch:not(.is-punched) .punch-label { color: var(--muted); }
 .punch-news { margin: 6px 0 0; font-weight: 600; color: var(--accent); min-height: 0; }
-.punch-news:empty { display: none; }
+/* Empty: out of the layout but still in the accessibility tree. With
+   display: none, the live region wasn't there when its first news arrived,
+   and screen readers often skipped it (accessibility pass 2). */
+.punch-news:empty { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 @media (prefers-reduced-motion: no-preference) {
   .punch.just-punched .punch-hole { animation: punch-in 380ms var(--ease); } /* no bounce: a firm punch, not a toy */
 }

@@ -20,6 +20,7 @@ const deleteButton = document.getElementById('delete-button');
 const deleteConfirm = document.getElementById('delete-confirm');
 const confirmDeleteButton = document.getElementById('confirm-delete');
 const keepEntryButton = document.getElementById('keep-entry');
+const listTitle = document.getElementById('list-title');
 
 const monthHeading = document.getElementById('month-heading');
 const monthLabelText = document.getElementById('month-label');
@@ -116,11 +117,66 @@ function makeId() {
 // (the form is in the sheet, which is closed by then).
 const toast = document.getElementById('toast');
 function showMessage(text) {
-  toast.textContent = text;
+  // freshMessage (logic.js): two identical messages in a row are both announced.
+  toast.textContent = freshMessage(toast.textContent, text);
   toast.classList.add('is-shown');
   clearTimeout(messageTimer);
   // It fades away by itself after 3 seconds.
   messageTimer = setTimeout(() => toast.classList.remove('is-shown'), 3000);
+}
+
+// ---------- Focus and error helpers (accessibility pass 2) ----------
+
+// Marks a box as wrong in a way screen readers hear: aria-invalid says "invalid",
+// aria-describedby reads the message out when the box gets focus. Then the
+// cursor goes into the box, so the person lands right where the fix is.
+function showFieldError(input, messageElement, text) {
+  messageElement.textContent = text;
+  input.setAttribute('aria-invalid', 'true');
+  input.setAttribute('aria-describedby', messageElement.id);
+  input.focus();
+}
+// Takes the "wrong" mark off every box in a form (called before each check and
+// on every keystroke in a marked box, so the mark disappears once it's fixed).
+function clearFieldErrors(container) {
+  for (const input of container.querySelectorAll('[aria-invalid="true"]')) {
+    input.removeAttribute('aria-invalid');
+    input.removeAttribute('aria-describedby');
+  }
+}
+// One listener for the whole page (event delegation), so boxes drawn later,
+// like each goal's "Add money" box, are covered too.
+document.addEventListener('input', (event) => {
+  if (event.target.getAttribute && event.target.getAttribute('aria-invalid') === 'true') {
+    event.target.removeAttribute('aria-invalid');
+    event.target.removeAttribute('aria-describedby');
+  }
+});
+
+// A hidden line only screen readers hear, for news whose visible text is
+// redrawn (a rebuilt element isn't reliably read out). freshMessage: logic.js.
+function announce(text) {
+  const box = document.getElementById('announcer');
+  box.textContent = freshMessage(box.textContent, text);
+}
+
+// Headings aren't focusable, but after a card closes or a list empties the
+// keyboard needs somewhere to land that isn't the top of the page.
+// tabindex="-1" lets JavaScript focus it without adding a Tab stop.
+function focusHeading(heading) {
+  if (!heading) return;
+  if (!heading.hasAttribute('tabindex')) heading.setAttribute('tabindex', '-1');
+  heading.focus();
+}
+
+// After removing one item from a redrawn list: focus the same button on the
+// item that took its place (neighbourAfterRemoval in logic.js), or the list's
+// heading when the list is now empty.
+function focusAfterRemoval(ids, removedId, list, selectorFor, heading) {
+  const nextId = neighbourAfterRemoval(ids, removedId);
+  const next = nextId === null ? null : list.querySelector(selectorFor(nextId));
+  if (next) next.focus();
+  else focusHeading(heading);
 }
 
 // Draws the category buttons for the current type (expense or income).
@@ -164,8 +220,14 @@ function resetForm() {
 }
 
 // The add/edit form lives in a bottom sheet (a <dialog>).
+// sheetOpener remembers what opened the sheet (the + button, an entry, a
+// "first step"...), so the keyboard goes back there when the sheet closes.
+let sheetOpener = null;
 function openSheet() {
-  if (!entrySheet.open) entrySheet.showModal();
+  if (!entrySheet.open) {
+    sheetOpener = document.activeElement;
+    entrySheet.showModal();
+  }
   amountInput.focus();
 }
 function closeSheet() {
@@ -502,14 +564,18 @@ function handleSubmit(event) {
   // Stop the browser from reloading the page, which is what a form does by default.
   event.preventDefault();
 
+  clearFieldErrors(form);
   const amountCents = parseAmountToCents(amountInput.value);
   if (amountCents === null) {
-    formMessage.textContent = 'Type an amount, like 12.50.';
-    amountInput.focus();
+    showFieldError(amountInput, formMessage, 'Type an amount, like 12.50.');
     return;
   }
   if (selectedCategory === null) {
     formMessage.textContent = 'Pick a category.';
+    // The category buttons are a group, not one box: focus the first one so
+    // the next Tab or tap is a pick.
+    const firstCategory = categoryButtonsBox.querySelector('.category-button');
+    if (firstCategory) firstCategory.focus();
     return;
   }
 
@@ -570,6 +636,11 @@ function startEditing(id) {
 }
 
 function handleDeleteConfirmed() {
+  // The entry this one's button was is about to vanish: send focus to the
+  // entry that takes its place instead (handled when the sheet closes).
+  const shownIds = [...entryList.querySelectorAll('.entry')].map((button) => button.dataset.id);
+  const nextId = neighbourAfterRemoval(shownIds, editingId);
+  sheetOpener = nextId === null ? listTitle : entryList.querySelector('.entry[data-id="' + nextId + '"]');
   const newEntries = deleteEntry(entries, editingId);
   resetForm();
   closeSheet();
@@ -610,9 +681,36 @@ addButton.addEventListener('click', () => {
 
 // However the sheet closes (Cancel, Escape, Save), forget a half-done edit.
 entrySheet.addEventListener('close', () => {
+  const editedId = editingId;
   if (editingId !== null) {
     resetForm();
     render();
+  }
+  clearFieldErrors(form);
+  returnFocusFromSheet(editedId);
+});
+
+// render() redraws the entry list, so the entry button that opened the sheet
+// is often a brand-new element by now. Find its replacement by id; if the
+// opener is gone for good, land on the + button instead of the page top.
+function returnFocusFromSheet(editedId) {
+  let target = sheetOpener;
+  sheetOpener = null;
+  if (target && !target.isConnected && target.dataset && target.dataset.id) {
+    target = entryList.querySelector('.entry[data-id="' + target.dataset.id + '"]');
+  }
+  if (!target && editedId !== null) target = entryList.querySelector('.entry[data-id="' + editedId + '"]');
+  if (!target || !target.isConnected || target.closest('[hidden]')) target = addButton;
+  if (target === listTitle) focusHeading(listTitle);
+  else target.focus();
+}
+
+// Escape while "Delete for good?" is showing backs out of the question only,
+// like pressing Keep, instead of closing the whole sheet.
+entrySheet.addEventListener('cancel', (event) => {
+  if (!deleteConfirm.hidden) {
+    event.preventDefault();
+    keepEntryButton.click();
   }
 });
 
@@ -631,6 +729,7 @@ deleteButton.addEventListener('click', () => {
 keepEntryButton.addEventListener('click', () => {
   deleteConfirm.hidden = true;
   deleteButton.hidden = false;
+  deleteButton.focus(); // Keep just hid itself: put focus back where you started
 });
 
 confirmDeleteButton.addEventListener('click', handleDeleteConfirmed);
@@ -667,9 +766,9 @@ wageForm.addEventListener('submit', (event) => {
   event.preventDefault();
   // Same parser as the amount box, so "15,75" and "$15.75" both work.
   const wageCents = parseAmountToCents(wageInput.value);
+  clearFieldErrors(wageForm);
   if (!isValidHourlyWage(wageCents)) {
-    wageMessage.textContent = 'Type your pay per hour, like 15.75 (up to $1,000).';
-    wageInput.focus();
+    showFieldError(wageInput, wageMessage, 'Type your pay per hour, like 15.75 (up to $1,000).');
     return;
   }
   setWage(wageCents, 'Saved: ' + formatCents(wageCents) + ' an hour.');
@@ -781,9 +880,9 @@ budgetForm.addEventListener('submit', (event) => {
   event.preventDefault();
   const category = budgetCategorySelect.value;
   const cents = parseAmountToCents(budgetAmountInput.value);
+  clearFieldErrors(budgetForm);
   if (cents === null) {
-    budgetMessage.textContent = 'Type an amount per month, like 200 or 49,99.';
-    budgetAmountInput.focus();
+    showFieldError(budgetAmountInput, budgetMessage, 'Type an amount per month, like 200 or 49,99.');
     return;
   }
   const ok = commitBudgets(setBudget(budgets, category, cents));
@@ -797,11 +896,15 @@ budgetList.addEventListener('click', (event) => {
   const button = event.target.closest('button[data-category]');
   if (!button) return;
   const category = button.dataset.category;
+  const shown = [...budgetList.querySelectorAll('button[data-category]')].map((b) => b.dataset.category);
   const ok = commitBudgets(setBudget(budgets, category, null));
   if (budgetCategorySelect.value === category) fillBudgetAmount();
   // Like every other save: if the browser refused, say so instead of "removed"
   // (otherwise the budget would quietly come back on the next visit).
-  budgetMessage.textContent = ok ? category + ' budget removed.' : 'Removed for now, but this browser would not save it.';
+  const text = ok ? category + ' budget removed.' : 'Removed for now, but this browser would not save it.';
+  budgetMessage.textContent = text;
+  showMessage(text); // the "Set a budget" box is usually closed, so say it in the toast too
+  focusAfterRemoval(shown, category, budgetList, (c) => 'button[data-category="' + CSS.escape(c) + '"]', document.getElementById('plan-title'));
 });
 
 // ---------- Rollover ----------
@@ -972,7 +1075,9 @@ function renderGoals() {
 
     const notice = document.createElement('p');
     notice.className = 'form-message goal-notice';
-    notice.setAttribute('role', 'status');
+    notice.id = 'goal-notice-' + goal.id; // the deposit box points here when its amount is wrong
+    // Not a live region: it's rebuilt on every redraw, and a live region that
+    // arrives with its text already in is often not read. announce() says it instead.
     notice.textContent = goalNotice !== null && goalNotice.id === goal.id ? goalNotice.text : '';
     item.appendChild(notice);
 
@@ -1115,8 +1220,11 @@ for (const [key, picture] of Object.entries(GOAL_PICTURES)) {
 goalForm.addEventListener('submit', (event) => {
   event.preventDefault();
   const result = validateGoalInput(goalNameInput.value, goalTargetInput.value, goalDateInput.value, todayISO());
+  clearFieldErrors(goalForm);
   if (!result.ok) {
-    goalMessage.textContent = result.message;
+    // result.field says which box is wrong (logic.js), so that box gets the mark and the cursor.
+    const goalFields = { name: goalNameInput, amount: goalTargetInput, date: goalDateInput };
+    showFieldError(goalFields[result.field] || goalNameInput, goalMessage, result.message);
     return;
   }
   // An empty choice means "guess from the name" (stored as null).
@@ -1140,9 +1248,17 @@ goalList.addEventListener('submit', (event) => {
   if (amountCents === null) {
     goalNotice = { id: goalId, text: 'Type an amount like 20 or 12,50.' };
     renderGoals();
+    announce(goalNotice.text);
+    // renderGoals keeps the cursor in this box; mark it wrong and tie it to the notice.
+    const box = document.getElementById('deposit-' + goalId);
+    if (box) {
+      box.setAttribute('aria-invalid', 'true');
+      box.setAttribute('aria-describedby', 'goal-notice-' + goalId);
+    }
     return;
   }
   goalNotice = { id: goalId, text: 'Added ' + formatCents(amountCents) + '.' };
+  announce(goalNotice.text);
   // Empty the box BEFORE the redraw: renderGoals keeps typed amounts, and this
   // one is done, so it must not come back.
   depositForm.querySelector('.deposit-input').value = '';
@@ -1163,13 +1279,30 @@ goalList.addEventListener('click', (event) => {
     // The safe choice gets the focus, like when deleting an entry.
     goalList.querySelector('[data-action="keep-goal"]').focus();
   } else if (action === 'keep-goal') {
-    confirmingGoalId = null;
-    renderGoals();
+    keepGoal();
   } else if (action === 'delete-goal') {
     confirmingGoalId = null;
+    const ids = goals.map((goal) => goal.id);
     const ok = commitGoals(deleteGoal(goals, button.dataset.id));
-    goalMessage.textContent = ok ? 'Goal deleted.' : 'Deleted for now, but this browser would not save the change.';
+    // The "New goal" box (where goalMessage lives) is usually closed, so a
+    // message there would never be heard: the toast is always on screen.
+    showMessage(ok ? 'Goal deleted.' : 'Deleted for now, but this browser would not save the change.');
+    focusAfterRemoval(ids, button.dataset.id, goalList,
+      (id) => '[data-action="ask-delete-goal"][data-id="' + id + '"]', document.getElementById('goals-title'));
   }
+});
+
+// Backs out of "Delete this goal for good?" and puts focus back on its Delete button.
+function keepGoal() {
+  const goalId = confirmingGoalId;
+  confirmingGoalId = null;
+  renderGoals();
+  const askButton = goalList.querySelector('[data-action="ask-delete-goal"][data-id="' + goalId + '"]');
+  if (askButton) askButton.focus();
+}
+// Escape in the question means Keep, like everywhere else in the app.
+goalList.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && confirmingGoalId !== null) keepGoal();
 });
 
 // ---------- Export and import ----------
@@ -1441,6 +1574,7 @@ function renderRecap(today, isThisMonth) {
 document.getElementById('recap-close').addEventListener('click', () => {
   saveRecapClosed(shiftMonth(monthKey(todayISO()), -1));
   recapCard.hidden = true;
+  focusHeading(document.getElementById('month-title')); // the button just vanished: land on the month
 });
 
 // ---------- First steps ----------
@@ -1496,12 +1630,18 @@ document.getElementById('first-steps-list').addEventListener('click', (event) =>
     return;
   }
   const target = document.getElementById(FIRST_STEP_TARGETS[button.dataset.step]);
-  if (target) target.scrollIntoView({ behavior: scrollMotion(), block: 'start' });
+  if (target) {
+    target.scrollIntoView({ behavior: scrollMotion(), block: 'start' });
+    // Move the keyboard too, not just the screen, so the next Tab is in that card.
+    if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+    target.focus({ preventScroll: true });
+  }
 });
 
 document.getElementById('first-steps-hide').addEventListener('click', () => {
   saveFirstStepsHidden();
   firstStepsCard.hidden = true;
+  focusHeading(document.getElementById('month-title'));
 });
 
 // ---------- Bills and subscriptions ----------
@@ -1631,8 +1771,10 @@ billForm.addEventListener('submit', (event) => {
     document.getElementById('bill-period').value,
     document.getElementById('bill-date').value,
   );
+  clearFieldErrors(billForm);
   if (!result.ok) {
-    billMessage.textContent = result.message;
+    const billFieldIds = { name: 'bill-name', amount: 'bill-amount', period: 'bill-period', date: 'bill-date' };
+    showFieldError(document.getElementById(billFieldIds[result.field] || 'bill-name'), billMessage, result.message);
     return;
   }
   const bill = { id: makeId(), ...result.fields, createdAt: Date.now() };
@@ -1645,7 +1787,12 @@ billForm.addEventListener('submit', (event) => {
 billList.addEventListener('click', (event) => {
   const button = event.target.closest('button[data-id]');
   if (!button) return;
-  commitBills(bills.filter((bill) => bill.id !== button.dataset.id));
+  // Ids in the order they're shown, to know which Remove button comes next.
+  const ids = [...billList.querySelectorAll('button[data-id]')].map((b) => b.dataset.id);
+  const removed = bills.find((bill) => bill.id === button.dataset.id);
+  const ok = commitBills(bills.filter((bill) => bill.id !== button.dataset.id));
+  showMessage(ok ? 'Removed ' + (removed ? removed.name : 'the bill') + '.' : 'Removed for now, but this browser would not save the change.');
+  focusAfterRemoval(ids, button.dataset.id, billList, (id) => 'button[data-id="' + id + '"]', document.getElementById('bills-title'));
 });
 
 exportButton.addEventListener('click', handleExport);

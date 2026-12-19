@@ -2160,6 +2160,45 @@ test('bug hunt 4: 10,000-character bank cells are read fast (no regex that gets 
   }
 });
 
+// ---------- Accessibility pass 2: keyboard and focus helpers ----------
+
+test('neighbourAfterRemoval: next item, else the one before, else null', () => {
+  assert.strictEqual(logic.neighbourAfterRemoval(['a', 'b', 'c'], 'a'), 'b');
+  assert.strictEqual(logic.neighbourAfterRemoval(['a', 'b', 'c'], 'b'), 'c');
+  assert.strictEqual(logic.neighbourAfterRemoval(['a', 'b', 'c'], 'c'), 'b');
+  assert.strictEqual(logic.neighbourAfterRemoval(['a'], 'a'), null);
+  assert.strictEqual(logic.neighbourAfterRemoval(['a', 'b'], 'zzz'), null);
+  assert.strictEqual(logic.neighbourAfterRemoval([], 'a'), null);
+});
+
+test('freshMessage: the same sentence twice still changes the text, so it is read again', () => {
+  assert.strictEqual(logic.freshMessage('', 'Saved $5.00.'), 'Saved $5.00.');
+  assert.strictEqual(logic.freshMessage('Saved $5.00.', 'Saved $5.00.'), 'Saved $5.00.\u00a0');
+  assert.strictEqual(logic.freshMessage('Saved $5.00.', 'Deleted.'), 'Deleted.');
+  assert.strictEqual(logic.freshMessage('Saved.', ''), '');
+});
+
+test('tabIndexForKey: arrows wrap, Home and End jump, other keys do nothing', () => {
+  assert.strictEqual(logic.tabIndexForKey(0, 2, 'ArrowRight'), 1);
+  assert.strictEqual(logic.tabIndexForKey(1, 2, 'ArrowRight'), 0);
+  assert.strictEqual(logic.tabIndexForKey(0, 2, 'ArrowLeft'), 1);
+  assert.strictEqual(logic.tabIndexForKey(1, 3, 'Home'), 0);
+  assert.strictEqual(logic.tabIndexForKey(0, 3, 'End'), 2);
+  assert.strictEqual(logic.tabIndexForKey(0, 3, 'Enter'), null);
+  assert.strictEqual(logic.tabIndexForKey(0, 0, 'ArrowRight'), null);
+});
+
+test('validators name the field to fix, so the page can focus it', () => {
+  const today = '2026-11-05';
+  assert.strictEqual(logic.validateGoalInput('', '300', '', today).field, 'name');
+  assert.strictEqual(logic.validateGoalInput('Bike', 'abc', '', today).field, 'amount');
+  assert.strictEqual(logic.validateGoalInput('Bike', '300', '2026-11-01', today).field, 'date');
+  assert.strictEqual(logic.validateBillInput('', '5', 'month', '2026-12-15').field, 'name');
+  assert.strictEqual(logic.validateBillInput('Gym', 'abc', 'month', '2026-12-15').field, 'amount');
+  assert.strictEqual(logic.validateBillInput('Gym', '5', 'week', '2026-12-15').field, 'period');
+  assert.strictEqual(logic.validateBillInput('Gym', '5', 'month', '2026-02-30').field, 'date');
+});
+
 (async () => {
   for (const [name, fn] of priceTests) {
     try {

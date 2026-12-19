@@ -23,7 +23,7 @@
     <!-- Two tabs. practice.js shows one panel and hides the other. -->
     <nav class="tabs" role="tablist" aria-label="Sections">
       <button type="button" role="tab" id="tab-budget" aria-controls="panel-budget" aria-selected="true">Budget</button>
-      <button type="button" role="tab" id="tab-practice" aria-controls="panel-practice" aria-selected="false">Invest</button>
+      <button type="button" role="tab" id="tab-practice" aria-controls="panel-practice" aria-selected="false" tabindex="-1">Invest</button>
     </nav>
   </header>
 
@@ -159,7 +159,7 @@
           <label for="budget-category" class="field-label">Category</label>
           <select id="budget-category"></select>
           <label for="budget-amount" class="field-label">Per month</label>
-          <input id="budget-amount" type="text" inputmode="decimal" autocomplete="off" placeholder="200">
+          <input id="budget-amount" type="text" aria-required="true" inputmode="decimal" autocomplete="off" placeholder="200">
           <p id="budget-message" class="form-message" role="status" aria-live="polite"></p>
           <div class="form-actions">
             <button type="submit" class="primary-button">Save</button>
@@ -178,9 +178,9 @@
         <summary>New goal</summary>
         <form id="goal-form" class="goal-form" novalidate>
           <label for="goal-name" class="field-label">Name</label>
-          <input id="goal-name" type="text" maxlength="40" autocomplete="off" placeholder="New bike">
+          <input id="goal-name" type="text" aria-required="true" maxlength="40" autocomplete="off" placeholder="New bike">
           <label for="goal-target" class="field-label">Amount</label>
-          <input id="goal-target" type="text" inputmode="decimal" autocomplete="off" placeholder="300">
+          <input id="goal-target" type="text" aria-required="true" inputmode="decimal" autocomplete="off" placeholder="300">
           <label for="goal-date" class="field-label">By <span class="muted">(optional)</span></label>
           <input id="goal-date" type="date">
           <label for="goal-picture" class="field-label">Picture</label>
@@ -217,16 +217,16 @@
         <summary>New bill</summary>
         <form id="bill-form" class="goal-form" novalidate>
           <label for="bill-name" class="field-label">Name</label>
-          <input id="bill-name" type="text" maxlength="40" autocomplete="off" placeholder="Phone">
+          <input id="bill-name" type="text" aria-required="true" maxlength="40" autocomplete="off" placeholder="Phone">
           <label for="bill-amount" class="field-label">Amount</label>
-          <input id="bill-amount" type="text" inputmode="decimal" autocomplete="off" placeholder="35">
+          <input id="bill-amount" type="text" aria-required="true" inputmode="decimal" autocomplete="off" placeholder="35">
           <label for="bill-period" class="field-label">Every</label>
           <select id="bill-period">
             <option value="month">Month</option>
             <option value="year">Year</option>
           </select>
           <label for="bill-date" class="field-label">Next due</label>
-          <input id="bill-date" type="date">
+          <input id="bill-date" type="date" aria-required="true">
           <p id="bill-message" class="form-message" role="status" aria-live="polite"></p>
           <div class="form-actions">
             <button type="submit" class="primary-button">Add</button>
@@ -311,11 +311,11 @@
         <label for="amount" class="visually-hidden">Amount</label>
         <!-- type="text" (not "number") so "12,50" with a comma is allowed.
              inputmode="decimal" still shows the number keyboard on phones. -->
-        <input id="amount" class="amount-input" type="text" inputmode="decimal"
+        <input id="amount" class="amount-input" type="text" inputmode="decimal" aria-required="true"
                autocomplete="off" placeholder="$0.00">
 
         <fieldset class="category-field">
-          <legend class="visually-hidden">Category</legend>
+          <legend class="visually-hidden">Category (required)</legend>
           <div id="category-buttons" class="category-grid"></div>
         </fieldset>
 
@@ -347,6 +347,8 @@
     </dialog>
     <button type="button" id="add-button" class="fab" aria-label="Add an entry">+</button>
     <p id="toast" class="toast" role="status" aria-live="polite"></p>
+    <!-- Screen readers only (accessibility pass 2): news for parts that are redrawn. -->
+    <p id="announcer" class="visually-hidden" role="status"></p>
     </div>
 
     <!-- Practice investing with fake money. -->
@@ -382,7 +384,7 @@
         <h2 id="quote-title">Look up</h2>
         <form id="quote-form" novalidate>
           <label for="ticker" class="visually-hidden">Ticker</label>
-          <input id="ticker" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="10" placeholder="SPY, AAPL...">
+          <input id="ticker" type="text" aria-required="true" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="10" placeholder="SPY, AAPL...">
           <div class="form-actions">
             <button type="submit" id="quote-button" class="primary-button">Get price</button>
           </div>
