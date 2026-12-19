@@ -543,3 +543,20 @@ Two bugs found, each shown first by a test that failed, then fixed with the smal
 
 ### Try it yourself
 Write a test in `tests/mode.test.js` for a night schedule that starts at 23:30 and ends at 00:30: what should `effectiveMode` say at 23:29, 23:30, 00:00 and 00:30? Write your guesses first, then run `npm test` and see if you were right.
+
+## Bug hunt 2: the screens (Dec 2026)
+
+This time the hunt was in the parts that touch the page: `src/blocker-core.js`, the popup and the stats page. Three bugs found. The extension can't run inside the tests (no Chrome there), so where possible the decision was moved into a pure function and tested; the rest is explained in a comment next to the fix.
+
+**1. A card hidden once stayed hidden forever, even after YouTube reused it for a normal video.** Infinite feeds don't build a new element for every video: YouTube fills the same card elements with new videos when you click a filter chip ("Music", "Gaming") or come back to Home. `hideLinks()` could only ever ADD the hidden mark, never take it off, so a card that once held a Short could come back holding a normal video and still be invisible (a gap in your feed you'd never notice). The MutationObserver also missed it, because a reused card often only gets a new `href` (no element added), and it only listened for added or removed elements. Fix: the decision moved to a new pure file, `src/hiding.js` (`planHiding`), which returns both the boxes to hide and the hidden boxes that no longer hold a short-video link, and the observer now also wakes up when an `href` changes (only `href`, so our own attributes don't wake it). A box shown again and later re-used for another Short is counted again, which is right: it's a different Short. Tests: `tests/hiding.test.js`, "shows a reused card again once it no longer links to a Short" and 7 more.
+
+**2. "Leave this page" could go to the wrong video.** In gentle mode the pause screen is built once. Its button remembered the address it was built with. If the page moved to another Short while the pause was up (YouTube's Back button or arrow keys change the page without reloading), the button still sent you to the normal player of the FIRST Short. Fix: the address lives in one variable (`pauseLeaveUrl`) that every check updates, and the button reads it when you click. Checked by reasoning (no browser in the tests); see the comment above `showPause`.
+
+**3. An open popup kept saying "Focus session until 14:30" after 14:30.** When a focus session ends, nothing is written to storage: the end time just passes. The content scripts handle that with a timer (`setTimeout(apply, ...)`), but the popup only redrew the focus line when storage changed, so it never did. The "how strict" sentence had the same problem when a schedule crossed its start or end time. Fix: the popup's existing once-a-second timer now also hides an expired focus note and redraws that sentence. It redraws only the text, not the radio buttons and time boxes, so it can't undo a time you're typing.
+
+**Tests added (127 -> 135).** 8 for `planHiding` (first hide counted once, two links in one card counted once, already hidden not counted again, reused card shown again, link gone, one Short link among normal links keeps the card hidden, hide and show in the same check) and one more manifest check that `src/hiding.js` loads before `src/blocker-core.js` on every site.
+
+**Looked at, nothing to fix.** Every piece of text put on the page uses `textContent`, never `innerHTML`, so a site can't inject anything (the pause screen is also inside a closed shadow root). Double clicks on the pause buttons can't count twice (`redirecting` flag). The background worker's save queue keeps counting right when several tabs report at once. Bad saved values (old versions, junk) are already cleaned by the pure files.
+
+### Try it yourself
+In `tests/hiding.test.js`, write a test with three cards: card A holds a link to a Short, card B holds a normal link and is already hidden, card C holds both kinds of link and is not hidden yet. Write down what `hide` and `unhide` should contain before you run `npm test`.

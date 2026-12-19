@@ -3,13 +3,15 @@
 // the same everywhere: reading the on/off switch, reacting when you flip it in
 // the popup, and re-checking the page when it changes (MutationObserver).
 //
-// Loaded after src/url-logic.js, src/settings.js, src/focus.js and src/mode.js
+// Loaded after src/url-logic.js, src/settings.js, src/hiding.js, src/focus.js
+// and src/mode.js
 // (see manifest.json).
 
 (function () {
   const { STORAGE_KEY, isSiteEnabled } = globalThis.BlockerSettings;
   const { FOCUS_KEY, isFocusActive } = globalThis.BlockerFocus;
   const { MODE_KEY, WAIT_SECONDS, PASS_MINUTES, effectiveMode, passIsValid } = globalThis.BlockerMode;
+  const { planHiding } = globalThis.BlockerHiding;
 
   // Put on <html> while blocking is on. Every rule in sites/*.css starts with
   // html[data-shorts-blocker="on"], so removing this one attribute instantly
@@ -42,19 +44,20 @@
   // - isMatch: a tested function from url-logic.js that gives the real answer
   // - containerSelector: the "card" to hide; if none is found, hide the link
   // Only boxes hidden for the FIRST time are counted, so the same Short isn't
-  // counted again every time the page changes.
+  // counted again every time the page changes. planHiding (src/hiding.js)
+  // makes the decision; it also shows a box again when the site reused it
+  // for a normal video (before, a reused card stayed hidden forever).
   function hideLinks(linkSelector, isMatch, containerSelector) {
-    let newlyHidden = 0;
-    for (const link of document.querySelectorAll(linkSelector)) {
+    const links = [...document.querySelectorAll(linkSelector)].map((link) => ({
       // link.href is always the full URL, even if the HTML says "/reel/abc".
-      if (!isMatch(link.href)) continue;
-      const box = (containerSelector && link.closest(containerSelector)) || link;
-      if (!box.hasAttribute(HIDDEN_ATTR)) {
-        box.setAttribute(HIDDEN_ATTR, '');
-        newlyHidden++;
-      }
-    }
-    reportBlocked(newlyHidden);
+      href: link.href,
+      box: (containerSelector && link.closest(containerSelector)) || link,
+    }));
+    const hiddenNow = document.querySelectorAll(`[${HIDDEN_ATTR}]`);
+    const { hide, unhide } = planHiding(links, isMatch, hiddenNow);
+    for (const box of hide) box.setAttribute(HIDDEN_ATTR, '');
+    for (const box of unhide) box.removeAttribute(HIDDEN_ATTR);
+    reportBlocked(hide.length);
   }
 
   // Leaves a short-video page (counts as one block).
@@ -151,7 +154,14 @@
     button:focus-visible { outline: 2px solid #ffb35c; outline-offset: 2px; }
   `;
 
+  // Where "Leave this page" goes. Kept outside showPause because the site can
+  // move to another short while the pause is up (YouTube's Back button or
+  // arrow keys, without reloading). Before, the button kept the FIRST page's
+  // address and sent you to the normal player of a different video.
+  let pauseLeaveUrl = null;
+
   function showPause(leaveUrl) {
+    pauseLeaveUrl = leaveUrl; // always the page you're on now
     if (pauseHost) return; // already showing
     pauseHost = document.createElement('shorts-blocker-pause');
     const root = pauseHost.attachShadow({ mode: 'closed' });
@@ -187,8 +197,9 @@
     leave.className = 'leave';
     leave.textContent = 'Leave this page';
     leave.addEventListener('click', () => {
+      const url = pauseLeaveUrl; // read before hidePause() clears it
       hidePause();
-      leaveTo(leaveUrl);
+      leaveTo(url);
     });
     const stay = document.createElement('button');
     stay.disabled = true;
@@ -229,6 +240,7 @@
     clearInterval(videoTimer);
     if (pauseHost) pauseHost.remove();
     pauseHost = null;
+    pauseLeaveUrl = null;
   }
 
   // site: an ID from settings.js ("youtube", "instagram", ...)
@@ -320,7 +332,16 @@
     });
 
     const observer = new MutationObserver(scheduleCheck);
-    observer.observe(document.documentElement, { childList: true, subtree: true });
+    // childList: elements added or removed. attributeFilter href: a reused
+    // card that only gets a new link address (no element added) is checked
+    // too. Only "href", so our own data-shorts-blocker attributes don't wake
+    // the observer up again and again.
+    observer.observe(document.documentElement, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['href'],
+    });
     window.addEventListener('popstate', scheduleCheck);
 
     // Returned so a site can trigger a check from its own events.

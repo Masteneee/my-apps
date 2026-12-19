@@ -169,7 +169,16 @@
     showCooldown();
   });
   // Redraw only: the real state always comes from cooldownStartedAt and the clock.
-  setInterval(showCooldown, 1000);
+  // The two lines that depend on the time are redrawn too. When a focus
+  // session ends, nobody writes to storage (the end time just passes), so
+  // before, an open popup kept saying "Focus session until 14:30" after
+  // 14:30. Same for a schedule crossing its start or end time.
+  // Only the text: showMode() would also reset a time box you're typing in.
+  setInterval(() => {
+    showCooldown();
+    if (!focusNote.hidden && !isFocusActive(focusUntilNow, Date.now())) focusNote.hidden = true;
+    modeSummaryText.textContent = modeSummary(modeSetting, new Date(), isFocusActive(focusUntilNow, Date.now()));
+  }, 1000);
 
   // Keep the numbers live if something gets blocked while the popup is open.
   chrome.storage.onChanged.addListener((changes, area) => {

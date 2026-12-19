@@ -70,6 +70,7 @@ npm test   # runs every file in tests/ (about 130 tests, under 2 seconds)
 - `src/mode.js`: pure logic for strict, gentle and the schedule (including schedules that cross midnight). Tested.
 - `src/focus.js`: pure checks for the Révise focus session (end time, which pages may start it). Tested.
 - `src/history.js`: pure logic for the last-30-days stats page (per day, per site, busiest hour). Tested.
+- `src/hiding.js`: pure logic that decides which cards to hide and which reused cards to show again. Tested.
 - `src/blocker-core.js`: shared engine for every site: reads the switch, reacts to changes, watches the page with a MutationObserver, and reports each block to `background.js`.
 - `sites/<site>.js` and `sites/<site>.css`: what to hide or redirect on one site (youtube, instagram, tiktok, facebook, snapchat).
 - `blocked/`: the friendly page shown instead of TikTok, Facebook Reels and Snapchat Spotlight.
