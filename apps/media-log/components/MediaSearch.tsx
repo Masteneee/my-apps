@@ -189,7 +189,7 @@ export function MediaSearch() {
 
   return (
     <div>
-      <h1 className="text-3xl font-bold">Search</h1>
+      <h1 className="text-4xl leading-tight sm:text-5xl">Search</h1>
 
       {sampleSources.length > 0 && (
         <div className="mt-4 rounded-md border border-warn/40 bg-warn/10 px-4 py-3 text-sm text-warn">

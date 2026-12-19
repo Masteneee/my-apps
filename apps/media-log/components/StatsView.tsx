@@ -116,7 +116,7 @@ export function StatsView({ username }: { username: string }) {
           ← @{profile.username}
         </Link>
       </p>
-      <h1 className="mt-2 text-3xl font-bold">{name}&apos;s stats</h1>
+      <h1 className="mt-2 text-4xl leading-tight sm:text-5xl">{name}&apos;s stats</h1>
 
       {lookup.logsError && (
         <p role="alert" className="mt-6 text-sm text-danger">

@@ -302,7 +302,7 @@ export function HomeDashboard() {
         <div>
           {/* "back" only makes sense once you've been here before. */}
           <p className="text-sm text-muted">{loaded.myLogCount === 0 ? "Welcome," : "Welcome back,"}</p>
-          <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">{name}.</h1>
+          <h1 className="text-4xl leading-tight sm:text-5xl">{name}.</h1>
         </div>
         <div className="flex gap-2 text-sm">
           <Link

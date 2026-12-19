@@ -91,7 +91,7 @@ export function TierListView({ username }: { username: string }) {
           ← @{profile.username}
         </Link>
       </p>
-      <h1 className="mt-2 text-3xl font-bold">{profile.display_name || profile.username}&apos;s tier list</h1>
+      <h1 className="mt-2 text-4xl leading-tight sm:text-5xl">{profile.display_name || profile.username}&apos;s tier list</h1>
 
       {kinds.length > 1 && (
         <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="What to rank">

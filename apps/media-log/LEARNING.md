@@ -1936,3 +1936,5 @@ The first thing in the page is now a "Skip to content" link that stays hidden (`
 
 ### Browser bar colour and icon (Dec 2026)
 `<meta name="theme-color">` tells a phone browser what colour to paint its own address bar, one value for light mode and one for dark (the `media` part). It now matches the page background, so the app looks like one piece on a phone. The small SVG icon is the tab icon: SVG stays sharp at any size.
+
+Follow-up: page titles (title pages, diary, lists, profile, stats, feed...) went from 30px bold to 36px on phones and 48px from 640px, in the marquee font at its full 800 weight (the base-layer rule in globals.css; `font-bold` used to pull it down to 700). A narrow font can be big without wrapping much.

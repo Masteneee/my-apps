@@ -345,7 +345,7 @@ export function ImportView() {
   return (
     <div className="mx-auto max-w-2xl space-y-8">
       <header>
-        <h1 className="text-3xl font-bold">Import</h1>
+        <h1 className="text-4xl leading-tight sm:text-5xl">Import</h1>
         <p className="mt-1 text-muted">Preview first. Nothing is saved twice.</p>
       </header>
 

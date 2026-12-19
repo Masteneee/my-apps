@@ -45,7 +45,7 @@ export function DiaryView({ username }: { username: string }) {
           ← @{profile.username}
         </Link>
       </p>
-      <h1 className="mt-2 text-3xl font-bold">{isMe ? "My diary" : `${profile.display_name || profile.username}'s diary`}</h1>
+      <h1 className="mt-2 text-4xl leading-tight sm:text-5xl">{isMe ? "My diary" : `${profile.display_name || profile.username}'s diary`}</h1>
       <p className="mt-1 text-muted">
         Everything logged, newest first. A log goes on the day it was finished, or else the day it was logged.
       </p>

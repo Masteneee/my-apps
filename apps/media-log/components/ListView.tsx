@@ -127,7 +127,7 @@ export function ListView({ listId }: { listId: string }) {
           ← {isOwner ? "My lists" : `${displayName(list.author)}'s lists`}
         </Link>
       </p>
-      <h1 className="mt-2 text-3xl font-bold">{list.title}</h1>
+      <h1 className="mt-2 text-4xl leading-tight sm:text-5xl">{list.title}</h1>
       <p className="mt-1 text-sm text-muted">
         by{" "}
         <Link href={`/u/${list.author.username}`} className="text-ink hover:underline">

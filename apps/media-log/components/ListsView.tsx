@@ -67,7 +67,7 @@ export function ListsView({ username }: { username: string }) {
           ← @{profile.username}
         </Link>
       </p>
-      <h1 className="mt-2 text-3xl font-bold">{isMe ? "My lists" : `${profile.display_name || profile.username}'s lists`}</h1>
+      <h1 className="mt-2 text-4xl leading-tight sm:text-5xl">{isMe ? "My lists" : `${profile.display_name || profile.username}'s lists`}</h1>
 
       {isMe && (
         <div className="mt-6">

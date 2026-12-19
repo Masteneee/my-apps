@@ -279,7 +279,7 @@ export function MediaItemView({ itemRef }: { itemRef: MediaItemRef }) {
         </div>
         <div className="min-w-0 flex-1">
           <p className="text-xs font-medium tracking-wide text-accent uppercase">{TYPE_LABELS[media.type].one}</p>
-          <h1 className="text-3xl font-bold">
+          <h1 className="text-4xl leading-tight sm:text-5xl">
             {media.title} {media.year && <span className="font-normal text-muted">({media.year})</span>}
           </h1>
           {media.originalTitle && <p className="mt-0.5 text-sm text-muted">{media.originalTitle}</p>}

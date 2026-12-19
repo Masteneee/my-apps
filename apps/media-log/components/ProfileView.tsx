@@ -84,7 +84,7 @@ export function ProfileView({ username }: { username: string }) {
         {/* Placeholder avatar: the first letter of the name. Real avatars come later. */}
         <Avatar name={name} size="lg" />
         <div>
-          <h1 className="text-3xl font-bold">{name}</h1>
+          <h1 className="text-4xl leading-tight sm:text-5xl">{name}</h1>
           <p className="text-muted">@{profile.username}</p>
           <p className="mt-2 max-w-prose text-ink">
             {profile.bio || (isMe ? "No bio yet. You'll be able to add one later." : "No bio yet.")}

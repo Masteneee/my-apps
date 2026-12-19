@@ -114,7 +114,7 @@ export function FeedView() {
   return (
     <div className="grid gap-10 md:grid-cols-[1fr_16rem]">
       <section className="min-w-0">
-        <h1 className="text-3xl font-bold">Feed</h1>
+        <h1 className="text-4xl leading-tight sm:text-5xl">Feed</h1>
         <p className="mt-1 text-muted">What the people you follow logged and reviewed, newest first.</p>
 
         {loaded.error && (
