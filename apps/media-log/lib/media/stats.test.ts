@@ -245,3 +245,52 @@ describe("stats edge cases", () => {
     expect(diaryHeatmap(logs, "2026-12-10", 1)[0][1]).toMatchObject({ count: 5, level: 3 });
   });
 });
+
+// Bug hunt 3 (Dec 2026): time passing and a year of use. No bug found; these pin the rules.
+describe("diaryHeatmap across New Year", () => {
+  it("on Jan 1 the last column holds Dec 28 to Jan 3, with the days after today marked future", () => {
+    const grid = diaryHeatmap([log({ item: "Eve", day: "2026-12-31" }), log({ item: "NewYear", day: "2027-01-01" })], "2027-01-01", 2);
+    const lastWeek = grid[1];
+    expect(lastWeek.map((d) => d.date)).toEqual([
+      "2026-12-28",
+      "2026-12-29",
+      "2026-12-30",
+      "2026-12-31",
+      "2027-01-01",
+      "2027-01-02",
+      "2027-01-03",
+    ]);
+    expect(lastWeek.map((d) => d.count)).toEqual([0, 0, 0, 1, 1, 0, 0]);
+    expect(lastWeek.map((d) => d.future)).toEqual([false, false, false, false, false, true, true]);
+  });
+
+  it("an empty account draws an empty grid and has no busiest day", () => {
+    const grid = diaryHeatmap([], "2026-12-19");
+    expect(grid).toHaveLength(26);
+    expect(grid.flat().every((d) => d.count === 0 && d.level === 0)).toBe(true);
+    expect(busiestDay(grid)).toBeNull();
+  });
+});
+
+describe("stats with 5,000 logs", () => {
+  // 5,000 different titles over 2025 and 2026, in a scrambled order.
+  const many: LogWithMedia[] = [];
+  for (let i = 0; i < 5000; i++) {
+    const j = (i * 7919) % 5000; // 7919 is prime, so j visits every number once, out of order
+    const day = new Date(Date.UTC(2025, 0, 1 + (j % 730))).toISOString().slice(0, 10);
+    many.push(log({ item: `t${j}`, day, rating: (j % 10) / 2 + 0.5 }));
+  }
+
+  it("every rating lands in a bucket, and the average is right", () => {
+    const dist = ratingDistribution(many);
+    expect(dist.rated).toBe(5000);
+    expect(dist.buckets.reduce((sum, b) => sum + b.count, 0)).toBe(5000);
+    expect(dist.buckets.every((b) => b.count === 500)).toBe(true);
+    expect(dist.average).toBeCloseTo(2.75, 5);
+  });
+
+  it("the two years split the logs without losing any", () => {
+    expect(recapYears(many)).toEqual([2026, 2025]);
+    expect(yearlyRecap(many, 2025).entries + yearlyRecap(many, 2026).entries).toBe(5000);
+  });
+});

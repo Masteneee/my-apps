@@ -17,7 +17,7 @@ import {
 } from "@/lib/media/challenges";
 import { TYPE_LABELS } from "@/lib/media/display";
 import { MEDIA_TYPES, type LogWithMedia } from "@/lib/media/types";
-import { localToday } from "@/lib/media/validation";
+import { useToday } from "./useToday";
 
 function readChallenges(userId: string): Challenge[] {
   try {
@@ -37,7 +37,7 @@ function saveChallenges(userId: string, list: Challenge[]) {
 }
 
 export function ChallengesCard({ userId, logs }: { userId: string; logs: LogWithMedia[] }) {
-  const today = localToday();
+  const today = useToday(); // on January 1 the card moves to the new year by itself
   const year = Number(today.slice(0, 4));
   const [list, setList] = useState(() => readChallenges(userId));
   const [kind, setKind] = useState<ChallengeKind>("movie");
@@ -102,7 +102,7 @@ export function ChallengesCard({ userId, logs }: { userId: string; logs: LogWith
         })}
       </ul>
 
-      {list.length < CHALLENGES_MAX && (
+      {mine.length < CHALLENGES_MAX && (
         <form onSubmit={add} className="mt-4 flex flex-wrap items-end gap-2">
           <label className="text-sm">
             <span className="block text-muted">Goal</span>

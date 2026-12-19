@@ -11,12 +11,12 @@ import { mediaItemPath } from "@/lib/media/links";
 import { fillLogGenres } from "@/lib/media/recommend";
 import { barPercent, busiestDay, diaryHeatmap, HEATMAP_WEEKS, maxCount, ratingDistribution, recapYears, topTags, yearlyRecap, type HeatDay } from "@/lib/media/stats";
 import { formatShortDate } from "@/lib/media/diary";
-import { localToday } from "@/lib/media/validation";
 import { TAG_LABELS } from "@/lib/media/tags";
 import { MEDIA_TYPES } from "@/lib/media/types";
 import { Poster } from "./Poster";
 import { useProfileLogs } from "./useProfileLogs";
 import { useSampleCatalog } from "./useSampleCatalog";
+import { useToday } from "./useToday";
 import { useAuth } from "./AuthProvider";
 import { EmptyState } from "./EmptyState";
 import { SkeletonRows } from "./Skeleton";
@@ -81,6 +81,7 @@ function Card({ title, children }: { title: string; children: React.ReactNode })
 export function StatsView({ username }: { username: string }) {
   const { wanted, lookup } = useProfileLogs(username);
   const catalog = useSampleCatalog(); // loads alongside the logs (speed pass, Dec 2026)
+  const today = useToday(); // changes at midnight, so the heatmap moves on by itself
   const { user } = useAuth();
   // Which year the recap shows. null = "the newest year with entries".
   const [pickedYear, setPickedYear] = useState<number | null>(null);
@@ -148,7 +149,7 @@ export function StatsView({ username }: { username: string }) {
 
           <div className="md:col-span-2">
             <Card title="Diary, last 6 months">
-              <DiaryHeatmap grid={diaryHeatmap(logs, localToday())} />
+              <DiaryHeatmap grid={diaryHeatmap(logs, today)} />
             </Card>
           </div>
 

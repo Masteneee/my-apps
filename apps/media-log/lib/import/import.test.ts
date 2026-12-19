@@ -59,7 +59,7 @@ describe("cleanEntry / toLogInput", () => {
   });
 
   it("always produces something the Log form's checks accept", () => {
-    const inputs = demoAniListImport(aniListSample).map(toLogInput);
+    const inputs = demoAniListImport(aniListSample).map((e) => toLogInput(e, "2026-12-01")); // an arrow, so map's index never lands in `today`
     expect(inputs.length).toBeGreaterThan(5);
     for (const input of inputs) expect(validateLogInput(input, "2026-12-01").ok).toBe(true);
   });
@@ -149,6 +149,18 @@ describe("import edge cases", () => {
     expect(validateLogInput(toLogInput(bad), "2026-12-01").ok).toBe(true);
     // A real leap day is kept.
     expect(cleanEntry(entry({ media: media("anime", "1", 12), finishedAt: "2024-02-29" })).finishedAt).toBe("2024-02-29");
+  });
+
+  // Bug hunt 3 (Dec 2026): AniList lets you type any finish date (a typo like
+  // 2062 happens), and a list kept in a time zone ahead of yours can say
+  // "finished today" when it's still yesterday here. Our Log rules refuse a
+  // future day, so that title failed to import.
+  it("drops a finished date after today instead of failing the save", () => {
+    const tomorrow = entry({ media: media("anime", "1", 12), finishedAt: "2026-12-02" });
+    expect(cleanEntry(tomorrow, "2026-12-01").finishedAt).toBeNull();
+    expect(validateLogInput(toLogInput(tomorrow, "2026-12-01"), "2026-12-01").ok).toBe(true);
+    // Today itself is fine.
+    expect(cleanEntry(entry({ media: media("anime", "1", 12), finishedAt: "2026-12-01" }), "2026-12-01").finishedAt).toBe("2026-12-01");
   });
 
   it("never gives progress to a movie, and keeps a dropped show's progress", () => {

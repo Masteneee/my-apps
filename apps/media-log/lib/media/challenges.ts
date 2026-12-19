@@ -9,7 +9,7 @@ import { diaryDate } from "./diary";
 import { MEDIA_TYPES, type LogWithMedia, type MediaType } from "./types";
 
 export const CHALLENGE_GOAL_MAX = 1000;
-export const CHALLENGES_MAX = 5;
+export const CHALLENGES_MAX = 5; // per year
 
 export type ChallengeKind = MediaType | "any";
 
@@ -94,8 +94,10 @@ export function cleanChallenges(raw: unknown): Challenge[] {
     if (!Number.isInteger(year) || (year as number) < 1900 || (year as number) > 3000) continue;
     // Same kind twice in one year would just be a duplicate bar: keep the first.
     if (out.some((c) => c.kind === kind && c.year === year)) continue;
+    // At most CHALLENGES_MAX per YEAR (the card shows one year at a time). A limit
+    // over every year locked people out on January 1: last year's full list hid the form.
+    if (out.filter((c) => c.year === year).length === CHALLENGES_MAX) continue;
     out.push({ kind: kind as ChallengeKind, goal: goal as number, year: year as number });
-    if (out.length === CHALLENGES_MAX) break;
   }
   return out;
 }

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { longestRun, shareLines, yearInReview } from "./year-review";
 import type { LogStatus, LogWithMedia, MediaType } from "./types";
 
@@ -123,5 +123,60 @@ describe("shareLines", () => {
   it("uses the singular for one title", () => {
     const review = yearInReview([log({ item: "Solo", day: "2026-05-05" })], 2026);
     expect(shareLines(review)[0]).toEqual({ big: "1", small: "title finished" });
+  });
+});
+
+// Bug hunt 3 (Dec 2026): time passing. No bug found here; these pin the rules.
+describe("yearInReview: New Year's Eve in Montreal", () => {
+  let savedTz: string | undefined;
+  beforeAll(() => {
+    savedTz = process.env.TZ;
+    process.env.TZ = "America/Toronto";
+  });
+  afterAll(() => {
+    if (savedTz === undefined) delete process.env.TZ;
+    else process.env.TZ = savedTz;
+  });
+
+  // Logged with no finished day, so the diary uses the moment it was logged.
+  function loggedAt(item: string, createdAt: string): LogWithMedia {
+    return { ...log({ item, status: "in_progress" }), created_at: createdAt };
+  }
+
+  it("a log at 10:30 pm on Dec 31 belongs to the old year, even though it's already Jan 1 in UTC", () => {
+    const evening = loggedAt("Eve", "2027-01-01T03:30:00.000Z"); // Dec 31, 22:30 in Montreal
+    const morning = loggedAt("Morning", "2027-01-01T15:00:00.000Z"); // Jan 1, 10:00
+    const logs = [morning, evening];
+    expect(yearInReview(logs, 2026).entries).toBe(1);
+    expect(yearInReview(logs, 2027).entries).toBe(1);
+    // Two days in a row, but in two different years: each year's run is 1.
+    expect(yearInReview(logs, 2026).longestRun).toBe(1);
+    expect(yearInReview(logs, 2027).busiestMonth).toEqual({ label: "January 2027", count: 1 });
+  });
+
+  it("a year with nothing in it gives zeros and nulls, never NaN", () => {
+    const review = yearInReview([], 2027);
+    expect(review).toMatchObject({ entries: 0, finished: 0, rated: 0, averageRating: null, longestRun: 0, activeDays: 0 });
+    expect(review.firstFinished).toBeNull();
+    expect(shareLines(review)).toEqual([]);
+  });
+});
+
+describe("yearInReview: a busy year (5,000 logs)", () => {
+  it("adds up, and finds the first and last finished of the year", () => {
+    const logs: LogWithMedia[] = [];
+    // Newest first, like getLogsForUser: day 364 down to day 0 of 2026, ~14 a day.
+    for (let i = 4999; i >= 0; i--) {
+      const date = new Date(Date.UTC(2026, 0, 1 + Math.floor(i / 13.7))).toISOString().slice(0, 10);
+      logs.push(log({ item: `t${i}`, day: date, rating: (i % 10) / 2 + 0.5 }));
+    }
+    const review = yearInReview(logs, 2026);
+    expect(review.entries).toBe(5000);
+    expect(review.finished).toBe(5000);
+    expect(review.activeDays).toBe(365);
+    expect(review.longestRun).toBe(365);
+    expect(review.firstFinished?.finished_at).toBe("2026-01-01");
+    expect(review.lastFinished?.finished_at).toBe("2026-12-31");
+    expect(review.averageRating).toBeCloseTo(2.75, 5);
   });
 });

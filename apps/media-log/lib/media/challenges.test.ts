@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { LogWithMedia, MediaType } from "./types";
-import { challengeProgress, challengeSentence, cleanChallenges } from "./challenges";
+import { CHALLENGES_MAX, challengeProgress, challengeSentence, cleanChallenges } from "./challenges";
 
 let count = 0;
 function log(item: string, type: MediaType, day: string, status: LogWithMedia["status"] = "completed"): LogWithMedia {
@@ -77,5 +77,31 @@ describe("cleanChallenges", () => {
       { kind: "any", goal: 100, year: 2026 },
     ]);
     expect(cleanChallenges("nope")).toEqual([]);
+  });
+});
+
+// Bug hunt 3 (Dec 2026): the limit of 5 counted challenges of EVERY year.
+// Someone with 5 challenges in 2026 opened the card on January 1, 2027: no
+// form to add one (the list was "full"), and no way to remove the old ones
+// (the card only shows this year's). They were stuck for good.
+describe("challenges across the new year", () => {
+  const lastYear = ["movie", "series", "anime", "book", "any"].map((kind) => ({ kind, goal: 10, year: 2026 }));
+
+  it("the limit is per year: last year's full list doesn't block this year's", () => {
+    expect(lastYear).toHaveLength(CHALLENGES_MAX);
+    const kept = cleanChallenges([...lastYear, { kind: "movie", goal: 52, year: 2027 }]);
+    expect(kept).toHaveLength(CHALLENGES_MAX + 1);
+    expect(kept.at(-1)).toEqual({ kind: "movie", goal: 52, year: 2027 });
+  });
+
+  it("still stops at the limit inside one year", () => {
+    const sixth = { kind: "game", goal: 3, year: 2026 };
+    expect(cleanChallenges([...lastYear, sixth])).toEqual(cleanChallenges(lastYear));
+  });
+
+  it("a new year starts at 0 done, and on Jan 1 expects almost nothing yet", () => {
+    const logs = [log("Z", "movie", "2026-12-31")];
+    const p = challengeProgress(logs, { kind: "movie", goal: 52, year: 2027 }, "2027-01-01");
+    expect(p).toEqual({ done: 0, percent: 0, left: 52, expected: 0 });
   });
 });

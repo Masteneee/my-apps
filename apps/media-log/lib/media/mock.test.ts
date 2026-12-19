@@ -274,6 +274,24 @@ describe("demo media store: deleting a log", () => {
     await expect(store.deleteLog("nope")).resolves.toBeUndefined();
     expect(await store.getLogsForUser("user-1")).toHaveLength(1);
   });
+
+  // Bug hunt 3 (Dec 2026): "deleting removes it everywhere". No bug found; this pins the rules.
+  it("leaves your lists alone, drops out of the ratings, and keeps the item for others", async () => {
+    const mine = await store.addLog(logOf(interstellar, { rating: 5 }));
+    const list = await store.createList({ title: "Space", description: "", isPublic: true });
+    await store.addToList(list.id, interstellar);
+    currentUser = "user-2";
+    await store.addLog(logOf(interstellar, { rating: 3 }));
+    currentUser = "user-1";
+
+    await store.deleteLog(mine.id);
+
+    // A list is its own thing (like a playlist): the title stays in it.
+    expect((await store.getList(list.id))?.items.map((i) => i.media.title)).toEqual(["Interstellar"]);
+    // Your rating no longer counts anywhere (averages, "people who loved this").
+    expect((await store.listRatings()).map((r) => r.user_id)).toEqual(["user-2"]);
+    expect((await store.getLogsForItem(mine.media_item_id)).map((l) => l.user_id)).toEqual(["user-2"]);
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -310,5 +328,41 @@ describe("demo media store: genres and listMediaItems", () => {
     const ratings = await store.listRatings();
     expect(ratings.map((row) => row.rating)).toEqual([5, 4.5]);
     expect(ratings[0].user_id).toBe("user-1");
+  });
+});
+
+// Bug hunt 3 (Dec 2026): demo mode keeps everything in localStorage, which
+// browsers cap at about 5 MB per site. A year of heavy use (about 7,000 logs,
+// measured at ~700 characters each) fills it. The browser then throws
+// "QuotaExceededError: Failed to execute 'setItem' on 'Storage'...", a message
+// for programmers, and the log form showed it as is.
+describe("demo media store: when the browser's storage is full", () => {
+  function fullStorage(name: string): KeyValueStorage {
+    const inner = createMemoryStorage();
+    return {
+      getItem: (key) => inner.getItem(key),
+      setItem: () => {
+        throw new DOMException("Failed to execute 'setItem' on 'Storage': exceeded the quota.", name);
+      },
+    };
+  }
+
+  it("says the storage is full in plain words, and saves nothing", async () => {
+    storage = fullStorage("QuotaExceededError");
+    store = makeStore();
+    await expect(store.addLog(logOf(interstellar))).rejects.toThrow("This browser's storage is full");
+    expect(await store.getLogsForUser("user-1")).toEqual([]);
+  });
+
+  it("knows Firefox's older name for the same error", async () => {
+    storage = fullStorage("NS_ERROR_DOM_QUOTA_REACHED");
+    store = makeStore();
+    await expect(store.addLog(logOf(interstellar))).rejects.toThrow("This browser's storage is full");
+  });
+
+  it("lets any other storage error through unchanged", async () => {
+    storage = fullStorage("SecurityError");
+    store = makeStore();
+    await expect(store.addLog(logOf(interstellar))).rejects.toThrow("exceeded the quota");
   });
 });

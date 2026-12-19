@@ -5,7 +5,7 @@
 // It's saved under its own key, separate from the demo accounts
 // (media-log:mock-db), so each file only knows about its own data.
 
-import type { KeyValueStorage } from "../auth/mock";
+import { saveOrExplain, type KeyValueStorage } from "../auth/mock";
 import { attachSocial, buildFeed, hasReview, likeProblem, newestFirst } from "./feed";
 import { validateListInput } from "./lists";
 import { nextPosition, positionChanges, sortByPosition } from "./reorder";
@@ -79,7 +79,28 @@ export function loadMockMediaDatabase(storage: KeyValueStorage): MockMediaDataba
 }
 
 export function saveMockMediaDatabase(storage: KeyValueStorage, db: MockMediaDatabase) {
-  storage.setItem(MOCK_MEDIA_STORAGE_KEY, JSON.stringify(db));
+  saveOrExplain(storage, MOCK_MEDIA_STORAGE_KEY, JSON.stringify(db));
+}
+
+/**
+ * Everything of one person's removed, like "on delete cascade" does in the real
+ * database when an account is deleted: their logs (and the likes ON those logs),
+ * the likes they gave, their follows both ways, and their lists with the lists' items.
+ * Media items stay: they're a shared cache, other people may have logged them too.
+ * Returns a NEW database (doesn't change the one it was given). Used by the demo
+ * auth's deleteAccount().
+ */
+export function forgetUser(db: MockMediaDatabase, userId: string): MockMediaDatabase {
+  const theirLogs = new Set(db.logs.filter((log) => log.user_id === userId).map((log) => log.id));
+  const theirLists = new Set(db.lists.filter((list) => list.user_id === userId).map((list) => list.id));
+  return {
+    mediaItems: db.mediaItems,
+    logs: db.logs.filter((log) => !theirLogs.has(log.id)),
+    follows: db.follows.filter((f) => f.follower_id !== userId && f.following_id !== userId),
+    likes: db.likes.filter((like) => like.user_id !== userId && !theirLogs.has(like.log_id)),
+    lists: db.lists.filter((list) => !theirLists.has(list.id)),
+    listItems: db.listItems.filter((item) => !theirLists.has(item.list_id)),
+  };
 }
 
 export type MockMediaStoreOptions = {

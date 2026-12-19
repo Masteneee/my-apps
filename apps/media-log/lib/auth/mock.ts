@@ -28,6 +28,29 @@ export const MOCK_STORAGE_KEY = "media-log:mock-db";
 
 const emptyDatabase = (): MockDatabase => ({ users: [], profiles: [], currentUserId: null });
 
+/** What we show when the browser refuses to save because its storage is full. */
+export const STORAGE_FULL_MESSAGE =
+  "This browser's storage is full, so this wasn't saved. Demo mode keeps everything in this browser (about 5 MB). " +
+  "Download your log from Settings, then delete some old logs, or connect Supabase to keep more.";
+
+/**
+ * Saves one value, and turns the browser's "storage is full" error into a
+ * message a person can act on. Browsers cap localStorage at about 5 MB per
+ * site; past that, setItem throws a DOMException whose name says why
+ * ("QuotaExceededError", or "NS_ERROR_DOM_QUOTA_REACHED" in older Firefox).
+ * Any other error is thrown again unchanged. Nothing is half-saved: setItem
+ * either writes the whole value or nothing.
+ */
+export function saveOrExplain(storage: KeyValueStorage, key: string, value: string) {
+  try {
+    storage.setItem(key, value);
+  } catch (err) {
+    const name = err instanceof Error || err instanceof DOMException ? err.name : "";
+    if (name === "QuotaExceededError" || name === "NS_ERROR_DOM_QUOTA_REACHED") throw new Error(STORAGE_FULL_MESSAGE);
+    throw err;
+  }
+}
+
 /** An in-memory stand-in for localStorage (used in tests and on the server). */
 export function createMemoryStorage(): KeyValueStorage {
   const data = new Map<string, string>();
@@ -67,7 +90,7 @@ export function createMockAuthService(
   }
 
   function save(db: MockDatabase) {
-    storage.setItem(MOCK_STORAGE_KEY, JSON.stringify(db));
+    saveOrExplain(storage, MOCK_STORAGE_KEY, JSON.stringify(db));
   }
 
   // Strip the password before handing a user to the rest of the app.
@@ -204,6 +227,12 @@ export function createMockAuthService(
       const db = load();
       const user = currentUser(db);
       if (!user) throw new Error("You need to be logged in to delete your account.");
+      // Like "on delete cascade" in Supabase: your logs, lists, follows and likes
+      // go too, so they stop counting in other people's averages and follower counts.
+      // import() (not a top-of-file import) keeps the demo media store out of
+      // every page's first download (see the speed pass in LEARNING.md).
+      const media = await import("../media/mock");
+      media.saveMockMediaDatabase(storage, media.forgetUser(media.loadMockMediaDatabase(storage), user.id));
       db.users = db.users.filter((u) => u.id !== user.id);
       db.profiles = db.profiles.filter((p) => p.id !== user.id);
       db.currentUserId = null;

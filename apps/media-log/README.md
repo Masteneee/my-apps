@@ -110,6 +110,8 @@ With no `.env.local` the app runs in **demo mode**: a yellow strip says so, acco
 are saved only in this browser's localStorage, and the Google button is disabled. Search uses small saved
 **samples** for TMDB and IGDB until their keys are set, and for AniList and Open Library whenever they can't
 be reached (the search page lists which sources use samples, and why). Everything else works.
+Browsers give localStorage about 5 MB per site, which is roughly 7,000 logs; past that, saving says the
+storage is full (download your log from Settings first, then delete old ones or connect Supabase).
 
 ## Commands (run inside `apps/media-log`)
 
@@ -134,9 +136,13 @@ touches this folder.
    (Stage 4: adds `logs.progress_unit` and lets `progress` hold 12.5 hours), then
    `supabase/migrations/20261105030000_review_likes.sql` (Stage 5: likes on reviews), then
    `supabase/migrations/20261105040000_media_genres.sql` (Stage 6: genres on media items), then
-   `supabase/migrations/20261201000000_albums.sql` (albums as a 7th type). Table Editor should now
-   show 7 tables, each marked "RLS enabled", `logs` should have a `progress_unit` column, `media_items` a `genres`
-   column, and there should be a `review_likes` table.
+   `supabase/migrations/20261201000000_albums.sql` (albums as a 7th type), then
+   `20261204000000_security_hardening.sql`, `20261211000000_private_profiles_and_delete.sql` (private profiles and
+   **Delete my account**) and `20261219000000_security_review.sql`. Keep
+   `20261211010000_media_items_server_only.sql` for last, and run it only once `SUPABASE_SECRET_KEY` is set (Project
+   Settings > API > secret key, into `.env.local` and Vercel): before that, logging a title nobody logged yet fails.
+   Table Editor should now show 7 tables, each marked "RLS enabled", `logs` should have a `progress_unit` column,
+   `media_items` a `genres` column, and there should be a `review_likes` table.
 3. Project Settings > API: copy the Project URL and the anon (or "publishable") key.
 4. `cp .env.example .env.local` and paste them in. Never use the `service_role` / secret key here.
 5. Authentication > URL Configuration: Site URL `http://localhost:3000`, and add
@@ -224,7 +230,7 @@ offline).
 ## Deploy to Vercel
 
 Nothing to configure in code: Vercel recognises Next.js by itself, so there is no `vercel.json`. Do the
-"Connect a real Supabase project" steps above first (all 5 migrations).
+"Connect a real Supabase project" steps above first (every file in `supabase/migrations/`).
 
 1. Push the repo to GitHub. On vercel.com (free Hobby plan, log in with GitHub): **Add New > Project**, import `my-apps`.
 2. **Root Directory:** `apps/media-log` (the repo holds several apps). Framework: Next.js (detected). Leave the build
@@ -235,6 +241,7 @@ Nothing to configure in code: Vercel recognises Next.js by itself, so there is n
    |------|-------|---------|
    | `NEXT_PUBLIC_SUPABASE_URL` | Supabase > Project Settings > API > Project URL | yes (without it the site runs in demo mode) |
    | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | the anon / publishable key (never `service_role`) | yes |
+   | `SUPABASE_SECRET_KEY` | Supabase > Project Settings > API > secret key (server only, no `NEXT_PUBLIC_`) | yes, once `20261211010000_media_items_server_only.sql` has run |
    | `TMDB_READ_ACCESS_TOKEN` (or `TMDB_API_KEY`) | from themoviedb.org | for real movie/series search |
    | `IGDB_CLIENT_ID`, `IGDB_CLIENT_SECRET` | from dev.twitch.tv | for real game search |
    | `MEDIA_LOG_USE_SAMPLES` | leave unset | only for offline testing |

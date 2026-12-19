@@ -186,3 +186,21 @@ describe("diary edge cases", () => {
     expect(logs.map((l) => l.id)).toEqual(["old", "new"]);
   });
 });
+
+// Bug hunt 3 (Dec 2026): a year of use. No bug found; this pins the order at size.
+describe("groupDiaryByMonth with 5,000 logs", () => {
+  it("puts every log in its month, newest month first, newest day first, whatever order they came in", () => {
+    const logs: LogWithMedia[] = [];
+    for (let i = 0; i < 5000; i++) {
+      const j = (i * 7919) % 5000; // a scrambled order that still uses every number once
+      const day = new Date(Date.UTC(2026, 0, 1 + (j % 365))).toISOString().slice(0, 10);
+      logs.push(log(`t${j}`, `${day}T12:00:00.000Z`, day));
+    }
+    const months = groupDiaryByMonth(logs);
+    expect(months).toHaveLength(12);
+    expect(months[0].key).toBe("2026-12");
+    expect(months.reduce((sum, m) => sum + m.entries.length, 0)).toBe(5000);
+    const dates = months.flatMap((m) => m.entries.map((e) => e.date));
+    expect(dates.every((date, i) => i === 0 || dates[i - 1] >= date)).toBe(true);
+  });
+});

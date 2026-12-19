@@ -6,7 +6,7 @@
 
 import { mediaItemKey, mediaResultKey } from "../media/recommend";
 import type { LogStatus, LogWithMedia, MediaResult, NewLogInput } from "../media/types";
-import { isValidDate, RATING_MAX, RATING_MIN } from "../media/validation";
+import { isValidDate, localToday, RATING_MAX, RATING_MIN } from "../media/validation";
 
 /** One title from another app, already in OUR words (status, stars...). */
 export type ImportEntry = {
@@ -33,9 +33,10 @@ export function toStars(score: number | null | undefined, outOf: number): number
  * failing the whole import on one odd value:
  * - "want to watch" has no rating and no progress;
  * - progress can't be more than the total (AniList sometimes counts past it);
- * - movies have no progress.
+ * - movies have no progress;
+ * - a finished date must be a real day, and not after `today` (your local "YYYY-MM-DD").
  */
-export function cleanEntry(entry: ImportEntry): ImportEntry {
+export function cleanEntry(entry: ImportEntry, today: string = localToday()): ImportEntry {
   const planned = entry.status === "planned";
   const total = entry.media.totalUnits;
   let progress = planned || entry.media.type === "movie" ? null : entry.progress;
@@ -45,8 +46,12 @@ export function cleanEntry(entry: ImportEntry): ImportEntry {
   // "!(progress > 0)" is true for 0, negatives AND NaN (NaN > 0 is false), so odd values become "no progress".
   if (progress !== null && !(progress > 0)) progress = null;
   if (progress !== null && total !== null && entry.media.type !== "game") progress = Math.min(progress, total);
-  // A date that isn't a real day ("2024-02-30") would make the save fail: drop it, keep the rest.
-  const finishedAt = entry.status === "completed" && entry.finishedAt && isValidDate(entry.finishedAt) ? entry.finishedAt : null;
+  // A date that isn't a real day ("2024-02-30") or is after today would make the save
+  // fail: drop it, keep the rest. ("YYYY-MM-DD" texts compare in date order.)
+  const finishedAt =
+    entry.status === "completed" && entry.finishedAt && isValidDate(entry.finishedAt) && entry.finishedAt <= today
+      ? entry.finishedAt
+      : null;
   return {
     ...entry,
     rating: planned ? null : entry.rating,
@@ -57,8 +62,8 @@ export function cleanEntry(entry: ImportEntry): ImportEntry {
 }
 
 /** Same as the form: an entry becomes the input addLog() checks and saves. */
-export function toLogInput(entry: ImportEntry): NewLogInput {
-  const clean = cleanEntry(entry);
+export function toLogInput(entry: ImportEntry, today: string = localToday()): NewLogInput {
+  const clean = cleanEntry(entry, today);
   return {
     media: clean.media,
     status: clean.status,

@@ -248,3 +248,64 @@ describe("pickStorage", () => {
     expect(pickStorage(() => undefined).getItem("x")).toBeNull();
   });
 });
+
+// Bug hunt 3 (Dec 2026): in Supabase, deleting your account deletes your logs,
+// lists, follows and likes too ("on delete cascade"). The demo only removed the
+// login and the profile, so your ratings still counted in everyone's averages,
+// your reviews stayed on title pages and you still counted as a follower.
+describe("mock auth: deleting the account also deletes your demo data", () => {
+  const movie = (sourceId: string, title: string) => ({
+    type: "movie" as const,
+    source: "tmdb" as const,
+    sourceId,
+    title,
+    originalTitle: null,
+    year: 2014,
+    coverUrl: null,
+    creators: [],
+    totalUnits: null,
+    overview: null,
+    genres: [],
+  });
+
+  it("removes your logs, lists, follows and likes, and keeps everyone else's", async () => {
+    const { createMockMediaStore } = await import("../media/mock");
+    const media = createMockMediaStore({
+      storage,
+      getCurrentUserId: async () => (await auth.getCurrentUser())?.id ?? null,
+      getProfile: async (id) => (await auth.getProfileForUser(id)) ?? null,
+    });
+    const interstellar = movie("157336", "Interstellar");
+    const log = { status: "completed" as const, finishedAt: null, rewatch: false };
+
+    // Someone else, who stays: a review and a list.
+    await auth.signUp("other@example.com", "secret1"); // user-1
+    await auth.createProfile({ username: "other" });
+    const theirs = await media.addLog({ ...log, media: interstellar, rating: 3, reviewText: "Long." });
+    const theirList = await media.createList({ title: "Theirs", description: "", isPublic: true });
+    await auth.signOut();
+
+    // Me: a log with a review, a list, a follow and a like.
+    await auth.signUp("me@example.com", "secret1"); // user-2
+    await auth.createProfile({ username: "amasten" });
+    await media.addLog({ ...log, media: interstellar, rating: 5, reviewText: "Wow." });
+    const myList = await media.createList({ title: "Mine", description: "", isPublic: true });
+    await media.addToList(myList.id, interstellar);
+    await media.follow("user-1");
+    await media.likeReview(theirs.id);
+
+    await auth.deleteAccount();
+
+    const item = (await media.getMediaItem({ type: "movie", source: "tmdb", sourceId: "157336" }))!;
+    expect((await media.getLogsForItem(item.id)).map((l) => l.user_id)).toEqual(["user-1"]);
+    expect(await media.getLogsForUser("user-2")).toEqual([]);
+    expect(await media.getFollowers("user-1")).toEqual([]);
+    expect(await media.listRatings()).toEqual([{ user_id: "user-1", media_item_id: item.id, rating: 3 }]);
+    expect(await media.getList(myList.id)).toBeNull();
+    // The other person's things are untouched (their list, and their review now has no likes).
+    await auth.signIn("other@example.com", "secret1");
+    expect((await media.getList(theirList.id))?.title).toBe("Theirs");
+    const [review] = await media.getReviewsForItem(item.id);
+    expect(review.likeCount).toBe(0);
+  });
+});
