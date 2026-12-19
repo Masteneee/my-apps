@@ -887,3 +887,6 @@ Change the reminder so it only repeats on weekdays. Hint: `RRULE:FREQ=WEEKLY;BYD
 
 ### Exercise
 Add a sixth colour pair `--mood-0` and `--mood-0-deep` (light and dark) in `globals.css`, then check its contrast against `--ink` and `--card`. Would it pass 4.5:1?
+
+### Landmarks (accessibility check, Dec 2026)
+An automated checker (axe) flagged content sitting outside any "landmark". Landmarks are the big regions a screen reader can jump between: header, nav, main, aside, footer, or a section with a label. Everything on the page should live inside one, so nothing gets skipped. Exercise: open the page with your browser's accessibility tree (DevTools, Accessibility panel) and list the landmarks you see.
