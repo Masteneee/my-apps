@@ -1611,6 +1611,154 @@ test('cardForDay: same day, same card; next day, next card; wraps around', () =>
   assert.strictEqual(logic.cardForDay([], '2026-01-01'), null);
 });
 
+// ---------- Bug hunt (Dec 2026) ----------
+// Each of the first three tests failed before its fix (see LEARNING.md).
+
+test('bug hunt: an untouched weight box keeps the saved kg (no fake record in lb)', () => {
+  // 60 kg shows as "132.3" in lb. Ticking the set without touching the box
+  // used to save 60.01 kg and call it "your heaviest yet (was 132.3 lb)".
+  assert.strictEqual(logic.typedWeightToKg(132.3, 60, 'lb'), 60);
+  assert.strictEqual(logic.typedWeightToKg(61.2, 61.235, 'kg'), 61.235); // 135 lb seen in kg
+  assert.strictEqual(logic.typedWeightToKg(220.5, 100, 'lb'), 100); // a goal box works the same
+  // A number you really changed is converted as usual.
+  assert.strictEqual(logic.typedWeightToKg(135, 60, 'lb'), 61.235);
+  assert.strictEqual(logic.typedWeightToKg(62.5, 60, 'kg'), 62.5);
+  assert.strictEqual(logic.typedWeightToKg(0, 60, 'kg'), 0); // emptied box = bodyweight
+  assert.strictEqual(logic.typedWeightToKg(40, 0, 'kg'), 40); // nothing saved yet
+  const set = (kg) => ({ weightKg: kg, reps: 5, targetReps: 5, done: true });
+  const day = (id, date, kg) => ({ id, date, startedAt: date + 'T10:00', routineName: 'x', exercises: [{ exerciseId: 'bench-press', name: 'Bench', sets: [set(kg)] }] });
+  const before = day('a', '2026-12-01', 60);
+  const again = day('b', '2026-12-03', logic.typedWeightToKg(132.3, 60, 'lb'));
+  assert.deepStrictEqual(logic.newRecords(again, [before]), []);
+});
+
+test('bug hunt: freeName never gives two routines the same long name', () => {
+  const long = 'A'.repeat(logic.LIMITS.nameLength);
+  const mine = [{ name: long }];
+  const first = logic.freeName(long, mine);
+  mine.push({ name: first });
+  const second = logic.freeName(long, mine);
+  assert.notStrictEqual(second, first);
+  assert.ok(second.endsWith(' (3)'));
+  assert.ok(first.length <= logic.LIMITS.nameLength && second.length <= logic.LIMITS.nameLength);
+});
+
+test('bug hunt: a link with impossible numbers is refused', () => {
+  const tamper = (value) => logic.routineFromHash('#routine=' + logic.toBase64Url(JSON.stringify(value)));
+  const exercise = (restSec, sets) => ({ name: 'X', exerciseId: 'x', muscle: 'm', restSec, sets });
+  assert.ok(tamper({ name: 'Neg rest', exercises: [exercise(-30, [{ reps: 8 }])] }).error);
+  assert.ok(tamper({ name: 'Long rest', exercises: [exercise(601, [{ reps: 8 }])] }).error);
+  assert.ok(tamper({ name: 'Neg reps', exercises: [exercise(60, [{ reps: -5 }])] }).error);
+  assert.ok(tamper({ name: 'Half rep', exercises: [exercise(60, [{ reps: 2.5 }])] }).error);
+  assert.ok(tamper({ name: 'Huge reps', exercises: [exercise(60, [{ reps: 1e9 }])] }).error);
+  assert.ok(tamper({ name: 'Zero reps', exercises: [exercise(60, [{ reps: 0 }])] }).error);
+  assert.ok(tamper({ name: 'No sets', exercises: [exercise(60, [])] }).error);
+  // The limits themselves are fine: rest 0 and 600, reps 1 and 100.
+  assert.ok(tamper({ name: 'Edges', exercises: [exercise(0, [{ reps: 1 }]), exercise(600, [{ reps: 100 }])] }).routine);
+});
+
+test('parseWeight: edge cases of typed weights', () => {
+  assert.strictEqual(logic.parseWeight('   '), 0); // empty = bodyweight
+  assert.strictEqual(logic.parseWeight(' 62,5 '), 62.5);
+  assert.strictEqual(logic.parseWeight('1000'), 1000);
+  assert.strictEqual(logic.parseWeight('1000.5'), null);
+  assert.strictEqual(logic.parseWeight('-5'), null);
+  assert.strictEqual(logic.parseWeight('.5'), null);
+  assert.strictEqual(logic.parseWeight('5 kg'), null);
+  assert.strictEqual(logic.parseWeight('NaN'), null);
+});
+
+test('units: lb plates survive the trip to kg and back', () => {
+  [45, 95, 102.5, 135, 225, 315].forEach((lb) => {
+    assert.strictEqual(logic.formatWeight(logic.unitToKg(lb, 'lb'), 'lb'), lb + ' lb');
+  });
+  [20, 22.5, 61.5, 100].forEach((kg) => {
+    assert.strictEqual(logic.formatWeight(logic.unitToKg(kg, 'kg'), 'kg'), kg + ' kg');
+  });
+});
+
+test('dates: day counts are right across DST changes, month ends and Feb 29', () => {
+  assert.strictEqual(logic.daysBefore('2026-03-07', '2026-03-09'), 2); // clocks jump forward Mar 8
+  assert.strictEqual(logic.daysBefore('2026-10-31', '2026-11-02'), 2); // clocks fall back Nov 1
+  assert.strictEqual(logic.daysBefore('2028-02-28', '2028-03-01'), 2); // 2028 has a Feb 29
+  assert.strictEqual(logic.daysBefore('2026-02-28', '2026-03-01'), 1);
+  assert.strictEqual(logic.friendlyDate('2026-12-31', '2027-01-01'), 'Yesterday');
+  assert.strictEqual(logic.friendlyDate('2028-02-29', '2028-03-01'), 'Yesterday');
+  assert.strictEqual(logic.friendlyDate('2025-12-30', '2026-01-01'), 'Dec 30, 2025');
+  assert.strictEqual(logic.longDate('2028-02-29'), 'Tuesday, Feb 29, 2028');
+  // A late-evening Date is still that day (local time, not UTC).
+  assert.strictEqual(logic.localDateString(new Date(2026, 11, 31, 23, 30)), '2026-12-31');
+  assert.strictEqual(logic.localDateString(new Date(2026, 0, 1, 0, 5)), '2026-01-01');
+});
+
+test('weekly muscle sets: today and the 6 days before, nothing older or in the future', () => {
+  const day = (id, date) => makeWorkout(id, date, 'bench-press', [[60, 8, true]]);
+  const sets = logic.weeklyMuscleSets([
+    day('a', '2026-12-10'), // 6 days ago: counts
+    day('b', '2026-12-09'), // 7 days ago: too old
+    day('c', '2026-12-17'), // tomorrow (clock was wrong): skipped
+  ], EXERCISES, '2026-12-16');
+  const bench = EXERCISES.find((e) => e.id === 'bench-press');
+  bench.primary.forEach((muscle) => assert.strictEqual(sets[muscle], 1, muscle));
+});
+
+test('sortNewestFirst: same day goes by finish time, missing finish time last, list not changed', () => {
+  const list = [
+    { id: 'a', date: '2026-12-01', finishedAt: '2026-12-01T09:00:00Z' },
+    { id: 'b', date: '2026-12-02', finishedAt: null },
+    { id: 'c', date: '2026-12-01', finishedAt: '2026-12-01T18:00:00Z' },
+    { id: 'd', date: '2026-12-01' },
+  ];
+  assert.deepStrictEqual(logic.sortNewestFirst(list).map((w) => w.id), ['b', 'c', 'a', 'd']);
+  assert.deepStrictEqual(list.map((w) => w.id), ['a', 'b', 'c', 'd']);
+  assert.deepStrictEqual(logic.sortNewestFirst([]), []);
+});
+
+test('cleanSettings: anything but "lb" is kg (old or broken settings)', () => {
+  assert.deepStrictEqual(logic.cleanSettings({ unit: 'lb' }), { unit: 'lb' });
+  assert.deepStrictEqual(logic.cleanSettings({ unit: 'LB' }), { unit: 'kg' });
+  assert.deepStrictEqual(logic.cleanSettings({}), { unit: 'kg' });
+  assert.deepStrictEqual(logic.cleanSettings(null), { unit: 'kg' });
+});
+
+test('isValidWorkout: older saved workouts without a done flag or a date are left out', () => {
+  const good = makeWorkout('w1', '2026-12-01', 'bench-press', [[60, 8, true]]);
+  assert.strictEqual(logic.isValidWorkout(good), true);
+  const noDone = JSON.parse(JSON.stringify(good));
+  delete noDone.exercises[0].sets[0].done;
+  assert.strictEqual(logic.isValidWorkout(noDone), false);
+  assert.strictEqual(logic.isValidWorkout({ ...good, date: '2026-12-1' }), false);
+  const nanWeight = JSON.parse(JSON.stringify(good));
+  nanWeight.exercises[0].sets[0].weightKg = null; // JSON turns NaN into null
+  assert.strictEqual(logic.isValidWorkout(nanWeight), false);
+});
+
+test('sync diff: unsafe ids never go up, and a removed one is deleted once', () => {
+  const snapshot = logic.snapshotOf([{ id: 'r1', name: 'A' }, { id: 'bad id!', name: 'B' }]);
+  assert.deepStrictEqual(Object.keys(snapshot), ['r1']);
+  const diff = logic.diffById(snapshot, [{ id: 'bad id!', name: 'B2' }, { id: 'r2', name: 'C' }]);
+  assert.deepStrictEqual(diff.upserts.map((item) => item.id), ['r2']);
+  assert.deepStrictEqual(diff.deleteIds, ['r1']);
+  assert.deepStrictEqual(logic.diffById({}, []), { upserts: [], deleteIds: [] });
+});
+
+testAsync('deleteRows sends 100 ids at a time, upsertRows sends { user_id, id, data }', async () => {
+  const fetchFn = fakeFetch({ status: 204 });
+  const api = cloud.makeCloud(GOOD_CONFIG, fetchFn);
+  const ids = Array.from({ length: 230 }, (_, i) => 'w' + i);
+  assert.strictEqual((await api.deleteRows('workout_logs', ids, 'tok')).ok, true);
+  assert.strictEqual(fetchFn.calls.length, 3);
+  const counts = fetchFn.calls.map((call) => decodeURIComponent(call.url).split('in.(')[1].split(',').length);
+  assert.deepStrictEqual(counts, [100, 100, 30]);
+  assert.ok(fetchFn.calls.every((call) => call.options.method === 'DELETE'));
+  const routine = sampleRoutine();
+  await api.upsertRows('workout_routines', USER_ID, [routine], 'tok');
+  assert.deepStrictEqual(fetchFn.calls[3].body, [{ user_id: USER_ID, id: 'r1', data: routine }]);
+  assert.strictEqual((await api.upsertRows('workout_routines', USER_ID, [], 'tok')).ok, true);
+  assert.strictEqual(fetchFn.calls.length, 4, 'an empty upsert sends nothing');
+  assert.strictEqual((await api.deleteRows('not_a_table', ids, 'tok')).ok, false);
+});
+
 // Runs the async tests in order, then prints the total.
 (async () => {
   for (const { name, fn } of asyncTests) {

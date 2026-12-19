@@ -8,7 +8,7 @@ Open `index.html` in a browser. That's it (it works straight from the file).
 
 ## Test it
 ```
-node tests.js
+node tests.js        # from inside apps/workout-app: the logic and cloud.js checks
 # the database security rules (needs PostgreSQL installed), from the repo root:
 tools/supabase-test/run.sh apps/workout-app
 ```
@@ -26,6 +26,7 @@ tools/supabase-test/run.sh apps/workout-app
 | `data/exercises.js` | the exercise list (32 exercises) |
 | `data/splits.js` | starter routines |
 | `data/muscles.js` | the muscles on the body map and how to draw them |
+| `data/reading-cards.js` | the 31 daily reading cards, each with its source |
 | `LEARNING.md` | study notes, one section per task |
 
 See `PLAN.md` for what's built and what's next.
@@ -40,6 +41,10 @@ tested on a real database. Accounts stay off until `config.js` is filled in
 account and after confirming you're 18 or older, you can share a routine,
 browse (Top or New), upvote, comment, save a copy, see its forks and report
 anything; admins hide what breaks the rules.
+
+Phase 6 so far: the muscle map (sets this week, or how recently), a daily
+reading card, plus personal records, a plate calculator, a share card picture
+and a rough date for a goal lift. The food diary (6.3 to 6.5) isn't built yet.
 
 Share without an account: "Copy link" on a routine copies a link with the
 routine packed inside it. A friend opens it and taps Add. No server involved.

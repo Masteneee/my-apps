@@ -79,6 +79,10 @@ How to start a session: "Read CLAUDE.md and PLAN.md. Do the next unchecked task 
   each routine packs it into the link (`#routine=...`), so a friend opens it and adds
   it in one tap. No account or server needed. See LEARNING.md.
 
+- [x] **Extras (marathon, Dec 11), already built but not tasks above:** personal records and
+  a plate calculator, a share card picture of a workout, "road to a goal lift", "Three things
+  to start", and Delete my account. Each has its own section in LEARNING.md.
+
 ## Phase 6: The must-haves (approved 2026-12-04)
 
 See the research report for reasons and sources: https://claude.ai/artifact/TAAdBXL2sUujkyVNCUc5EH (approved by Mastene on 2026-12-04). One stage at a time, in this order.

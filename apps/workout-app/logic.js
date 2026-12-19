@@ -188,6 +188,16 @@ function unitToKg(value, unit) {
   return Math.round(kg * 1000) / 1000;
 }
 
+// The weight box shows the saved kg rounded to 1 decimal in your unit
+// (60 kg shows as "132.3" lb). Turning that rounded number back into kg
+// gives 60.01, not 60: a little drift each time, and a fake "heaviest yet"
+// record. So if the box still shows exactly what we put in it, keep the
+// saved kg; only a number you really changed gets converted.
+function typedWeightToKg(value, savedKg, unit) {
+  if (savedKg && roundForDisplay(kgToUnit(savedKg, unit)) === String(value)) return savedKg;
+  return unitToKg(value, unit);
+}
+
 // "60 kg", "132.3 lb". 0 means bodyweight (push-ups, pull-ups...).
 function formatWeight(kg, unit) {
   if (!kg) return 'Bodyweight';
@@ -503,17 +513,26 @@ function routineFromHash(hash) {
   // id, so we lend it a pretend one just for the check.
   const candidate = { ...data, id: 'from-link' };
   if (!isValidRoutine(candidate) || routineProblem(candidate) !== '') return broken;
-  return { routine: publicRoutine(candidate) };
+  const routine = publicRoutine(candidate);
+  // isValidRoutine only checks that the numbers ARE numbers. A link can be
+  // edited by anyone, so also hold it to the editor's own limits: whole
+  // numbers, at least one set, reps 1 to 100, rest 0 to 600 seconds.
+  const sensible = routine.exercises.every((ex) =>
+    isWholeIn(ex.restSec, 0, LIMITS.maxRestSec) && ex.sets.length > 0 &&
+    ex.sets.every((set) => isWholeIn(set.reps, 1, LIMITS.maxReps)));
+  return sensible ? { routine } : broken;
 }
 
 // "Push day" -> "Push day (2)" if you already have a "Push day", then (3)...
 function freeName(name, routines) {
   const taken = new Set(routines.map((r) => r.name));
   if (!taken.has(name)) return name;
+  // Check the SHORTENED name: a 40-character name is cut to make room for
+  // " (2)", and it's that cut name that must be free.
+  const numbered = (n) => name.slice(0, LIMITS.nameLength - (' (' + n + ')').length) + ' (' + n + ')';
   let n = 2;
-  while (taken.has(name + ' (' + n + ')')) n += 1;
-  const suffix = ' (' + n + ')';
-  return name.slice(0, LIMITS.nameLength - suffix.length) + suffix;
+  while (taken.has(numbered(n))) n += 1;
+  return numbered(n);
 }
 
 // The shared routine becomes one of YOUR routines: a fresh id, today's
@@ -954,6 +973,7 @@ const RECORD_MAX_REPS = 12;
 
 // Estimated one-rep max in kg, or 0 when it can't be estimated.
 function estimatedMax(weightKg, reps) {
+  // !(x > 0) instead of x <= 0: it is also true when x is NaN or undefined.
   if (!(weightKg > 0) || !(reps >= 1) || reps > RECORD_MAX_REPS) return 0;
   if (reps === 1) return weightKg;
   return weightKg * (1 + reps / 30);
@@ -1032,7 +1052,7 @@ const PLATES = {
 // the target is lighter than the empty bar.
 function platesPerSide(target, unit) {
   const setup = PLATES[unit] || PLATES.kg;
-  if (!(target >= setup.bar)) return null;
+  if (!(target >= setup.bar)) return null; // written this way so NaN also gives null
   // Work in hundredths so 2.5 and 1.25 add up without floating-point crumbs.
   let side = Math.round(((target - setup.bar) / 2) * 100);
   const perSide = [];
@@ -1261,6 +1281,7 @@ if (typeof module !== 'undefined') {
     kgToUnit,
     unitToKg,
     formatWeight,
+    typedWeightToKg,
     formatSet,
     parseWeight,
     localDateString,

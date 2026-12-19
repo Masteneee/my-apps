@@ -548,7 +548,8 @@ function readSetRow(row) {
   const reps = parseWholeNumber(repsBox.value, 0, LIMITS.maxReps);
   weightBox.setAttribute('aria-invalid', String(weight === null));
   repsBox.setAttribute('aria-invalid', String(reps === null));
-  if (weight !== null) set.weightKg = unitToKg(weight, unit());
+  // typedWeightToKg keeps the saved kg when the box wasn't changed (see logic.js).
+  if (weight !== null) set.weightKg = typedWeightToKg(weight, set.weightKg, unit());
   if (reps !== null) set.reps = reps;
   if (weight === null) return 'Weight should be a number like 60 or 62.5 (leave it empty for bodyweight).';
   if (reps === null) return 'Reps should be a whole number from 0 to ' + LIMITS.maxReps + '.';
@@ -1134,7 +1135,7 @@ $('goal-form').addEventListener('submit', (event) => {
       $('goal-text').textContent = 'Type a weight, like 100 or 102.5.';
       return;
     }
-    goals[exerciseId] = unitToKg(value, unit());
+    goals[exerciseId] = typedWeightToKg(value, goals[exerciseId], unit());
   }
   saveGoals(goals);
   renderGoal(exerciseId, todayString());

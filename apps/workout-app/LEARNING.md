@@ -1048,3 +1048,35 @@ The tab bar now follows the standard tabs pattern: Tab lands on the open tab onl
 Follow-up fixes: the tablist wrapper now uses `display: flex` instead of `display: contents` (some screen readers forget the role of a `contents` box), and the rest timer never "drops" keyboard focus: when −15 s disables itself or the panel hides, focus moves to +15 s or back to the open tab.
 
 Follow-up: `scrollIntoView({ behavior: "smooth" })` now goes through `scrollMotion()`, which answers "auto" (an instant jump) when the device asks for reduced motion. Smooth scrolling counts as motion too.
+
+## Bug hunt (Dec 2026)
+
+A search for bugs in `logic.js`, with a failing test written first for each one, then the
+smallest fix. Three found.
+
+1. **Fake records after switching to lb.** The weight box shows your saved kg rounded to one
+   decimal in your unit: 60 kg shows as "132.3" lb. When you ticked the set, the app read
+   "132.3" back and turned it into kg again: 60.01 kg. A tiny bit heavier, so the History said
+   "132.3 lb, your heaviest yet (was 132.3 lb)". *Why:* rounding throws information away, so
+   converting the rounded number back can't land on the exact start. *Fix:* `typedWeightToKg`
+   in logic.js keeps the saved kg when the box still shows exactly what the app put in it; only
+   a number you changed is converted. Used for the set boxes and the goal box in app.js.
+   Test: "bug hunt: an untouched weight box keeps the saved kg".
+2. **Two routines with the same name.** Adding a shared routine whose name is already 40
+   characters long gives "...(2)", cut to fit the limit. But `freeName` checked whether the
+   UNcut name "...(2)" was taken, which it never is, so adding it a third time gave a second
+   identical name. *Fix:* check the cut name. Test: "bug hunt: freeName never gives two
+   routines the same long name".
+3. **A tampered routine link could bring impossible numbers.** The link check only made sure
+   reps and rest ARE numbers, so a hand-edited link with -30 s of rest, 2.5 reps or no sets at
+   all was added. *Fix:* `routineFromHash` now holds a link to the editor's own limits (whole
+   numbers, at least one set, reps 1 to 100, rest 0 to 600 s). Test: "bug hunt: a link with
+   impossible numbers is refused".
+
+Also added tests for typed weights, lb plates surviving the trip to kg, day counts across clock
+changes and Feb 29, the 7-day muscle window, newest-first sorting, old saved workouts, the sync
+diff and how cloud.js sends deletes (100 ids at a time). 144 tests before, 156 now.
+
+**Try it:** in tests.js, add a line to the first bug-hunt test for 100 kg seen in lb
+(`logic.typedWeightToKg(220.5, 100, 'lb')`). Before running it, guess the answer. Then change
+220.5 to 220.4 and guess again: why is the answer no longer 100?
