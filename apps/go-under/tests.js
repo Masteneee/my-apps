@@ -332,5 +332,13 @@ test('bug hunt 4 (fuzz): weatherVerdict never crashes and never writes NaN or un
   }
 });
 
+test('accessibility pass 2: freshMessage and routeSummary', () => {
+  assert.strictEqual(logic.freshMessage('3 steps, all inside.', '3 steps, all inside.'), '3 steps, all inside.\u00a0');
+  assert.strictEqual(logic.freshMessage('a', 'b'), 'b');
+  assert.strictEqual(logic.freshMessage('a', ''), '');
+  assert.strictEqual(logic.routeSummary([{}]), '1 step, all inside.');
+  assert.strictEqual(logic.routeSummary([{}, {}, {}]), '3 steps, all inside.');
+});
+
 console.log(passed + ' passed, ' + failed + ' failed');
 if (failed > 0) process.exit(1);

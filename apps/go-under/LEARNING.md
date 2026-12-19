@@ -115,3 +115,13 @@ One thing for you to decide (not changed): on a computer where the tab stays vis
 Also added: a route fuzz test with odd ids (`constructor`, `toString`, `''`, emoji) and a weather fuzz test (no crash, never "NaN" or "undefined" in a reason). 24 tests before, 28 now.
 
 **Try it yourself.** In Node, compare `const a = {}; a['__proto__'] = []; Object.keys(a)` with `const b = Object.create(null); b['__proto__'] = []; Object.keys(b)`. Which one kept the key? Then guess what `graph.hasOwnProperty(id)` would do on a place whose id is `'hasOwnProperty'`, and why the code uses `Object.hasOwn(graph, id)` instead.
+
+## Accessibility pass 2 (Dec 2026)
+
+- **The route was read out in full on every change.** The whole route section was `aria-live`, so changing From or To read the summary and every single step. Now only the summary line is live (`role="status"`, text from `routeSummary`); the list stays on screen for a screen reader to walk through when it wants.
+- **Swap, then swap back** gave the same "3 steps, all inside." twice, and a live region doesn't repeat a text that didn't change. `freshMessage` adds an invisible no-break space so it's read again.
+- Checked and fine: the métro line colours are never the only clue (each step names the line), the weather sign has words, motion only runs when the device allows it.
+
+**Concept: polite live regions.** `role="status"` (same as `aria-live="polite"`) waits until the screen reader is done talking, then reads the new text. Keep them small: everything inside is read each time it changes.
+
+**Try it yourself.** Make `routeSummary` also say how many métro rides the route has ("3 steps, 1 métro ride, all inside."). Write the test first in tests.js, using `describeRoute`'s `how` field to count them.

@@ -45,6 +45,12 @@ function fillSelects() {
   toSelect.value = Object.hasOwn(graph, picks.to) ? picks.to : 'gare-centrale';
 }
 
+// The summary line is the live region; freshMessage (logic.js) makes the same
+// sentence twice in a row still be read (swap, then swap back).
+function setSummary(summary, text) {
+  summary.textContent = freshMessage(summary.textContent, text);
+}
+
 function showRoute() {
   const summary = document.getElementById('summary');
   const list = document.getElementById('route');
@@ -52,15 +58,15 @@ function showRoute() {
 
   const steps = findRoute(graph, fromSelect.value, toSelect.value);
   if (steps === null) {
-    summary.textContent = 'No indoor route found between these two. Dress warm.';
+    setSummary(summary, 'No indoor route found between these two. Dress warm.');
     return;
   }
   if (steps.length === 0) {
-    summary.textContent = "That's the same place. Pick a different To.";
+    setSummary(summary, "That's the same place. Pick a different To.");
     return;
   }
   const lines = describeRoute(steps, PLACES);
-  summary.textContent = lines.length + (lines.length === 1 ? ' step' : ' steps') + ', all inside.';
+  setSummary(summary, routeSummary(lines));
   for (const line of lines) {
     const item = document.createElement('li');
     // "green line" -> class "green-line", so style.css can colour it.

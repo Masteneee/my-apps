@@ -189,6 +189,25 @@ function weatherVerdict(hourly, hourKey) {
   return { goUnder: reasons.length > 0, reasons: reasons };
 }
 
+// ---------- Screen readers (accessibility pass 2) ----------
+
+// A screen reader only reads a live region (role="status") when its text
+// CHANGES. Swapping From and To gives the same "3 steps, all inside." as
+// before, which would be silent: a no-break space at the end makes the text
+// new for the browser and the same to the ear.
+function freshMessage(previous, next) {
+  if (next === '') return '';
+  return previous === next ? next + '\u00a0' : next;
+}
+
+// The one line said aloud when the route changes. The full list stays on
+// screen and is NOT read out each time (before, every step was read on every
+// change of From or To); a screen reader can walk the list when it wants to.
+function routeSummary(lines) {
+  const count = lines.length + (lines.length === 1 ? ' step' : ' steps') + ', all inside.';
+  return count;
+}
+
 if (typeof module !== 'undefined') {
-  module.exports = { buildGraph, findRoute, describeRoute, currentHourKey, weatherVerdict };
+  module.exports = { buildGraph, findRoute, describeRoute, currentHourKey, weatherVerdict, freshMessage, routeSummary };
 }

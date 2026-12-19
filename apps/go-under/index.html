@@ -32,8 +32,10 @@
       </label>
     </section>
 
-    <section aria-live="polite">
-      <p id="summary" class="summary"></p>
+    <!-- Only the one-line summary is live (accessibility pass 2): before, the
+         whole section was, so every step was read aloud on each change. -->
+    <section>
+      <p id="summary" class="summary" role="status"></p>
       <ol id="route" class="route"></ol>
     </section>
 
