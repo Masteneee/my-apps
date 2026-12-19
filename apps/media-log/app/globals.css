@@ -31,7 +31,7 @@
   /* Colours that mean something. Errors are orange, not red, so they never
      look like a normal red button. warn is also the gold of the rating stars. */
   --danger: #b4400b;
-  --warn: #946200;
+  --warn: #845700;
   --ok: #25703f;
 
   /* Motion tokens: every animation in the app uses these three, so the whole

@@ -156,14 +156,14 @@ export function FeedView() {
           <div className="mb-8 rounded-lg border border-warn/40 bg-warn/10 p-4 text-sm text-warn">
             <p className="font-semibold">Demo mode</p>
             {loaded.demoSeeded ? (
-              <p className="mt-1 text-warn/80">
+              <p className="mt-1 text-warn">
                 Demo people added: {DEMO_PEOPLE.map((p) => p.username).join(", ")}. To act as one of them (for
                 example to like a review YOU wrote), log out and log in as <code>{DEMO_PEOPLE[0].email}</code>, password{" "}
                 <code>{DEMO_PASSWORD}</code>.
               </p>
             ) : (
               <>
-                <p className="mt-1 text-warn/80">
+                <p className="mt-1 text-warn">
                   You&apos;re the only person in this browser. Add 3 made-up demo people with logs, reviews, likes and a
                   list, so there is someone to follow.
                 </p>
