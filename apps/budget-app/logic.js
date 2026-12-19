@@ -285,6 +285,8 @@ function donutArcs(rows) {
 // Returns [{ key: '2026-12', label: 'Dec', inCents, outCents }, ...]
 function monthlyTrend(entries, endKey, count = 6) {
   const months = [];
+  // Counting i DOWN (5, 4 ... 0) and going back i months gives the oldest month
+  // first and endKey last, the order a chart reads left to right.
   for (let i = count - 1; i >= 0; i -= 1) {
     const key = shiftMonth(endKey, -i);
     const totals = monthTotals(entriesInMonth(entries, key));
@@ -569,6 +571,8 @@ const PRICE_LOOKBACK_DAYS = { month: 62, year: 400 };
 const PRICE_MAX_RATIO = 3;
 
 function daysFromTo(fromIso, toIso) {
+  // Both dates at noon UTC, so a daylight-saving change (a 23- or 25-hour day)
+  // can never push the result across a day line. 86400000 ms = 1 day.
   return Math.round((Date.parse(toIso + 'T12:00:00Z') - Date.parse(fromIso + 'T12:00:00Z')) / 86400000);
 }
 
@@ -580,6 +584,7 @@ function priceIncreases(bills, entries, todayIsoDate, dismissedIds) {
   for (const bill of bills) {
     const matches = entries
       .filter((e) => e.type === 'expense' && e.date <= todayIsoDate && paymentMatchesBill(e.note, bill.name))
+      // Newest date first; on the same date, the one added last wins.
       .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.createdAt - a.createdAt));
     const latest = matches[0];
     if (!latest || dismissed.has(latest.id)) continue;
@@ -592,6 +597,7 @@ function priceIncreases(bills, entries, todayIsoDate, dismissedIds) {
       entry: latest,
       oldCents: bill.amountCents,
       newCents: latest.amountCents,
+      // A monthly bill that went up by $2 costs $24 more a year.
       yearlyExtraCents: bill.period === 'year' ? extra : extra * 12,
     });
   }
@@ -704,12 +710,16 @@ function parseBankAmount(text) {
   if (typeof text !== 'string') return null;
   let cleaned = text.replace(/[$\s ]|CAD/gi, '');
   let negative = false;
+  // Accountants write money going out as "(12.50)" instead of "-12.50".
+  // negative = !negative (not just true): "(-12.50)" is two minuses, so plus.
   if (/^\(.*\)$/.test(cleaned)) { negative = true; cleaned = cleaned.slice(1, -1); }
   if (cleaned.startsWith('-')) { negative = !negative; cleaned = cleaned.slice(1); }
   else if (cleaned.endsWith('-')) { negative = !negative; cleaned = cleaned.slice(0, -1); }
   else if (cleaned.startsWith('+')) cleaned = cleaned.slice(1);
   // "1,234.56" (English) or "1234,56" (French): the LAST . or , followed by
   // 1 or 2 digits is the decimal point; any other . or , separates thousands.
+  // The "?" in "*?" makes the first part LAZY: it takes as few characters as it
+  // can, which leaves the final ",56" or ".5" for the cents group.
   const match = cleaned.match(/^([\d.,]*?)(?:[.,](\d{1,2}))?$/);
   if (!match || !/^[\d.,]*$/.test(match[1])) return null;
   const whole = match[1].replace(/[.,]/g, '');
@@ -727,6 +737,8 @@ function parseBankDate(text, order) {
   const dateOnly = text.trim().replace(/^(\d{4}-\d{1,2}-\d{1,2})T.*$/, '$1');
   const parts = dateOnly.split(/[\/\-. ]+/).slice(0, 3);
   if (parts.length !== 3 || parts.some((p) => !/^\d+$/.test(p))) return null;
+  // Put the three parts in year, month, day order whatever order the bank used.
+  // [y, m, d] = [...] is "destructuring": each name takes one item of the list.
   let [y, m, d] = order === 'ymd' ? parts : order === 'dmy' ? [parts[2], parts[1], parts[0]] : [parts[2], parts[0], parts[1]];
   if (y.length === 2) y = '20' + y;
   const iso = y + '-' + twoDigits(Number(m)) + '-' + twoDigits(Number(d));
@@ -788,6 +800,8 @@ function bankRowsToItems(rows, mapping) {
     if (mapping.moneyIn >= 0) {
       const out = parseBankAmount(row[mapping.amount] || '');
       const inn = parseBankAmount(row[mapping.moneyIn] || '');
+      // Two columns: banks write both columns as positive numbers, so the sign
+      // comes from WHICH column has a number, not from the number itself.
       if (out) signed = -Math.abs(out);
       else if (inn) signed = Math.abs(inn);
     } else {
@@ -834,6 +848,8 @@ function recentExpenses(entries, count = RECENT_COUNT) {
   const seen = new Set();
   const result = [];
   for (const entry of newestFirst) {
+    // Gluing the three parts into one text ("Food|coffee|325") lets a Set spot
+    // repeats; "|" can't be confused with the parts themselves.
     const key = [entry.category, entry.note.trim().toLowerCase(), entry.amountCents].join('|');
     if (seen.has(key)) continue;
     seen.add(key);
@@ -1596,6 +1612,7 @@ function effectiveLimits(budgets, previousMonthEntries, rolloverOn) {
 
   const spentBefore = {};
   for (const entry of previousMonthEntries) {
+    // "|| 0" starts a category at 0 the first time we see it (it is undefined before).
     if (entry.type === 'expense') spentBefore[entry.category] = (spentBefore[entry.category] || 0) + entry.amountCents;
   }
   for (const category of Object.keys(budgets)) {
@@ -1757,6 +1774,8 @@ function holdingsFrom(trades) {
       holding.shares += trade.shares;
       holding.costCents += trade.shares * trade.priceCents;
     } else {
+      // Example: 4 shares cost $100. Selling 1 removes 1/4 of the cost ($25), so
+      // the 3 left still average $25 each.
       const removed = Math.round(holding.costCents * trade.shares / holding.shares);
       holding.costCents -= removed;
       holding.shares -= trade.shares;
@@ -1919,11 +1938,14 @@ const STREAK_DAYS = 7;
 
 // Most days in a row with at least one entry. Dates are "YYYY-MM-DD".
 function longestEntryStreak(entries) {
+  // new Set keeps each date once (three entries on one day count as one day).
+  // "YYYY-MM-DD" text sorts in date order, so plain sort() works.
   const days = Array.from(new Set(entries.map((e) => e.date))).sort();
   let best = 0;
   let run = 0;
   let previous = null;
   for (const day of days) {
+    // The day right after the previous one: the streak grows. Any gap: start at 1.
     run = previous !== null && addDays(previous, 1) === day ? run + 1 : 1;
     best = Math.max(best, run);
     previous = day;
@@ -1952,6 +1974,8 @@ function punchCard(data) {
     budgetRows(entriesInMonth(entries, key), budgets).every((row) => !row.isOver));
   const spentLess = months.some((key) => {
     const before = shiftMonth(key, -1);
+    // Only compare with a month that has spending too: a month before you used
+    // the app would count as $0 and could never be "beaten".
     return months.includes(before) && spentIn(key) < spentIn(before);
   });
   const depositMonths = new Set();

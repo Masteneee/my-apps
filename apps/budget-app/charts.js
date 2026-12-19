@@ -51,6 +51,8 @@ function drawDonut(box, arcs, bigText, smallText, label) {
       const [x2, y2] = pointOnCircle(c, c, r, arc.end - gap);
       const largeArc = arc.end - arc.start > 0.5 ? 1 : 0; // the long way round?
       svg.appendChild(svgEl('path', {
+        // The path's recipe: "M x y" moves the pen to the start, then "A" draws an arc
+        // of radius r to the end point. The "1" after largeArc means clockwise.
         d: 'M ' + x1 + ' ' + y1 + ' A ' + r + ' ' + r + ' 0 ' + largeArc + ' 1 ' + x2 + ' ' + y2,
         fill: 'none', stroke: arc.color, 'stroke-width': 26, 'stroke-linecap': 'butt',
       }));
@@ -73,6 +75,8 @@ function drawTrend(box, months, label) {
   const bottom = 128; // where the bars stand
   const top = 10;
   const svg = newSvg(width, height, label);
+  // "..." spreads the list into separate numbers for Math.max. The 1 is a floor:
+  // with no money at all, we'd otherwise divide by 0 below.
   const biggest = Math.max(1, ...months.map((m) => Math.max(m.inCents, m.outCents)));
   const slot = width / months.length;
   const barWidth = Math.min(14, slot / 3);
@@ -86,6 +90,7 @@ function drawTrend(box, months, label) {
     for (const bar of bars) {
       const h = ((bottom - top) * bar.cents) / biggest;
       if (h <= 0) continue;
+      // In SVG, y grows DOWNWARD, so a bar of height h starts at bottom - h.
       svg.appendChild(svgEl('rect', { x: bar.x, y: bottom - h, width: barWidth, height: h, rx: 3, class: bar.cls }));
     }
     const text = svgEl('text', { x: middle, y: height - 4, 'text-anchor': 'middle', class: 'axis-label' });
@@ -109,6 +114,7 @@ function drawPace(box, thisRunning, lastRunning, daysSoFar, label) {
 
   // Where day i with total "cents" sits on the drawing.
   function xFor(i) { return pad + ((width - 2 * pad) * i) / Math.max(1, days - 1); }
+  // Bigger totals sit HIGHER, so we subtract from the bottom edge (y grows downward).
   function yFor(cents) { return height - pad - ((height - 2 * pad) * cents) / biggest; }
   // Turns a list of totals into "x,y x,y ..." for a <polyline> (a joined-up line).
   function points(values) {
@@ -142,6 +148,8 @@ function drawHeat(box, days, key, todayDay) {
     grid.appendChild(head);
   }
   // Empty squares before day 1, so day 1 lands on the right weekday.
+  // new Date(year, month, day) counts months from 0 (January is 0), hence the - 1.
+  // getDay() gives 0 for Sunday ... 6 for Saturday: exactly how many blanks we need.
   const firstWeekday = new Date(Number(key.slice(0, 4)), Number(key.slice(5, 7)) - 1, 1).getDay();
   for (let i = 0; i < firstWeekday; i += 1) grid.appendChild(document.createElement('span'));
 

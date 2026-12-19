@@ -194,6 +194,8 @@ function render() {
   renderBudgets(monthEntries, previousEntries);
   renderCategoryTotals(monthEntries, isThisMonth);
   renderCharts(monthEntries, previousEntries, today, isThisMonth);
+  // today.slice(8, 10) is the day of the month ("2026-12-19" -> "19"). It lets the
+  // comparison use "the same days last month"; looking back, the whole month counts.
   renderComparison(monthEntries, previousEntries, todayKey, isThisMonth ? Number(today.slice(8, 10)) : null);
   renderEntryList(monthEntries, today, isThisMonth);
   renderGoals();
@@ -209,6 +211,8 @@ function renderPunchCard(today) {
   const punches = punchCard({ entries, goals, budgets, todayIsoDate: today });
   const earned = punches.filter((p) => p.done).map((p) => p.id);
   const seen = loadPunchesSeen();
+  // seen === null means this browser has never saved a list: the first visit
+  // quietly saves what's already earned, so old punches aren't announced as new.
   const fresh = seen === null ? [] : newPunches(punches, seen);
   if (seen === null || fresh.length > 0) savePunchesSeen(earned);
 
@@ -243,6 +247,7 @@ function renderMonthSwitcher(range, isThisMonth) {
   monthHeading.textContent = isThisMonth ? 'This month' : 'Looking back';
   monthLabelText.textContent = monthLabel(viewedMonth);
   // "disabled" greys out a button and makes it ignore clicks.
+  // Months are "YYYY-MM" text, which sorts like dates, so <= and >= work on them.
   prevMonthButton.disabled = viewedMonth <= range.first;
   nextMonthButton.disabled = viewedMonth >= range.last;
   backToTodayButton.hidden = isThisMonth;
@@ -514,6 +519,9 @@ function handleSubmit(event) {
   let newEntries;
   let message;
   if (editingId === null) {
+    // "...fields" copies type, amount, category, note and date into the new object.
+    // [...entries, entry] makes a NEW list with the entry at the end; the old list
+    // isn't changed, so commit() can swap the whole thing in at once.
     const entry = { id: makeId(), ...fields, createdAt: Date.now() };
     newEntries = [...entries, entry];
     message = 'Saved ' + formatCents(amountCents) + '.';
@@ -688,6 +696,8 @@ function fillBudgetAmount() {
 function renderBudgets(monthEntries, previousEntries) {
   planMonth.textContent = monthLabel(viewedMonth);
   rolloverToggle.checked = settings.rollover;
+  // { limits, rolledOver } = ... takes the two parts out of the returned object
+  // into two variables with the same names ("destructuring").
   const { limits, rolledOver } = effectiveLimits(budgets, previousEntries, settings.rollover);
   const rows = budgetRows(monthEntries, limits, rolledOver);
   budgetList.innerHTML = '';
@@ -1212,6 +1222,8 @@ async function handleImportFile() {
   bills = mergedBills.items;
   const billsOk = saveBills(bills);
 
+  // commit() goes FIRST in this && chain on purpose: && stops at the first false,
+  // so anything after a false would never run. The other saves already ran above.
   const ok = commit(merged.entries) && goalsOk && budgetsOk && settingsOk && billsOk; // commit() also redraws the page
   const extras = {
     goalsAdded: mergedGoals.addedCount,
@@ -1267,6 +1279,7 @@ const bankSelects = ['bank-date', 'bank-amount', 'bank-in', 'bank-desc'].map((id
 
 // Your column choices, read from the form.
 function bankMapping() {
+  // A menu's value is always text ("2"), so Number() turns it into a column number.
   const [date, amount, moneyIn, description] = bankSelects.map((select) => Number(select.value));
   return {
     hasHeader: document.getElementById('bank-header').checked,
@@ -1533,6 +1546,8 @@ function renderPriceAlerts(today) {
     const update = document.createElement('button');
     update.type = 'button';
     update.className = 'secondary-button';
+    // dataset.priceAction becomes the HTML attribute data-price-action. The click
+    // listener below reads it back to know which button (and which bill) was pressed.
     update.dataset.priceAction = 'update';
     update.dataset.billId = found.bill.id;
     update.dataset.cents = String(found.newCents);
@@ -1554,6 +1569,7 @@ priceAlerts.addEventListener('click', (event) => {
   const button = event.target.closest('button[data-price-action]');
   if (!button) return;
   if (button.dataset.priceAction === 'update') {
+    // data-* attributes only hold text, so the amount comes back as "1599".
     const cents = Number(button.dataset.cents);
     const ok = commitBills(bills.map((bill) => (bill.id === button.dataset.billId ? billWithAmount(bill, cents) : bill)));
     billMessage.textContent = ok ? 'Bill updated to ' + formatCents(cents) + '.' : 'Updated for now, but this browser would not save it.';

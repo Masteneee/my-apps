@@ -1849,3 +1849,17 @@ The first hunt checked the maths in `logic.js`. This one checked the screens and
 **Concept: `Promise.race`.** It takes several promises and settles with whichever finishes first. Racing a request against a timer is the classic way to give a request a time limit.
 
 **Try it yourself.** Open the app in two tabs side by side. Add an entry in one and watch the other redraw. Then open `prices.js`, change `QUOTE_TIMEOUT_MS` to `1`, add a Finnhub key and look up a ticker: you should see the "taking too long" message. Put it back to `15000` after.
+
+## Map of the code (Dec 2026)
+
+Read the files in this order. Each line says what the file does, then the one function worth reading first.
+
+1. `logic.js`: all the money maths as pure functions (amounts in cents, months, budgets, goals, bank CSV, punch card). Read `parseAmountToCents` first (why we never use parseFloat for money), then `safeToSpend`.
+2. `storage.js`: the only file that touches localStorage; every load is checked so broken data can't blank the page. Read `loadEntries`.
+3. `app.js`: the budget screens. Every change saves the whole list and redraws everything. Read `render` (the list of everything drawn), then `handleSubmit` (adding or editing an entry).
+4. `charts.js`: the four charts, drawn by hand in SVG from numbers logic.js already worked out. Read `drawTrend`.
+5. `prices.js`: the only file that talks to the internet (Finnhub prices, with a 15-second timeout). Read `getQuote` (Promise.race).
+6. `practice.js`: the "Practice investing" tab, kept apart so app.js stays smaller. Read `priceFor` (saved price, then Finnhub, then a sample).
+7. `index.html`: the page; the script tags at the bottom load the files in this order: logic, charts, storage, app, prices, practice.
+8. `style.css`: the "receipt" look. Read the colour tokens at the top.
+9. `tests.js`: over 200 checks, mostly for logic.js. Read the `parseAmountToCents` tests.

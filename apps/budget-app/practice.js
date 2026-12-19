@@ -8,6 +8,8 @@ function showPanel(tabButton) {
   document.querySelectorAll('[role="tab"]').forEach((button) => {
     const isThisOne = button === tabButton;
     button.setAttribute('aria-selected', String(isThisOne));
+    // Each tab button's aria-controls names the id of its panel, so this line
+    // shows the pressed tab's panel and hides the others without a list of ids.
     document.getElementById(button.getAttribute('aria-controls')).hidden = !isThisOne;
   });
   window.scrollTo(0, 0);
@@ -23,6 +25,9 @@ const practice = {
   shown: null,               // the quote in the "Look up" card, or null
   busy: false,               // a price request is on its way
 };
+// Why the little arrow function instead of passing fetch itself? Some browsers
+// throw "Illegal invocation" when fetch is called away from `window`; the
+// wrapper always calls it the normal way.
 const priceSource = makePriceSource((url, options) => fetch(url, options));
 
 function byId(id) {
@@ -67,6 +72,8 @@ function sourceText(quote) {
 byId('quote-form').addEventListener('submit', async (event) => {
   event.preventDefault();
   if (practice.busy) return;
+  // (The busy check just above: while a price is on its way, a second Enter or
+  // tap is ignored, so two answers can't arrive out of order.)
   const symbol = cleanTicker(byId('ticker').value);
   if (!symbol) {
     byId('quote-message').textContent = 'Type a ticker: letters (and maybe a dot), like SPY or BRK.B.';
@@ -99,6 +106,8 @@ function trade(side) {
     byId('trade-message').textContent = problem;
     return;
   }
+  // Build the new wallet, then save it BEFORE putting it in practice.portfolio:
+  // if saving fails, the screen and the saved wallet still agree.
   const next = applyTrade(practice.portfolio, {
     id: 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
     side,
@@ -140,6 +149,8 @@ byId('refresh-prices').addEventListener('click', async () => {
   byId('holdings-message').textContent = 'Getting prices...';
   const problems = [];
   for (const symbol of symbols) {
+    // await inside a for...of loop waits for each answer before asking the next,
+    // which is what "one after another" above means.
     const result = await priceFor(symbol);
     if (!result.ok) problems.push(result.message);
   }
