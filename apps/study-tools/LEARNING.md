@@ -656,3 +656,6 @@ In `globals.css`, change `perspective: 1200px` to `300px` and flip a card. What 
 
 ### Landmarks (accessibility check, Dec 2026)
 An automated checker (axe) flagged content sitting outside any "landmark". Landmarks are the big regions a screen reader can jump between: header, nav, main, aside, footer, or a section with a label. Everything on the page should live inside one, so nothing gets skipped. Exercise: open the page with your browser's accessibility tree (DevTools, Accessibility panel) and list the landmarks you see.
+
+### Skip link (Dec 2026)
+The first thing in the page is now a "Skip to content" link that stays hidden (`sr-only`) until you press Tab. Then it appears in the corner, and pressing Enter jumps past the banner and the nav straight to `<main id="main">`. Without it, a keyboard user tabs through every nav link on every page. Exercise: press Tab once on any page and follow the link.

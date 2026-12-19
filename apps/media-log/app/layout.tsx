@@ -32,13 +32,17 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" className={marquee.variable}>
       <body className="min-h-screen bg-page text-ink antialiased">
+        {/* Skip link: invisible until you press Tab, then it lets keyboard users jump past the banner and nav straight to the page. */}
+        <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-md focus:bg-card focus:px-4 focus:py-3 focus:font-medium focus:text-ink focus:shadow-lg">
+          Skip to content
+        </a>
         <AuthProvider>
           {/* ToastProvider: the "Saved / Undo" messages at the bottom (components/Toaster.tsx). */}
           <ToastProvider>
             <DemoBanner />
             <NavBar />
             {/* max-w + mx-auto centres the content; px-4 keeps a gap on phones. */}
-            <main className="mx-auto w-full max-w-5xl px-4 py-8 sm:py-12">{children}</main>
+            <main id="main" tabIndex={-1} className="mx-auto w-full max-w-5xl px-4 py-8 sm:py-12">{children}</main>
           </ToastProvider>
         </AuthProvider>
       </body>

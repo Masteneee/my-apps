@@ -347,3 +347,7 @@ main {
     transition: transform 1s linear;
   }
 }
+
+/* The skip link moves focus to <main> (tabindex -1 lets it take focus).
+   A ring around the whole page would just look broken, so main shows none. */
+#main:focus { outline: none; }

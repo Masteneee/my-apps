@@ -32,10 +32,14 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="fr" className={bitter.variable}>
       <body className="min-h-dvh bg-page text-ink antialiased">
+        {/* Skip link: invisible until you press Tab, then it lets keyboard users jump past the banner and nav straight to the page. */}
+        <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-md focus:bg-card focus:px-4 focus:py-3 focus:font-medium focus:text-ink focus:shadow-lg">
+          Aller au contenu
+        </a>
         <AuthProvider>
           <DemoBanner />
           <NavBar />
-          <main className="mx-auto w-full max-w-2xl px-5 pt-6 pb-10">{children}</main>
+          <main id="main" tabIndex={-1} className="mx-auto w-full max-w-2xl px-5 pt-6 pb-10">{children}</main>
         </AuthProvider>
       </body>
     </html>

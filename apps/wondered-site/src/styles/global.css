@@ -173,3 +173,7 @@ html:root {
 /* Quiz feedback (QuizCheck.astro adds these classes after a pick). */
 .quiz-right { border-color: var(--right); background: var(--right-wash); }
 .quiz-wrong { border-color: var(--wrong); background: var(--wrong-wash); }
+
+/* The skip link moves focus to <main> (tabindex -1 lets it take focus).
+   A ring around the whole page would just look broken, so main shows none. */
+#main:focus { outline: none; }

@@ -1930,3 +1930,6 @@ An automated checker (axe) flagged content sitting outside any "landmark". Landm
 ### Loading states and the "faint" colour (Dec 2026)
 Five screens showed a bare "Loading..." line. They now show grey skeletons in the shape of what's coming (rows, or posters for picks), so the page doesn't jump when the data lands. Also, `--faint` is a decoration colour (about 3:1 contrast), so it can't carry words you need to read: the hint lines, track numbers and input placeholders that used it now use `--muted` (above 4.5:1). Exercise: find one more place where a grey colour carries text and check its contrast in your browser's DevTools colour picker.
 Also: the light-mode `--warn` went from #946200 to #845700. On its own pale tint (the demo banner) the old one was 4.09:1, just under the 4.5:1 rule; the new one is 4.84:1. And `text-warn/80` (80% opacity) is gone: see-through text loses contrast, so it was down to about 3.1:1.
+
+### Skip link (Dec 2026)
+The first thing in the page is now a "Skip to content" link that stays hidden (`sr-only`) until you press Tab. Then it appears in the corner, and pressing Enter jumps past the banner and the nav straight to `<main id="main">`. Without it, a keyboard user tabs through every nav link on every page. Exercise: press Tab once on any page and follow the link.

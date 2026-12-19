@@ -518,3 +518,6 @@ In `global.css`, change `--cat-tech` (the light one, under `:root`) to `#9fd8d4`
 
 ### Quiz colours as tokens (Dec 2026)
 The quiz used Tailwind's stock emerald and rose, the only colours on the site that weren't ours. Now `--right` / `--wrong` (plus a pale "wash" of each) live in global.css next to the other tokens, with dark-mode values, and QuizCheck adds `.quiz-right` / `.quiz-wrong`. Plain CSS outside Tailwind's layers wins over utility classes, which is why the two rules sit at the end of the file. Exercise: give the picked answer a 2px border instead of 1px and see if it reads better.
+
+### Skip link (Dec 2026)
+The first thing in the page is now a "Skip to content" link that stays hidden (`sr-only`) until you press Tab. Then it appears in the corner, and pressing Enter jumps past the banner and the nav straight to `<main id="main">`. Without it, a keyboard user tabs through every nav link on every page. Exercise: press Tab once on any page and follow the link.

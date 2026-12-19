@@ -46,11 +46,15 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" className={recursive.variable}>
       <body className="min-h-dvh bg-page text-ink antialiased">
+        {/* Skip link: invisible until you press Tab, then it lets keyboard users jump past the banner and nav straight to the page. */}
+        <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-md focus:bg-card focus:px-4 focus:py-3 focus:font-medium focus:text-ink focus:shadow-lg">
+          Skip to content
+        </a>
         <AuthProvider>
           <DemoBanner />
           <NavBar />
           {/* Mobile first: a narrow column (max-w-md) that also looks calm on a computer. */}
-          <main className="mx-auto w-full max-w-md px-5 pt-6 pb-[max(2.5rem,env(safe-area-inset-bottom))]">
+          <main id="main" tabIndex={-1} className="mx-auto w-full max-w-md px-5 pt-6 pb-[max(2.5rem,env(safe-area-inset-bottom))]">
             {children}
           </main>
         </AuthProvider>
