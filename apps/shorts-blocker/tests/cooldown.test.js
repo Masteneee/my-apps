@@ -57,3 +57,27 @@ describe('clockLabel', () => {
     expect(clockLabel(5)).toBe('0:05');
   });
 });
+
+// --- Bug hunt (Dec 2026): the exact edges ------------------------------------
+
+describe('cooldownStatus at the exact edges', () => {
+  const start = 1_000_000;
+
+  it('shows 0:01, not 0:00, one millisecond before the wait ends', () => {
+    expect(cooldownStatus(start, start + 59_999)).toEqual({ state: 'waiting', secondsLeft: 1 });
+  });
+
+  it('unlocks at exactly 60 seconds, with the full 2 minutes left', () => {
+    expect(cooldownStatus(start, start + 60_000)).toEqual({ state: 'unlocked', secondsLeft: 120 });
+  });
+
+  it('locks again at exactly 3 minutes', () => {
+    expect(cooldownStatus(start, start + 179_999)).toEqual({ state: 'unlocked', secondsLeft: 1 });
+    expect(cooldownStatus(start, start + 180_000)).toEqual({ state: 'locked', secondsLeft: 0 });
+  });
+
+  it('treats NaN and Infinity (broken saved values) as locked', () => {
+    expect(cooldownStatus(NaN, start).state).toBe('locked');
+    expect(cooldownStatus(-Infinity, start).state).toBe('locked');
+  });
+});

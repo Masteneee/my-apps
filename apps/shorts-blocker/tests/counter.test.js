@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import BlockerCounter from '../src/counter.js';
 
 const { localDayKey, countsForDay, addBlocked } = BlockerCounter;
@@ -85,5 +85,48 @@ describe('addBlocked', () => {
     const saved = { day: '2026-11-04', today: 3, allTime: 50 };
     addBlocked(saved, 1, '2026-11-04');
     expect(saved).toEqual({ day: '2026-11-04', today: 3, allTime: 50 });
+  });
+});
+
+// --- Bug hunt (Dec 2026): midnight in Montreal ------------------------------
+// The tests normally run in the computer's own time zone. Here we switch Node
+// to Montreal's zone (America/Toronto) for a moment, because that's where the
+// counter is used: "today" must restart at local midnight, also on the two
+// nights a year when the clocks change.
+
+describe('daily reset in Montreal time', () => {
+  const realTz = process.env.TZ;
+  beforeAll(() => {
+    process.env.TZ = 'America/Toronto';
+  });
+  afterAll(() => {
+    if (realTz === undefined) delete process.env.TZ;
+    else process.env.TZ = realTz;
+  });
+
+  it('keeps the same day at 8 PM, when it is already tomorrow in UTC', () => {
+    // 2026-12-19 20:00 in Montreal is 2026-12-20 01:00 UTC.
+    const evening = new Date('2026-12-20T01:00:00Z');
+    expect(localDayKey(evening)).toBe('2026-12-19');
+  });
+
+  it('resets "today" at local midnight, not before', () => {
+    const before = new Date('2026-12-20T04:59:59Z'); // 23:59:59 in Montreal
+    const after = new Date('2026-12-20T05:00:00Z'); // 00:00:00 in Montreal
+    const saved = addBlocked(undefined, 4, localDayKey(before));
+    expect(countsForDay(saved, localDayKey(before)).today).toBe(4);
+    expect(countsForDay(saved, localDayKey(after))).toEqual({ day: '2026-12-20', today: 0, allTime: 4 });
+  });
+
+  it('gives each day its own key on the nights the clocks change', () => {
+    // Spring forward: 2026-03-08, 2:00 becomes 3:00 (a 23-hour day).
+    expect(localDayKey(new Date('2026-03-08T06:30:00Z'))).toBe('2026-03-08'); // 1:30 AM
+    expect(localDayKey(new Date('2026-03-09T03:59:00Z'))).toBe('2026-03-08'); // 11:59 PM
+    expect(localDayKey(new Date('2026-03-09T04:00:00Z'))).toBe('2026-03-09'); // midnight
+    // Fall back: 2026-11-01, 2:00 becomes 1:00 again (a 25-hour day).
+    expect(localDayKey(new Date('2026-11-01T05:30:00Z'))).toBe('2026-11-01'); // first 1:30 AM
+    expect(localDayKey(new Date('2026-11-01T06:30:00Z'))).toBe('2026-11-01'); // second 1:30 AM
+    expect(localDayKey(new Date('2026-11-02T04:59:00Z'))).toBe('2026-11-01'); // 11:59 PM
+    expect(localDayKey(new Date('2026-11-02T05:00:00Z'))).toBe('2026-11-02'); // midnight
   });
 });

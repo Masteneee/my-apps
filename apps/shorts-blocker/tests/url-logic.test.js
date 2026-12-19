@@ -1,4 +1,6 @@
 import { describe, it, expect } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
 // url-logic.js uses module.exports (see the comment at its top), so we import
 // the whole object and pull the functions out of it.
 import ShortsUrl from '../src/url-logic.js';
@@ -200,5 +202,72 @@ describe('redirect edge cases', () => {
   it('does not treat a Snapchat profile as Spotlight', () => {
     expect(isSnapchatSpotlightUrl('https://www.snapchat.com/@someone')).toBe(false);
     expect(isSnapchatSpotlightUrl('https://www.snapchat.com/@someone/stories')).toBe(false);
+  });
+});
+
+// --- Bug hunt (Dec 2026): address variants ----------------------------------
+
+describe('YouTube Shorts address variants', () => {
+  it('finds the Short with any query string or #part', () => {
+    expect(getShortsId(`https://www.youtube.com/shorts/${ID}?feature=share`)).toBe(ID);
+    expect(getShortsId(`https://www.youtube.com/shorts/${ID}?si=abc&t=3`)).toBe(ID);
+    expect(getShortsId(`https://youtube.com/shorts/${ID}#comments`)).toBe(ID);
+  });
+
+  it('works on m.youtube.com with a query string and a trailing slash', () => {
+    expect(shortsToWatchUrl(`https://m.youtube.com/shorts/${ID}/?si=abc`)).toBe(`https://m.youtube.com/watch?v=${ID}`);
+  });
+
+  it('drops the Shorts query string from the watch link (no "?si=" tracking carried over)', () => {
+    expect(shortsToWatchUrl(`https://www.youtube.com/shorts/${ID}?si=abc`)).toBe(`https://www.youtube.com/watch?v=${ID}`);
+  });
+
+  it('ignores upper case in the host name (browsers lower-case it)', () => {
+    expect(getShortsId(`https://WWW.YouTube.com/shorts/${ID}`)).toBe(ID);
+  });
+
+  it('does not touch YouTube Music, which the extension does not run on', () => {
+    expect(getShortsId(`https://music.youtube.com/shorts/${ID}`)).toBeNull();
+  });
+});
+
+describe('other sites: address variants', () => {
+  it('Instagram: a Reel shared with ?igsh= still opens as a post', () => {
+    expect(instagramRedirectUrl(`https://www.instagram.com/reel/${CODE}/?igsh=abc`)).toBe(`https://www.instagram.com/p/${CODE}/`);
+  });
+
+  it('Instagram: the Reels feed with or without a trailing slash or query goes home', () => {
+    expect(instagramRedirectUrl('https://www.instagram.com/reels')).toBe('https://www.instagram.com/');
+    expect(instagramRedirectUrl('https://www.instagram.com/reels/?x=1')).toBe('https://www.instagram.com/');
+  });
+
+  it('Instagram: "/reel/" with no code is not a Reel and is left alone', () => {
+    expect(getInstagramReelCode('https://www.instagram.com/reel/')).toBeNull();
+    expect(instagramRedirectUrl('https://www.instagram.com/reel/')).toBeNull();
+  });
+
+  it('Facebook: Reels on m. and web. with query strings', () => {
+    expect(isFacebookReelUrl('https://m.facebook.com/reel/123/?s=x')).toBe(true);
+    expect(isFacebookReelUrl('https://web.facebook.com/reels/')).toBe(true);
+    expect(isFacebookReelUrl('https://www.facebook.com/reelsomething')).toBe(false);
+  });
+
+  it('Snapchat: Spotlight with a query string or trailing slash', () => {
+    expect(isSnapchatSpotlightUrl('https://www.snapchat.com/spotlight/abc?share=1')).toBe(true);
+    expect(isSnapchatSpotlightUrl('https://www.snapchat.com/spotlight/')).toBe(true);
+    expect(isSnapchatSpotlightUrl('https://www.snapchat.com/spotlightish')).toBe(false);
+  });
+});
+
+// hideLinks() first picks links with a quick CSS filter (a[href*="..."]), then asks
+// url-logic.js. A Reel address that the filter skips is never even checked, so the
+// filter must let through every address shape that getInstagramReelCode accepts.
+describe('Instagram link filter in sites/instagram.js', () => {
+  const source = fs.readFileSync(path.join(__dirname, '..', 'sites', 'instagram.js'), 'utf8');
+  const filterText = /hideLinks\('a\[href\*="([^"]+)"\]'/.exec(source)[1];
+
+  it.each([`/reel/${CODE}/`, `/reels/${CODE}/`, `/someone/reel/${CODE}/`])('lets %s through', (shape) => {
+    expect(getInstagramReelCode(`https://www.instagram.com${shape}`)).toBe(CODE);
+    expect(`https://www.instagram.com${shape}`.includes(filterText)).toBe(true);
   });
 });

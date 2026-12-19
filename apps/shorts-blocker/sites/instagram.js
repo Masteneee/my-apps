@@ -19,7 +19,9 @@
       redirectTo(target);
       return;
     }
-    hideLinks('a[href*="/reel/"]', (href) => getInstagramReelCode(href) !== null, POST_SELECTOR);
+    // "/reel" (no final slash) also lets "/reels/CODE/" links through; the
+    // tested getInstagramReelCode() still makes the real decision.
+    hideLinks('a[href*="/reel"]', (href) => getInstagramReelCode(href) !== null, POST_SELECTOR);
   }
 
   start('instagram', check);

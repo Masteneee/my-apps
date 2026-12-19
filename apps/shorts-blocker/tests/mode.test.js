@@ -96,3 +96,51 @@ describe('isLessStrict', () => {
     expect(isLessStrict(schedule('22:00', '06:00'), schedule('20:00', '08:00'))).toBe(false);
   });
 });
+
+// --- Bug hunt (Dec 2026) ------------------------------------------------------
+
+describe('schedule edge cases', () => {
+  const night = { mode: 'schedule', strictFrom: '22:00', strictTo: '06:00' };
+
+  it('is strict right at the start time and gentle right at the end time', () => {
+    const day = { mode: 'schedule', strictFrom: '08:00', strictTo: '21:00' };
+    expect(effectiveMode(day, at(8, 0), false)).toBe('strict');
+    expect(effectiveMode(day, at(7, 59), false)).toBe('gentle');
+    expect(effectiveMode(day, at(20, 59), false)).toBe('strict');
+    expect(effectiveMode(day, at(21, 0), false)).toBe('gentle');
+  });
+
+  it('stays strict across midnight (22:00 to 06:00)', () => {
+    expect(effectiveMode(night, at(21, 59), false)).toBe('gentle');
+    expect(effectiveMode(night, at(22, 0), false)).toBe('strict');
+    expect(effectiveMode(night, at(23, 59), false)).toBe('strict');
+    expect(effectiveMode(night, at(0, 0), false)).toBe('strict');
+    expect(effectiveMode(night, at(5, 59), false)).toBe('strict');
+    expect(effectiveMode(night, at(6, 0), false)).toBe('gentle');
+  });
+
+  it('words a night schedule right on both sides of midnight', () => {
+    expect(modeSummary(night, at(23, 30), false)).toBe('Strict right now, gentle after 6:00 AM.');
+    expect(modeSummary(night, at(0, 30), false)).toBe('Strict right now, gentle after 6:00 AM.');
+    expect(modeSummary(night, at(12), false)).toBe('Gentle right now, strict from 10:00 PM.');
+  });
+
+  it('is strict all day when start and end are the same time', () => {
+    const allDay = { mode: 'schedule', strictFrom: '08:00', strictTo: '08:00' };
+    expect(effectiveMode(allDay, at(3), false)).toBe('strict');
+    expect(effectiveMode(allDay, at(8), false)).toBe('strict');
+  });
+
+  it('does not promise a gentle time when the schedule is strict all day', () => {
+    // Bug: this said "Strict right now, gentle after 8:00 AM.", but it never gets gentle.
+    const allDay = { mode: 'schedule', strictFrom: '08:00', strictTo: '08:00' };
+    expect(modeSummary(allDay, at(12), false)).not.toContain('gentle after');
+    expect(modeSummary(allDay, at(12), false)).toBe('Strict all day (the start and end times are the same).');
+  });
+
+  it('falls back to the default hours when saved times are junk', () => {
+    const broken = { mode: 'schedule', strictFrom: '8am', strictTo: 2100 };
+    expect(effectiveMode(broken, at(10), false)).toBe('strict'); // 08:00 to 21:00
+    expect(effectiveMode(broken, at(22), false)).toBe('gentle');
+  });
+});

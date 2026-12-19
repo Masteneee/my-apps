@@ -55,8 +55,8 @@ Counter and icon:
 ## Run the tests
 
 ```
-npm install
-npm test
+npm ci     # once: installs Vitest exactly as package-lock.json says
+npm test   # runs every file in tests/ (about 130 tests, under 2 seconds)
 ```
 
 ## Files
@@ -67,10 +67,15 @@ npm test
 - `src/url-logic.js`: pure functions that recognise Shorts, Reels and Spotlight addresses and build redirect URLs. Tested.
 - `src/cooldown.js`: pure logic for the 60-second wait before blocking can be switched off. Tested.
 - `src/settings.js`: pure list of sites, their defaults (all on), and helpers to clean up saved settings. Tested.
+- `src/mode.js`: pure logic for strict, gentle and the schedule (including schedules that cross midnight). Tested.
+- `src/focus.js`: pure checks for the Révise focus session (end time, which pages may start it). Tested.
+- `src/history.js`: pure logic for the last-30-days stats page (per day, per site, busiest hour). Tested.
 - `src/blocker-core.js`: shared engine for every site: reads the switch, reacts to changes, watches the page with a MutationObserver, and reports each block to `background.js`.
 - `sites/<site>.js` and `sites/<site>.css`: what to hide or redirect on one site (youtube, instagram, tiktok, facebook, snapchat).
 - `blocked/`: the friendly page shown instead of TikTok, Facebook Reels and Snapchat Spotlight.
 - `popup/`: the window with the counter and the on/off switches.
+- `stats/`: the "last 30 days" page, opened from the popup.
+- `sites/revise.js`: listens to Révise's focus timer (it blocks nothing itself).
 - `icons/`: the icon in 16, 32, 48 and 128 pixels.
 - `scripts/make-icons.js`: redraws the icons (`node scripts/make-icons.js`), only needed if you change the design. Uses no library.
-- `tests/`: Vitest tests for `url-logic.js`, `settings.js`, `counter.js`, and checks on `manifest.json`.
+- `tests/`: Vitest tests for every file in `src/`, a check that the Instagram link filter lets every Reel address through, and checks on `manifest.json` and the extension pages.

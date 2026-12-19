@@ -78,3 +78,40 @@ describe('lastDays and summary', () => {
     expect(hourRange(23)).toBe('11 PM to 12 AM');
   });
 });
+
+// --- Bug hunt (Dec 2026) ------------------------------------------------------
+
+describe('history edge cases', () => {
+  it('counts every TikTok host (www, m, vm) as TikTok', () => {
+    expect(siteFromUrl('https://www.tiktok.com/@someone/video/1')).toBe('tiktok');
+    expect(siteFromUrl('https://m.tiktok.com/')).toBe('tiktok');
+    expect(siteFromUrl('https://vm.tiktok.com/ZMabc/')).toBe('tiktok');
+    expect(siteFromUrl('https://tiktok.com.example.com/')).toBeNull();
+  });
+
+  it('keeps a whole leap year day (Feb 29) and steps over it', () => {
+    expect(dayBefore('2028-03-01', 1)).toBe('2028-02-29');
+    expect(dayBefore('2028-02-29', 1)).toBe('2028-02-28');
+    expect(dayBefore('2027-03-01', 1)).toBe('2027-02-28');
+  });
+
+  it('keeps exactly 60 days: day 60 stays, day 61 goes', () => {
+    const today = '2026-12-19';
+    const saved = {
+      [dayBefore(today, 59)]: { sites: { youtube: 1 }, hours: { 1: 1 } },
+      [dayBefore(today, 60)]: { sites: { youtube: 1 }, hours: { 1: 1 } },
+    };
+    const next = addToHistory(saved, 'youtube', 1, today, 9);
+    expect(Object.keys(next).sort()).toEqual([dayBefore(today, 59), today]);
+  });
+
+  it('gives empty results, not a crash, when nothing is saved', () => {
+    expect(summary(undefined, '2026-12-19', 30)).toEqual({ total: 0, sites: [], busiestHour: null });
+    expect(lastDays(null, '2026-01-02', 3).map((d) => d.day)).toEqual(['2025-12-31', '2026-01-01', '2026-01-02']);
+  });
+
+  it('picks the earlier hour when two hours tie', () => {
+    const saved = { '2026-12-19': { sites: { youtube: 4 }, hours: { 22: 2, 9: 2 } } };
+    expect(summary(saved, '2026-12-19', 30).busiestHour).toBe(9);
+  });
+});

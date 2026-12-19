@@ -98,6 +98,9 @@
     const now = effectiveMode(setting, date, false);
     if (setting.mode === 'strict') return 'Strict: short-video pages are always blocked.';
     if (setting.mode === 'gentle') return `Gentle: a ${WAIT_SECONDS}-second pause, then you choose.`;
+    // Same start and end means "all day" (see inRange), so there is no
+    // "gentle after ..." time to promise.
+    if (setting.strictFrom === setting.strictTo) return 'Strict all day (the start and end times are the same).';
     return now === 'strict'
       ? `Strict right now, gentle after ${timeLabel(setting.strictTo)}.`
       : `Gentle right now, strict from ${timeLabel(setting.strictFrom)}.`;

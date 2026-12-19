@@ -528,3 +528,18 @@ In blocked.css, change `--breath: 4s` to `8s` and reload the block page
 
 ### Landmarks (accessibility check, Dec 2026)
 An automated checker (axe) flagged content sitting outside any "landmark". Landmarks are the big regions a screen reader can jump between: header, nav, main, aside, footer, or a section with a label. Everything on the page should live inside one, so nothing gets skipped. Exercise: open the page with your browser's accessibility tree (DevTools, Accessibility panel) and list the landmarks you see.
+
+## Bug hunt (Dec 2026)
+
+Two bugs found, each shown first by a test that failed, then fixed with the smallest change.
+
+**1. "Gentle after 8:00 AM" when it never gets gentle.** In schedule mode, if the start and end times are the same (say 8:00 to 8:00), `inRange` treats it as "strict all day", which is right. But the popup's sentence still said "Strict right now, gentle after 8:00 AM.", a promise that never comes true. Why: `modeSummary` only had two sentences, one for "strict now" and one for "gentle now", and no case for "always". Fix: one more line in `modeSummary` that says "Strict all day (the start and end times are the same)." when the two times match. Test: `tests/mode.test.js`, "does not promise a gentle time when the schedule is strict all day".
+
+**2. Instagram Reels written as `/reels/CODE/` were never hidden in the feed.** `hideLinks()` works in two steps: a quick CSS filter (`a[href*="/reel/"]`) picks candidate links, then the tested `getInstagramReelCode()` decides. The filter needed the text `/reel/`, but `/reels/CODE/` contains `/reels/`, so those links were skipped before the real check ever saw them, even though `getInstagramReelCode()` says they are Reels. Fix: the filter now looks for `/reel` (no final slash), which matches both. Test: `tests/url-logic.test.js`, "Instagram link filter in sites/instagram.js" (it reads the filter out of `sites/instagram.js` and checks it against all three Reel address shapes).
+
+**Tests added (96 -> 127).** Address variants for every site (query strings like `?si=` and `?igsh=`, `#parts`, trailing slashes, upper-case hosts, m. and web. subdomains, all TikTok hosts), schedule edges (exactly at the start and end time, across midnight, junk saved times), the cooldown's exact edges (59.999 s, 60 s, 180 s, NaN), the history's 60-day limit and Feb 29, and the daily counter in Montreal's time zone, including the two nights a year when the clocks change.
+
+**How the time-zone test works.** The tests usually run in the computer's own time zone (a GitHub Actions server is in UTC). `tests/counter.test.js` sets `process.env.TZ = 'America/Toronto'` before its Montreal tests and puts it back after. Node reads that variable again when it changes, so `getHours()` and `getDate()` answer in Montreal time inside those tests only.
+
+### Try it yourself
+Write a test in `tests/mode.test.js` for a night schedule that starts at 23:30 and ends at 00:30: what should `effectiveMode` say at 23:29, 23:30, 00:00 and 00:30? Write your guesses first, then run `npm test` and see if you were right.

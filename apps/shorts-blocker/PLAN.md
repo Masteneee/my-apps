@@ -37,6 +37,12 @@ Out: Firefox/Safari, accounts, syncing, Chrome Web Store publishing (do that by 
 - LEARNING.md section: "What to do when a site changes its layout and the blocker breaks" (how to inspect elements and update a selector yourself).
 - Extra (marathon, Dec 11): 60-second cooldown before blocking can be switched off.
 
+## Status (Dec 2026)
+- [x] Stage 1: Skeleton + YouTube
+- [x] Stage 2: Other sites + settings
+- [x] Stage 3: Polish + tests (counter, tests, GitHub Actions, icon, LEARNING section, cooldown)
+- [x] Extras built after the plan: strict / gentle / schedule modes, Révise focus mode, last-30-days stats page
+
 ## Kickoff prompt
 ```
 Read CLAUDE.md and PLAN.md. Do Stage 1 only. Start with a short plan,
