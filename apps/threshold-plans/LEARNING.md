@@ -99,3 +99,15 @@ state: why is that a good thing?
 
 ### Browser bar colour and icon (Dec 2026)
 `<meta name="theme-color">` tells a phone browser what colour to paint its own address bar, one value for light mode and one for dark (the `media` part). It now matches the page background, so the app looks like one piece on a phone. The small SVG icon is the tab icon: SVG stays sharp at any size.
+
+## Bug hunt (Dec 2026)
+
+A check of the rules and the page, looking hard at plan states, closing times and time zones.
+
+**Bug: Yes/No buttons that could never work.** A plan that turned "on" stays on after `closesAt`. The page showed the Yes and No buttons whenever the status was open or on, but `respond()` refuses every answer after `closesAt`. So after closing, pressing either button only ever showed "Answers are closed for this plan." Why: the page guessed "can I answer?" from the status, but the status can't tell "on, still taking answers" from "on, answers closed". Fix: `viewFor` now returns `canAnswer`, worked out with the same two checks `respond()` makes (not cancelled, not past `closesAt`), and the page shows the buttons only when it's true. Tests: "a plan that is on but whose answers closed shows no answer buttons" and "canAnswer is false for a cancelled or expired plan".
+
+**Checked and fine (now with tests):** times written with different time zones (`14:00-05:00` and `19:00Z` are the same moment, and the order is right even when the text would sort wrongly), the spring time change (01:50 EST is only 20 minutes before 03:10 EDT), and bad thresholds (1, 51, 2.5, NaN, the text "3"). `TZ=Asia/Kolkata node tests.js` passes too.
+
+**Concept: one rule, one place.** The "can this person answer now?" rule already lived in `respond()`. Writing it a second time in the page, in a slightly different way, is what made the two disagree. Now the view carries the answer, worked out next to the rule itself, so the page and the rule can't drift apart again.
+
+**Try it yourself.** Ids that look like numbers break the "host first" guest order: `Object.keys` always puts keys like `"42"` before other keys. Write a test where the host is `"host"` and a friend with id `"42"` says yes, and look at `viewFor(...).guests`. How could the plan remember the order people said yes in, without relying on `Object.keys`?

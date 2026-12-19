@@ -110,6 +110,10 @@ function viewFor(plan, viewerId, now) {
     // "constructor" that every object has, so only real answers count.
     myAnswer: Object.hasOwn(plan.answers, viewerId) ? plan.answers[viewerId] : null,
     isHost: viewerId === plan.hostId,
+    // Would respond() take an answer right now? The same two checks it makes:
+    // not cancelled, and not past closesAt. A plan can be "on" with answers
+    // closed, so the status alone can't tell the page whether to show Yes/No.
+    canAnswer: !plan.cancelledAt && toTime(now) <= toTime(plan.closesAt),
   };
   if (view.isHost) view.hostId = plan.hostId;
   // The guest list (host included) only appears once the plan is on, and only

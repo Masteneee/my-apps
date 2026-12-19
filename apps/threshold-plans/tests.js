@@ -216,5 +216,64 @@ test('a person id like "constructor" is just an id, not a built-in', () => {
   assert.strictEqual(viewFor(plan, 'constructor', BEFORE_CLOSE).myAnswer, null);
 });
 
+
+// ---------- Bug hunt (Dec 2026) ----------
+
+test('a plan that is on but whose answers closed shows no answer buttons (canAnswer is false)', () => {
+  // respond() refuses answers after closesAt, even for a plan that is on,
+  // so the view must say so; otherwise the page shows Yes/No buttons that
+  // can only ever show the error "Answers are closed for this plan."
+  let plan = samplePlan({ threshold: 2 });
+  plan = respond(plan, 'ana', 'yes', BEFORE_CLOSE);
+  assert.strictEqual(status(plan, AFTER_CLOSE), 'on');
+  assert.throws(() => respond(plan, 'ben', 'yes', AFTER_CLOSE), /closed/);
+  assert.strictEqual(viewFor(plan, 'ben', AFTER_CLOSE).canAnswer, false);
+  assert.strictEqual(viewFor(plan, 'ben', BEFORE_CLOSE).canAnswer, true);
+  assert.strictEqual(viewFor(plan, 'ben', CLOSES).canAnswer, true); // exactly at closesAt still works
+});
+
+test('canAnswer is false for a cancelled or expired plan, true for an open one', () => {
+  const plan = samplePlan();
+  assert.strictEqual(viewFor(plan, 'ana', BEFORE_CLOSE).canAnswer, true);
+  assert.strictEqual(viewFor(plan, 'ana', AFTER_CLOSE).canAnswer, false);
+  const cancelled = cancel(plan, 'host', BEFORE_CLOSE);
+  assert.strictEqual(viewFor(cancelled, 'ana', BEFORE_CLOSE).canAnswer, false);
+});
+
+test('times written in different time zones are compared as real moments', () => {
+  // 14:00 in Montreal in December (UTC-5) is 19:00 UTC: exactly CLOSES.
+  const montreal = '2026-12-12T14:00:00-05:00';
+  const plan = samplePlan({ closesAt: montreal });
+  assert.strictEqual(status(plan, '2026-12-12T18:59:59.000Z'), 'open');
+  assert.strictEqual(status(plan, CLOSES), 'open');
+  assert.strictEqual(status(plan, '2026-12-12T19:00:00.001Z'), 'expired');
+  // Starting at 15:00 Montreal time (20:00 UTC) is after closing at 19:00 UTC,
+  // even though "15" < "19" if you compared the text.
+  assert.doesNotThrow(() => samplePlan({ startsAt: '2026-12-12T15:00:00-05:00' }));
+  assert.throws(() => samplePlan({ startsAt: '2026-12-12T13:00:00-05:00' }), /close before/);
+});
+
+test('the spring time change: 01:50 EST is only 20 minutes before 03:10 EDT', () => {
+  // On March 14, 2027 Montreal clocks jump from 02:00 to 03:00, so the
+  // clock-face gap (1 h 20) is not the real gap (20 minutes).
+  const plan = samplePlan({ closesAt: '2027-03-14T03:10:00-04:00', startsAt: '2027-03-14T04:00:00-04:00' });
+  assert.strictEqual(status(plan, '2027-03-14T01:50:00-05:00'), 'open');
+  assert.strictEqual(status(plan, '2027-03-14T03:30:00-04:00'), 'expired');
+});
+
+test('createPlan refuses a missing time, and threshold 1, 51 or 2.5', () => {
+  assert.throws(() => samplePlan({ startsAt: '' }), /start time/);
+  assert.throws(() => samplePlan({ closesAt: undefined }), /closing time/);
+  for (const threshold of [1, 51, 2.5, NaN, '3']) {
+    assert.throws(() => samplePlan({ threshold }), /whole number/);
+  }
+});
+
+test('whoToNotify: someone saying yes after closesAt changes nothing (it throws first)', () => {
+  const plan = samplePlan({ threshold: 2 });
+  assert.throws(() => respond(plan, 'ana', 'yes', AFTER_CLOSE), /closed/);
+  assert.deepStrictEqual(whoToNotify(plan, plan, AFTER_CLOSE), []);
+});
+
 console.log(passed + ' passed, ' + failed + ' failed');
 if (failed > 0) process.exit(1); // a non-zero exit code tells other tools the tests failed

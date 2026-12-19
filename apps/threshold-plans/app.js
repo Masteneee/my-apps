@@ -152,8 +152,10 @@ function drawTicket(view) {
   }
 
   const live = view.status === 'open' || view.status === 'on';
-  $('yes').hidden = !live || view.isHost || view.myAnswer === 'yes'; // the host is already in
-  $('no').hidden = !live || view.isHost || view.myAnswer === 'no'; // the host cancels instead of saying no
+  // canAnswer, not live: a plan can be on after answers closed, and then
+  // respond() would only throw "Answers are closed".
+  $('yes').hidden = !view.canAnswer || view.isHost || view.myAnswer === 'yes'; // the host is already in
+  $('no').hidden = !view.canAnswer || view.isHost || view.myAnswer === 'no'; // the host cancels instead of saying no
   $('cancel').hidden = !live || !view.isHost;
 }
 
