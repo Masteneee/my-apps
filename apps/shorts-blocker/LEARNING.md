@@ -593,3 +593,22 @@ Tests: 135 before, 145 after.
 
 ### Try it yourself
 Open the stats page, then in its DevTools console type `new Date().toString()`. Now imagine it is 23:59:30. Using the code in `stats/stats.js`, how many seconds at most can the page show the wrong "today" column after midnight? Why did we pick 60 seconds and not 1 second for this page, when the popup uses 1 second?
+
+## Bug hunt 4: fuzzing (Dec 2026)
+
+Fourth pass, with a new tool: **fuzzing**. Instead of writing each test input by hand, a small program makes thousands of strange ones (random addresses, emoji, `%2F`, null characters, saved data full of junk like `NaN`, `1e308`, lists where text should be, keys named `toString`) and checks simple rules on every answer: never crash, a count is always a number, a Short's id is always 11 characters, a redirect always goes to the right site. The random numbers come from a **seeded** generator (mulberry32, the same one Révise uses for its exercises), so every run throws the same inputs and a failure can be replayed. Tests: `tests/fuzz.test.js`.
+
+The address logic in `src/url-logic.js` passed everything (20,000 random addresses, look-alike hosts, `javascript:` links, IPv6, `user:pass@`, encoded slashes). What broke was saved data read back from storage.
+
+**1. A saved site named "toString" turned the stats total into text (`src/history.js`).** Every plain `{}` in JavaScript quietly "has" a few built-in names: `constructor`, `toString`... So `(sites['toString'] || 0) + 3` found the built-in function instead of 0, and a function plus a number glues them together as TEXT: the total became `"0function toString() { [native code] }3"`. The extension never saves such a name itself, but the history is supposed to survive any junk. Fix: `summary` adds up into `Object.create(null)`, an object with no built-in names at all.
+
+**2. A count of 1e308 made the stats total "Infinity" (`src/history.js`).** `1e308` IS a whole number for `Number.isInteger`, and two of them add up past the biggest number JavaScript has. Fix: a count must be a "safe" integer (`Number.isSafeInteger`, up to about 9 million billion), so absurd counts are dropped like other junk.
+
+**3. Schedule times saved as a list were kept (`src/mode.js`).** `minutesOf(["08:00"])` said yes because the regex's `exec` turns the list into the text `"08:00"` by itself. `cleanMode` then kept a list, and since two lists are never `===`, a schedule from 8:00 to 8:00 (strict all day) showed "gentle after 8:00 AM" in the popup. The mode lives in `chrome.storage.sync`, which another computer's copy of the extension can also write. Fix: only text can be a time.
+
+Checked and fine: settings, cooldown and focus times from junk, counters from junk, 20,000 random addresses on every site check, a 10 KB address (fast).
+
+Tests: 145 before, 150 after.
+
+### Try it yourself
+In the DevTools console, type `({}).toString` and then `Object.create(null).toString`. What does each one give? Then type `({})['constructor'] || 0` and explain why that's not 0. Bonus: why does `JSON.parse('{"__proto__": 5}')` not cause the same problem?

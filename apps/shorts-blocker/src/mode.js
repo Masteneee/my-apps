@@ -21,6 +21,9 @@
 
   // "21:30" -> 1290 (minutes after midnight), or null if it isn't a time.
   function minutesOf(time) {
+    // Only text counts (bug hunt 4): exec() turns ["08:00"] into "08:00" by
+    // itself, so a list saved by mistake passed as a time.
+    if (typeof time !== 'string') return null;
     const match = TIME_PATTERN.exec(time);
     return match ? Number(match[1]) * 60 + Number(match[2]) : null;
   }

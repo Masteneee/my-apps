@@ -36,7 +36,10 @@
     return null;
   }
 
-  const isCount = (n) => Number.isInteger(n) && n > 0;
+  // isSafeInteger, not isInteger (bug hunt 4): 1e308 is a whole number too, and
+  // two of them added up to Infinity on the stats page. Safe integers go up to
+  // about 9 million billion, far more than anyone blocks.
+  const isCount = (n) => Number.isSafeInteger(n) && n > 0;
   const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
   // "2026-12-11" minus n days, without time-zone surprises (UTC noon).
@@ -103,8 +106,12 @@
   function summary(stored, todayKey, count) {
     const history = cleanHistory(stored);
     const oldest = dayBefore(todayKey, count - 1);
-    const sites = {};
-    const hours = {};
+    // Object.create(null) = an object with NO built-in names (bug hunt 4).
+    // A plain {} already "has" constructor and toString, so a saved site with
+    // one of those names made (sites[site] || 0) find a function, and the
+    // total became text ("0function toString() ...3").
+    const sites = Object.create(null);
+    const hours = Object.create(null);
     for (const [day, value] of Object.entries(history)) {
       if (day < oldest || day > todayKey) continue;
       for (const [site, n] of Object.entries(value.sites)) sites[site] = (sites[site] || 0) + n;
