@@ -37,6 +37,72 @@ function makeId(prefix) {
   return prefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 }
 
+// ---------- Focus and announcements (accessibility pass 2) ----------
+
+// Says a short sentence to screen readers through the one #announcer region.
+// freshMessage (logic.js) makes the same sentence twice still count as new.
+function announce(text) {
+  const box = $('announcer');
+  box.textContent = freshMessage(box.textContent, text);
+}
+
+// Headings aren't focusable. tabindex="-1" lets JavaScript focus one (to give
+// the keyboard a place to land after a card closes) without adding a Tab stop.
+function focusHeading(heading) {
+  if (!heading) return;
+  if (!heading.hasAttribute('tabindex')) heading.setAttribute('tabindex', '-1');
+  heading.focus();
+}
+
+// Marks a box as wrong for screen readers (aria-invalid) and ties the message
+// to it (aria-describedby), then puts the cursor in it.
+function markInvalid(input, messageElement) {
+  input.setAttribute('aria-invalid', 'true');
+  if (messageElement && messageElement.id) input.setAttribute('aria-describedby', messageElement.id);
+  input.focus();
+}
+// Typing in a marked box takes the mark off (the message stays until the next try).
+document.addEventListener('input', (event) => {
+  if (event.target.getAttribute && event.target.getAttribute('aria-invalid') === 'true' &&
+      event.target.hasAttribute('aria-describedby')) {
+    event.target.removeAttribute('aria-invalid');
+    event.target.removeAttribute('aria-describedby');
+  }
+});
+
+// Lists here are redrawn from scratch after most clicks, which throws away the
+// button that had focus. These two remember "which button was it" as a
+// selector (its card's id plus its own data-action...) and find its twin in
+// the new list. attributeSelector is in logic.js.
+const FOCUS_CARD_ATTRIBUTES = ['data-post', 'data-comment', 'data-report', 'data-id', 'data-index'];
+const FOCUS_OWN_ATTRIBUTES = ['data-action', 'data-kind', 'data-id', 'name', 'data-move', 'data-remove'];
+function rememberFocus(list) {
+  const active = document.activeElement;
+  if (!active || !list.contains(active)) return null;
+  const pairs = [];
+  // Every card around the button counts (a comment inside a post, say).
+  let node = active.parentElement;
+  const cardParts = [];
+  while (node && node !== list) {
+    for (const name of FOCUS_CARD_ATTRIBUTES) {
+      if (node.hasAttribute(name)) { cardParts.unshift(attributeSelector([[name, node.getAttribute(name)]])); break; }
+    }
+    node = node.parentElement;
+  }
+  for (const name of FOCUS_OWN_ATTRIBUTES) {
+    if (active.hasAttribute(name)) pairs.push([name, active.getAttribute(name)]);
+  }
+  if (pairs.length === 0) return null;
+  return cardParts.concat(active.tagName.toLowerCase() + attributeSelector(pairs)).join(' ');
+}
+function restoreFocus(list, selector) {
+  if (!selector) return false;
+  const twin = list.querySelector(selector);
+  if (!twin || twin.disabled || twin.closest('[hidden]')) return false;
+  twin.focus();
+  return true;
+}
+
 // ---------- Tabs ----------
 // Each tab button controls the panel named in its aria-controls attribute.
 function showTab(tabButton) {
@@ -128,13 +194,18 @@ $('first-steps-list').addEventListener('click', (event) => {
   // No routine yet: the starter splits are the quickest start.
   if (button.dataset.step === 'routine' || state.routines.length === 0) {
     $('split-list').scrollIntoView({ behavior: scrollMotion(), block: 'start' });
+    // Move the keyboard there too, not just the screen.
+    const firstCopy = $('split-list').querySelector('[data-copy-split]');
+    if (firstCopy) firstCopy.focus({ preventScroll: true });
   } else {
     showTab($('tab-log'));
+    focusHeading($('start-title')); // the button you pressed is in a hidden tab now
   }
 });
 $('first-steps-hide').addEventListener('click', () => {
   saveFirstStepsHidden();
   $('first-steps').hidden = true;
+  focusHeading($('routines-title')); // the Hide button just vanished
 });
 
 function renderRoutines() {
@@ -179,6 +250,23 @@ function renderRoutines() {
   }
 }
 
+// Puts focus on one button of one routine card (after a redraw).
+function focusRoutineButton(routineId, action) {
+  const button = $('routine-list').querySelector(attributeSelector([['data-id', routineId]]) + ' ' +
+    attributeSelector([['data-action', action]]));
+  if (button) button.focus();
+  return Boolean(button);
+}
+
+// Escape in "Delete this routine?" means "Keep it".
+$('routine-list').addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape' || !state.confirmDeleteId) return;
+  const id = state.confirmDeleteId;
+  state.confirmDeleteId = null;
+  renderRoutines();
+  focusRoutineButton(id, 'delete');
+});
+
 // One click listener for the whole list ("event delegation"): we look at
 // which button was clicked and which card it's in, instead of adding a
 // listener to every single button.
@@ -201,6 +289,8 @@ $('routine-list').addEventListener('click', (event) => {
     state.routines.splice(index + 1, 0, copy);
     saveAllRoutines();
     renderRoutines();
+    announce('Copy added: ' + copy.name + '.');
+    focusRoutineButton(id, 'fork'); // the list was redrawn: same button, new element
   }
   if (action === 'delete') {
     state.confirmDeleteId = id;
@@ -209,12 +299,18 @@ $('routine-list').addEventListener('click', (event) => {
   if (action === 'keep') {
     state.confirmDeleteId = null;
     renderRoutines();
+    focusRoutineButton(id, 'delete'); // back where you started
   }
   if (action === 'confirm-delete') {
+    const ids = state.routines.map((r) => r.id);
     state.routines = state.routines.filter((r) => r.id !== id);
     state.confirmDeleteId = null;
     saveAllRoutines();
     renderRoutines();
+    announce('Deleted "' + routine.name + '".');
+    // Land on the routine that took its place, or the heading if none are left.
+    const nextId = neighbourAfterRemoval(ids, id);
+    if (nextId === null || !focusRoutineButton(nextId, 'delete')) focusHeading($('routines-title'));
   }
 });
 
@@ -230,7 +326,7 @@ async function copyRoutineLink(routine) {
     // lands in catch below.
     await navigator.clipboard.writeText(link);
     box.hidden = true;
-    $('routines-message').textContent = 'Link to "' + routine.name + '" copied. Send it to a friend.';
+    $('routines-message').textContent = freshMessage($('routines-message').textContent, 'Link to "' + routine.name + '" copied. Send it to a friend.');
   } catch (error) {
     box.value = link;
     box.hidden = false;
@@ -271,15 +367,23 @@ $('link-add').addEventListener('click', () => {
   renderRoutines();
   $('routines-message').textContent = 'Added "' + routine.name + '" to your routines.';
   forgetRoutineLink();
+  focusRoutineButton(routine.id, 'start') || focusHeading($('routines-title'));
 });
-$('link-dismiss').addEventListener('click', forgetRoutineLink);
+$('link-dismiss').addEventListener('click', () => {
+  forgetRoutineLink();
+  focusHeading($('routines-title')); // the card (and this button) just hid
+});
 window.addEventListener('hashchange', checkRoutineLink);
 
 // ---------- Editor ----------
 
 // Opens the editor on a COPY of the routine, so Cancel can just throw the
 // copy away and the saved routine never changed.
+// What opened the editor (New routine, or a routine's Edit), so Cancel and
+// Save can put the keyboard back there.
+let editorOpener = null;
 function openEditor(routine) {
+  editorOpener = routine ? { id: routine.id, action: 'edit' } : { id: null, action: 'new' };
   state.draft = routine
     ? deepCopy(routine)
     : { id: makeId('r'), name: '', createdAt: new Date().toISOString(), forkedFrom: null, exercises: [] };
@@ -294,11 +398,15 @@ function openEditor(routine) {
   $('routine-name').focus();
 }
 
-function closeEditor() {
+function closeEditor(savedId) {
   state.draft = null;
   $('routine-editor').hidden = true;
   $('routine-list-view').hidden = false;
   renderRoutines();
+  // Back to the routine you edited or saved, else to New routine.
+  const target = typeof savedId === 'string' ? savedId : editorOpener && editorOpener.id;
+  editorOpener = null;
+  if (!target || !focusRoutineButton(target, 'edit')) $('new-routine').focus();
 }
 
 // Draws the exercises in the draft, each with sets / reps / rest boxes and
@@ -375,12 +483,25 @@ $('editor-exercises').addEventListener('click', (event) => {
     renderDraft();
     // Keep the focus on the same button of the moved row, so tapping "Up"
     // three times moves the exercise three places.
-    const moved = document.querySelector('#editor-exercises [data-index="' + (index + direction) + '"] [data-move="' + direction + '"]');
+    const row = document.querySelector('#editor-exercises [data-index="' + (index + direction) + '"]');
+    const moved = row && row.querySelector('[data-move="' + direction + '"]');
+    // At the top (or bottom) that button is disabled and can't hold focus:
+    // use the other arrow of the same row instead of losing focus.
+    const other = row && row.querySelector('[data-move="' + -direction + '"]');
     if (moved && !moved.disabled) moved.focus();
+    else if (other) other.focus();
+    announce(state.draft.exercises[index + direction].name + ' moved to place ' + (index + direction + 1) + '.');
   }
   if (button.hasAttribute('data-remove')) {
+    const removedName = state.draft.exercises[index].name;
     state.draft.exercises = removeAt(state.draft.exercises, index);
     renderDraft();
+    announce(removedName + ' removed.');
+    // Same place in the list (the next exercise slid up), or the one before, or the search box.
+    const rows = document.querySelectorAll('#editor-exercises [data-remove]');
+    const next = rows[Math.min(index, rows.length - 1)];
+    if (next) next.focus();
+    else $('exercise-search').focus();
   }
 });
 
@@ -403,7 +524,18 @@ function renderSearchResults() {
   });
 }
 
-$('exercise-search').addEventListener('input', renderSearchResults);
+// Say how many matches there are once typing pauses (not on every letter).
+let searchAnnounceTimer = null;
+$('exercise-search').addEventListener('input', () => {
+  renderSearchResults();
+  clearTimeout(searchAnnounceTimer);
+  const query = $('exercise-search').value;
+  if (query.trim() === '') return;
+  searchAnnounceTimer = setTimeout(() => {
+    const found = searchExercises(EXERCISES, query).length;
+    announce(searchResultsText(found, Math.min(found, 8)));
+  }, 700);
+});
 
 $('exercise-results').addEventListener('click', (event) => {
   const button = event.target.closest('[data-exercise]');
@@ -416,6 +548,7 @@ $('exercise-results').addEventListener('click', (event) => {
   const exercise = EXERCISES.find((e) => e.id === button.getAttribute('data-exercise'));
   // Default: 3 sets of 10 with 90 seconds of rest, a common starting point.
   state.draft.exercises.push(makeRoutineExercise(exercise, 3, 10, 90));
+  clearTimeout(searchAnnounceTimer); // the "N found" for the old search is no longer true
   $('exercise-search').value = '';
   $('editor-message').textContent = exercise.name + ' added.';
   renderSearchResults();
@@ -424,17 +557,28 @@ $('exercise-results').addEventListener('click', (event) => {
 });
 
 $('new-routine').addEventListener('click', () => openEditor(null));
-$('cancel-edit').addEventListener('click', closeEditor);
+$('cancel-edit').addEventListener('click', () => closeEditor());
 
 $('save-routine').addEventListener('click', () => {
-  const problem = syncDraftFromInputs() || routineProblem(state.draft);
-  if (problem) {
-    $('editor-message').textContent = problem;
+  const boxProblem = syncDraftFromInputs();
+  const check = boxProblem ? { field: 'boxes', message: boxProblem } : routineCheck(state.draft);
+  if (check.message) {
+    $('editor-message').textContent = check.message;
+    // Put the cursor where the fix is: the name, the search box, or the first wrong number.
+    if (check.field === 'name') markInvalid($('routine-name'), $('editor-message'));
+    else if (check.field === 'exercises') $('exercise-search').focus();
+    else {
+      const firstBad = document.querySelector('#editor-exercises [aria-invalid="true"]');
+      if (firstBad) firstBad.focus();
+    }
     return;
   }
+  const savedId = state.draft.id;
+  const savedName = state.draft.name;
   state.routines = upsertById(state.routines, state.draft);
   saveAllRoutines();
-  closeEditor();
+  closeEditor(savedId);
+  announce('Saved "' + savedName + '".');
 });
 
 // ---------- Log tab: start a workout ----------
@@ -459,11 +603,15 @@ function startWorkoutFor(routine) {
   showTab($('tab-log'));
   if (state.active) {
     $('finish-message').textContent = 'Finish or discard this workout before starting another.';
+    focusHeading($('active-title'));
     return;
   }
   state.active = startWorkout(routine, state.workouts, makeId('w'), todayString(), new Date().toISOString());
   saveActiveWorkout(state.active);
   renderLog();
+  // You may have pressed Start in the Routines tab, which is hidden now:
+  // bring the keyboard to the workout you just started.
+  focusHeading($('active-title'));
 }
 
 $('start-button').addEventListener('click', () => {
@@ -556,12 +704,22 @@ function readSetRow(row) {
   return '';
 }
 
+// Ties a wrong weight or reps box to the message under the workout, so a
+// screen reader reads the reason when the box gets focus.
+function linkSetErrors(row) {
+  row.querySelectorAll('[data-field]').forEach((box) => {
+    if (box.getAttribute('aria-invalid') === 'true') box.setAttribute('aria-describedby', 'finish-message');
+    else box.removeAttribute('aria-describedby');
+  });
+}
+
 // Typing in a box saves it straight away (the "change" event fires when you
 // leave the box), so nothing is lost if the phone locks.
 $('active-exercises').addEventListener('change', (event) => {
   const row = event.target.closest('.set-row');
   if (!row) return;
   $('finish-message').textContent = readSetRow(row);
+  linkSetErrors(row);
   saveActiveWorkout(state.active);
 });
 
@@ -575,6 +733,9 @@ $('active-exercises').addEventListener('click', (event) => {
   const set = exercise.sets[Number(row.getAttribute('data-set'))];
   if (problem && !set.done) {
     $('finish-message').textContent = problem;
+    linkSetErrors(row);
+    const bad = row.querySelector('[aria-invalid="true"]');
+    if (bad) bad.focus(); // straight to the box with the typo
     return; // don't tick a set with a typo in it
   }
   set.done = !set.done;
@@ -584,15 +745,18 @@ $('active-exercises').addEventListener('click', (event) => {
   saveActiveWorkout(state.active);
   updateActiveProgress();
   // Ticking a set starts the rest timer with that exercise's rest.
-  if (set.done && exercise.restSec > 0) startRestTimer(exercise.restSec);
+  if (set.done && exercise.restSec > 0) startRestTimer(exercise.restSec, tick);
 });
 
 $('finish-workout').addEventListener('click', () => {
   // Read every row once more, in case a box was typed in but not left yet.
-  document.querySelectorAll('#active-exercises .set-row').forEach(readSetRow);
+  document.querySelectorAll('#active-exercises .set-row').forEach((row) => { readSetRow(row); linkSetErrors(row); });
   const problem = workoutProblem(state.active);
   if (problem) {
     $('finish-message').textContent = problem;
+    // "Tick at least one set": the first tick button is where to go.
+    const firstTick = document.querySelector('#active-exercises [data-tick]');
+    if (firstTick) firstTick.focus();
     return;
   }
   const finished = { ...state.active, finishedAt: new Date().toISOString() };
@@ -614,6 +778,9 @@ $('finish-workout').addEventListener('click', () => {
   renderLog();
   $('log-message').textContent = 'Saved: ' + plural(summary.setsDone, 'set') + '. Nice work.';
   showRecords(records);
+  // The Finish button just hid with the whole workout: land on the records
+  // card if there is one, else on "Start a workout" (with the Saved message).
+  focusHeading(records.length ? $('record-title') : $('start-title'));
 });
 
 // ---------- Personal records ----------
@@ -630,7 +797,10 @@ function showRecords(records) {
   void card.offsetWidth; // reading the size makes the browser notice the class was removed
   card.classList.add('stamp');
 }
-$('record-close').addEventListener('click', () => { $('record-card').hidden = true; });
+$('record-close').addEventListener('click', () => {
+  $('record-card').hidden = true;
+  focusHeading($('start-title'));
+});
 
 // ---------- Plate math ----------
 
@@ -677,6 +847,11 @@ $('discard-workout').addEventListener('click', () => {
 $('discard-keep').addEventListener('click', () => {
   $('finish-row').hidden = false;
   $('discard-confirm').hidden = true;
+  $('discard-workout').focus(); // back where you started
+});
+// Escape in the question means "Keep going".
+$('discard-confirm').addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') $('discard-keep').click();
 });
 $('discard-yes').addEventListener('click', () => {
   state.active = null;
@@ -685,6 +860,8 @@ $('discard-yes').addEventListener('click', () => {
   $('finish-row').hidden = false;
   $('discard-confirm').hidden = true;
   renderLog();
+  announce('Workout discarded.');
+  focusHeading($('start-title'));
 });
 
 // ---------- Rest timer ----------
@@ -693,10 +870,19 @@ $('discard-yes').addEventListener('click', () => {
 // phones slow down timers in the background, so ticks can be late. Instead
 // we remember when the rest ENDS and, at each tick, show "end minus now".
 
-const timer = { endsAt: 0, intervalId: null, hideId: null };
+const timer = { endsAt: 0, intervalId: null, hideId: null, opener: null };
 
-function startRestTimer(seconds) {
-  stopRestTimer();
+// opener: the tick button that started the rest, so focus can go back to it
+// when the panel hides (instead of jumping to the tab bar, far away).
+function startRestTimer(seconds, opener) {
+  // Only stop the clocks here, don't hide the panel: hiding it would throw the
+  // keyboard out of "+15 s" when that button starts a fresh rest.
+  clearInterval(timer.intervalId);
+  clearTimeout(timer.hideId);
+  if (opener) timer.opener = opener;
+  // The digits are role="timer" with aria-live="off" (reading every second
+  // would drown everything else). So we announce the start and the end only.
+  announce('Rest ' + formatSeconds(seconds) + '.');
   timer.endsAt = Date.now() + seconds * 1000;
   $('rest-timer').hidden = false;
   $('rest-timer').classList.remove('is-over');
@@ -714,6 +900,7 @@ function tickRestTimer() {
   timer.intervalId = null;
   $('rest-label').textContent = 'Rest done';
   $('rest-time').textContent = 'Next set when ready';
+  announce('Rest done. Next set when ready.');
   $('rest-timer').classList.add('is-over');
   // A disabled button can't keep keyboard focus: the browser would drop it to
   // the top of the page. So if -15 s had focus, hand it to +15 s first.
@@ -732,9 +919,14 @@ function stopRestTimer() {
   // put it back on the open tab instead of losing it.
   const hadFocus = $('rest-timer').contains(document.activeElement);
   $('rest-timer').hidden = true;
+  const opener = timer.opener;
+  timer.opener = null;
+  if (!hadFocus) return;
+  // Back to the set you just ticked if it's still on screen, else the open tab.
   // "?." only calls focus() if a tab was found; with no match it does nothing
   // instead of crashing on null.
-  if (hadFocus) document.querySelector('[role="tab"][aria-selected="true"]')?.focus();
+  if (opener && opener.isConnected && !opener.closest('[hidden]')) opener.focus();
+  else document.querySelector('[role="tab"][aria-selected="true"]')?.focus();
 }
 
 $('rest-more').addEventListener('click', () => {
@@ -744,6 +936,7 @@ $('rest-more').addEventListener('click', () => {
   }
   timer.endsAt = adjustRestEnd(timer.endsAt, Date.now(), 15);
   tickRestTimer();
+  announce(formatSeconds(secondsLeft(timer.endsAt, Date.now())) + ' left.');
 });
 // -15 s: adjustRestEnd (logic.js) never moves the end into the past, so
 // taking away more than is left just finishes the rest now.
@@ -751,6 +944,8 @@ $('rest-less').addEventListener('click', () => {
   if (timer.intervalId === null) return; // already over
   timer.endsAt = adjustRestEnd(timer.endsAt, Date.now(), -15);
   tickRestTimer();
+  // When that finished the rest, tickRestTimer already said "Rest done".
+  if (timer.intervalId !== null) announce(formatSeconds(secondsLeft(timer.endsAt, Date.now())) + ' left.');
 });
 $('rest-skip').addEventListener('click', stopRestTimer);
 
@@ -1146,6 +1341,7 @@ $('goal-form').addEventListener('submit', (event) => {
     const value = parseWeight(typed);
     if (value === null || value <= 0) {
       $('goal-text').textContent = 'Type a weight, like 100 or 102.5.';
+      markInvalid($('goal-input'), $('goal-text'));
       return;
     }
     goals[exerciseId] = typedWeightToKg(value, goals[exerciseId], unit());
@@ -1384,6 +1580,9 @@ async function submitAccount(isNew) {
   const problem = credentialsProblem(email, password, isNew);
   if (problem) {
     $('account-message').textContent = problem;
+    // credentialsProblemField (cloud.js) says which of the two boxes to fix.
+    const field = credentialsProblemField(email, password, isNew);
+    markInvalid(field === 'email' ? $('account-email') : $('account-password'), $('account-message'));
     return;
   }
   // Disable the buttons while waiting so a double click doesn't send twice.
@@ -1404,6 +1603,8 @@ async function submitAccount(isNew) {
   if (result.session) {
     pulledOnce = false;
     reloadData(true); // switch to the account's copy right away
+    // The login form (and the button you pressed) just hid: land on the card's title.
+    focusHeading($('account-title'));
     await syncAndShow();
   }
 }
@@ -1428,6 +1629,7 @@ async function doLogOut(force) {
   $('account-message').textContent = 'Logged out. You are back to the data saved in this browser.';
   pulledOnce = false;
   reloadData(true);
+  focusHeading($('account-title')); // the Log out button is hidden now
 }
 $('logout-button').addEventListener('click', () => doLogOut(false));
 
@@ -1449,6 +1651,7 @@ $('delete-account').addEventListener('click', async () => {
   $('account-message').textContent = 'Your account and its data are deleted. You are back to the data saved in this browser.';
   pulledOnce = false;
   reloadData(true);
+  focusHeading($('account-title'));
 });
 $('logout-anyway').addEventListener('click', () => doLogOut(true));
 
@@ -1533,6 +1736,9 @@ async function loadAndShowCommunity(ticket) {
 
 function renderCommunity() {
   const list = $('community-list');
+  // Every click here redraws the list; remember which button had focus so the
+  // keyboard stays on "the same" button afterwards (see rememberFocus).
+  const focusSelector = rememberFocus(list);
   list.replaceChildren();
   const today = todayString();
   community.posts.forEach((post) => {
@@ -1561,7 +1767,9 @@ function renderCommunity() {
           'aria-pressed': String(post.voted),
           'aria-label': (post.voted ? 'Remove your upvote' : 'Upvote') + ' (' + plural(post.votes, 'upvote') + ')',
         }, '▲ ' + post.votes),
-        el('button', { type: 'button', class: 'primary', 'data-action': 'save-copy', disabled: saved }, saved ? 'Saved to your routines' : 'Save a copy'),
+        // aria-disabled (not disabled) once saved: a disabled button would drop
+        // the keyboard focus you just pressed it with.
+        el('button', { type: 'button', class: 'primary', 'data-action': 'save-copy', 'aria-disabled': saved ? 'true' : null }, saved ? 'Saved to your routines' : 'Save a copy'),
         el('button', {
           type: 'button',
           class: 'secondary',
@@ -1585,7 +1793,17 @@ function renderCommunity() {
   if (community.confirmUnshareId) {
     const keep = list.querySelector('[data-action="keep-shared"]');
     if (keep) keep.focus();
+  } else {
+    restoreFocus(list, focusSelector);
   }
+}
+
+// Focus one button of one post card (after a redraw).
+function focusPostButton(postId, ownPairs, inside) {
+  const selector = attributeSelector([['data-post', postId]]) + ' ' + (inside ? inside + ' ' : '') + attributeSelector(ownPairs);
+  const button = $('community-list').querySelector(selector);
+  if (button) button.focus();
+  return Boolean(button);
 }
 
 $('community-list').addEventListener('click', async (event) => {
@@ -1596,11 +1814,13 @@ $('community-list').addEventListener('click', async (event) => {
   const action = button.getAttribute('data-action');
 
   if (action === 'save-copy') {
+    if (community.savedIds.includes(post.id)) return; // already saved (the button only looks disabled)
     state.routines.push(routineFromPost(post, makeId('r'), new Date().toISOString()));
     saveAllRoutines();
     renderRoutines();
     community.savedIds.push(post.id);
     renderCommunity();
+    announce('Saved a copy of "' + post.title + '" to your routines.');
   }
   if (action === 'vote') {
     // "Optimistic": show the new count right away, then tell the database.
@@ -1623,19 +1843,25 @@ $('community-list').addEventListener('click', async (event) => {
     return;
   }
   if (action === 'show-forks') {
-    showFiltered({ forksOf: post.id, title: 'Forks of "' + post.title + '"' });
+    await showFiltered({ forksOf: post.id, title: 'Forks of "' + post.title + '"' });
+    $('community-back').focus(); // the list was replaced: start at the bar that says what this is
     return;
   }
   if (action === 'show-parent' && post.parent) {
-    showFiltered({ id: post.parent.id, title: 'The original of "' + post.title + '"' });
+    await showFiltered({ id: post.parent.id, title: 'The original of "' + post.title + '"' });
+    $('community-back').focus();
     return;
   }
   if (action === 'report' || action === 'report-cancel') {
     const kind = button.getAttribute('data-kind');
     const id = button.getAttribute('data-id');
+    if (action === 'report' && community.reportedIds.includes(id)) return; // already reported
     community.reporting = action === 'report' ? { kind, id } : null;
     community.reportDraft = { reason: '', note: '' };
     renderCommunity();
+    // Opening: straight to the first question. Cancel: back to Report.
+    if (action === 'report') $('community-list').querySelector('[name="report-reason"]')?.focus();
+    else focusPostButton(post.id, [['data-action', 'report'], ['data-id', id]]);
     return;
   }
   if (action === 'report-send') {
@@ -1651,26 +1877,45 @@ $('community-list').addEventListener('click', async (event) => {
     return;
   }
   if (action === 'unshare') community.confirmUnshareId = post.id;
-  if (action === 'keep-shared') community.confirmUnshareId = null;
+  if (action === 'keep-shared') {
+    community.confirmUnshareId = null;
+    renderCommunity();
+    focusPostButton(post.id, [['data-action', 'unshare']]); // back where you started
+    return;
+  }
   if (action === 'confirm-unshare') {
     community.confirmUnshareId = null;
     const result = await unshareRoutine(post.id);
     if (!result.ok) {
       communityStatus(result.message);
       renderCommunity();
+      focusPostButton(post.id, [['data-action', 'unshare']]);
       return;
     }
     await refreshCommunity();
+    announce('Stopped sharing "' + post.title + '".');
+    focusHeading($('community-title')); // the post is gone from the list
     return;
   }
   renderCommunity();
+});
+
+// Escape in "Stop sharing?" or in a report form backs out, like its Keep/Cancel button.
+$('community-list').addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape') return;
+  const back = community.confirmUnshareId
+    ? $('community-list').querySelector('[data-action="keep-shared"]')
+    : community.reporting && $('community-list').querySelector('[data-action="report-cancel"]');
+  if (back) back.click();
 });
 
 // ---------- Comments ----------
 // Drawn inside the open post's card.
 function renderComments() {
   return el('div', { class: 'comments' }, [
-    el('p', { class: 'form-message', role: 'status' }, community.commentsStatus),
+    // Only one post's comments are open at a time, so this id is unique. The
+    // comment boxes point at it with aria-describedby when something's wrong.
+    el('p', { class: 'form-message', role: 'status', id: 'comments-status' }, community.commentsStatus),
     el('ul', { class: 'comment-list' }, community.comments.map((comment) =>
       el('li', { 'data-comment': comment.id }, [
         el('p', { class: 'post-meta' }, comment.author + ' · ' + friendlyDate(localDateString(new Date(comment.createdAt)), todayString())),
@@ -1733,10 +1978,15 @@ $('community-list').addEventListener('submit', async (event) => {
   const post = community.posts.find((p) => p.id === community.openComments);
   if (!post) return;
   const button = event.target.querySelector('button[type="submit"]');
-  const problem = commentProblem(community.commentDraft);
-  if (problem) {
-    community.commentsStatus = problem;
+  const check = commentCheck(community.commentDraft);
+  if (check.message) {
+    community.commentsStatus = check.message;
     renderCommunity();
+    // The status line was just redrawn (new elements aren't always read out),
+    // so say it through the announcer too, and put the cursor in the box to fix.
+    announce(check.message);
+    const box = $('community-list').querySelector('[name="' + (check.field === 'body' ? 'comment-body' : 'comment-author') + '"]');
+    if (box) markInvalid(box, $('comments-status'));
     return;
   }
   button.disabled = true; // no double comments from a double click
@@ -1750,6 +2000,9 @@ $('community-list').addEventListener('submit', async (event) => {
   community.commentDraft.body = '';
   replacePost({ ...post, commentCount: post.commentCount + 1 });
   await loadOpenComments(post.id);
+  announce('Comment posted.');
+  // Ready for another comment (the Post button was disabled while sending).
+  $('community-list').querySelector('[name="comment-body"]')?.focus();
 });
 
 async function deleteOneComment(post, commentId) {
@@ -1761,6 +2014,9 @@ async function deleteOneComment(post, commentId) {
   }
   replacePost({ ...post, commentCount: Math.max(0, post.commentCount - 1) });
   await loadOpenComments(post.id);
+  announce('Comment deleted.');
+  // Its Delete button is gone: go back to the post's Comments button.
+  focusPostButton(post.id, [['data-action', 'comments']]);
 }
 
 // ---------- Moderation ----------
@@ -1777,7 +2033,8 @@ function reportButton(kind, id) {
     'data-action': 'report',
     'data-kind': kind,
     'data-id': id,
-    disabled: done,
+    // aria-disabled keeps the focus on it once it says "Reported".
+    'aria-disabled': done ? 'true' : null,
   }, done ? 'Reported' : 'Report');
 }
 
@@ -1814,6 +2071,10 @@ async function submitReport(button) {
   const problem = reportProblem(community.reportDraft);
   if (problem) {
     communityStatus(problem);
+    // Both report problems are fixed in this card: the reason (most often) or the note.
+    const reasonBox = $('community-list').querySelector('[name="report-reason"]');
+    const noteBox = $('community-list').querySelector('[name="report-note"]');
+    markInvalid(reasonBox && !reasonBox.value ? reasonBox : noteBox, $('community-status'));
     return;
   }
   button.disabled = true;
@@ -1828,18 +2089,30 @@ async function submitReport(button) {
   community.reportedIds.push(id);
   communityStatus(result.already ? 'You had already reported this. Thanks.' : 'Thanks. An admin will look at it.');
   renderCommunity();
+  // The form closed: back to its Report button (it now says "Reported").
+  $('community-list').querySelector(attributeSelector([['data-action', 'report'], ['data-id', id]]))?.focus();
 }
 
 $('join-button').addEventListener('click', async () => {
   if (!$('join-adult').checked) {
     $('join-message').textContent = 'Tick the box to confirm you are 18 or older.';
+    markInvalid($('join-adult'), $('join-message'));
     return;
   }
   $('join-button').disabled = true;
   const result = await joinCommunity();
   $('join-button').disabled = false;
   $('join-message').textContent = result.ok ? '' : result.message;
-  if (result.ok) await refreshCommunity();
+  if (result.ok) {
+    await refreshCommunity();
+    announce('You joined the community.');
+    focusHeading($('community-title')); // the join card just hid
+  }
+});
+// A checkbox sends "change", not "input": take its wrong mark off when ticked.
+$('join-adult').addEventListener('change', () => {
+  $('join-adult').removeAttribute('aria-invalid');
+  $('join-adult').removeAttribute('aria-describedby');
 });
 
 // Admins: the list of reports, instead of the posts.
@@ -1886,23 +2159,42 @@ $('report-list').addEventListener('click', async (event) => {
     : await hideThing(report.kind, report.targetId, action === 'hide');
   if (!result.ok) {
     button.disabled = false;
+    button.focus();
     $('reports-status').textContent = result.message;
     return;
   }
+  const ids = community.reports.map((r) => r.id);
   await showReports(true);
+  announce(action === 'dismiss' ? 'Report dismissed.' : action === 'hide' ? 'Hidden.' : 'Shown again.');
+  // The same report's next button if it's still there, else the next report, else Back.
+  const list = $('report-list');
+  const same = list.querySelector(attributeSelector([['data-report', report.id]]) + ' button');
+  const nextId = neighbourAfterRemoval(ids, report.id);
+  const next = nextId && list.querySelector(attributeSelector([['data-report', nextId]]) + ' button');
+  (same || next || $('reports-back')).focus();
 });
 
-$('reports-button').addEventListener('click', () => showReports(true));
-$('reports-back').addEventListener('click', () => showReports(false));
+$('reports-button').addEventListener('click', async () => {
+  await showReports(true);
+  (document.querySelector('#report-list button') || $('reports-back')).focus();
+});
+$('reports-back').addEventListener('click', async () => {
+  await showReports(false);
+  $('reports-button').focus(); // the Back button hid with the reports
+});
 
 // Show only some posts (forks of one, or one original).
 function showFiltered(filter) {
   community.filter = filter;
   community.openComments = null;
-  refreshCommunity();
+  const loading = refreshCommunity();
   window.scrollTo(0, 0);
+  return loading;
 }
-$('community-back').addEventListener('click', () => showFiltered(null));
+$('community-back').addEventListener('click', () => {
+  showFiltered(null);
+  focusHeading($('community-title')); // the bar with this button just hid
+});
 
 function replacePost(post) {
   community.posts = community.posts.map((p) => (p.id === post.id ? post : p));
@@ -1930,6 +2222,7 @@ async function openShareForm(routine) {
   // Join first (the join card is showing), then press Share again.
   if (!community.member) {
     closeShareForm();
+    focusHeading($('join-title'));
     return;
   }
   const existing = myPostFor(community.posts, community.me, routine.id);
@@ -1953,9 +2246,10 @@ $('publish-form').addEventListener('submit', async (event) => {
     description: $('publish-description').value,
     author: $('publish-author').value,
   };
-  const problem = publishProblem(form);
-  if (problem) {
-    $('publish-message').textContent = problem;
+  const check = publishCheck(form);
+  if (check.message) {
+    $('publish-message').textContent = check.message;
+    markInvalid($('publish-' + check.field), $('publish-message'));
     return;
   }
   $('publish-submit').disabled = true; // no double posts from a double click
@@ -1968,8 +2262,13 @@ $('publish-form').addEventListener('submit', async (event) => {
   }
   closeShareForm();
   await refreshCommunity();
+  announce('Shared.');
+  focusHeading($('community-title')); // the form just closed
 });
-$('publish-cancel').addEventListener('click', closeShareForm);
+$('publish-cancel').addEventListener('click', () => {
+  closeShareForm();
+  focusHeading($('community-title'));
+});
 $('community-refresh').addEventListener('click', refreshCommunity);
 // Opening the tab always shows the latest posts.
 $('tab-community').addEventListener('click', refreshCommunity);

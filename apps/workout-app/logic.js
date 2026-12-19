@@ -77,12 +77,18 @@ function parseWholeNumber(text, min, max) {
 // Checks a routine before saving. Returns '' when it's fine, or a short
 // friendly sentence saying what to fix.
 function routineProblem(routine) {
+  return routineCheck(routine).message;
+}
+
+// The same check, plus WHICH box is wrong ('name' or 'exercises'), so the page
+// can mark that box and put the cursor in it. { field: '', message: '' } = fine.
+function routineCheck(routine) {
   const name = String(routine.name || '').trim();
-  if (name === '') return 'Give the routine a name.';
-  if (name.length > LIMITS.nameLength) return 'Keep the name under ' + LIMITS.nameLength + ' characters.';
-  if (!Array.isArray(routine.exercises) || routine.exercises.length === 0) return 'Add at least one exercise.';
-  if (routine.exercises.length > LIMITS.maxExercises) return 'That is a lot of exercises: keep it to ' + LIMITS.maxExercises + '.';
-  return '';
+  if (name === '') return { field: 'name', message: 'Give the routine a name.' };
+  if (name.length > LIMITS.nameLength) return { field: 'name', message: 'Keep the name under ' + LIMITS.nameLength + ' characters.' };
+  if (!Array.isArray(routine.exercises) || routine.exercises.length === 0) return { field: 'exercises', message: 'Add at least one exercise.' };
+  if (routine.exercises.length > LIMITS.maxExercises) return { field: 'exercises', message: 'That is a lot of exercises: keep it to ' + LIMITS.maxExercises + '.' };
+  return { field: '', message: '' };
 }
 
 // A light shape check, used when loading saved data or importing a file,
@@ -739,17 +745,23 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
 // Checks the "Share" form. Same limits as the database, so the person gets a
 // clear sentence here instead of a refusal from the server.
 function publishProblem(form) {
+  return publishCheck(form).message;
+}
+
+// The same check, plus which box to fix: 'title', 'description' or 'author'.
+function publishCheck(form) {
   const title = String(form.title || '').trim();
   const description = String(form.description || '').trim();
   const author = String(form.author || '').trim();
-  if (title === '') return 'Give your post a title.';
-  if (title.length > COMMUNITY.titleLength) return 'Keep the title under ' + COMMUNITY.titleLength + ' characters.';
-  if (description.length > COMMUNITY.descriptionLength) return 'Keep the description under ' + COMMUNITY.descriptionLength + ' characters.';
-  if (author === '') return 'Pick a name to show. A nickname is perfect.';
-  if (author.length > COMMUNITY.authorLength) return 'Keep the name under ' + COMMUNITY.authorLength + ' characters.';
+  const bad = (field, message) => ({ field, message });
+  if (title === '') return bad('title', 'Give your post a title.');
+  if (title.length > COMMUNITY.titleLength) return bad('title', 'Keep the title under ' + COMMUNITY.titleLength + ' characters.');
+  if (description.length > COMMUNITY.descriptionLength) return bad('description', 'Keep the description under ' + COMMUNITY.descriptionLength + ' characters.');
+  if (author === '') return bad('author', 'Pick a name to show. A nickname is perfect.');
+  if (author.length > COMMUNITY.authorLength) return bad('author', 'Keep the name under ' + COMMUNITY.authorLength + ' characters.');
   // An email here would be public: refuse it, in case someone types theirs.
-  if (author.includes('@')) return 'Use a nickname, not an email address.';
-  return '';
+  if (author.includes('@')) return bad('author', 'Use a nickname, not an email address.');
+  return bad('', '');
 }
 
 // What goes public: only the plan. No device ids, no dates, no "forked from"
@@ -848,14 +860,20 @@ const COMMENT_LENGTH = 500;
 
 // The comment form: some words, and a nickname (same rules as posts).
 function commentProblem(form) {
+  return commentCheck(form).message;
+}
+
+// The same check, plus which box to fix: 'body' or 'author'.
+function commentCheck(form) {
+  const bad = (field, message) => ({ field, message });
   const body = String(form.body || '').trim();
-  if (body === '') return 'Write something first.';
-  if (body.length > COMMENT_LENGTH) return 'Keep it under ' + COMMENT_LENGTH + ' characters.';
+  if (body === '') return bad('body', 'Write something first.');
+  if (body.length > COMMENT_LENGTH) return bad('body', 'Keep it under ' + COMMENT_LENGTH + ' characters.');
   const author = String(form.author || '').trim();
-  if (author === '') return 'Pick a name to show. A nickname is perfect.';
-  if (author.length > COMMUNITY.authorLength) return 'Keep the name under ' + COMMUNITY.authorLength + ' characters.';
-  if (author.includes('@')) return 'Use a nickname, not an email address.';
-  return '';
+  if (author === '') return bad('author', 'Pick a name to show. A nickname is perfect.');
+  if (author.length > COMMUNITY.authorLength) return bad('author', 'Keep the name under ' + COMMUNITY.authorLength + ' characters.');
+  if (author.includes('@')) return bad('author', 'Use a nickname, not an email address.');
+  return bad('', '');
 }
 
 // Like cleanPost: a comment from the database, checked, or null.
@@ -1332,8 +1350,52 @@ function cardForDay(cards, todayString) {
 
 // Lets tests.js (which runs in Node, not a browser) use these functions.
 // In the browser, "module" doesn't exist, so this part is skipped.
+
+// ---------- Keyboard and focus helpers (accessibility pass 2) ----------
+
+// After an item leaves a list, which one should get the keyboard focus? The one
+// that slid into its place, or the one before if it was last, or null when the
+// list is empty (the caller then focuses the list's heading). Otherwise focus
+// falls back to the top of the page and you lose your place.
+function neighbourAfterRemoval(ids, removedId) {
+  const index = ids.indexOf(removedId);
+  if (index === -1) return null;
+  if (index + 1 < ids.length) return ids[index + 1];
+  if (index > 0) return ids[index - 1];
+  return null;
+}
+
+// A screen reader only reads a live region (role="status") when its text
+// CHANGES: "Copied." twice in a row would be silent the second time. A
+// no-break space at the end makes the text new for the browser, same to the ear.
+function freshMessage(previous, next) {
+  if (next === '') return '';
+  return previous === next ? next + '\u00a0' : next;
+}
+
+// Builds a CSS selector like [data-post="p1"][data-action="vote"] from pairs,
+// so app.js can find "the same button" again after a list is redrawn.
+// Quotes and backslashes in a value are escaped so a strange id can't break it.
+function attributeSelector(pairs) {
+  return pairs
+    .filter(([, value]) => value !== null && value !== undefined && value !== '')
+    .map(([name, value]) => '[' + name + '="' + String(value).replace(/["\\]/g, '\\$&') + '"]')
+    .join('');
+}
+
+// What a screen reader hears after typing in the exercise search. Short on
+// purpose: it's read once the typing pauses, not on every letter.
+function searchResultsText(found, shown) {
+  if (found === 0) return 'No exercise matches.';
+  if (found === 1) return '1 exercise found.';
+  if (found > shown) return found + ' exercises found, showing the first ' + shown + '.';
+  return found + ' exercises found.';
+}
+
 if (typeof module !== 'undefined') {
   module.exports = {
+    routineCheck, publishCheck, commentCheck,
+    neighbourAfterRemoval, freshMessage, attributeSelector, searchResultsText,
     cardForDay,
     cutText,
     addDaysTo,

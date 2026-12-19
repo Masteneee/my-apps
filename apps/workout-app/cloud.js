@@ -25,14 +25,24 @@ function isCloudConfig(config) {
 // Checked before sending, so obvious typos get a message right away.
 // isNew: creating an account (needs the longer password).
 function credentialsProblem(email, password, isNew) {
-  const cleanEmail = String(email || '').trim();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail) || cleanEmail.length > 254) {
-    return 'Type a real email address, like name@example.com.';
-  }
+  const field = credentialsProblemField(email, password, isNew);
+  if (field === 'email') return 'Type a real email address, like name@example.com.';
   const pass = String(password || '');
-  if (isNew && pass.length < 8) return 'Pick a password with at least 8 characters.';
-  if (pass.length === 0) return 'Type your password.';
-  if (pass.length > 72) return 'That password is too long (72 characters max).';
+  if (field === 'password') {
+    if (isNew && pass.length < 8) return 'Pick a password with at least 8 characters.';
+    if (pass.length === 0) return 'Type your password.';
+    return 'That password is too long (72 characters max).';
+  }
+  return null;
+}
+
+// Which box the problem above is in: 'email', 'password' or null (both fine).
+// app.js uses it to mark that box and put the cursor in it.
+function credentialsProblemField(email, password, isNew) {
+  const cleanEmail = String(email || '').trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail) || cleanEmail.length > 254) return 'email';
+  const pass = String(password || '');
+  if ((isNew && pass.length < 8) || pass.length === 0 || pass.length > 72) return 'password';
   return null;
 }
 
@@ -416,6 +426,7 @@ function makeCloud(config, fetchFn, nowFn) {
 
 if (typeof module !== 'undefined') {
   module.exports = {
+    credentialsProblemField,
     isCloudConfig,
     credentialsProblem,
     friendlyCloudError,

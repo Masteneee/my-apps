@@ -60,7 +60,7 @@
           </div>
         </section>
         <div class="section-head">
-          <h2>My routines</h2>
+          <h2 id="routines-title">My routines</h2>
           <button type="button" id="new-routine" class="primary">New routine</button>
         </div>
         <p id="routines-empty" class="empty-note">No routines yet. Make one, or copy a starter split below.</p>
@@ -83,7 +83,7 @@
         <h2 id="editor-title">New routine</h2>
         <label class="field">
           <span>Name</span>
-          <input id="routine-name" type="text" maxlength="40" autocomplete="off" placeholder="Push day, Full body A...">
+          <input id="routine-name" type="text" aria-required="true" maxlength="40" autocomplete="off" placeholder="Push day, Full body A...">
         </label>
 
         <ol id="editor-exercises" class="editor-exercises"></ol>
@@ -108,7 +108,7 @@
     <section id="panel-log" role="tabpanel" aria-labelledby="tab-log" hidden>
       <!-- Pick a routine and start. Hidden while a workout is going. -->
       <div id="start-card" class="card">
-        <h2>Start a workout</h2>
+        <h2 id="start-title">Start a workout</h2>
         <p id="start-empty" class="empty-note">Make a routine in the Routines tab first.</p>
         <div id="start-form">
           <label class="field">
@@ -213,14 +213,14 @@
       <!-- Optional account. app.js shows one of the three parts:
            accounts off (config.js empty), the login form, or "logged in". -->
       <div class="card" id="account-card">
-        <h2>Account</h2>
+        <h2 id="account-title">Account</h2>
         <p id="account-off" class="muted small">Saved in this browser. Keep a backup now and then.</p>
         <form id="account-form" novalidate hidden>
           <p class="muted small">Optional. Sync to your other devices.</p>
           <label class="field"><span>Email</span>
-            <input type="email" id="account-email" autocomplete="email" maxlength="254"></label>
+            <input type="email" id="account-email" autocomplete="email" aria-required="true" maxlength="254"></label>
           <label class="field"><span>Password</span>
-            <input type="password" id="account-password" autocomplete="current-password" maxlength="72"></label>
+            <input type="password" id="account-password" autocomplete="current-password" aria-required="true" maxlength="72"></label>
           <div class="button-row">
             <button type="submit" id="login-button" class="primary">Log in</button>
             <button type="button" id="signup-button" class="secondary">Create account</button>
@@ -325,7 +325,7 @@
     <!-- Routines people chose to share. Needs an account. -->
     <section id="panel-community" role="tabpanel" aria-labelledby="tab-community" hidden>
       <div class="section-head">
-        <h2>Community</h2>
+        <h2 id="community-title">Community</h2>
         <div class="button-row compact">
           <!-- Only shown to admins. -->
           <button type="button" id="reports-button" class="secondary" hidden>Reports</button>
@@ -335,7 +335,7 @@
 
       <!-- The community is 18+ for now. Shown until you join. -->
       <div id="community-join" class="card" hidden>
-        <h3>Before you join</h3>
+        <h3 id="join-title">Before you join</h3>
         <p>The community is 18+ for now. Everything else is open to all.</p>
         <p class="muted small">Be kind, no selling, and no advice that could hurt someone. You can report anything that breaks these rules.</p>
         <label class="check-line"><input type="checkbox" id="join-adult"> I'm 18 or older</label>
@@ -370,7 +370,7 @@
         <p class="muted small">Others see the routine and your name. Never your email or workouts.</p>
         <label class="field">
           <span>Title</span>
-          <input id="publish-title" type="text" maxlength="60" autocomplete="off">
+          <input id="publish-title" type="text" aria-required="true" maxlength="60" autocomplete="off">
         </label>
         <label class="field">
           <span>Description (optional): who is it for, how often</span>
@@ -378,7 +378,7 @@
         </label>
         <label class="field">
           <span>Name shown (a nickname)</span>
-          <input id="publish-author" type="text" maxlength="30" autocomplete="nickname">
+          <input id="publish-author" type="text" aria-required="true" maxlength="30" autocomplete="nickname">
         </label>
         <p id="publish-message" class="form-message" role="status"></p>
         <div class="button-row">
@@ -389,6 +389,10 @@
 
       <ul id="community-list" class="stack"></ul>
     </section>
+    <!-- One shared "announcer" (accessibility pass 2): app.js puts short news
+         here ("Rest done", "Routine deleted", "3 exercises found") so screen
+         readers say it, even when the thing that changed is redrawn or hidden. -->
+    <p id="announcer" class="visually-hidden" role="status"></p>
   </main>
 
   <!-- The rest timer, stuck above the tab bar while it runs. -->

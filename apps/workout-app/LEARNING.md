@@ -1200,3 +1200,19 @@ Fuzzed: `parseWeight`, `parseWholeNumber`, `routineFromHash` (random text, rando
 Also added: a link round trip with accents and emoji (decode(encode(x)) gives x back), a seeded fuzz test and a speed test. 165 tests before, 170 now.
 
 **Try it yourself.** In tests.js, use `linkFor` to make a link whose exercise `name` is 5,000 letters long. Does `routineFromHash` accept it? Should it? (Look at how `cleanPost` limits names to 80.)
+
+## Accessibility pass 2 (Dec 2026)
+
+axe already passed. This pass reads every screen as a keyboard and screen-reader user would.
+
+- **Focus no longer falls to the top of the page.** Many buttons hide or get redrawn once pressed: Delete/Keep it on a routine, Make a copy, Start (it switches tab), Finish, Discard, Close on the records card, Hide, Add/Dismiss on a shared link, Save/Cancel in the editor, every button in Community. Each now sends the focus somewhere sensible: the same button on the redrawn card, the next routine (`neighbourAfterRemoval`), or a heading. Community remembers which button had focus before each redraw and finds its twin after (`rememberFocus` / `restoreFocus`, with `attributeSelector` from logic.js to build the selector).
+- **Up/Down in the editor** at the top or bottom: that button turns disabled and can't hold focus, so the focus moves to the row's other arrow.
+- **The rest timer talks once, not every second.** The digits stay silent; a hidden `#announcer` says "Rest 1:30.", "1:45 left." after ±15 s, and "Rest done." When the panel hides, focus goes back to the set you ticked.
+- **Errors point at their box.** New `routineCheck`, `publishCheck`, `commentCheck` (logic.js) and `credentialsProblemField` (cloud.js) say WHICH box is wrong; the page marks it (`aria-invalid` + `aria-describedby`) and puts the cursor there. A refused tick or Finish goes to the wrong box or the first tick.
+- **Announcements:** search results count (once typing pauses), routine saved/deleted/copied, comment posted/deleted, shared, joined. Comment errors were in a line rebuilt on every redraw (often not read), so they go through the announcer too.
+- `.form-message:empty` was `display: none`, which removes a live region from the accessibility tree; its first message was often never read. It is now moved out of sight instead.
+- "Saved to your routines" and "Reported" use `aria-disabled` instead of `disabled`, so the button keeps the focus you pressed it with. Escape backs out of Discard, Unshare and the report form.
+
+**Concept: one announcer.** A live region (`role="status"`) is read when its text changes. If the element itself is thrown away and rebuilt with the text already in it, many screen readers say nothing. One permanent, invisible `#announcer` that only ever changes its text is the reliable way.
+
+**Try it yourself.** Start a workout, tick a set, and press +15 s with the keyboard. Then open app.js, find `announce(formatSeconds(...) + ' left.')`, and change it to also say which exercise you're resting for. Where can you find that name?

@@ -1959,6 +1959,58 @@ test('bug hunt 4: a very long weight or link is handled fast (no regex that gets
   }
 });
 
+// ---------- Accessibility pass 2: focus, announcements, which box is wrong ----------
+
+test('neighbourAfterRemoval: next, else previous, else null', () => {
+  assert.strictEqual(logic.neighbourAfterRemoval(['a', 'b', 'c'], 'b'), 'c');
+  assert.strictEqual(logic.neighbourAfterRemoval(['a', 'b', 'c'], 'c'), 'b');
+  assert.strictEqual(logic.neighbourAfterRemoval(['a'], 'a'), null);
+  assert.strictEqual(logic.neighbourAfterRemoval(['a'], 'x'), null);
+});
+
+test('freshMessage: the same sentence twice is still a change', () => {
+  assert.strictEqual(logic.freshMessage('', 'Copied.'), 'Copied.');
+  assert.strictEqual(logic.freshMessage('Copied.', 'Copied.'), 'Copied.\u00a0');
+  assert.strictEqual(logic.freshMessage('Copied.', ''), '');
+});
+
+test('attributeSelector: skips empty parts and escapes quotes', () => {
+  assert.strictEqual(logic.attributeSelector([['data-post', 'p1'], ['data-action', 'vote'], ['name', null]]),
+    '[data-post="p1"][data-action="vote"]');
+  assert.strictEqual(logic.attributeSelector([['data-id', 'a"b\\c']]), '[data-id="a\\"b\\\\c"]');
+  assert.strictEqual(logic.attributeSelector([]), '');
+});
+
+test('searchResultsText: short counts for a screen reader', () => {
+  assert.strictEqual(logic.searchResultsText(0, 0), 'No exercise matches.');
+  assert.strictEqual(logic.searchResultsText(1, 1), '1 exercise found.');
+  assert.strictEqual(logic.searchResultsText(3, 3), '3 exercises found.');
+  assert.strictEqual(logic.searchResultsText(20, 8), '20 exercises found, showing the first 8.');
+});
+
+test('the *Check functions name the box to fix and agree with *Problem', () => {
+  assert.deepStrictEqual(logic.routineCheck({ name: '', exercises: [] }), { field: 'name', message: 'Give the routine a name.' });
+  assert.strictEqual(logic.routineCheck({ name: 'Push', exercises: [] }).field, 'exercises');
+  assert.strictEqual(logic.publishCheck({ title: '', author: 'x' }).field, 'title');
+  assert.strictEqual(logic.publishCheck({ title: 'T', description: 'x'.repeat(999), author: 'x' }).field, 'description');
+  assert.strictEqual(logic.publishCheck({ title: 'T', author: 'me@mail.com' }).field, 'author');
+  assert.deepStrictEqual(logic.publishCheck({ title: 'T', author: 'Sam' }), { field: '', message: '' });
+  assert.strictEqual(logic.commentCheck({ body: '', author: 'Sam' }).field, 'body');
+  assert.strictEqual(logic.commentCheck({ body: 'Nice', author: '' }).field, 'author');
+  for (const form of [{ title: '' }, { title: 'T', author: '' }, { title: 'T', author: 'Sam' }]) {
+    assert.strictEqual(logic.publishProblem(form), logic.publishCheck(form).message);
+  }
+});
+
+test('credentialsProblemField points at the box the message is about', () => {
+  const cloudModule = require('./cloud.js');
+  assert.strictEqual(cloudModule.credentialsProblemField('nope', 'longpassword', false), 'email');
+  assert.strictEqual(cloudModule.credentialsProblemField('a@b.co', '', false), 'password');
+  assert.strictEqual(cloudModule.credentialsProblemField('a@b.co', 'short', true), 'password');
+  assert.strictEqual(cloudModule.credentialsProblemField('a@b.co', 'longpassword', true), null);
+  assert.strictEqual(cloudModule.credentialsProblem('a@b.co', 'x'.repeat(80), false), 'That password is too long (72 characters max).');
+});
+
 // Runs the async tests in order, then prints the total.
 (async () => {
   for (const { name, fn } of asyncTests) {
