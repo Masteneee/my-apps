@@ -1923,3 +1923,6 @@ Change the reason so it reads "Also Sci-Fi and Mystery" instead of "Also Sci-Fi,
 
 ### Exercise
 Give the poster shade a second line with the media type ("Movie", "Manga") under the year. Hint: `TYPE_LABELS[log.media.type].one` from `lib/media/display.ts`, in a `<span>` with `text-xs`, inside `.poster-reveal` in PosterGrid.tsx.
+
+### Landmarks (accessibility check, Dec 2026)
+An automated checker (axe) flagged content sitting outside any "landmark". Landmarks are the big regions a screen reader can jump between: header, nav, main, aside, footer, or a section with a label. Everything on the page should live inside one, so nothing gets skipped. Exercise: open the page with your browser's accessibility tree (DevTools, Accessibility panel) and list the landmarks you see.
