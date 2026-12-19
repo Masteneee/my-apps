@@ -759,3 +759,20 @@ Goal: send less JavaScript before a page can start. "First Load JS" is what the 
 **Looked at and left alone:** the Bitter font (one variable file already), the KaTeX CSS in the layout (CSS, not JavaScript, and math would look broken while it loads), the home page's data loading (already one pass, no double fetch), no images to size.
 
 **Exercise:** in `components/SlotPlanner.tsx`, `slotsToIcs` (the calendar file) only runs when you press the download button. Move its import inside that click handler with `await import("@/lib/study/ics")`, run `npm run build`, and compare the size of the `/concentration` chunks in `.next/static/chunks` before and after. If it didn't shrink by at least 1 KB, undo it: a small file isn't worth its own chunk.
+
+## Bug hunt 3: data and time (Dec 2026)
+
+Third pass, with three new questions: does data come back the same after a save and a load, what happens after a year of use (thousands of cards and reviews), and what happens when time passes with the page open? The tests are in `lib/study/data-time.test.ts`; each "bug:" test failed before its fix.
+
+**1. A full browser storage gave an English error (`lib/study/mock.ts`).** In demo mode everything lives in localStorage, and the browser gives about 5 MB per site. Measured: one review takes about 170 characters, so 5,000 cards and 30,000 reviews (a heavy year, 80 a day) is more than 5 MB. Past that, saving threw the browser's own "The quota has been exceeded.", which doesn't say what happened or what to do. Fix: `save()` catches that one error (`isQuotaError`) and says in French that the storage is full, nothing was saved, and what to do. `setItem` saves all or nothing, so your old data stays. Any other error still goes through unchanged.
+
+**2. The home page and the focus page kept yesterday's date (`components/useToday.ts`).** Pages read the date once, when they opened. Left open past midnight: the home plan still showed yesterday's cards, and after the next re-draw the exam line could say "Examen dans -1 jours" (the plan was made with yesterday's exam, the line counted from today). On the focus page, the week total and the streak only moved while a timer was running. Fix: `useToday()` gives the date and wakes up just after midnight (`msUntilTomorrow` in `lib/study/clock.ts`, which also handles the 23- and 25-hour days when the clocks change) and when the tab comes back from sleep. The home page reloads its plan when the date changes, and passes the SAME date to `TodayPlan`, so the two can't disagree.
+
+**3. A card on the first line starting with "#" vanished (`lib/study/csv.ts`).** The first bug hunt kept "#" cards further down, but at the top every "#" line was still taken for an Anki setting, so a file starting with `# de protons du carbone ?;6` lost that card without a word. Fix: only lines shaped like Anki's settings (`#separator:tab`, `#tags column:3`: "#", words, then ":") are skipped.
+
+Checked and fine: deleting a course or a deck removes its decks, cards, reviews, focus sessions and slots (same as the database's "on delete cascade"); cards saved before explanations existed still load; a 5,000-card deck still gives only 20 new cards a day; a card reviewed every day for a year keeps a sane wait; an exam that passed makes readiness fall back to "no exam"; an empty account shows zeros, never NaN. Speed measured with 5,000 cards and 30,000 reviews: the home overview takes about 0.4 s, one deck's plan about 3 ms. There is no CSV export yet, so there's no round trip to check (only import).
+
+New tests: 193 before, 211 after.
+
+### Exercise
+Open the console and type `new Date(2026, 2, 8 + 1) - new Date(2026, 2, 8)`, then divide by 3,600,000. You get 23, not 24, in Montréal: why? (Hint: March 8, 2026.) Then explain why `msUntilTomorrow` builds the next midnight with `new Date(y, m, d + 1)` instead of adding 24 hours.

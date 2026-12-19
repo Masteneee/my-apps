@@ -30,7 +30,7 @@ import {
   type TimerKind,
 } from "@/lib/study/focus";
 import { sendFocusSignal } from "@/lib/study/focus-signal";
-import { localDate } from "@/lib/study/sm2";
+import { useToday } from "./useToday";
 import { useAuth } from "./AuthProvider";
 import { SlotPlanner } from "./SlotPlanner";
 import { buttonPrimary, buttonSecondary, card, input, label, link } from "./ui";
@@ -54,6 +54,10 @@ export function FocusView({ initialCourseId }: { initialCourseId: string | null 
   const [courseId, setCourseId] = useState<string | null>(initialCourseId);
   const [timer, setTimer] = useState<FocusTimer | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  // The date for the week's stats and the streak. Not taken from `now`, which
+  // only ticks while a timer runs: an idle page left open past midnight kept
+  // yesterday's date.
+  const today = useToday();
   const [ended, setEnded] = useState<Ended | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -164,7 +168,6 @@ export function FocusView({ initialCourseId }: { initialCourseId: string | null 
 
   if (!ready || !loaded) return <SkeletonPage label="Chargement de la minuterie" />;
 
-  const today = localDate(new Date(now).toISOString());
   const courseName = (id: string | null) => (id === null ? "Sans cours" : courses.find((c) => c.id === id)?.name ?? "Cours supprimé");
 
   return (

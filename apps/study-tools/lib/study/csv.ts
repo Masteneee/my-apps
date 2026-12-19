@@ -26,9 +26,14 @@ export function decodeImportFile(bytes: Uint8Array): string {
   }
 }
 
+// An Anki settings line: "#", a few letters or spaces, then ":" ("#separator:tab",
+// "#html:true", "#tags column:3"). A card like "# de protons ?;6" has no ":"
+// right after its words, so it is kept, even on the first line.
+const ANKI_SETTING = /^#[a-z ]+:/i;
+
 /** Which character splits the columns: tab (Anki), ";" (French Excel) or ",". */
 export function detectDelimiter(text: string): string {
-  const firstLine = text.split(/\r?\n/).find((l) => l.trim() !== "" && !l.startsWith("#")) ?? "";
+  const firstLine = text.split(/\r?\n/).find((l) => l.trim() !== "" && !ANKI_SETTING.test(l)) ?? "";
   if (firstLine.includes("\t")) return "\t";
   // Count only the separators that can really split columns: not the ones
   // inside "quotes", and not a comma between two digits (in French "1,5" is
@@ -107,7 +112,7 @@ export function parseCardsCsv(text: string): ImportResult {
   // skipped: further down, a card can start with "#" ("# de protons ?").
   const lines = text.replace(/^﻿/, "").split(/\r?\n/);
   let first = 0;
-  while (first < lines.length && lines[first].startsWith("#")) first += 1;
+  while (first < lines.length && ANKI_SETTING.test(lines[first])) first += 1;
   const body = lines.slice(first).join("\n");
   const rows = parseRows(body, detectDelimiter(body)).filter((r) => r.some((f) => f.trim() !== ""));
   if (rows.length > 0 && HEADER_WORDS.has(rows[0][0].trim().toLowerCase())) rows.shift();

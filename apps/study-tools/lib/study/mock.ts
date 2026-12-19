@@ -15,6 +15,14 @@ const empty = (): Data => ({ courses: [], decks: [], cards: [], reviews: [], foc
 
 export const dataKey = (userId: string) => `study-tools:data:${userId}`;
 
+export const STORAGE_FULL =
+  "Le stockage de ce navigateur est plein (mode démo, environ 5 Mo). Rien n'a été enregistré. Supprime un vieux paquet, ou passe à un compte Supabase pour tout garder.";
+
+/** True for the "storage is full" error. Its name differs between browsers (old Firefox: NS_ERROR_DOM_QUOTA_REACHED). */
+export function isQuotaError(e: unknown): boolean {
+  return e instanceof Error && (e.name === "QuotaExceededError" || e.name === "NS_ERROR_DOM_QUOTA_REACHED");
+}
+
 export function createMockStudyStore(
   storage: KeyValueStorage,
   userId: string,
@@ -30,7 +38,18 @@ export function createMockStudyStore(
     }
     return empty();
   }
-  const save = (data: Data) => storage.setItem(dataKey(userId), JSON.stringify(data));
+  function save(data: Data) {
+    try {
+      storage.setItem(dataKey(userId), JSON.stringify(data));
+    } catch (e) {
+      // The browser keeps about 5 MB per site. A year of reviews in demo mode
+      // can reach it, and the browser's own error ("The quota has been
+      // exceeded.") is in English and doesn't say what to do. setItem saves
+      // all or nothing, so the old data is still there.
+      if (isQuotaError(e)) throw new Error(STORAGE_FULL);
+      throw e;
+    }
+  }
 
   function mustFind<T extends { id: string }>(list: T[], id: string, what: string): T {
     const item = list.find((x) => x.id === id);

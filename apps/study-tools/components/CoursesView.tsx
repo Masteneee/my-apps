@@ -6,7 +6,6 @@ import { useCallback, useEffect, useState } from "react";
 import type { Course } from "@/lib/study";
 import { loadOverview, type Overview } from "@/lib/study/overview";
 import { NO_PROGRESS } from "@/lib/study/progress";
-import { localDate } from "@/lib/study/sm2";
 import { useAuth } from "./AuthProvider";
 import { EmptyPage } from "./EmptyPage";
 import { FirstSteps } from "./FirstSteps";
@@ -15,6 +14,7 @@ import { SkeletonPage } from "./Skeleton";
 import { TodayPlan } from "./TodayPlan";
 import { buttonPrimary, card, input, label } from "./ui";
 import { useStudy } from "./useStudy";
+import { useToday } from "./useToday";
 
 export function CoursesView() {
   const { ready, store } = useStudy();
@@ -25,6 +25,8 @@ export function CoursesView() {
   const [error, setError] = useState<string | null>(null);
   // Today's plan + each course's progress ring, loaded in one pass.
   const [overview, setOverview] = useState<Overview | null>(null);
+  // Changes at midnight if the page is still open: the plan below then reloads.
+  const today = useToday();
 
   const reload = useCallback(async () => {
     if (store) setCourses(await store.listCourses());
@@ -44,18 +46,18 @@ export function CoursesView() {
     };
   }, [store]);
 
-  // Every time the list of courses changes (first load, a new course),
-  // load the overview again.
+  // Every time the list of courses changes (first load, a new course) or the
+  // day changes, load the overview again.
   useEffect(() => {
     if (!store || !courses) return;
     let cancelled = false;
-    loadOverview(store, courses, localDate(new Date().toISOString()))
+    loadOverview(store, courses, today)
       .then((o) => !cancelled && setOverview(o))
       .catch(() => !cancelled && setOverview({ decks: [], progress: {} })); // the list still shows, without rings
     return () => {
       cancelled = true;
     };
-  }, [store, courses]);
+  }, [store, courses, today]);
 
   async function add(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -77,7 +79,7 @@ export function CoursesView() {
     <div className="space-y-6">
       {/* Waits for the overview, so the ticks are right from the first frame. */}
       {overview && <FirstSteps userId={user?.id ?? "invite"} courses={courses} overview={overview} />}
-      {store && overview && <TodayPlan store={store} courses={courses} decks={overview.decks} />}
+      {store && overview && <TodayPlan store={store} courses={courses} decks={overview.decks} today={today} />}
       <h1 className="text-3xl font-bold">Mes cours</h1>
       {courses.length === 0 ? (
         <EmptyPage picture="notebook" title="Ton cahier est vide">

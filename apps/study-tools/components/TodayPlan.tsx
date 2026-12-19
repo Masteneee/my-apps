@@ -7,11 +7,13 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import type { Course, StudySlot, StudyStore } from "@/lib/study";
 import { describeTime, slotsOn } from "@/lib/study/slots";
-import { daysBetween, localDate } from "@/lib/study/sm2";
+import { daysBetween } from "@/lib/study/sm2";
 import { DAILY_CAP, planToday, type DeckToday, type TodayPlan as Plan } from "@/lib/study/today";
 import { card } from "./ui";
 
-export function TodayPlan({ store, courses, decks }: { store: StudyStore; courses: Course[]; decks: DeckToday[] }) {
+// `today` comes from CoursesView, the same day the decks were planned for: two
+// separate clock readings could disagree after midnight ("Examen dans -1 jours").
+export function TodayPlan({ store, courses, decks, today }: { store: StudyStore; courses: Course[]; decks: DeckToday[]; today: string }) {
   // The decks come from CoursesView (lib/study/overview.ts loads them once,
   // for this plan and for the progress rings). This only orders them.
   const plan = useMemo<Plan>(() => planToday(decks), [decks]);
@@ -21,15 +23,14 @@ export function TodayPlan({ store, courses, decks }: { store: StudyStore; course
     let cancelled = false;
     store
       .listSlots()
-      .then((all) => !cancelled && setSlots(slotsOn(all, localDate(new Date().toISOString()))))
+      .then((all) => !cancelled && setSlots(slotsOn(all, today)))
       .catch(() => {}); // the slots are a reminder; the plan still works without them
     return () => {
       cancelled = true;
     };
-  }, [store]);
+  }, [store, today]);
 
   if (courses.length === 0) return null;
-  const today = localDate(new Date().toISOString());
   const courseName = (id: string | null) => courses.find((c) => c.id === id)?.name;
 
   return (

@@ -48,6 +48,7 @@ With keys: copy `.env.example` to `.env.local`, use the **same Supabase project 
 - `lib/study/`: the data (courses, decks, cards, reviews), the card text renderer, the review session, SM-2 spaced repetition (`sm2.ts`) and the CSV import (`csv.ts`). Pure functions, tested in `study.test.ts` and `sm2.test.ts`.
 - `lib/lab/uncertainty.ts`: the "Labo" calculator (sums add absolute uncertainties, products add relative ones), tested in `uncertainty.test.ts`.
 - `lib/practice/`: the exercise generators (Calcul 2, Chimie), their three explanation levels, and the tests that check every answer. Adding a subject = one file + one line in `index.ts`.
+- `lib/study/clock.ts` with `components/useToday.ts`: "today" that changes at midnight while a page stays open. A year of data, a full browser storage and time passing are tested in `data-time.test.ts`.
 - `lib/study/focus.ts`: the focus timer and its stats (week per course, streak), tested in `focus.test.ts`. `focus-signal.ts` tells the Shorts blocker extension a session is running.
 - `components/`: the screens. `app/`: the URLs (`/cours/[id]`, `/paquet/[id]`, `/paquet/[id]/reviser`, `/concentration`, `/exercices`).
 - `supabase/migrations/`: the `study_` tables with Row Level Security (each person sees only their own data). `supabase/tests/` checks those rules on a throwaway database: `tools/supabase-test/run.sh apps/study-tools` from the repo root.
