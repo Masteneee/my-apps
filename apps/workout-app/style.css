@@ -90,9 +90,9 @@ h1 { margin: 0; font-size: 1.6rem; letter-spacing: -0.01em; }
 .tagline { margin: 4px 0 12px; }
 
 .tabs { display: flex; gap: 4px; }
-/* The tablist wrapper takes no box of its own: its buttons lay out as if
-   they were direct children of .tabs. */
-.tabs > [role="tablist"] { display: contents; }
+/* The tablist wrapper fills the nav and lays the buttons out in a row.
+   (Not display: contents: some screen readers then forget it is a tablist.) */
+.tabs > [role="tablist"] { display: flex; flex: 1; gap: 4px; }
 .tabs button {
   flex: 1;
   border: 0;

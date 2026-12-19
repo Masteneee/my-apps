@@ -703,6 +703,9 @@ function tickRestTimer() {
   $('rest-label').textContent = 'Rest done';
   $('rest-time').textContent = 'Next set when ready';
   $('rest-timer').classList.add('is-over');
+  // A disabled button can't keep keyboard focus: the browser would drop it to
+  // the top of the page. So if -15 s had focus, hand it to +15 s first.
+  if (document.activeElement === $('rest-less')) $('rest-more').focus();
   $('rest-less').disabled = true; // nothing left to take away
   // A short buzz on phones that support it (iPhones ignore this quietly).
   if (navigator.vibrate) navigator.vibrate(200);
@@ -713,7 +716,11 @@ function stopRestTimer() {
   clearInterval(timer.intervalId);
   clearTimeout(timer.hideId);
   timer.intervalId = null;
+  // Same idea when the whole panel hides: if focus was on one of its buttons,
+  // put it back on the open tab instead of losing it.
+  const hadFocus = $('rest-timer').contains(document.activeElement);
   $('rest-timer').hidden = true;
+  if (hadFocus) document.querySelector('[role="tab"][aria-selected="true"]')?.focus();
 }
 
 $('rest-more').addEventListener('click', () => {
