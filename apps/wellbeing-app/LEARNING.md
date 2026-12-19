@@ -977,3 +977,23 @@ Goal: send less JavaScript before a page can start. "First Load JS" is what the 
 **Looked at and left alone:** the Recursive font (one variable file), no `<img>` tags, the export code on `/profile` (moving it to a click made `/` and `/insights` 0.5 to 1 KB bigger because shared code got split differently, so it was undone).
 
 **Exercise:** with `npm run build && npm start`, open DevTools > Network, tick "Disable cache" and load `/`. In demo mode (no keys) no Supabase chunk is downloaded at all; with keys in `.env.local`, a big `.js` file arrives just after the page. Then read `lazyService()` in `lib/lazy.ts` and explain in your own words why `then` must return `undefined`. (Hint: try `await getAuthService()` in your head.)
+
+## Bug hunt 3: data and time (Dec 2026)
+
+Third pass, with three new questions: does an export read back exactly, what happens after a year (or five) of check-ins, and what happens when time passes with the app open? The tests are in `lib/data-time.test.ts`.
+
+**1. Home kept yesterday's day when the app stayed open overnight (`components/useTodayKey.ts`, `HomeView.tsx`).** Home loaded today's check-in and the streaks once, when it opened. A phone often keeps the app in memory, so the next morning Home still said "All done for today" and "Done today", about yesterday (the test "evidence: what Home loaded on Dec 18..." shows the streak data saying "done-today" for a day that's over). Fix: `useTodayKey()` checks the date once a minute and when the app comes back to the screen. When the day changes, Home's cards get a new `key`, which makes React start them fresh, so they load the new day. A check-in you started before midnight still stays on the day you started it (on purpose: your late-night journal belongs to that evening).
+
+Checked and fine (tests added so it stays that way):
+- **Export round trip.** A year of check-ins (moods, tags, a screen time of 0, gratitude with commas and quotes, a journal with line breaks, accents and emoji, two habits) was exported to CSV and read back with a separate CSV reader: every cell matched. The JSON file parses back to exactly the same data.
+- **A habit archived in the middle of a streak** keeps its column ("Read (archived)") and all its days in the export, and its days still count for the check-in streak.
+- **Old saved data.** A demo save from before mood tags and gratitude existed (and with no habits list at all) still loads, gets the missing parts filled in, and exports.
+- **A year of use.** A full year at the MAXIMUM length of everything (2,000-character journal, 3 x 200-character gratitudes, 10 habits a day) is about 1.4 million characters: the 5 MB demo storage has room for about 3 such years. Five years of daily check-ins and 10 habits: year pixels, streaks, insights and patterns together take about 80 ms.
+- **An empty account**: no NaN or Infinity anywhere in the weekly summary or the year pixels.
+
+New tests: 418 before, 427 after.
+
+**Needs your choice:** a journal or gratitude line that starts with `-`, `=`, `+` or `@` (like "- went running") is a formula for Excel, which then shows `#NAME?` in that cell. The file itself is correct (Google Sheets and a text editor show it fine). The usual fix is to put an apostrophe in front of such cells, but that changes your text for every other program, so it's your call.
+
+### Exercise
+Open `components/HomeView.tsx` and find `key={day}`. In your own words, what does React do when a component's `key` changes? Then try it: give a component a `key={Math.random()}` in a test page, type something in one of its inputs, and click a button that re-renders the parent. What happened to what you typed, and why is that exactly what Home wants at midnight?

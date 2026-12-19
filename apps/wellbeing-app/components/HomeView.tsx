@@ -17,6 +17,7 @@ import { FirstSteps } from "./FirstSteps";
 import { StreaksCard } from "./streaks/StreaksCard";
 import { useStreakData } from "./streaks/useStreakData";
 import { TodayCheckinCard } from "./TodayCheckinCard";
+import { useTodayKey } from "./useTodayKey";
 import { buttonPrimary, buttonSecondary, card } from "./ui";
 import { SkeletonPage } from "@/components/Skeleton";
 
@@ -27,6 +28,8 @@ export function HomeView() {
   const router = useRouter();
   const { status, profile, profileLoading, profileError, refreshProfile } = useAuth();
   const needsUsername = status === "signed-in" && !profileLoading && !profile && !profileError;
+  // Changes when a new day starts while the app is open (see useTodayKey).
+  const day = useTodayKey();
 
   // Redirects happen in an effect: we can't change page in the middle of drawing one.
   useEffect(() => {
@@ -65,9 +68,10 @@ export function HomeView() {
         </h1>
       </header>
 
-      <TodayCards userId={profile.id} />
+      {/* key={day}: on a new day these cards start fresh and load the new day's data. */}
+      <TodayCards key={day} userId={profile.id} />
 
-      <FriendsCard />
+      <FriendsCard key={day} />
     </div>
   );
 }
