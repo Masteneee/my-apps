@@ -31,7 +31,7 @@ export function NewListForm({ onCreated }: { onCreated: (list: MediaList) => voi
   }
 
   const input =
-    "mt-1 w-full rounded-md border border-line-strong bg-page px-3 py-2 outline-none placeholder:text-faint focus:border-accent";
+    "mt-1 w-full rounded-md border border-line-strong bg-page px-3 py-2 outline-none placeholder:text-muted focus:border-accent";
 
   return (
     <form onSubmit={handleSubmit} className="rounded-lg border border-line bg-card p-4 sm:p-5">

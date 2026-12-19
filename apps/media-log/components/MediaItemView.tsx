@@ -336,7 +336,7 @@ export function MediaItemView({ itemRef }: { itemRef: MediaItemRef }) {
                 <ol className="mt-3 divide-y divide-line rounded-lg border border-line bg-card text-sm">
                   {details.tracks.map((track) => (
                     <li key={track.position} className="flex items-baseline gap-3 px-3 py-2">
-                      <span className="w-6 shrink-0 text-right tabular-nums text-faint">{track.position}</span>
+                      <span className="w-6 shrink-0 text-right tabular-nums text-muted">{track.position}</span>
                       <span className="min-w-0 flex-1 text-ink">{track.title}</span>
                       {track.length && <span className="tabular-nums text-muted">{track.length}</span>}
                     </li>
@@ -357,7 +357,7 @@ export function MediaItemView({ itemRef }: { itemRef: MediaItemRef }) {
                 {media.overview ? <Synopsis text={media.overview} /> : <p className="text-muted">No synopsis yet.</p>}
               </div>
               {details?.mode === "sample" && (
-                <p className="mt-2 text-xs text-faint">
+                <p className="mt-2 text-xs text-muted">
                   Short version from the saved samples. With internet (and a key for movies, series and games), this page shows
                   the full details.
                 </p>

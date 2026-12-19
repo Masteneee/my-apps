@@ -92,7 +92,7 @@ export function FeedView() {
       </p>
     );
   }
-  if (!loaded || loaded.userId !== userId) return <p className="text-muted">Loading your feed...</p>;
+  if (!loaded || loaded.userId !== userId) return <SkeletonRows label="Loading feed" />;
 
   function addDemoPeople() {
     setSeedError(null);

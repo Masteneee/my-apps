@@ -63,7 +63,7 @@ export function ListAddSearch({ list, onAdded }: Props) {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Add a movie, anime, book, game..."
-          className="min-w-0 flex-1 rounded-md border border-line-strong bg-page px-3 py-2 outline-none placeholder:text-faint focus:border-accent"
+          className="min-w-0 flex-1 rounded-md border border-line-strong bg-page px-3 py-2 outline-none placeholder:text-muted focus:border-accent"
         />
         <button
           type="submit"

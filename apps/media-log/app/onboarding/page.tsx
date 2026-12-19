@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { useAuth } from "@/components/AuthProvider";
 import { UsernameForm } from "@/components/UsernameForm";
+import { SkeletonRows } from "@/components/Skeleton";
 
 export default function OnboardingPage() {
   const router = useRouter();
@@ -20,7 +21,7 @@ export default function OnboardingPage() {
   }, [status, profile, router]);
 
   if (status !== "signed-in" || profileLoading || profile || !user) {
-    return <p className="text-muted">Loading...</p>;
+    return <SkeletonRows label="Loading" rows={3} />;
   }
 
   return (

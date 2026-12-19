@@ -215,7 +215,7 @@ export function LogMediaForm({ media, onSaved, onCancel, cancelLabel = "Back to 
           value={review}
           onChange={(e) => setReview(e.target.value)}
           placeholder="What did you think?"
-          className="mt-1 w-full rounded-md border border-line-strong bg-page px-3 py-2 outline-none placeholder:text-faint focus:border-accent"
+          className="mt-1 w-full rounded-md border border-line-strong bg-page px-3 py-2 outline-none placeholder:text-muted focus:border-accent"
         />
         <p className="mt-1 text-right text-xs text-muted">
           {review.length}/{REVIEW_MAX}

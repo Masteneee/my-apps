@@ -244,7 +244,7 @@ export function MediaSearch() {
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search a title, e.g. Dune"
             maxLength={100}
-            className="w-full rounded-md border border-line-strong bg-page px-3 py-2.5 outline-none placeholder:text-faint focus:border-accent"
+            className="w-full rounded-md border border-line-strong bg-page px-3 py-2.5 outline-none placeholder:text-muted focus:border-accent"
           />
           <button
             type="submit"

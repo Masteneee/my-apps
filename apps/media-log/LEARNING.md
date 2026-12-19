@@ -1926,3 +1926,6 @@ Give the poster shade a second line with the media type ("Movie", "Manga") under
 
 ### Landmarks (accessibility check, Dec 2026)
 An automated checker (axe) flagged content sitting outside any "landmark". Landmarks are the big regions a screen reader can jump between: header, nav, main, aside, footer, or a section with a label. Everything on the page should live inside one, so nothing gets skipped. Exercise: open the page with your browser's accessibility tree (DevTools, Accessibility panel) and list the landmarks you see.
+
+### Loading states and the "faint" colour (Dec 2026)
+Five screens showed a bare "Loading..." line. They now show grey skeletons in the shape of what's coming (rows, or posters for picks), so the page doesn't jump when the data lands. Also, `--faint` is a decoration colour (about 3:1 contrast), so it can't carry words you need to read: the hint lines, track numbers and input placeholders that used it now use `--muted` (above 4.5:1). Exercise: find one more place where a grey colour carries text and check its contrast in your browser's DevTools colour picker.

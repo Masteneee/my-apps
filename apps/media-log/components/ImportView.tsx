@@ -17,6 +17,7 @@ import { GOODREADS_DEMO_CSV, matchGoodreadsRows, parseGoodreadsCsv } from "@/lib
 import { LETTERBOXD_DEMO_CSV, matchLetterboxdRows, parseLetterboxdCsv } from "@/lib/import/letterboxd";
 import type { MatchBatch, MatchType } from "@/lib/import/match";
 import { useAuth } from "./AuthProvider";
+import { SkeletonRows } from "./Skeleton";
 
 type Answer = { entries?: ImportEntry[]; unmatched?: string[]; demo?: boolean; error?: string; missingKeys?: string[] };
 
@@ -329,7 +330,7 @@ export function ImportView() {
   const { status, profile, profileLoading } = useAuth();
   const [unplayed, setUnplayed] = useState(false);
 
-  if (status === "loading" || profileLoading) return <p className="text-muted">Loading...</p>;
+  if (status === "loading" || profileLoading) return <SkeletonRows label="Loading import" rows={3} />;
   if (status === "signed-out" || !profile) {
     return (
       <p className="py-16 text-center text-muted">

@@ -14,6 +14,7 @@ import { exportFileName, logsToCsv } from "@/lib/export/log-csv";
 import { getMediaStore } from "@/lib/media";
 import { localToday } from "@/lib/media/validation";
 import { useAuth } from "./AuthProvider";
+import { SkeletonRows } from "./Skeleton";
 
 export function SettingsView() {
   const router = useRouter();
@@ -25,7 +26,7 @@ export function SettingsView() {
   }, [status, router]);
 
   if (status !== "signed-in" || profileLoading) {
-    return <p className="text-muted">Loading...</p>;
+    return <SkeletonRows label="Loading settings" rows={4} />;
   }
 
   return (

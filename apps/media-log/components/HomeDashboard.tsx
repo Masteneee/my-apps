@@ -130,7 +130,7 @@ function PickCard({ pick, onLog }: { pick: HomePick; onLog: (media: MediaResult)
       : pick.kind === "creator"
         ? "text-ink"
         : pick.kind === "starter"
-          ? "text-faint"
+          ? "text-muted"
           : "text-muted";
   return (
     <li className="flex w-32 shrink-0 flex-col sm:w-36">
@@ -209,7 +209,8 @@ function Explore({ rows, onLog }: { rows: ExploreRow[]; onLog: (media: MediaResu
           to find more, and every title you log makes these rows smarter.
         </p>
       ) : (
-        <p className="text-center text-sm text-faint">Loading more...</p>
+        // text-muted, not text-faint: faint is for decoration and is too light to read.
+        <p role="status" className="text-center text-sm text-muted">Loading more...</p>
       )}
     </section>
   );

@@ -26,6 +26,7 @@ import { sampleCatalog } from "@/lib/sources/catalog";
 import { useAuth } from "./AuthProvider";
 import { LogMediaForm } from "./LogMediaForm";
 import { Poster } from "./Poster";
+import { Loading, SkeletonPosterGrid } from "./Skeleton";
 
 type Picks = {
   userId: string;
@@ -113,7 +114,12 @@ export function HomePicks() {
     );
   }
   // An answer for another user (after switching accounts) counts as loading.
-  if (!picks || picks.userId !== userId) return <p className="text-muted">Loading your picks...</p>;
+  if (!picks || picks.userId !== userId) return (
+      // Grey posters where the picks will land, so nothing jumps when they arrive.
+      <Loading label="Loading your picks">
+        <SkeletonPosterGrid count={6} />
+      </Loading>
+    );
 
   if (selected) {
     return (

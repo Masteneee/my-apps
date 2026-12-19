@@ -61,7 +61,7 @@ export function TitleNews({ title, type }: { title: string; type: MediaType }) {
           ))}
         </ul>
       )}
-      {news?.mode === "live" && <p className="mt-2 text-xs text-faint">Headlines from Google News.</p>}
+      {news?.mode === "live" && <p className="mt-2 text-xs text-muted">Headlines from Google News.</p>}
     </section>
   );
 }

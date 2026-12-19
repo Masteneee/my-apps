@@ -70,7 +70,7 @@ export function UsernameForm({ email }: { email: string }) {
           value={displayName}
           onChange={(e) => setDisplayName(e.target.value)}
           placeholder="How your name appears on your profile"
-          className="mt-1 w-full rounded-md border border-line-strong bg-page px-3 py-2 outline-none placeholder:text-faint focus:border-accent"
+          className="mt-1 w-full rounded-md border border-line-strong bg-page px-3 py-2 outline-none placeholder:text-muted focus:border-accent"
         />
       </div>
 
