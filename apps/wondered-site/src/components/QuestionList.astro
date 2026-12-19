@@ -8,8 +8,14 @@ import CategoryTag from './CategoryTag.astro';
 
 interface Props {
   questions: CollectionEntry<'questions'>[];
+  // Each question is a heading, so screen-reader users can jump from one to the
+  // next. Level 3 sits under a page's h2 ("Index", "More ... questions"); a page
+  // with only an h1 above the list passes 2 so no level is skipped.
+  level?: 2 | 3;
 }
-const { questions } = Astro.props;
+const { questions, level = 3 } = Astro.props;
+// A capitalised variable holding a tag name can be used as a tag in Astro.
+const Heading = level === 2 ? 'h2' : 'h3';
 // "01", "02"... padStart adds a leading zero so the numbers keep the same width.
 const number = (i: number) => String(i + 1).padStart(2, '0');
 ---
@@ -20,13 +26,13 @@ const number = (i: number) => String(i + 1).padStart(2, '0');
            question underline when the row is hovered. -->
       <a href={`/questions/${q.id}/`} class="group grid grid-cols-[2.5rem_1fr] gap-x-3 py-5 sm:grid-cols-[3rem_1fr]">
         <span class="tabular pt-1 font-serif text-sm text-muted" aria-hidden="true">{number(i)}</span>
-        <span class="block">
+        <div>
           <CategoryTag category={q.data.category} />
-          <span class="mt-1.5 block font-serif text-2xl leading-snug font-medium tracking-tight text-balance underline-offset-4 group-hover:underline sm:text-[1.7rem]">
+          <Heading class="mt-1.5 block font-serif text-2xl leading-snug font-medium tracking-tight text-balance underline-offset-4 group-hover:underline sm:text-[1.7rem]">
             {q.data.title}
-          </span>
+          </Heading>
           <span class="mt-1.5 block max-w-[65ch] leading-relaxed text-muted">{q.data.short_answer}</span>
-        </span>
+        </div>
       </a>
     </li>
   ))}

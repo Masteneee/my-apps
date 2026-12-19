@@ -44,9 +44,10 @@ const navLink = 'inline-flex min-h-11 items-center px-2 text-muted underline-off
     <link rel="canonical" href={canonicalUrl} />
     <link rel="sitemap" href="/sitemap.xml" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <!-- Colours the phone's browser bar to match the page. -->
-    <meta name="theme-color" content="#f3eee3" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#1b1814" media="(prefers-color-scheme: dark)" />
+    <!-- Colours the phone's browser bar to match the page. One tag, not one per
+         system mode, because our toggle can disagree with the system: the script
+         below and ThemeToggle set it to the dark page colour when dark is on. -->
+    <meta name="theme-color" content="#f3eee3" />
     <!-- Open Graph tags: what Facebook, Discord, iMessage, LinkedIn... show when someone shares a link. -->
     <meta property="og:site_name" content={SITE_NAME} />
     <meta property="og:type" content={type} />
@@ -69,6 +70,8 @@ const navLink = 'inline-flex min-h-11 items-center px-2 text-muted underline-off
         if (saved === 'dark' || (saved !== 'light' && prefersDark)) {
           document.documentElement.classList.add('dark');
           document.documentElement.dataset.pfTheme = 'dark'; // tells Pagefind's search box to go dark too
+          var bar = document.querySelector('meta[name="theme-color"]');
+          if (bar) bar.setAttribute('content', '#1b1814'); // the dark --page colour
         }
       })();
     </script>

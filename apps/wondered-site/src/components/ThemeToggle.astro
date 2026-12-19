@@ -22,5 +22,7 @@
     // Pagefind's search components look for this attribute instead of our class.
     document.documentElement.dataset.pfTheme = isDark ? 'dark' : 'light';
     saveTheme(isDark ? 'dark' : 'light');
+    // Repaint the phone's browser bar too (same colours as --page in global.css).
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', isDark ? '#1b1814' : '#f3eee3');
   });
 </script>

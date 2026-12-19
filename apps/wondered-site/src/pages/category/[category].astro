@@ -22,7 +22,7 @@ const questions = sortNewestFirst(inCategory(await getCollection('questions'), c
     <div class="mt-4 h-0.5 w-16 bg-(--swatch)" aria-hidden="true"></div>
   </header>
   {questions.length > 0
-    ? <QuestionList questions={questions} />
+    ? <QuestionList questions={questions} level={2} />
     : (
       <div class="border-y border-line py-8">
         <!-- Empty state: say what will show up here and give a next step. -->

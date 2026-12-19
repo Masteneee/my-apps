@@ -524,3 +524,4 @@ The first thing in the page is now a "Skip to content" link that stays hidden (`
 
 ### Browser bar colour and icon (Dec 2026)
 `<meta name="theme-color">` tells a phone browser what colour to paint its own address bar, one value for light mode and one for dark (the `media` part). It now matches the page background, so the app looks like one piece on a phone. The small SVG icon is the tab icon: SVG stays sharp at any size.
+Follow-ups: each question in a list is a heading again (h3 under the page's h2, h2 on category pages), so screen-reader users can jump between questions. And the phone's browser bar now follows the site's own Dark/Light toggle, not just the system setting: one `theme-color` tag whose colour the startup script and the toggle update.
