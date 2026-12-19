@@ -62,3 +62,24 @@ describe("matchLetterboxdRows", () => {
     expect(answer.unmatched).toEqual(["Up (2009)"]);
   });
 });
+
+// Edge cases found in the Dec 2026 bug hunt.
+describe("parseLetterboxdCsv edge cases", () => {
+  it("reads quoted names with commas, rounds odd ratings to half stars, and ignores bad years", () => {
+    const text = 'Name,Year,Rating\n"Crouching Tiger, Hidden Dragon",2000,4.3\nOld,1700,0\nNoYear,,6\n';
+    expect(parseLetterboxdCsv(text, "ratings.csv")).toEqual([
+      { name: "Crouching Tiger, Hidden Dragon", year: 2000, rating: 4.5, watchedDate: null, rewatch: false, planned: false },
+      { name: "Old", year: null, rating: null, watchedDate: null, rewatch: false, planned: false },
+      { name: "NoYear", year: null, rating: 5, watchedDate: null, rewatch: false, planned: false },
+    ]);
+  });
+
+  it("gives an empty list for a header-only file and null for an empty one", () => {
+    expect(parseLetterboxdCsv("Name,Year\n", "watched.csv")).toEqual([]);
+    expect(parseLetterboxdCsv("", "watched.csv")).toBeNull();
+  });
+
+  it("finds columns whatever their order or case", () => {
+    expect(parseLetterboxdCsv("year,NAME\n1995,Heat\n", "watched.csv")?.[0]).toMatchObject({ name: "Heat", year: 1995 });
+  });
+});

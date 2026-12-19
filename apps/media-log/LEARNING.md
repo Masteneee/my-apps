@@ -1938,3 +1938,25 @@ The first thing in the page is now a "Skip to content" link that stays hidden (`
 `<meta name="theme-color">` tells a phone browser what colour to paint its own address bar, one value for light mode and one for dark (the `media` part). It now matches the page background, so the app looks like one piece on a phone. The small SVG icon is the tab icon: SVG stays sharp at any size.
 
 Follow-up: page titles (title pages, diary, lists, profile, stats, feed...) went from 30px bold to 36px on phones and 48px from 640px, in the marquee font at its full 800 weight (the base-layer rule in globals.css; `font-bold` used to pull it down to 700). A narrow font can be big without wrapping much.
+
+## Bug hunt (Dec 2026)
+A pass over `lib/` looking for the odd cases real data brings: time zones, empty lists, odd import files. Every bug below first got a test that failed, then the smallest fix, then the test passed. Tests went from 607 to 675.
+
+**1. A merged search result could sink below worse matches.** AniList sometimes has no English title, so the anime copy of *Spirited Away* is called "Sen to Chihiro no Kamikakushi", while the TMDB copy is "Spirited Away". They share the Japanese title, so `dedupe` rightly merged them, but the merged result keeps only the anime's titles. Ranking happened AFTER the merge, so the exact title you typed was forgotten and a fan game called "Spirited Away Fan Game" came first. Fix (`lib/sources/merge.ts`): rank first, then dedupe. The merged result now sits where its best-matching copy was. Test: "ranks a merged result by its BEST copy's title match".
+
+**2. Two minutes of Steam came in as "0 hours".** 2 minutes = 0.033 hours, rounded to one decimal = 0.0. `cleanEntry` already turned 0 into "no progress", but it checked BEFORE rounding. Fix (`lib/import/plan.ts`): round first, then check. The same check is now `!(progress > 0)`, which is also true for `NaN` (any comparison with NaN is false), so a broken number can't fail the save. Tests: "drops a game played only a couple of minutes", "drops a progress that is not a number".
+
+**3. One impossible date failed that title's import.** A date like "2024-02-30" in an import (AniList, Goodreads, Letterboxd) was passed on as is, and the Log checks refuse it, so that title wasn't imported. `cleanEntry` exists to stop exactly that, so it now drops a date that `isValidDate` says isn't real and keeps the rest. `isoFromParts` (AniList) also refuses Feb 29 in a non-leap year. Tests: "drops a finished date that isn't a real day", "isoFromParts pads months and days, and refuses a day that doesn't exist".
+
+**4. One broken piece of AniList's answer crashed the whole import.** If a list or an entry came back as `null`, `list.entries` threw "Cannot read properties of null". Fix (`lib/import/anilist.ts`): `list?.entries ?? []` and `if (!entry) continue`, so a bad piece is skipped. Test: "skips a broken list or entry instead of crashing".
+
+**5. Goodreads books often lost their year.** The code used the "Original Publication Year" column when the file had it, else "Year Published". Real exports always have both columns, but many rows leave the original year empty, so those books got no year at all (worse matching on Open Library). Fix (`lib/import/goodreads.ts`): choose per ROW, not per file. Test: "uses Year Published when a row's Original Publication Year is empty".
+
+**6. `countLabel` crashed on an album.** Its list of words had every type but albums, so `words["album"][0]` read from `undefined`. No importer brings albums today, but the function accepts them. Fix: added `album: ["album", "albums"]`. Test: "countLabel: knows albums too".
+
+**New tests without a bug behind them:** diary days in Montreal's time zone (an evening log, New Year's Eve, the night the clocks go back), the heatmap across Feb 29 and a clock change, empty history in stats and recommendations, the exact 4★ favorite limit, title ties sorted A to Z, Steam's exactly-30-days rule, CSV files with only a header, progress limits (100%, last page, 0 hours).
+
+**How the time-zone tests work.** `diary.test.ts` sets `process.env.TZ = "America/Toronto"` before its Montreal tests and puts the old value back after. Node reads `TZ` again when it changes, so the test really runs "in Montreal" even on a computer set to UTC.
+
+### Exercise
+Run `TZ=Pacific/Kiritimati npx vitest run` (a real time zone at UTC+14). A few tests fail: they use noon UTC, which is the next day there. Read one failing test and explain in one sentence why noon UTC is "the same day everywhere" only from UTC-11 to UTC+11. Then change that test to use a `finished_at` day instead, so it passes in every time zone.

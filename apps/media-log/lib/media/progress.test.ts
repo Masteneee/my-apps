@@ -203,3 +203,61 @@ describe("the progress box", () => {
     expect(progressFieldLabel("game")).toBe("Hours played");
   });
 });
+
+// Edge cases found in the Dec 2026 bug hunt.
+describe("progress edge cases", () => {
+  it("albums track no progress, like movies", () => {
+    expect(progressUnitsFor("album")).toEqual([]);
+    expect(defaultProgressUnit("album")).toBeNull();
+    expect(validateProgress("album", 3, null, null).ok).toBe(false);
+    expect(validateProgress("album", null, null, null).ok).toBe(true);
+  });
+
+  it("percent ignores the page count, and hours ignore any total", () => {
+    expect(validateProgress("book", 80, "percent", 50)).toEqual({ ok: true, value: { progress: 80, progress_unit: "percent" } });
+    expect(validateProgress("game", 250, "hour", 10)).toEqual({ ok: true, value: { progress: 250, progress_unit: "hour" } });
+  });
+
+  it("rounds hours to one decimal, halves going up (12.25 -> 12.3), and accepts the limit itself", () => {
+    expect(validateProgress("game", 12.25, "hour", null)).toMatchObject({ ok: true, value: { progress: 12.3 } });
+    expect(validateProgress("game", 0.04, "hour", null)).toMatchObject({ ok: true, value: { progress: 0 } });
+    expect(validateProgress("game", 100000, "hour", null).ok).toBe(true);
+    expect(validateProgress("game", 100000.1, "hour", null).ok).toBe(false);
+  });
+
+  it("refuses Infinity, and an episode count of exactly 1 says 'episode' (singular)", () => {
+    expect(validateProgress("anime", Number.POSITIVE_INFINITY, null, null).ok).toBe(false);
+    expect(validateProgress("anime", 2, null, 1)).toEqual({
+      ok: false,
+      error: "It only has 1 episode, so the progress can't go past 1.",
+    });
+  });
+
+  it("progressPercent: past the total stays at 100, a total of 0 is unknown, percent is clamped", () => {
+    expect(progressPercent(30, "episode", 24)).toBe(100);
+    expect(progressPercent(3, "episode", 0)).toBeNull();
+    expect(progressPercent(150, "percent", null)).toBe(100);
+    expect(progressPercent(-5, "percent", null)).toBe(0);
+    expect(progressPercent(0, "page", 604)).toBe(0);
+  });
+
+  it("formatProgress: pages without a known total show no percent, and 0 hours is plural", () => {
+    expect(formatProgress(270, "page", null)).toBe("Page 270/?");
+    expect(formatProgress(0, "hour", null)).toBe("0 hours");
+    expect(formatProgress(0, "episode", 12)).toBe("Episode 0/12");
+  });
+
+  it("the + button: stops at 100% and at the last page, goes on with an unknown total, no float noise in hours", () => {
+    expect(incrementProgress(98, "percent", null)).toBe(100);
+    expect(incrementProgress(600, "page", 604)).toBe(604);
+    expect(incrementProgress(120, "chapter", null)).toBe(121);
+    expect(incrementProgress(0.2, "hour", null)).toBe(1.2);
+    expect(incrementProgress(null, "page", 5)).toBe(5);
+  });
+
+  it("reachedEnd: a total of 0 is never the end, and going past the total is", () => {
+    expect(reachedEnd(0, "episode", 0)).toBe(false);
+    expect(reachedEnd(25, "episode", 24)).toBe(true);
+    expect(reachedEnd(100, "hour", 100)).toBe(false);
+  });
+});

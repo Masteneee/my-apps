@@ -39,7 +39,8 @@ export function parseGoodreadsCsv(text: string): GoodreadsRow[] | null {
   const shelfAt = col("exclusive shelf");
   if (titleAt === -1 || shelfAt === -1) return null;
   const authorAt = col("author");
-  const yearAt = col("original publication year") === -1 ? col("year published") : col("original publication year");
+  const originalYearAt = col("original publication year");
+  const publishedYearAt = col("year published");
   const ratingAt = col("my rating");
   const readAt = col("date read");
 
@@ -48,7 +49,10 @@ export function parseGoodreadsCsv(text: string): GoodreadsRow[] | null {
     const title = (cells[titleAt] ?? "").trim().slice(0, NAME_MAX);
     if (!title) continue;
     const status = SHELF_STATUS[(cells[shelfAt] ?? "").trim()] ?? "completed";
-    const year = Number(cells[yearAt]);
+    // The first edition's year when the row has it, otherwise this edition's year.
+    // Real exports often leave "Original Publication Year" empty for some books, so
+    // the choice is made per row ("||": an empty cell gives "", which is falsy).
+    const year = Number((cells[originalYearAt] ?? "").trim() || cells[publishedYearAt]);
     out.push({
       title,
       author: (cells[authorAt] ?? "").trim().slice(0, NAME_MAX) || null,

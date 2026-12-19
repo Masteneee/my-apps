@@ -156,7 +156,7 @@ describe("matchScore and rankByTitleMatch", () => {
 });
 
 describe("mergeResults", () => {
-  it("interleaves, removes duplicates, then ranks", () => {
+  it("interleaves, ranks, then removes duplicates", () => {
     const merged = mergeResults(
       [
         r({ type: "movie", title: "Spirited Away", year: 2001, sourceId: "129" }),
@@ -167,5 +167,54 @@ describe("mergeResults", () => {
       "spirited away",
     );
     expect(merged.map((x) => `${x.source}:${x.sourceId}`)).toEqual(["anilist:199", "tmdb:999", "igdb:g1"]);
+  });
+});
+
+// Edge cases found in the Dec 2026 bug hunt.
+describe("mergeResults edge cases", () => {
+  it("ranks a merged result by its BEST copy's title match (the exact English title still counts)", () => {
+    // AniList has no English title here, so the anime copy is named in romaji. The TMDB
+    // copy is the one called "Spirited Away". Both share the Japanese title, so they merge.
+    const anime = r({ type: "anime", source: "anilist", title: "Sen to Chihiro no Kamikakushi", originalTitle: "千と千尋の神隠し", year: 2001, sourceId: "199" });
+    const movie = r({ type: "movie", title: "Spirited Away", originalTitle: "千と千尋の神隠し", year: 2001, sourceId: "129" });
+    const other = r({ type: "game", source: "igdb", title: "Spirited Away Fan Game", year: 2001, sourceId: "g9" });
+    const merged = mergeResults([other, movie, anime], "spirited away");
+    expect(merged.map((x) => `${x.source}:${x.sourceId}`)).toEqual(["anilist:199", "igdb:g9"]);
+  });
+
+  it("gives an empty list for no results, whatever the query", () => {
+    expect(mergeResults([], "dune")).toEqual([]);
+    expect(mergeResults([], "")).toEqual([]);
+  });
+
+  it("scores 0 for a query made only of punctuation or spaces", () => {
+    expect(matchScore("?!", r({ type: "movie", title: "?!" }))).toBe(0);
+    expect(matchScore("   ", r({ type: "movie", title: "Dune" }))).toBe(0);
+  });
+
+  it("does not count a word that only starts the same ('dun' is not 'dune')", () => {
+    expect(matchScore("dun", r({ type: "movie", title: "Dune" }))).toBe(0);
+    expect(matchScore("dune", r({ type: "movie", title: "Dunes of Mars" }))).toBe(0);
+  });
+
+  it("merges three copies of the same film into one", () => {
+    const a = r({ type: "movie", title: "Arrival", year: 2016, sourceId: "1" });
+    const b = r({ type: "movie", title: "Arrival", year: 2016, sourceId: "1", coverUrl: "https://x/a.jpg" });
+    const c = r({ type: "movie", title: "ARRIVAL!", year: 2016, sourceId: "2", overview: "Aliens" });
+    const kept = dedupe([a, b, c]);
+    expect(kept).toHaveLength(1);
+    expect(kept[0]).toMatchObject({ sourceId: "1", coverUrl: "https://x/a.jpg", overview: "Aliens" });
+  });
+
+  it("never merges a manga with the anime even when they share a title, year and creator", () => {
+    const manga = r({ type: "manga", source: "anilist", title: "Akira", year: 1988, sourceId: "m1", creators: ["Katsuhiro Otomo"] });
+    const anime = r({ type: "anime", source: "anilist", title: "Akira", year: 1988, sourceId: "a1", creators: ["Katsuhiro Otomo"] });
+    expect(dedupe([manga, anime])).toHaveLength(2);
+  });
+
+  it("does not merge two items without a year and without creators", () => {
+    const a = r({ type: "book", source: "openlibrary", title: "Untitled", year: null, sourceId: "1" });
+    const b = r({ type: "book", source: "openlibrary", title: "Untitled", year: null, sourceId: "2" });
+    expect(dedupe([a, b])).toHaveLength(2);
   });
 });

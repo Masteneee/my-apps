@@ -132,3 +132,54 @@ describe("fetchSteamImport", () => {
     expect(result.entries).toHaveLength(1);
   });
 });
+
+// Edge cases found in the Dec 2026 bug hunt.
+describe("Steam edge cases", () => {
+  it("parseSteamProfile: trailing slashes, spaces and things that aren't profiles", () => {
+    expect(parseSteamProfile("  https://steamcommunity.com/profiles/76561198000000001///  ")).toEqual({ kind: "id", steamId: "76561198000000001" });
+    expect(parseSteamProfile("")).toBeNull();
+    expect(parseSteamProfile("a")).toBeNull(); // custom names are 2 to 32 long
+    expect(parseSteamProfile("https://example.com/profiles/76561198000000001")).toBeNull();
+    expect(parseSteamProfile("12345678901234567")).toEqual({ kind: "vanity", name: "12345678901234567" }); // not 7656...: a name
+  });
+
+  it("steamStatus: exactly 30 days ago still counts as playing, 30 days and 1 second is paused", () => {
+    expect(steamStatus({ appid: 1, playtime_forever: 10, rtime_last_played: NOW - 30 * DAY }, NOW)).toBe("in_progress");
+    expect(steamStatus({ appid: 1, playtime_forever: 10, rtime_last_played: NOW - 30 * DAY - 1 }, NOW)).toBe("paused");
+    // Played but Steam lost the date: we can't say it's recent.
+    expect(steamStatus({ appid: 1, playtime_forever: 10 }, NOW)).toBe("paused");
+  });
+
+  it("steamGamesOf: skips rows without a number appid, and an empty library is not private", () => {
+    expect(steamGamesOf({ response: { games: [{ appid: "1" }, null, { appid: 2 }] } })).toEqual([{ appid: 2 }]);
+    expect(steamGamesOf({ response: { game_count: 0, games: [] } })).toEqual([]);
+    expect(steamGamesOf(null)).toBe("private");
+  });
+
+  it("igdbBySteamApp: ignores rows without a usable game, and non-list answers", () => {
+    expect(igdbBySteamApp({ message: "error" }).size).toBe(0);
+    expect(igdbBySteamApp([{ uid: "1", game: 42 }, { uid: 2, game: { id: 1, name: "X" } }, { uid: "3", game: { id: 3 } }]).size).toBe(0);
+  });
+
+  it("steamEntries: an empty library gives nothing, and a game without a name is listed by its app id", () => {
+    expect(steamEntries([], new Map(), { includeUnplayed: true, nowSeconds: NOW })).toEqual({ entries: [], unmatched: [] });
+    const result = steamEntries([{ appid: 77, playtime_forever: 5 }], new Map(), { includeUnplayed: false, nowSeconds: NOW });
+    expect(result.unmatched).toEqual(["Steam app 77"]);
+  });
+
+  it("a game played 2 minutes is imported without progress (0.0 hours is no progress)", () => {
+    const { entries } = steamEntries([{ appid: 1, name: "Short", playtime_forever: 2, rtime_last_played: NOW - DAY }], new Map([["1", { id: 11, name: "Short" }]]), {
+      includeUnplayed: false,
+      nowSeconds: NOW,
+    });
+    const input = toLogInput(entries[0]);
+    expect(input.progress).toBeNull();
+    expect(validateLogInput(input, "2025-12-01").ok).toBe(true);
+  });
+
+  it("buildExternalGamesQuery: drops ids that aren't whole numbers above 0", () => {
+    const query = buildExternalGamesQuery([10, -1, 0, 2.5, Number.NaN, 20], "category");
+    expect(query).toContain('uid = ("10","20");');
+    expect(query).toContain("limit 2;");
+  });
+});

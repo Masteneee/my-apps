@@ -1,5 +1,8 @@
 # PLAN.md: All-Media Log (flagship project)
 
+## Status (Dec 2026)
+All 7 stages are built, plus the extras listed in the repo's docs/PROGRESS.md (imports, tier lists, year in review...). It runs in demo mode until the Supabase/TMDB/IGDB keys exist (the repo's docs/SETUP-NEEDED.md). Nothing is deployed yet.
+
 ## Goal
 One place to log, rate and review everything you watch, read and play: movies, series, anime, manga, books, games. It has the feel of Letterboxd (diary, reviews, lists, a pretty profile) and AniList-style tracking (episode/chapter progress, status). The bigger mission: help niche media (games, manga, anime) reach people who only use mainstream apps, by putting them side by side with movies.
 

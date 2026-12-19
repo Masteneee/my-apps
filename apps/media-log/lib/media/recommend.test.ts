@@ -328,3 +328,67 @@ describe("with the real saved samples", () => {
     for (const pick of picks) expect(reasonText(pick)).toMatch(/^Because you rated .+★: shares .+/);
   });
 });
+
+// Edge cases found in the Dec 2026 bug hunt.
+describe("recommendation edge cases", () => {
+  it("empty history: no favorites, no picks, no bridge picks (too few items)", () => {
+    expect(favoritesFrom([])).toEqual([]);
+    expect(recommend([], POOL)).toEqual([]);
+    expect(bridgeAudience([])).toEqual({ status: "too-few", items: 0, mainstreamItems: 0 });
+    expect(bridgePicks([], POOL)).toEqual([]);
+  });
+
+  it("an empty pool gives nothing, even with favorites", () => {
+    expect(recommend([log(interstellar, 5)], [])).toEqual([]);
+  });
+
+  it("only 'want to watch' or low ratings: nothing to go on", () => {
+    expect(recommend([log(interstellar, null, "planned"), log(shawshank, 3.5)], POOL)).toEqual([]);
+  });
+
+  it("a rating of exactly 4 is a favorite, 3.5 is not", () => {
+    expect(favoritesFrom([log(interstellar, 4)]).map((f) => f.rating)).toEqual([4]);
+    expect(favoritesFrom([log(interstellar, 3.5)])).toEqual([]);
+  });
+
+  it("a candidate without any tag is never recommended", () => {
+    const noTags = buildCandidatePool([], [result("Mystery Box", "game", [])]);
+    expect(recommend([log(interstellar, 5)], noTags)).toEqual([]);
+  });
+
+  it("only broad tags in common still counts, at half a point", () => {
+    const comedyMovie = item("Funny Film", "movie", ["Comedy"]);
+    const comedyGame = buildCandidatePool([], [result("Funny Game", "game", ["Comedy"])]);
+    const [rec] = recommend([log(comedyMovie, 4)], comedyGame);
+    expect(rec.score).toBe(0.5);
+    expect(rec.sharedTags).toEqual(["comedy"]);
+  });
+
+  it("limit 0 gives nothing, and fromTypes that rule out every favorite give nothing", () => {
+    expect(recommend([log(interstellar, 5)], POOL, { limit: 0 })).toEqual([]);
+    expect(recommend([log(interstellar, 5)], POOL, { fromTypes: ["game"] })).toEqual([]);
+  });
+
+  it("equal scores and matches are ordered by title, A to Z, whatever the pool order", () => {
+    const fav = item("Space Film", "movie", ["Science Fiction"]);
+    const pool = buildCandidatePool([], [result("Zeta", "game", ["Science fiction"]), result("Alpha", "game", ["Science fiction"])]);
+    expect(recommend([log(fav, 5)], pool).map((r) => r.candidate.media.title)).toEqual(["Alpha", "Zeta"]);
+  });
+
+  it("a rewatch you rated lower takes the item out of your favorites", () => {
+    // Newest first: the 2 star rewatch is the latest log.
+    expect(favoritesFrom([log(interstellar, 2), log(interstellar, 5)])).toEqual([]);
+  });
+
+  it("bridgeAudience: albums are neither mainstream nor niche, so they count against the mainstream share", () => {
+    const album = item("Some Album", "album", ["Rock"]);
+    const logs = [log(interstellar, 5), log(shawshank, 5), log(hobbit, 5), log(album, 5)];
+    expect(bridgeAudience(logs)).toEqual({ status: "ok", items: 4, mainstreamItems: 3 }); // exactly 75%
+  });
+
+  it("spreadByType: a limit bigger than the list returns everything, and an empty list stays empty", () => {
+    expect(spreadByType([], 3)).toEqual([]);
+    const recs = recommend([log(interstellar, 5)], POOL, { limit: Infinity });
+    expect(spreadByType(recs, 100)).toHaveLength(recs.length);
+  });
+});

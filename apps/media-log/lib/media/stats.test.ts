@@ -184,3 +184,64 @@ describe("diaryHeatmap", () => {
     expect(busiestDay(diaryHeatmap([], "2026-12-10", 1))).toBeNull();
   });
 });
+
+// Edge cases found in the Dec 2026 bug hunt.
+describe("stats edge cases", () => {
+  it("empty history: no years, an empty recap and an all-zero distribution", () => {
+    expect(recapYears([])).toEqual([]);
+    const dist = ratingDistribution([]);
+    expect(dist.rated).toBe(0);
+    expect(dist.average).toBeNull();
+    expect(dist.buckets.every((b) => b.count === 0)).toBe(true);
+    expect(topTags([])).toEqual([]);
+    expect(maxCount([])).toBe(1);
+  });
+
+  it("barPercent: never more than 100, and 0 for a zero or negative count", () => {
+    expect(barPercent(5, 5)).toBe(100);
+    expect(barPercent(0, 5)).toBe(0);
+    expect(barPercent(-1, 5)).toBe(0);
+    expect(barPercent(1, 1000)).toBe(2); // a sliver
+  });
+
+  it("yearlyRecap: Dec 31 and Jan 1 land in their own years", () => {
+    const logs = [log({ item: "eve", day: "2026-12-31" }), log({ item: "day", day: "2027-01-01" })];
+    expect(recapYears(logs)).toEqual([2027, 2026]);
+    expect(yearlyRecap(logs, 2026)).toMatchObject({ entries: 1, finished: 1, busiestMonth: { label: "December 2026", count: 1 } });
+    expect(yearlyRecap(logs, 2027)).toMatchObject({ entries: 1, busiestMonth: { label: "January 2027", count: 1 } });
+  });
+
+  it("yearlyRecap: counts a rewatch as a second entry but the item once in the ratings", () => {
+    const logs = [log({ item: "a", rating: 5, day: "2026-06-01" }), log({ item: "a", rating: 3, day: "2026-02-01" })];
+    const recap = yearlyRecap(logs, 2026);
+    expect(recap.entries).toBe(2);
+    expect(recap.finished).toBe(2);
+    expect(recap.rated).toBe(1);
+    expect(recap.averageRating).toBe(5); // the latest log (newest first)
+  });
+
+  it("diaryHeatmap: today on a Sunday ends the last week, today on a Monday starts it", () => {
+    // 2026-12-13 is a Sunday, 2026-12-14 a Monday.
+    const sunday = diaryHeatmap([], "2026-12-13", 1);
+    expect(sunday[0].map((d) => d.date)).toEqual(["2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10", "2026-12-11", "2026-12-12", "2026-12-13"]);
+    expect(sunday[0].some((d) => d.future)).toBe(false);
+    const monday = diaryHeatmap([], "2026-12-14", 1);
+    expect(monday[0][0].date).toBe("2026-12-14");
+    expect(monday[0].filter((d) => d.future)).toHaveLength(6);
+  });
+
+  it("diaryHeatmap: crosses a leap day and a daylight-saving change without skipping or repeating a day", () => {
+    // Feb 29, 2028 is a Tuesday; Mar 12, 2028 is when Montreal's clocks go forward.
+    const grid = diaryHeatmap([log({ item: "leap", day: "2028-02-29" })], "2028-03-14", 4);
+    const dates = grid.flat().map((d) => d.date);
+    expect(new Set(dates).size).toBe(28);
+    expect(dates).toContain("2028-02-29");
+    expect(dates).toContain("2028-03-12");
+    expect(grid.flat().find((d) => d.date === "2028-02-29")?.count).toBe(1);
+  });
+
+  it("heatLevel caps at 3 for a marathon day", () => {
+    const logs = ["a", "b", "c", "d", "e"].map((item) => log({ item, day: "2026-12-08" }));
+    expect(diaryHeatmap(logs, "2026-12-10", 1)[0][1]).toMatchObject({ count: 5, level: 3 });
+  });
+});

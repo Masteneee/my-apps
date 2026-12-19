@@ -118,6 +118,7 @@ be reached (the search page lists which sources use samples, and why). Everythin
 | `npm run dev` | Start the app locally with live reload |
 | `npm run lint` | Check the code with ESLint |
 | `npm test` | Run the Vitest tests (logic in `lib/`) |
+| `npx vitest run lib/media/diary.test.ts` | Run one test file only (faster while you work on one part) |
 | `npm run build` | Production build (also type-checks everything) |
 | `npm start` | Serve the production build |
 

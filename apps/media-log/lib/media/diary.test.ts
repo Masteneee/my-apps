@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { diaryDate, formatShortDate, groupDiaryByMonth, groupEntriesByDay, monthLabel } from "./diary";
 import type { LogWithMedia } from "./types";
 
@@ -123,5 +123,66 @@ describe("groupEntriesByDay", () => {
 
   it("gives nothing for an empty month", () => {
     expect(groupEntriesByDay([])).toEqual([]);
+  });
+});
+
+// Edge cases found in the Dec 2026 bug hunt: the owner lives in Montreal
+// (America/Toronto), so these tests switch the clock's time zone to it.
+// Node reads process.env.TZ again when it changes, so this works inside a test file.
+describe("diary dates in Montreal's time zone", () => {
+  let savedTz: string | undefined;
+  beforeAll(() => {
+    savedTz = process.env.TZ;
+    process.env.TZ = "America/Toronto";
+  });
+  afterAll(() => {
+    if (savedTz === undefined) delete process.env.TZ;
+    else process.env.TZ = savedTz;
+  });
+
+  it("an evening log is filed on that evening's day, not the next UTC day", () => {
+    // 9:30 pm in Montreal on Nov 4 = 02:30 UTC on Nov 5.
+    expect(diaryDate(log("a", "2026-11-05T02:30:00.000Z"))).toBe("2026-11-04");
+  });
+
+  it("New Year's Eve at 11 pm stays in the old year and the old month", () => {
+    const months = groupDiaryByMonth([log("nye", "2027-01-01T04:00:00.000Z"), log("jan", "2027-01-01T06:00:00.000Z")]);
+    expect(months.map((m) => [m.key, m.entries.map((e) => e.log.id)])).toEqual([
+      ["2027-01", ["jan"]],
+      ["2026-12", ["nye"]],
+    ]);
+  });
+
+  it("the night the clocks go back (Nov 1, 2026) still has one calendar day", () => {
+    // 1:30 am happens twice that night: 05:30 UTC (summer time) and 06:30 UTC (winter time).
+    const days = groupEntriesByDay(groupDiaryByMonth([log("first", "2026-11-01T05:30:00.000Z"), log("second", "2026-11-01T06:30:00.000Z")])[0].entries);
+    expect(days).toHaveLength(1);
+    expect(days[0].date).toBe("2026-11-01");
+    expect(days[0].entries.map((e) => e.log.id)).toEqual(["second", "first"]); // most recently logged first
+  });
+
+  it("a finished date never moves, whatever the time zone", () => {
+    expect(diaryDate(log("a", "2026-03-01T03:00:00.000Z", "2026-03-01"))).toBe("2026-03-01");
+  });
+});
+
+describe("diary edge cases", () => {
+  it("files a leap day under February", () => {
+    const [month] = groupDiaryByMonth([log("leap", "2028-03-01T12:00:00.000Z", "2028-02-29")]);
+    expect(month).toMatchObject({ key: "2028-02", label: "February 2028" });
+    expect(month.entries[0].day).toBe(29);
+    expect(formatShortDate("2028-02-29")).toBe("Feb 29, 2028");
+  });
+
+  it("keeps the input order for two logs with the same day and the same time (stable sort)", () => {
+    const same = "2026-05-05T12:00:00.000Z";
+    const months = groupDiaryByMonth([log("x", same), log("y", same)]);
+    expect(months[0].entries.map((e) => e.log.id)).toEqual(["x", "y"]);
+  });
+
+  it("does not change the list it was given", () => {
+    const logs = [log("old", "2026-01-01T12:00:00.000Z"), log("new", "2026-06-01T12:00:00.000Z")];
+    groupDiaryByMonth(logs);
+    expect(logs.map((l) => l.id)).toEqual(["old", "new"]);
   });
 });

@@ -127,3 +127,97 @@ describe("AniList import", () => {
     await expect(fetchAniListImport("nobody_here", notFound)).rejects.toThrow('AniList has no user called "nobody_here"');
   });
 });
+
+// Edge cases found in the Dec 2026 bug hunt.
+describe("import edge cases", () => {
+  it("drops a game played only a couple of minutes (0.0 hours after rounding), like any 0 progress", () => {
+    // Steam: 2 minutes = 0.033 h, which rounds to 0.0. Our own rule says 0 = no progress.
+    expect(cleanEntry(entry({ media: media("game", "2"), status: "paused", progress: 2 / 60 })).progress).toBeNull();
+    // 3 minutes = 0.05 h rounds up to 0.1: kept.
+    expect(cleanEntry(entry({ media: media("game", "2"), status: "paused", progress: 3 / 60 })).progress).toBe(0.1);
+  });
+
+  it("drops a progress that is not a number instead of failing the save", () => {
+    const clean = cleanEntry(entry({ media: media("anime", "1", 12), status: "in_progress", progress: Number.NaN }));
+    expect(clean.progress).toBeNull();
+    expect(validateLogInput(toLogInput(entry({ media: media("anime", "1", 12), status: "in_progress", progress: Number.NaN })), "2026-12-01").ok).toBe(true);
+  });
+
+  it("drops a finished date that isn't a real day (Feb 30) instead of failing the save", () => {
+    const bad = entry({ media: media("anime", "1", 12), finishedAt: "2024-02-30" });
+    expect(cleanEntry(bad).finishedAt).toBeNull();
+    expect(validateLogInput(toLogInput(bad), "2026-12-01").ok).toBe(true);
+    // A real leap day is kept.
+    expect(cleanEntry(entry({ media: media("anime", "1", 12), finishedAt: "2024-02-29" })).finishedAt).toBe("2024-02-29");
+  });
+
+  it("never gives progress to a movie, and keeps a dropped show's progress", () => {
+    expect(cleanEntry(entry({ media: media("movie", "9"), progress: 1 })).progress).toBeNull();
+    expect(cleanEntry(entry({ media: media("anime", "1", 24), status: "dropped", progress: 7 })).progress).toBe(7);
+  });
+
+  it("toStars: rounds to the nearest half star and never goes past 0.5..5", () => {
+    expect(toStars(1, 100)).toBe(0.5); // a tiny score is still "rated"
+    expect(toStars(150, 100)).toBe(5);
+    expect(toStars(-20, 100)).toBeNull();
+    expect(toStars(Number.NaN, 100)).toBeNull();
+    expect(toStars(55, 100)).toBe(3); // 2.75 -> 3 (halves round up)
+  });
+
+  it("planImport: an empty import adds nothing, and the first copy of a duplicate wins", () => {
+    expect(planImport([], [])).toEqual({ toAdd: [], alreadyLogged: [] });
+    const first = entry({ media: media("anime", "1"), status: "completed" });
+    const second = entry({ media: media("anime", "1"), status: "dropped" });
+    expect(planImport([first, second], []).toAdd).toEqual([first]);
+  });
+
+  it("countLabel: knows albums too (no crash for a type it didn't list)", () => {
+    const album = entry({ media: { ...media("movie", "1"), type: "album", source: "musicbrainz" } });
+    expect(countLabel([album, album])).toBe("2 albums");
+    expect(countLabel([album])).toBe("1 album");
+  });
+});
+
+describe("AniList import edge cases", () => {
+  const base = { id: 1, type: "ANIME", format: "TV", title: { romaji: "A", english: null, native: null }, synonyms: [], startDate: { year: 2020, month: null, day: null }, coverImage: null, episodes: 12, chapters: null, volumes: null, description: null, isAdult: false, studios: null, staff: null };
+
+  it("skips a broken list or entry instead of crashing on the whole import", () => {
+    const entries = convertAniListImport({
+      data: {
+        MediaListCollection: {
+          lists: [null, { entries: null }, { entries: [null, { status: "COMPLETED", score: 80, progress: 12, repeat: 0, completedAt: null, media: base }] }],
+        },
+      },
+    });
+    expect(entries.map((e) => e.media.sourceId)).toEqual(["1"]);
+  });
+
+  it("gives nothing for odd answers", () => {
+    expect(convertAniListImport(null)).toEqual([]);
+    expect(convertAniListImport("oops")).toEqual([]);
+    expect(convertAniListImport({ data: { MediaListCollection: { lists: "no" } } })).toEqual([]);
+    expect(convertAniListImport({ errors: [{ message: "User not found" }], data: null })).toEqual([]);
+  });
+
+  it("isoFromParts pads months and days, and refuses a day that doesn't exist", () => {
+    expect(isoFromParts({ year: 2024, month: 2, day: 29 })).toBe("2024-02-29");
+    expect(isoFromParts({ year: 2023, month: 2, day: 29 })).toBeNull();
+    expect(isoFromParts({ year: 2024, month: 13, day: 1 })).toBeNull();
+    expect(isoFromParts(null)).toBeNull();
+  });
+
+  it("a planned entry with a score keeps no rating once cleaned", () => {
+    const [planned] = convertAniListImport({
+      data: { MediaListCollection: { lists: [{ entries: [{ status: "PLANNING", score: 70, progress: 0, repeat: 0, completedAt: null, media: base }] }] } },
+    });
+    expect(planned.status).toBe("planned");
+    expect(toLogInput(planned)).toMatchObject({ rating: null, progress: null, finishedAt: null });
+  });
+
+  it("cleanAniListUsername: trailing slash, 20 characters max", () => {
+    expect(cleanAniListUsername("https://anilist.co/user/Mastene/")).toBe("Mastene");
+    expect(cleanAniListUsername("a".repeat(20))).toBe("a".repeat(20));
+    expect(cleanAniListUsername("a".repeat(21))).toBeNull();
+    expect(cleanAniListUsername("")).toBeNull();
+  });
+});

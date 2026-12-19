@@ -6,7 +6,7 @@
 
 import { mediaItemKey, mediaResultKey } from "../media/recommend";
 import type { LogStatus, LogWithMedia, MediaResult, NewLogInput } from "../media/types";
-import { RATING_MAX, RATING_MIN } from "../media/validation";
+import { isValidDate, RATING_MAX, RATING_MIN } from "../media/validation";
 
 /** One title from another app, already in OUR words (status, stars...). */
 export type ImportEntry = {
@@ -39,14 +39,19 @@ export function cleanEntry(entry: ImportEntry): ImportEntry {
   const planned = entry.status === "planned";
   const total = entry.media.totalUnits;
   let progress = planned || entry.media.type === "movie" ? null : entry.progress;
-  if (progress !== null && progress <= 0) progress = null;
-  if (progress !== null && total !== null && entry.media.type !== "game") progress = Math.min(progress, total);
+  // Round hours FIRST: 2 minutes on Steam is 0.03 h, which becomes 0.0, and the
+  // next line then treats it like any other 0 (no progress).
   if (progress !== null && entry.media.type === "game") progress = Math.round(progress * 10) / 10; // hours: one decimal
+  // "!(progress > 0)" is true for 0, negatives AND NaN (NaN > 0 is false), so odd values become "no progress".
+  if (progress !== null && !(progress > 0)) progress = null;
+  if (progress !== null && total !== null && entry.media.type !== "game") progress = Math.min(progress, total);
+  // A date that isn't a real day ("2024-02-30") would make the save fail: drop it, keep the rest.
+  const finishedAt = entry.status === "completed" && entry.finishedAt && isValidDate(entry.finishedAt) ? entry.finishedAt : null;
   return {
     ...entry,
     rating: planned ? null : entry.rating,
     progress,
-    finishedAt: entry.status === "completed" ? entry.finishedAt : null,
+    finishedAt,
     rewatch: entry.status === "completed" && entry.rewatch,
   };
 }
@@ -92,6 +97,7 @@ export function countLabel(entries: readonly ImportEntry[]): string {
   const counts = new Map<string, number>();
   for (const e of entries) counts.set(e.media.type, (counts.get(e.media.type) ?? 0) + 1);
   const words: Record<string, [string, string]> = {
+    album: ["album", "albums"],
     anime: ["anime", "anime"],
     manga: ["manga", "manga"],
     game: ["game", "games"],

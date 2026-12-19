@@ -11,6 +11,7 @@
 import { aniListMediaToMediaResult, ANILIST_API_URL, MEDIA_FIELDS, type AniListMedia } from "../sources/anilist";
 import { fetchJson, SourceError } from "../sources/shared";
 import type { LogStatus } from "../media/types";
+import { isValidDate } from "../media/validation";
 import { toStars, type ImportEntry } from "./plan";
 
 /** AniList's list statuses -> ours. REPEATING = watching it again: in progress, and a rewatch. */
@@ -56,20 +57,24 @@ ${MEDIA_FIELDS}`;
   };
 }
 
-/** {2024, 3, 9} -> "2024-03-09". Only full dates (a finished date needs a day). */
+/** {2024, 3, 9} -> "2024-03-09". Only full, real dates (a finished date needs a day; Feb 29 2023 doesn't exist). */
 export function isoFromParts(date: AniListListEntry["completedAt"]): string | null {
   if (!date?.year || !date.month || !date.day) return null;
-  return `${date.year}-${String(date.month).padStart(2, "0")}-${String(date.day).padStart(2, "0")}`;
+  const iso = `${date.year}-${String(date.month).padStart(2, "0")}-${String(date.day).padStart(2, "0")}`;
+  return isValidDate(iso) ? iso : null;
 }
 
 /** One AniList answer -> ImportEntries. Adult titles and light novels (books) are left out. */
 export function convertAniListImport(json: unknown): ImportEntry[] {
-  const lists = (json as { data?: { MediaListCollection?: { lists?: { entries?: AniListListEntry[] }[] } | null } } | null)
+  // "| null" in the types: AniList's answer can hold a null list or entry, and TypeScript then makes us check.
+  const lists = (json as { data?: { MediaListCollection?: { lists?: ({ entries?: (AniListListEntry | null)[] | null } | null)[] } | null } } | null)
     ?.data?.MediaListCollection?.lists;
   if (!Array.isArray(lists)) return [];
   const entries: ImportEntry[] = [];
   for (const list of lists) {
-    for (const entry of list.entries ?? []) {
+    // "?." and "?? []": one broken list or entry (null) is skipped instead of crashing the whole import.
+    for (const entry of list?.entries ?? []) {
+      if (!entry) continue;
       const media = entry.media;
       const status = entry.status ? ANILIST_STATUS[entry.status] : undefined;
       if (!media || typeof media.id !== "number" || !status) continue;

@@ -43,3 +43,39 @@ describe("matchGoodreadsRows", () => {
     expect(answer.unmatched).toHaveLength(4);
   });
 });
+
+// Edge cases found in the Dec 2026 bug hunt.
+describe("parseGoodreadsCsv edge cases", () => {
+  const header = "Title,Author,My Rating,Year Published,Original Publication Year,Date Read,Exclusive Shelf";
+
+  it("uses Year Published when a row's Original Publication Year is empty (common in real exports)", () => {
+    const rows = parseGoodreadsCsv(`${header}\nDune,Frank Herbert,5,1990,,2026/01/12,read\nEmma,Jane Austen,4,2003,1815,,read\n`)!;
+    expect(rows[0].year).toBe(1990);
+    expect(rows[1].year).toBe(1815); // the first edition wins when it's there
+  });
+
+  it("treats a custom shelf as read, and a CRLF file like any other", () => {
+    const rows = parseGoodreadsCsv(`${header}\r\nDune,Frank Herbert,0,1965,1965,,favorites\r\n`)!;
+    expect(rows).toEqual([{ title: "Dune", author: "Frank Herbert", year: 1965, rating: null, readDate: null, status: "completed" }]);
+  });
+
+  it("skips rows without a title and keeps a missing author as null", () => {
+    const rows = parseGoodreadsCsv(`${header}\n,Nobody,3,2000,2000,,read\nDune,,3,1965,1965,,read\n`)!;
+    expect(rows.map((r) => [r.title, r.author])).toEqual([["Dune", null]]);
+  });
+
+  it("keeps only dates in Goodreads' YYYY/MM/DD form", () => {
+    const rows = parseGoodreadsCsv(`${header}\nA,X,3,2000,2000,12/01/2025,read\nB,X,3,2000,2000,2025-12-01,read\n`)!;
+    expect(rows.map((r) => r.readDate)).toEqual([null, "2025-12-01"]);
+  });
+
+  it("gives an empty list for a file with only the header, and null for an empty file", () => {
+    expect(parseGoodreadsCsv(`${header}\n`)).toEqual([]);
+    expect(parseGoodreadsCsv("")).toBeNull();
+  });
+
+  it("mainTitle: keeps a title that is only a series note, and ignores a non-series bracket", () => {
+    expect(mainTitle("The Hobbit (Annotated)")).toBe("the hobbit annotated");
+    expect(mainTitle("Dune (Dune, #1)")).toBe("dune");
+  });
+});

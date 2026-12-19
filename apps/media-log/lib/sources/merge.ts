@@ -4,8 +4,13 @@
 // Three steps, in this order:
 // 1. interleaveByType: take turns between media types, so 20 movies can't
 //    push every game and book to the bottom.
-// 2. dedupe: the same thing found twice becomes one result.
-// 3. rankByTitleMatch: exact title matches first, then "starts with", etc.
+// 2. rankByTitleMatch: exact title matches first, then "starts with", etc.
+// 3. dedupe: the same thing found twice becomes one result, in the spot of
+//    its best-ranked copy.
+// Why rank BEFORE dedupe: a merged result keeps only one copy's titles. If the
+// anime copy is called "Sen to Chihiro no Kamikakushi" and the TMDB copy
+// "Spirited Away", ranking after the merge would forget that someone typed
+// "spirited away" exactly, and push the result down (bug found Dec 2026).
 
 import { MEDIA_TYPES, type MediaResult, type MediaType } from "../media/types";
 import { normalizeText } from "./shared";
@@ -136,7 +141,7 @@ export function rankByTitleMatch(results: MediaResult[], query: string): MediaRe
   return [...results].sort((a, b) => matchScore(query, b) - matchScore(query, a));
 }
 
-/** The whole recipe: interleave, then dedupe, then rank. */
+/** The whole recipe: interleave, then rank, then dedupe (see the top of the file for why). */
 export function mergeResults(results: MediaResult[], query: string): MediaResult[] {
-  return rankByTitleMatch(dedupe(interleaveByType(results)), query);
+  return dedupe(rankByTitleMatch(interleaveByType(results), query));
 }
