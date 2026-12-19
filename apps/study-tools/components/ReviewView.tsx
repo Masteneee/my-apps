@@ -18,6 +18,7 @@ import { RichText } from "./RichText";
 import { buttonPrimary, buttonSecondary, card, input, link } from "./ui";
 import { useStudy } from "./useStudy";
 import { SkeletonPage } from "./Skeleton";
+import { focusSoon } from "./useAnnounce";
 
 const GRADES: Grade[] = [1, 2, 3, 4];
 
@@ -88,6 +89,18 @@ export function ReviewView({ source, all = false, max = null }: { source: Review
     setFlipped(false);
     setAttempt("");
     setShowExplain(false);
+    // The grade buttons disappear: the focus goes to "J'ai ma réponse", so
+    // Space or Enter still flips the next card and a screen reader doesn't
+    // fall back to the top of the page. (Not the answer box: on a phone that
+    // would pop the keyboard up on every card.)
+    focusSoon("flip-button");
+  }
+
+  function flip() {
+    setFlipped(true);
+    // The answer form disappears: the focus goes to the grade buttons' group
+    // (the card itself reads the answer out, it's a live region).
+    focusSoon("grades");
   }
 
   // Keyboard shortcuts. The listener is re-attached when the state changes,
@@ -105,7 +118,7 @@ export function ReviewView({ source, all = false, max = null }: { source: Review
       });
       if (!action) return;
       event.preventDefault(); // Space would otherwise scroll the page
-      if (action.kind === "flip") setFlipped(true);
+      if (action.kind === "flip") flip();
       else grade(action.grade);
     }
     window.addEventListener("keydown", onKey);
@@ -208,7 +221,7 @@ export function ReviewView({ source, all = false, max = null }: { source: Review
           className="space-y-2"
           onSubmit={(e) => {
             e.preventDefault();
-            setFlipped(true);
+            flip();
           }}
         >
           <label htmlFor="attempt" className="sr-only">Ta réponse (facultatif)</label>
@@ -220,12 +233,14 @@ export function ReviewView({ source, all = false, max = null }: { source: Review
             placeholder="Ta réponse (facultatif)"
             className={`${input} mt-0`}
           />
-          <button type="submit" className={buttonPrimary}>
+          <button id="flip-button" type="submit" className={buttonPrimary}>
             J&apos;ai ma réponse <span className="ml-2 text-xs opacity-70">(Entrée)</span>
           </button>
         </form>
       ) : (
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        // A named group that can take the focus (tabIndex -1, not in the Tab
+        // order): "Comment ça s'est passé ?" is read, then Tab goes to the buttons.
+        <div id="grades" role="group" aria-label="Comment ça s'est passé ? (touches 1 à 4)" tabIndex={-1} className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {GRADES.map((g) => (
             <button key={g} type="button" onClick={() => grade(g)} className="min-h-12 rounded-xl border border-line px-3 font-medium motion-safe:transition hover:bg-accent-soft">
               {GRADE_LABELS[g]} <span className="text-xs text-muted">({g})</span>

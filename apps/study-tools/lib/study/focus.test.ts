@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { createMemoryStorage } from "../auth/mock";
 import {
   cleanTimer,
+  endSentence,
   focusStreak,
   formatClock,
   formatDuration,
@@ -12,6 +13,7 @@ import {
   msLeft,
   progressFraction,
   sessionFrom,
+  startSentence,
   startTimer,
   weekStart,
   type FocusSession,
@@ -168,5 +170,23 @@ describe("bug hunt (Dec 2026): focus timer edges", () => {
     expect(cleanTimer({ kind: "pomodoro", courseId: null, startedAt: "x", endsAt: 1 }, T0)).toBeNull();
     expect(cleanTimer({ kind: "start5", courseId: null, startedAt: T0, endsAt: T0 + 25 * MIN }, T0)).toBeNull();
     expect(cleanTimer({ kind: "start5", startedAt: T0, endsAt: T0 + 5 * MIN }, T0)).toBeNull(); // no courseId at all
+  });
+});
+
+describe("timer sentences for screen readers (accessibility pass 2)", () => {
+  it("says the length when a timer starts", () => {
+    expect(startSentence("start5")).toBe("Minuterie lancée : 5 minutes.");
+    expect(startSentence("pomodoro")).toContain("25 minutes");
+  });
+  it("offers 20 more minutes after the first 5", () => {
+    expect(endSentence({ kind: "start5", minutes: 5, completed: true })).toContain("continuer 20 minutes");
+  });
+  it("names the break after a full pomodoro", () => {
+    expect(endSentence({ kind: "pomodoro", minutes: 25, completed: true })).toContain("pause de 5 minutes");
+  });
+  it("says what was kept when stopped early, singular and plural", () => {
+    expect(endSentence({ kind: "pomodoro", minutes: 1, completed: false })).toContain("1 minute de faite,");
+    expect(endSentence({ kind: "pomodoro", minutes: 7, completed: false })).toContain("7 minutes de faites");
+    expect(endSentence({ kind: "pomodoro", minutes: 0, completed: false })).toContain("rien d'enregistré");
   });
 });

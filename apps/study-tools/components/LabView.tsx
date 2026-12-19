@@ -5,10 +5,11 @@
 // this file only keeps the rows and draws them.
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { labProblem, percentText, productUncertainty, resultProblem, roundResult, sumUncertainty } from "@/lib/lab/uncertainty";
 import { parseFrNumber } from "@/lib/practice/tex";
 import { buttonSecondaryInline, card, input, label, link } from "./ui";
+import { focusSoon, useAnnounce } from "./useAnnounce";
 
 type Rule = "sum" | "product";
 // What the person typed, kept as text so "2," doesn't jump around while typing.
@@ -60,6 +61,35 @@ export function LabView() {
   const tooFar = result ? resultProblem(result) : null;
   const shown = result && !tooFar ? roundResult(result.value, result.delta, digits) : null;
 
+  // Accessibility pass 2: the result box used to be a live region, so a screen
+  // reader read the whole box again after EVERY key typed. Now the result is
+  // read once you stop typing for a moment (900 ms).
+  const { announce, region } = useAnnounce();
+  const spoken = !anyTyped
+    ? ""
+    : (problem ?? tooFar) ?? (shown ? `Résultat : (${shown.value} ± ${shown.delta})${unit.trim() && ` ${unit.trim()}`}` : "");
+  useEffect(() => {
+    if (!spoken) return;
+    const id = window.setTimeout(() => announce(spoken), 900);
+    return () => window.clearTimeout(id); // typed again before 900 ms: start over
+  }, [spoken, announce]);
+
+  // A box with something typed that isn't a number: marked invalid (and the
+  // message below is tied to it). An EMPTY box isn't marked while you type.
+  const badNumber = (text: string) => text.trim() !== "" && Number.isNaN(parseFrNumber(text));
+
+  function addRow() {
+    setRows([...rows, emptyRow()]);
+    // The new row's first box takes the focus (and "Ajouter" may disappear at 6 rows).
+    focusSoon(`value-${rows.length}`);
+  }
+
+  function removeRow() {
+    setRows(rows.slice(0, -1));
+    // Down to one row, "Enlever la dernière" disappears: the focus goes to "Ajouter".
+    if (rows.length === 2) focusSoon("add-row");
+  }
+
   function change(index: number, part: keyof Row, text: string) {
     setRows(rows.map((row, i) => (i === index ? { ...row, [part]: text } : row)));
   }
@@ -72,6 +102,7 @@ export function LabView() {
 
   return (
     <div className="space-y-6">
+      {region}
       <div>
         <Link href="/" className={`${link} text-sm`}>← Accueil</Link>
         <h1 className="mt-2 text-2xl font-semibold">Labo : incertitudes</h1>
@@ -98,17 +129,32 @@ export function LabView() {
       <ol className="space-y-3">
         {rows.map((row, i) => (
           <li key={i} className={`${card} grid grid-cols-[auto_1fr_1fr] items-end gap-3`}>
-            <span className="pb-3 font-display text-lg font-bold">{LETTERS[i]}</span>
+            {/* aria-hidden: the letter is said in each label instead ("Valeur A"),
+                otherwise every row's boxes would all be called just "Valeur". */}
+            <span className="pb-3 font-display text-lg font-bold" aria-hidden="true">{LETTERS[i]}</span>
             <label className={label}>
-              Valeur
-              <input className={input} inputMode="decimal" value={row.value} onChange={(e) => change(i, "value", e.target.value)} placeholder="20,0" />
+              Valeur<span className="sr-only"> {LETTERS[i]}</span>
+              <input
+                id={`value-${i}`}
+                className={input}
+                inputMode="decimal"
+                autoComplete="off"
+                aria-invalid={badNumber(row.value) ? true : undefined}
+                aria-describedby={badNumber(row.value) ? "lab-problem" : undefined}
+                value={row.value} onChange={(e) => change(i, "value", e.target.value)} placeholder="20,0" />
             </label>
             <label className={label}>
-              Incertitude (±)
-              <input className={input} inputMode="decimal" value={row.delta} onChange={(e) => change(i, "delta", e.target.value)} placeholder="0,1" />
+              Incertitude (±)<span className="sr-only"> de {LETTERS[i]}</span>
+              <input
+                className={input}
+                inputMode="decimal"
+                autoComplete="off"
+                aria-invalid={badNumber(row.delta) ? true : undefined}
+                aria-describedby={badNumber(row.delta) ? "lab-problem" : undefined}
+                value={row.delta} onChange={(e) => change(i, "delta", e.target.value)} placeholder="0,1" />
             </label>
             <label className={`${label} col-span-3`}>
-              Dans le calcul
+              Dans le calcul<span className="sr-only">, {LETTERS[i]}</span>
               <select className={input} value={row.how} onChange={(e) => change(i, "how", e.target.value)}>
                 {HOW[rule].map((h) => (
                   <option key={h.value} value={h.value}>{h.text}</option>
@@ -121,21 +167,21 @@ export function LabView() {
 
       <div className="flex flex-wrap gap-2">
         {rows.length < MAX_ROWS && (
-          <button type="button" className={buttonSecondaryInline} onClick={() => setRows([...rows, emptyRow()])}>
+          <button id="add-row" type="button" className={buttonSecondaryInline} onClick={addRow}>
             Ajouter une mesure
           </button>
         )}
         {rows.length > 1 && (
-          <button type="button" className={buttonSecondaryInline} onClick={() => setRows(rows.slice(0, -1))}>
+          <button type="button" className={buttonSecondaryInline} onClick={removeRow}>
             Enlever la dernière
           </button>
         )}
       </div>
 
-      <section className={`${card} space-y-3`} aria-live="polite">
-        <h2 className="font-semibold">Résultat</h2>
+      <section className={`${card} space-y-3`} aria-labelledby="result-title">
+        <h2 id="result-title" className="font-semibold">Résultat</h2>
         {!anyTyped && <p className="text-muted">Entre une valeur pour voir le résultat.</p>}
-        {(problem ?? tooFar) && <p className="text-danger">{problem ?? tooFar}</p>}
+        {(problem ?? tooFar) && <p id="lab-problem" className="text-danger">{problem ?? tooFar}</p>}
         {result && shown && (
           <>
             <p className="font-display text-3xl font-bold tabular-nums">

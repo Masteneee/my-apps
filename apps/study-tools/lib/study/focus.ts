@@ -186,3 +186,20 @@ export function focusStreak(sessions: FocusSession[], today: string): { current:
   const alive = last !== undefined && (last === today || last === addDays(today, -1));
   return { current: alive ? run : 0, best, today: last === today };
 }
+
+// ---------- What a screen reader hears (accessibility pass 2, Dec 2026) ----------
+// The clock itself is silent (reading it every second would be unbearable), so
+// the start and the end of a timer are said once, in these words.
+
+/** Said when a timer starts. */
+export function startSentence(kind: TimerKind): string {
+  return `Minuterie lancée : ${lengthOf(kind)} minutes.`;
+}
+
+/** Said when a timer stops, by itself at 0:00 or with "Arrêter". */
+export function endSentence(ended: { kind: TimerKind; minutes: number; completed: boolean }): string {
+  if (ended.completed && ended.kind === "start5") return "Minuterie terminée. 5 minutes de faites. Tu peux continuer 20 minutes.";
+  if (ended.completed) return `Minuterie terminée. Bravo, ${ended.minutes} minutes de concentration. Prends une pause de ${BREAK_MINUTES} minutes.`;
+  if (ended.minutes > 0) return `Minuterie arrêtée. ${ended.minutes} minute${ended.minutes === 1 ? "" : "s"} de faite${ended.minutes === 1 ? "" : "s"}, c'est compté.`;
+  return "Minuterie arrêtée. Moins d'une minute : rien d'enregistré.";
+}

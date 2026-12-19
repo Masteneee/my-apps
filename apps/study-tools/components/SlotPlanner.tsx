@@ -9,6 +9,8 @@ import { slotsToIcs } from "@/lib/study/ics";
 import { localDate } from "@/lib/study/sm2";
 import { describeSlot, WEEKDAYS } from "@/lib/study/slots";
 import { buttonPrimary, buttonSecondary, card, input, label, link } from "./ui";
+import { focusSoon, useAnnounce } from "./useAnnounce";
+import { neighbourAfterRemoval } from "@/lib/a11y";
 
 export function SlotPlanner({ store, courses, footer }: { store: StudyStore; courses: Course[]; footer?: React.ReactNode }) {
   const [slots, setSlots] = useState<StudySlot[] | null>(null);
@@ -20,6 +22,7 @@ export function SlotPlanner({ store, courses, footer }: { store: StudyStore; cou
   const [error, setError] = useState<string | null>(null);
   // True while a slot is being saved: a second click meanwhile added it twice.
   const [adding, setAdding] = useState(false);
+  const { announce, region } = useAnnounce();
 
   const reload = useCallback(async () => setSlots(await store.listSlots()), [store]);
   useEffect(() => {
@@ -40,6 +43,7 @@ export function SlotPlanner({ store, courses, footer }: { store: StudyStore; cou
     setAdding(true);
     try {
       await store.createSlot({ courseId: courseId || null, weekday, start, minutes, place });
+      announce(`Plage ajoutée : ${describeSlot({ id: "", courseId: null, weekday, start, minutes, place })}.`);
       setPlace("");
       await reload();
     } catch (e) {
@@ -50,9 +54,14 @@ export function SlotPlanner({ store, courses, footer }: { store: StudyStore; cou
   }
 
   async function remove(id: string) {
+    // Its "Retirer" button disappears: the focus goes to the next slot's
+    // button, or to "+ Ajouter une plage" when the list is empty.
+    const neighbour = slots ? neighbourAfterRemoval(slots.map((s) => s.id), id) : null;
     try {
       await store.deleteSlot(id);
       await reload();
+      announce("Plage retirée.");
+      focusSoon(neighbour ? `remove-slot-${neighbour}` : "add-slot");
     } catch (e) {
       setError((e as Error).message);
     }
@@ -81,6 +90,7 @@ export function SlotPlanner({ store, courses, footer }: { store: StudyStore; cou
 
   return (
     <section className={`${card} space-y-4`} aria-labelledby="slots-title">
+      {region}
       <div>
         <h2 id="slots-title" className="font-semibold">Mes plages d&apos;étude</h2>
         <p className="text-sm text-muted">Chaque semaine.</p>
@@ -94,7 +104,7 @@ export function SlotPlanner({ store, courses, footer }: { store: StudyStore; cou
                 <span className="block first-letter:uppercase">{describeSlot(s)}</span>
                 {s.courseId && <span className="text-sm text-muted">{courseName(s.courseId)}</span>}
               </span>
-              <button type="button" className={`${link} shrink-0 text-sm text-muted`} onClick={() => remove(s.id)} aria-label={`Retirer ${describeSlot(s)}`}>
+              <button id={`remove-slot-${s.id}`} type="button" className={`${link} shrink-0 text-sm text-muted`} onClick={() => remove(s.id)} aria-label={`Retirer ${describeSlot(s)}`}>
                 Retirer
               </button>
             </li>
@@ -104,7 +114,7 @@ export function SlotPlanner({ store, courses, footer }: { store: StudyStore; cou
 
       {/* The form stays closed until you need it (<details> opens and closes by itself). */}
       <details>
-        <summary className="cursor-pointer font-medium text-accent">+ Ajouter une plage</summary>
+        <summary id="add-slot" className="cursor-pointer font-medium text-accent">+ Ajouter une plage</summary>
       <form onSubmit={add} className="mt-3 space-y-3">
         <div className="grid grid-cols-2 gap-3">
           <div>

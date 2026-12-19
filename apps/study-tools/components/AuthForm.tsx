@@ -3,9 +3,9 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { getAuthService } from "@/lib/auth";
-import { PASSWORD_MIN } from "@/lib/auth/validation";
+import { credentialsErrorField, PASSWORD_MIN } from "@/lib/auth/validation";
 import { GoogleButton } from "./GoogleButton";
 import { buttonPrimary, card, input, label, link } from "./ui";
 
@@ -17,6 +17,12 @@ export function AuthForm({ kind }: { kind: "login" | "signup" }) {
   const [busy, setBusy] = useState(false);
   const [checkInbox, setCheckInbox] = useState(false);
   const isSignup = kind === "signup";
+  const errorField = error ? credentialsErrorField(error) : null;
+
+  // The form disappears and "Regarde tes courriels" takes its place: the focus goes there.
+  useEffect(() => {
+    if (checkInbox) document.getElementById("check-inbox")?.focus();
+  }, [checkInbox]);
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault(); // no old-school page reload
@@ -32,7 +38,11 @@ export function AuthForm({ kind }: { kind: "login" | "signup" }) {
       }
       router.push("/");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Quelque chose n'a pas marché.");
+      const message = err instanceof Error ? err.message : "Quelque chose n'a pas marché.";
+      setError(message);
+      // The field the error is about gets the focus, so it can be fixed right away.
+      const field = credentialsErrorField(message);
+      if (field) document.getElementById(field)?.focus();
     } finally {
       setBusy(false);
     }
@@ -41,7 +51,7 @@ export function AuthForm({ kind }: { kind: "login" | "signup" }) {
   if (checkInbox) {
     return (
       <div className={card}>
-        <h2 className="text-lg font-semibold">Regarde tes courriels</h2>
+        <h2 id="check-inbox" tabIndex={-1} className="text-lg font-semibold">Regarde tes courriels</h2>
         <p className="mt-2 text-muted">
           On a envoyé un lien à <strong className="text-ink">{email}</strong>. Clique dessus pour terminer.
         </p>
@@ -54,7 +64,7 @@ export function AuthForm({ kind }: { kind: "login" | "signup" }) {
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
           <label htmlFor="email" className={label}>Courriel</label>
-          <input id="email" type="email" required autoComplete="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} className={input} />
+          <input id="email" type="email" required aria-invalid={errorField === "email" ? true : undefined} aria-describedby={errorField === "email" ? "auth-error" : undefined} autoComplete="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} className={input} />
         </div>
         <div>
           <label htmlFor="password" className={label}>Mot de passe</label>
@@ -63,14 +73,17 @@ export function AuthForm({ kind }: { kind: "login" | "signup" }) {
             type="password"
             required
             minLength={PASSWORD_MIN}
+            aria-invalid={errorField === "password" ? true : undefined}
+            // The "Au moins N caractères" hint is read with the field, and the error when there is one.
+            aria-describedby={[isSignup ? "password-hint" : "", errorField === "password" ? "auth-error" : ""].filter(Boolean).join(" ") || undefined}
             autoComplete={isSignup ? "new-password" : "current-password"}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             className={input}
           />
-          {isSignup && <p className="mt-1 text-xs text-muted">Au moins {PASSWORD_MIN} caractères.</p>}
+          {isSignup && <p id="password-hint" className="mt-1 text-xs text-muted">Au moins {PASSWORD_MIN} caractères.</p>}
         </div>
-        {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+        {error && <p id="auth-error" role="alert" className="text-sm text-danger">{error}</p>}
         <button type="submit" disabled={busy} className={buttonPrimary}>
           {busy ? "Un instant..." : isSignup ? "Créer mon compte" : "Me connecter"}
         </button>

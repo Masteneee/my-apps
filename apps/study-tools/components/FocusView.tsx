@@ -16,6 +16,7 @@ import type { Course, FocusSession } from "@/lib/study";
 import {
   BREAK_MINUTES,
   cleanTimer,
+  endSentence,
   finishPlan,
   focusStreak,
   formatClock,
@@ -25,6 +26,7 @@ import {
   msLeft,
   progressFraction,
   sessionFrom,
+  startSentence,
   startTimer,
   type FocusTimer,
   type TimerKind,
@@ -37,6 +39,7 @@ import { buttonPrimary, buttonSecondary, card, input, label, link } from "./ui";
 import { useStudy } from "./useStudy";
 import { SkeletonPage } from "./Skeleton";
 import { EmptyPage } from "./EmptyPage";
+import { focusSoon, useAnnounce } from "./useAnnounce";
 
 /** What the page shows after a timer stops. */
 type Ended = { kind: TimerKind; minutes: number; completed: boolean };
@@ -66,6 +69,8 @@ export function FocusView({ initialCourseId }: { initialCourseId: string | null 
   // True when the running timer really is in localStorage (written by start(),
   // or read back from it). False if the browser refused to store it.
   const persisted = useRef(false);
+  // Says "Minuterie lancée", "Minuterie terminée" once (the clock itself is silent).
+  const { announce, region } = useAnnounce();
 
   const loadSessions = useCallback(async () => {
     if (!store) return;
@@ -93,7 +98,15 @@ export function FocusView({ initialCourseId }: { initialCourseId: string | null 
       if (storageKey && plan.clear) safeRemove(storageKey);
       sendFocusSignal(null);
       // Done elsewhere: no message here, the stats below reload with what the other tab saved.
-      if (!doneElsewhere) setEnded({ kind: t.kind, minutes: session?.minutes ?? 0, completed: session?.completed ?? false });
+      if (!doneElsewhere) {
+        const end = { kind: t.kind, minutes: session?.minutes ?? 0, completed: session?.completed ?? false };
+        setEnded(end);
+        announce(endSentence(end));
+      }
+      // The running clock (and its "Arrêter" button) disappears. If the focus
+      // was in it, or already lost, it goes to the start box instead.
+      const active = document.activeElement;
+      if (!active || active === document.body || document.getElementById("running")?.contains(active)) focusSoon("start-box");
       try {
         if (session) await store.recordFocusSession(session);
         await loadSessions();
@@ -103,7 +116,7 @@ export function FocusView({ initialCourseId }: { initialCourseId: string | null 
         finishing.current = false;
       }
     },
-    [store, storageKey, loadSessions],
+    [store, storageKey, loadSessions, announce],
   );
 
   // First load: courses, past sessions, and a timer left running earlier.
@@ -168,6 +181,9 @@ export function FocusView({ initialCourseId }: { initialCourseId: string | null 
     setEnded(null);
     setNow(t.startedAt);
     setTimer(t);
+    announce(startSentence(kind));
+    // The start buttons disappear: the focus goes to the running clock.
+    focusSoon("running");
   }
 
   if (!ready || !loaded) return <SkeletonPage label="Chargement de la minuterie" />;
@@ -176,6 +192,7 @@ export function FocusView({ initialCourseId }: { initialCourseId: string | null 
 
   return (
     <div className="space-y-6">
+      {region}
       <div>
         <Link href="/" className={`${link} text-sm`}>← Mes cours</Link>
         <h1 className="mt-2 text-2xl font-semibold">Concentration</h1>
@@ -184,7 +201,8 @@ export function FocusView({ initialCourseId }: { initialCourseId: string | null 
       {timer ? (
         <Running timer={timer} now={now} courseName={courseName(timer.courseId)} onStop={() => finish(timer, Date.now())} />
       ) : (
-        <section className={`${card} space-y-4`} aria-labelledby="start-title">
+        // id + tabIndex -1: the focus comes here when a timer ends.
+        <section id="start-box" tabIndex={-1} className={`${card} space-y-4`} aria-labelledby="start-title">
           <h2 id="start-title" className="sr-only">Commencer</h2>
           {ended && <EndedMessage ended={ended} onStart={start} />}
           <div>
@@ -221,7 +239,9 @@ export function FocusView({ initialCourseId }: { initialCourseId: string | null 
 function Running(props: { timer: FocusTimer; now: number; courseName: string; onStop: () => void }) {
   const left = msLeft(props.timer, props.now);
   return (
-    <section className={`${card} space-y-4 text-center`} aria-labelledby="clock">
+    // tabIndex -1: the focus comes here when a timer starts. Its name is the
+    // clock (aria-labelledby), so the time left is read when it gets the focus.
+    <section id="running" tabIndex={-1} className={`${card} space-y-4 text-center`} aria-labelledby="clock">
       <p className="text-sm text-muted">{props.courseName}</p>
       {/* Very large digits in Bitter (font-display), readable from across the desk.
           tabular-nums: every digit has the same width, so the clock doesn't wobble.
@@ -238,11 +258,13 @@ function Running(props: { timer: FocusTimer; now: number; courseName: string; on
   );
 }
 
+// What this box says is also read out once by announce(endSentence(...)) in
+// finish(), so it has no role="status" of its own (it would be read twice).
 function EndedMessage({ ended, onStart }: { ended: Ended; onStart: (kind: TimerKind) => void }) {
   // After "Juste 5 minutes": the whole point is to offer to keep going.
   if (ended.completed && ended.kind === "start5") {
     return (
-      <div className="space-y-3" role="status">
+      <div className="space-y-3">
         <p className="font-semibold">5 minutes de faites. Le plus dur est passé.</p>
         <p className="text-sm text-muted">Tu continues 20 minutes ? Ça fait un pomodoro complet.</p>
         <button type="button" className={buttonPrimary} onClick={() => onStart("more20")}>Continuer 20 minutes</button>
@@ -251,14 +273,14 @@ function EndedMessage({ ended, onStart }: { ended: Ended; onStart: (kind: TimerK
   }
   if (ended.completed) {
     return (
-      <div className="space-y-1" role="status">
+      <div className="space-y-1">
         <p className="font-semibold">Bravo, {ended.minutes} minutes de concentration.</p>
         <p className="text-sm text-muted">Prends une pause de {BREAK_MINUTES} minutes : lève-toi, bois de l&apos;eau. Ensuite, on repart si tu veux.</p>
       </div>
     );
   }
   return (
-    <p className="text-sm" role="status">
+    <p className="text-sm">
       {ended.minutes > 0
         ? `${ended.minutes} minute${ended.minutes === 1 ? "" : "s"} de faite${ended.minutes === 1 ? "" : "s"}. C'est compté.`
         : "Moins d'une minute : rien d'enregistré. Pas grave, ça arrive."}

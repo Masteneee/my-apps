@@ -8,12 +8,13 @@
 //   nothing counts how often someone asks for more detail.
 // Only the versions you actually wrote are offered.
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Level } from "@/lib/practice";
 import { availableLevels, cleanLevel, DEFAULT_LEVEL, LEVEL_LABELS, levelKey, moreDetailIn, pickLevel } from "@/lib/practice/levels";
 import type { Explanations } from "@/lib/study/types";
 import { RichText } from "./RichText";
 import { buttonSecondary } from "./ui";
+import { focusSoon } from "./useAnnounce";
 
 export function CardExplanation({ explain, courseId }: { explain: Explanations; courseId: string }) {
   const available = availableLevels(explain);
@@ -29,6 +30,15 @@ export function CardExplanation({ explain, courseId }: { explain: Explanations; 
     }
     return pickLevel(saved, available);
   });
+
+  // Accessibility pass 2: the explanation takes the focus when it opens
+  // ("Voir l'explication" disappears), and again after "Je n'ai pas compris"
+  // swaps the text, so a screen reader reads the new version. (Not after a
+  // click on a version button: there the focus stays on the button.)
+  const textRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    textRef.current?.focus();
+  }, []);
 
   if (!level) return null; // no explanation written for this card
 
@@ -59,9 +69,16 @@ export function CardExplanation({ explain, courseId }: { explain: Explanations; 
           ))}
         </div>
       )}
-      <div className="leading-relaxed"><RichText text={explain[level]} /></div>
+      <div ref={textRef} tabIndex={-1} className="leading-relaxed"><RichText text={explain[level]} /></div>
       {more && (
-        <button type="button" className={buttonSecondary} onClick={() => choose(more)}>
+        <button
+          type="button"
+          className={buttonSecondary}
+          onClick={() => {
+            choose(more);
+            focusSoon(textRef.current);
+          }}
+        >
           Je n&apos;ai pas compris
         </button>
       )}

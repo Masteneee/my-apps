@@ -15,6 +15,7 @@ import { TodayPlan } from "./TodayPlan";
 import { buttonPrimary, card, input, label } from "./ui";
 import { useStudy } from "./useStudy";
 import { useToday } from "./useToday";
+import { focusSoon, useAnnounce } from "./useAnnounce";
 
 export function CoursesView() {
   const { ready, store } = useStudy();
@@ -27,6 +28,7 @@ export function CoursesView() {
   const [overview, setOverview] = useState<Overview | null>(null);
   // Changes at midnight if the page is still open: the plan below then reloads.
   const today = useToday();
+  const { announce, region } = useAnnounce();
 
   const reload = useCallback(async () => {
     if (store) setCourses(await store.listCourses());
@@ -65,22 +67,31 @@ export function CoursesView() {
     setError(null);
     try {
       await store.createCourse({ name, code });
+      announce(`Cours « ${name.trim()} » ajouté.`);
       setName("");
       setCode("");
       await reload();
     } catch (e) {
-      setError((e as Error).message);
+      const message = (e as Error).message;
+      setError(message);
+      // The checks (checkCourse) name the field in their sentence: put the focus there.
+      focusSoon(/code/i.test(message) ? "course-code" : "course-name");
     }
   }
 
   if (!ready || courses === null) return <SkeletonPage label="Chargement de tes cours" />;
 
+  // Which field the error is about (the code's own messages say "code").
+  const errorOn = error ? (/code/i.test(error) ? "code" : "name") : null;
+
   return (
     <div className="space-y-6">
+      {region}
       {/* Waits for the overview, so the ticks are right from the first frame. */}
       {overview && <FirstSteps userId={user?.id ?? "invite"} courses={courses} overview={overview} />}
       {store && overview && <TodayPlan store={store} courses={courses} decks={overview.decks} today={today} />}
-      <h1 className="text-3xl font-bold">Mes cours</h1>
+      {/* tabIndex -1: "Masquer" on the first steps sends the focus here (it can't be tabbed to). */}
+      <h1 id="mes-cours" tabIndex={-1} className="text-3xl font-bold">Mes cours</h1>
       {courses.length === 0 ? (
         <EmptyPage picture="notebook" title="Ton cahier est vide">
           Ajoute ton premier cours juste en dessous, par exemple « Calcul intégral ». Ensuite, tu y mettras des paquets de cartes.
@@ -106,13 +117,13 @@ export function CoursesView() {
         <h2 className="font-semibold">Ajouter un cours</h2>
         <div>
           <label htmlFor="course-name" className={label}>Nom</label>
-          <input id="course-name" required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} placeholder="Calcul intégral" className={input} />
+          <input id="course-name" required aria-invalid={errorOn === "name" ? true : undefined} aria-describedby={errorOn === "name" ? "course-error" : undefined} maxLength={80} value={name} onChange={(e) => setName(e.target.value)} placeholder="Calcul intégral" className={input} />
         </div>
         <div>
           <label htmlFor="course-code" className={label}>Code <span className="font-normal text-muted">(facultatif)</span></label>
-          <input id="course-code" maxLength={20} value={code} onChange={(e) => setCode(e.target.value)} placeholder="201-NYB-05" className={input} />
+          <input id="course-code" aria-invalid={errorOn === "code" ? true : undefined} aria-describedby={errorOn === "code" ? "course-error" : undefined} maxLength={20} value={code} onChange={(e) => setCode(e.target.value)} placeholder="201-NYB-05" className={input} />
         </div>
-        {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+        {error && <p id="course-error" role="alert" className="text-sm text-danger">{error}</p>}
         <button type="submit" className={buttonPrimary}>Ajouter</button>
       </form>
     </div>

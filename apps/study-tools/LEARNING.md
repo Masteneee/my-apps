@@ -811,3 +811,27 @@ Tests: 217 before, 231 after.
 
 ### Exercise
 In the browser console, time `/^(\d+\.?\d*)$/.test("1".repeat(20000) + "x")` with `console.time` / `console.timeEnd`, then the same with `/^(\d+(\.\d*)?)$/`. Write down both times. Then explain in one sentence why the first pattern has many ways to match "111" (hint: where can `\d+` stop?), and the second has only one.
+
+## Accessibility pass 2 (Dec 2026)
+
+The automatic checker (axe) already passed: every field had a label, every page had landmarks. This pass is what a person testing with only a keyboard, or with a screen reader (VoiceOver, NVDA), would still trip on. Three ideas carry most of it.
+
+**1. Never lose the focus.** When the button you just pressed disappears (a confirm row closes, a card is deleted, the timer stops), the browser drops the focus back to the top of the page and you have to Tab all the way down again. Now the focus goes somewhere sensible, with `focusSoon()` in `components/useAnnounce.tsx` (it waits one frame, so React has drawn the change first):
+- Flashcards (`ReviewView.tsx`): flipping puts the focus on the grade buttons' group; grading puts it on « J'ai ma réponse », so Space or Enter still flips the next card. Not the answer box: on a phone, that would pop the keyboard up on every card.
+- « Voir l'explication » / « Voir la solution » / « Je n'ai pas compris »: the focus goes to the text that just appeared, so it is read (`CardExplanation.tsx`, `PracticeView.tsx`). « Nouvel exercice » puts it on the new question.
+- Deck page (`DeckView.tsx`): « Modifier » jumps to the form at the top; « Annuler » and « Enregistrer » come back to that card; deleting a card goes to the next card (`neighbourAfterRemoval` in `lib/a11y.ts`, tested). The study slots do the same.
+- Delete course / deck: a new `ConfirmRow.tsx`. Escape closes it, and « Garder » puts the focus back on the link that opened it.
+- Concentration (`FocusView.tsx`): starting puts the focus on the clock, stopping on the start box. « Masquer » on the first steps goes to « Mes cours ».
+
+**2. Say it once, out loud.** A box with `role="status"` that appears at the same moment as its text is often not read at all. So `useAnnounce()` draws one empty status box from the start and only changes its text. `freshMessage()` (tested) adds an invisible space when the same sentence comes twice, otherwise « Carte supprimée » after a second delete would be silent. Now read out: card added / saved / deleted, file read (« 12 cartes trouvées »), course and deck created, exam dates, timer started and finished (`startSentence` / `endSentence` in `lib/study/focus.ts`, tested), the exercise check. Two places talked too much and were calmed down: the Labo result box was a live region, so it was read again after every key; now it waits until you stop typing for 900 ms. The CSV preview count was read on every key typed in the paste box; now it's said once when a file is read.
+
+**3. Errors belong to their field.** An error under a form used to be read once and then forgotten. Now the field it's about gets `aria-invalid` (« invalide ») and `aria-describedby` pointing to the message (read again each time you come back to the field), and the focus goes there: course name or code, deck name, exam date, the empty side of a card, email or password (`credentialsErrorField` in `lib/auth/validation.ts`, tested), the exercise answer, a Labo box with something that isn't a number. Also in Labo: each box now says its letter (« Valeur B »), not « Valeur » six times. On the deck page, each « Modifier » / « Supprimer » is described by its card's question.
+
+Left for you to choose: the running clock is silent (reading it every second would be unbearable). A screen reader user hears the start and the end only; a « 5 minutes left » announcement could be added if you'd like one.
+
+Files: `lib/a11y.ts` + `lib/a11y.test.ts` (new), `components/useAnnounce.tsx` (new), `components/ConfirmRow.tsx` (new), and ReviewView, CardExplanation, PracticeView, DeckView, CourseView, CoursesView, FirstSteps, FocusView, SlotPlanner, LabView, AuthForm, AccountView.
+
+Tests: 231 before, 250 after.
+
+### Exercise
+Turn on VoiceOver (Mac: Cmd+F5) or NVDA (Windows, free). On a deck page, delete two cards in a row with the keyboard only. Listen: is « Carte supprimée » said both times? Now, in `useAnnounce.tsx`, replace `freshMessage(prev, text)` by just `text` and try again. Explain in one sentence why the second delete went silent.

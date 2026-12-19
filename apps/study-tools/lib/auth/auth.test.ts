@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { pickAuthMode } from "./index";
 import { createMemoryStorage, createMockAuthService, hashPassword, MOCK_STORAGE_KEY } from "./mock";
-import { validateCredentials } from "./validation";
+import { credentialsErrorField, validateCredentials } from "./validation";
 
 describe("validateCredentials", () => {
   it("accepts a normal email and password", () => {
@@ -66,5 +66,16 @@ describe("mock auth", () => {
     const auth = createMockAuthService(createMemoryStorage());
     await auth.signUp("me@test.ca", "secret1");
     await expect(auth.signUp("ME@test.ca", "secret2")).rejects.toThrow(/existe déjà/);
+  });
+});
+
+describe("credentialsErrorField (accessibility pass 2)", () => {
+  it("points each check's sentence at its field", () => {
+    expect(credentialsErrorField(validateCredentials("pas-un-courriel", "secret123")!)).toBe("email");
+    expect(credentialsErrorField(validateCredentials("a@b.ca", "123")!)).toBe("password");
+  });
+  it("leaves errors about both fields, or neither, unmarked", () => {
+    expect(credentialsErrorField("Courriel ou mot de passe incorrect.")).toBeNull();
+    expect(credentialsErrorField("Failed to fetch")).toBeNull();
   });
 });

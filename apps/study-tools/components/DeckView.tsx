@@ -14,6 +14,9 @@ import { buttonPrimary, buttonSecondary, card, input, label, link } from "./ui";
 import { useStudy } from "./useStudy";
 import { SkeletonPage } from "./Skeleton";
 import { EmptyPage } from "./EmptyPage";
+import { ConfirmRow } from "./ConfirmRow";
+import { focusSoon, useAnnounce } from "./useAnnounce";
+import { neighbourAfterRemoval } from "@/lib/a11y";
 
 export function DeckView({ deckId }: { deckId: string }) {
   const router = useRouter();
@@ -26,7 +29,11 @@ export function DeckView({ deckId }: { deckId: string }) {
   // Up to three versions of the explanation, all optional.
   const [explain, setExplain] = useState<Explanations>(NO_EXPLANATIONS);
   const [error, setError] = useState<string | null>(null);
-  const [confirmDelete, setConfirmDelete] = useState(false);
+  // A failed deck delete, shown next to its button (not in the card form, where
+  // it would mark the card's fields as wrong).
+  // Which side made the save fail (empty), so only that field is marked invalid.
+  const [badSide, setBadSide] = useState<"front" | "back" | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [reviews, setReviews] = useState<Review[]>([]);
   const [course, setCourse] = useState<Course | null>(null);
   const [importText, setImportText] = useState("");
@@ -36,6 +43,8 @@ export function DeckView({ deckId }: { deckId: string }) {
   // click in that moment used to add the same card (or the whole file) twice.
   const [saving, setSaving] = useState(false);
   const [importing, setImporting] = useState(false);
+  // Reads "Carte ajoutée", "Carte supprimée"... to screen readers (accessibility pass 2).
+  const { announce, region } = useAnnounce();
 
   // Same pattern as CourseView: fetch without touching state, then apply.
   const fetchAll = useCallback(async () => {
@@ -72,25 +81,37 @@ export function DeckView({ deckId }: { deckId: string }) {
   }, [fetchAll]);
 
   function startEdit(c: Card | null) {
+    // The form is far above the list: without moving the focus there, a
+    // keyboard user pressed "Modifier" and nothing seemed to happen.
+    if (c) focusSoon("front");
     setEditing(c);
     setFront(c?.front ?? "");
     setBack(c?.back ?? "");
     setExplain(c?.explain ?? NO_EXPLANATIONS);
     setError(null);
+    setBadSide(null);
   }
 
   async function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!store || saving) return;
     setError(null);
+    setBadSide(null);
     setSaving(true);
     try {
       if (editing) await store.updateCard(editing.id, { front, back, explain });
       else await store.createCard(deckId, { front, back, explain });
+      announce(editing ? "Carte enregistrée." : "Carte ajoutée.");
       startEdit(null);
       await reload();
+      // Back to the card you were editing, in the list.
+      if (editing) focusSoon(`edit-${editing.id}`);
     } catch (e) {
       setError((e as Error).message);
+      // The first empty side gets the focus (the error is "Remplis le recto et le verso").
+      const side = !front.trim() ? "front" : !back.trim() ? "back" : null;
+      setBadSide(side);
+      focusSoon(side);
     } finally {
       setSaving(false);
     }
@@ -99,10 +120,15 @@ export function DeckView({ deckId }: { deckId: string }) {
   async function remove(c: Card) {
     if (!store) return;
     // Without this try, a failed delete (no network) did nothing and said nothing.
+    // Where the focus goes once this card's buttons are gone: the next card,
+    // or the one before, or the form when the list is empty.
+    const neighbour = neighbourAfterRemoval(cards.map((x) => x.id), c.id);
     try {
       await store.deleteCard(c.id);
       if (editing?.id === c.id) startEdit(null);
       await reload();
+      announce("Carte supprimée.");
+      focusSoon(neighbour ? `edit-${neighbour}` : "front");
     } catch (e) {
       setError((e as Error).message);
     }
@@ -120,7 +146,12 @@ export function DeckView({ deckId }: { deckId: string }) {
     setImportMessage(null);
     // Read the raw bytes, not file.text(): file.text() always assumes UTF-8,
     // which turned the accents of a French Excel file into "�" (see csv.ts).
-    setImportText(decodeImportFile(new Uint8Array(await file.arrayBuffer())));
+    const text = decodeImportFile(new Uint8Array(await file.arrayBuffer()));
+    setImportText(text);
+    // Said once when the file is read (the count under the box isn't a live
+    // region any more: it used to be read again on every key typed in the box).
+    const found = parseCardsCsv(text).cards.length;
+    announce(`Fichier lu : ${found} carte${found === 1 ? "" : "s"} trouvée${found === 1 ? "" : "s"}.`);
   }
 
   async function runImport() {
@@ -129,10 +160,13 @@ export function DeckView({ deckId }: { deckId: string }) {
     try {
       const added = await store.createCards(deckId, preview.cards);
       setImportText("");
-      setImportMessage(`${added} carte${added === 1 ? "" : "s"} ajoutée${added === 1 ? "" : "s"}.`);
+      const done = `${added} carte${added === 1 ? "" : "s"} ajoutée${added === 1 ? "" : "s"}.`;
+      setImportMessage(done);
+      announce(done);
       await reload();
     } catch (e) {
       setImportMessage((e as Error).message);
+      announce((e as Error).message);
     } finally {
       setImporting(false);
     }
@@ -143,6 +177,7 @@ export function DeckView({ deckId }: { deckId: string }) {
 
   return (
     <div className="space-y-6">
+      {region}
       <div>
         <Link href={`/cours/${deck.courseId}`} className={`${link} text-sm`}>← Retour au cours</Link>
         <div className="mt-2 flex items-center justify-between gap-3">
@@ -155,11 +190,11 @@ export function DeckView({ deckId }: { deckId: string }) {
         <h2 className="font-semibold">{editing ? "Modifier la carte" : "Nouvelle carte"}</h2>
         <div>
           <label htmlFor="front" className={label}>Recto (question)</label>
-          <textarea id="front" required rows={3} maxLength={4000} value={front} onChange={(e) => setFront(e.target.value)} className={`${input} py-2`} placeholder="Que vaut $\int x e^x\,dx$ ?" />
+          <textarea id="front" required aria-invalid={badSide === "front" ? true : undefined} aria-describedby={badSide ? "card-error" : undefined} rows={3} maxLength={4000} value={front} onChange={(e) => setFront(e.target.value)} className={`${input} py-2`} placeholder="Que vaut $\int x e^x\,dx$ ?" />
         </div>
         <div>
           <label htmlFor="back" className={label}>Verso (réponse)</label>
-          <textarea id="back" required rows={3} maxLength={4000} value={back} onChange={(e) => setBack(e.target.value)} className={`${input} py-2`} placeholder="$x e^x - e^x + C$ (par parties : $u = x$, $dv = e^x dx$)" />
+          <textarea id="back" required aria-invalid={badSide === "back" ? true : undefined} aria-describedby={badSide ? "card-error" : undefined} rows={3} maxLength={4000} value={back} onChange={(e) => setBack(e.target.value)} className={`${input} py-2`} placeholder="$x e^x - e^x + C$ (par parties : $u = x$, $dv = e^x dx$)" />
         </div>
         {/* Opens by itself when the card you edit already has an explanation. The
             value only changes with the card (key), never while you type. */}
@@ -193,9 +228,21 @@ export function DeckView({ deckId }: { deckId: string }) {
             <RichText text={back} />
           </div>
         )}
-        {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+        {error && <p id="card-error" role="alert" className="text-sm text-danger">{error}</p>}
         <button type="submit" disabled={saving} className={buttonPrimary}>{editing ? "Enregistrer" : "Ajouter la carte"}</button>
-        {editing && <button type="button" className={buttonSecondary} onClick={() => startEdit(null)}>Annuler</button>}
+        {editing && (
+          <button
+            type="button"
+            className={buttonSecondary}
+            onClick={() => {
+              // "Annuler" disappears: go back to the card you were editing.
+              focusSoon(`edit-${editing.id}`);
+              startEdit(null);
+            }}
+          >
+            Annuler
+          </button>
+        )}
       </form>
 
       <details className={card}>
@@ -215,7 +262,7 @@ export function DeckView({ deckId }: { deckId: string }) {
           <label htmlFor="import-text" className={label}>ou colle le texte ici</label>
           <textarea id="import-text" rows={4} value={importText} onChange={(e) => setImportText(e.target.value)} className={`${input} py-2 font-mono text-sm`} placeholder={"Dérivée de $x^2$ ?;$2x$\nCapitale du Québec ?;Québec"} />
           {preview && (
-            <p className="text-sm" role="status">
+            <p className="text-sm">
               {preview.cards.length} carte{preview.cards.length === 1 ? "" : "s"} trouvée{preview.cards.length === 1 ? "" : "s"}
               {preview.skipped > 0 && `, ${preview.skipped} ligne${preview.skipped === 1 ? "" : "s"} ignorée${preview.skipped === 1 ? "" : "s"}`}.
               {preview.error && <span className="block text-muted">{preview.error}</span>}
@@ -232,7 +279,7 @@ export function DeckView({ deckId }: { deckId: string }) {
           <button type="button" className={buttonPrimary} disabled={!preview || preview.cards.length === 0 || importing} onClick={runImport}>
             Ajouter {preview?.cards.length ?? 0} carte{preview?.cards.length === 1 ? "" : "s"}
           </button>
-          {importMessage && <p role="status" className="text-sm text-muted">{importMessage}</p>}
+          {importMessage && <p className="text-sm text-muted">{importMessage}</p>}
         </div>
       </details>
 
@@ -244,38 +291,32 @@ export function DeckView({ deckId }: { deckId: string }) {
       <ul className="space-y-3">
         {cards.map((c) => (
           <li key={c.id} className={card}>
-            <div className="text-ink"><RichText text={c.front} /></div>
+            {/* id: the buttons below point to it (aria-describedby), so a screen
+                reader says WHICH card "Modifier" is for, not "Modifier" ten times. */}
+            <div id={`front-${c.id}`} className="text-ink"><RichText text={c.front} /></div>
             <div className="mt-2 border-t border-line pt-2 text-muted"><RichText text={c.back} /></div>
             <div className="mt-3 flex gap-4 text-sm">
-              <button type="button" className={link} onClick={() => startEdit(c)}>Modifier</button>
-              <button type="button" className={`${link} text-muted`} onClick={() => remove(c)}>Supprimer</button>
+              <button id={`edit-${c.id}`} type="button" className={link} aria-describedby={`front-${c.id}`} onClick={() => startEdit(c)}>Modifier</button>
+              <button type="button" className={`${link} text-muted`} aria-describedby={`front-${c.id}`} onClick={() => remove(c)}>Supprimer</button>
             </div>
           </li>
         ))}
       </ul>
 
-      {confirmDelete ? (
-        <div className={`${card} space-y-3`}>
-          <p>Supprimer le paquet « {deck.name} » et ses {cards.length} cartes ?</p>
-          <button type="button" className={buttonSecondary} onClick={() => setConfirmDelete(false)} autoFocus>Garder le paquet</button>
-          <button
-            type="button"
-            className={`${buttonSecondary} text-danger`}
-            onClick={async () => {
-              try {
-                await store?.deleteDeck(deck.id);
-                router.push(`/cours/${deck.courseId}`);
-              } catch (e) {
-                setError((e as Error).message);
-              }
-            }}
-          >
-            Supprimer
-          </button>
-        </div>
-      ) : (
-        <button type="button" className={`${link} text-sm text-muted`} onClick={() => setConfirmDelete(true)}>Supprimer ce paquet</button>
-      )}
+      <ConfirmRow
+        openLabel="Supprimer ce paquet"
+        question={<>Supprimer le paquet « {deck.name} » et ses {cards.length} cartes ?</>}
+        keepLabel="Garder le paquet"
+        onConfirm={async () => {
+          try {
+            await store?.deleteDeck(deck.id);
+            router.push(`/cours/${deck.courseId}`);
+          } catch (e) {
+            setDeleteError((e as Error).message);
+          }
+        }}
+      />
+      {deleteError && <p role="alert" className="text-sm text-danger">{deleteError}</p>}
     </div>
   );
 }

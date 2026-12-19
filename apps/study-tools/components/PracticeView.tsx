@@ -5,7 +5,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { findGenerator, type Exercise, type Level } from "@/lib/practice";
 import { DEFAULT_LEVEL, LEVELS, LEVEL_HINTS, LEVEL_LABELS, cleanLevel, levelKey, moreDetail } from "@/lib/practice/levels";
 import { newSeed, seeded } from "@/lib/practice/random";
@@ -14,6 +14,7 @@ import { RichText } from "./RichText";
 import { useMathSettled } from "./useMath";
 import { buttonPrimary, buttonSecondary, buttonSecondaryInline, card, input, label, link } from "./ui";
 import { SkeletonPage } from "./Skeleton";
+import { useAnnounce } from "./useAnnounce";
 
 export function PracticeView({ id, seed }: { id: string; seed: number | null }) {
   const router = useRouter();
@@ -33,6 +34,16 @@ export function PracticeView({ id, seed }: { id: string; seed: number | null }) 
   // before, the page stayed on the skeleton forever.
   const mathReady = useMathSettled();
 
+  // After "Nouvel exercice", the focus goes to the new question (its text
+  // changed, but nothing told a screen reader). A ref, not on first load:
+  // there the focus stays at the top of the page, as usual.
+  const askedNew = useRef(false);
+  useEffect(() => {
+    if (!askedNew.current || !exercise || !mathReady) return;
+    askedNew.current = false;
+    document.getElementById("enonce")?.focus();
+  }, [exercise, mathReady]);
+
   if (!generator) return <p className={card}>Cet exercice n&apos;existe pas. <Link href="/exercices" className={link}>Voir la liste</Link></p>;
   if (!exercise || !mathReady) return <SkeletonPage label="Chargement de l'exercice" />;
 
@@ -45,42 +56,66 @@ export function PracticeView({ id, seed }: { id: string; seed: number | null }) 
       </div>
       {/* key: a new seed starts a fresh exercise (empty answer, solution closed). */}
       <ExerciseCard key={seed} exercise={exercise} subject={generator.subject} />
-      <button type="button" className={buttonPrimary} onClick={() => router.push(`/exercices/${id}?graine=${newSeed()}`)}>
+      <button type="button" className={buttonPrimary} onClick={() => {
+        askedNew.current = true;
+        router.push(`/exercices/${id}?graine=${newSeed()}`);
+      }}>
         Nouvel exercice
       </button>
     </div>
   );
 }
 
+/** What "Vérifier" says, shown under the box and read out. */
+const RESULT_TEXT: Record<"right" | "wrong" | "unreadable", (answer: string) => string> = {
+  right: (answer) => `Bonne réponse : ${answer}.`,
+  wrong: () => "Pas tout à fait. Tu peux réessayer, ou ouvrir la solution.",
+  unreadable: () => "Écris seulement le nombre, par exemple 12,5.",
+};
+
 function ExerciseCard({ exercise, subject }: { exercise: Exercise; subject: string }) {
   const [typed, setTyped] = useState("");
   const [result, setResult] = useState<"right" | "wrong" | "unreadable" | null>(null);
   const [open, setOpen] = useState(false);
+  // The result is read out each time you press "Vérifier", even when it's the
+  // same as last time (accessibility pass 2).
+  const { announce, region } = useAnnounce();
 
   function check(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!exercise.numeric) return;
     const value = parseFrNumber(typed);
-    if (Number.isNaN(value)) setResult("unreadable");
-    else setResult(isClose(value, exercise.numeric.value, exercise.numeric.tolerance) ? "right" : "wrong");
+    const next = Number.isNaN(value) ? "unreadable" : isClose(value, exercise.numeric.value, exercise.numeric.tolerance) ? "right" : "wrong";
+    setResult(next);
+    announce(RESULT_TEXT[next](exercise.answer));
+    // The field to fix keeps (or gets back) the focus, e.g. after a click on Vérifier.
+    if (next !== "right") document.getElementById("answer")?.focus();
   }
 
   return (
     <>
-      <section className={`${card} space-y-4`} aria-label="Énoncé">
+      {region}
+      {/* id + tabIndex -1: "Nouvel exercice" sends the focus here. */}
+      <section id="enonce" tabIndex={-1} className={`${card} space-y-4`} aria-label="Énoncé">
         <p className="text-lg leading-relaxed"><RichText text={exercise.prompt} /></p>
         {exercise.numeric ? (
           <form onSubmit={check} className="space-y-2">
             <label htmlFor="answer" className={label}>Ta réponse (en {exercise.numeric.unit})</label>
             <div className="flex gap-2">
-              <input id="answer" inputMode="decimal" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} className={`${input} mt-0 min-w-0 flex-1`} placeholder="ex. 12,5" />
+              <input
+                id="answer"
+                inputMode="decimal"
+                autoComplete="off"
+                aria-invalid={result === "wrong" || result === "unreadable" ? true : undefined}
+                aria-describedby={result ? "answer-result" : undefined}
+                value={typed} onChange={(e) => setTyped(e.target.value)} className={`${input} mt-0 min-w-0 flex-1`} placeholder="ex. 12,5" />
               <button type="submit" className={`${buttonSecondaryInline} px-5`}>Vérifier</button>
             </div>
             {result && (
-              <p role="status" className="text-sm">
-                {result === "right" && <span className="font-semibold">Bonne réponse : {exercise.answer}.</span>}
-                {result === "wrong" && "Pas tout à fait. Tu peux réessayer, ou ouvrir la solution."}
-                {result === "unreadable" && "Écris seulement le nombre, par exemple 12,5."}
+              // Not a live region itself: announce() above reads it (a box that
+              // appears with its text is often skipped by screen readers).
+              <p id="answer-result" className="text-sm">
+                {result === "right" ? <span className="font-semibold">{RESULT_TEXT.right(exercise.answer)}</span> : RESULT_TEXT[result](exercise.answer)}
               </p>
             )}
           </form>
@@ -92,6 +127,7 @@ function ExerciseCard({ exercise, subject }: { exercise: Exercise; subject: stri
       {open ? (
         <Explanation exercise={exercise} subject={subject} />
       ) : (
+        // The button disappears: the Solution heading takes the focus (see Explanation).
         <button type="button" className={buttonSecondary} onClick={() => setOpen(true)}>Voir la solution</button>
       )}
     </>
@@ -120,10 +156,16 @@ function Explanation({ exercise, subject }: { exercise: Exercise; subject: strin
     }
   }
 
+  // Opening the solution moves the focus to its heading; "Je n'ai pas
+  // compris" moves it to the new steps, so they are read.
+  useEffect(() => {
+    document.getElementById("solution-title")?.focus();
+  }, []);
+
   const more = moreDetail(level);
   return (
     <section className={`${card} space-y-4`} aria-labelledby="solution-title">
-      <h2 id="solution-title" className="font-semibold">Solution</h2>
+      <h2 id="solution-title" tabIndex={-1} className="font-semibold">Solution</h2>
       <div className="grid grid-cols-3 gap-1 rounded-xl border border-line p-1" role="group" aria-label="Explication">
         {LEVELS.map((l) => (
           <button
@@ -138,14 +180,21 @@ function Explanation({ exercise, subject }: { exercise: Exercise; subject: strin
         ))}
       </div>
       <p className="text-sm text-muted">{LEVEL_HINTS[level]}</p>
-      <ol className="list-decimal space-y-3 pl-5 leading-relaxed">
+      <ol id="solution-steps" tabIndex={-1} className="list-decimal space-y-3 pl-5 leading-relaxed">
         {exercise.solution[level].map((step, i) => (
           <li key={`${level}-${i}`}><RichText text={step} /></li>
         ))}
       </ol>
       <p className="border-t border-line pt-3"><span className="text-sm text-muted">Réponse : </span><RichText text={exercise.answer} /></p>
       {more && (
-        <button type="button" className={buttonSecondary} onClick={() => choose(more)}>
+        <button
+          type="button"
+          className={buttonSecondary}
+          onClick={() => {
+            choose(more);
+            requestAnimationFrame(() => document.getElementById("solution-steps")?.focus());
+          }}
+        >
           Je n&apos;ai pas compris
         </button>
       )}

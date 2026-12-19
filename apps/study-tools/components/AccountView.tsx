@@ -68,7 +68,7 @@ export function AccountView() {
 
       <form onSubmit={deleteAccount} className={`${card} space-y-3`}>
         <h2 className="font-semibold text-danger">Supprimer mon compte</h2>
-        <p className="text-sm text-muted">
+        <p id="delete-warning" className="text-sm text-muted">
           Ça efface ta connexion, tes cours, tes paquets, tes cartes, tes révisions, tes sessions de concentration et tes plages
           d&apos;étude. Pour de bon : on ne peut pas revenir en arrière.
         </p>
@@ -79,6 +79,8 @@ export function AccountView() {
           <input
             id="confirm-delete"
             autoComplete="off"
+            // What gets deleted is read with the field, not only shown above it.
+            aria-describedby={error ? "delete-warning delete-error" : "delete-warning"}
             autoCapitalize="characters"
             spellCheck={false}
             value={typed}
@@ -86,7 +88,7 @@ export function AccountView() {
             className={input}
           />
         </div>
-        {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+        {error && <p id="delete-error" role="alert" className="text-sm text-danger">{error}</p>}
         <button
           type="submit"
           disabled={!ready || busy}

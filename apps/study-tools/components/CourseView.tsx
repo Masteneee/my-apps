@@ -12,10 +12,12 @@ import { sumCounts } from "@/lib/study/readiness";
 import type { Review } from "@/lib/study";
 import { ExamReadiness } from "./ExamReadiness";
 import { MasteryLegend, MasteryStrip } from "./MasteryMap";
-import { buttonPrimary, buttonSecondary, buttonSecondaryInline, card, input, label, link } from "./ui";
+import { buttonPrimary, buttonSecondaryInline, card, input, label, link } from "./ui";
 import { useStudy } from "./useStudy";
 import { SkeletonPage } from "./Skeleton";
 import { EmptyPage } from "./EmptyPage";
+import { ConfirmRow } from "./ConfirmRow";
+import { focusSoon, useAnnounce } from "./useAnnounce";
 
 export function CourseView({ courseId }: { courseId: string }) {
   const router = useRouter();
@@ -24,7 +26,8 @@ export function CourseView({ courseId }: { courseId: string }) {
   const [decks, setDecks] = useState<DeckWithCount[]>([]);
   const [deckName, setDeckName] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [confirmDelete, setConfirmDelete] = useState(false);
+  // The new-deck form's own error, kept apart so only THAT field is marked invalid.
+  const [deckError, setDeckError] = useState<string | null>(null);
   const [examDate, setExamDate] = useState("");
   const [examError, setExamError] = useState<string | null>(null);
   const [focusMinutes, setFocusMinutes] = useState<number | null>(null);
@@ -35,6 +38,8 @@ export function CourseView({ courseId }: { courseId: string }) {
   const [reviews, setReviews] = useState<Review[]>([]);
   // True while a new deck is being saved: a second click meanwhile made two decks.
   const [adding, setAdding] = useState(false);
+  // Reads "Paquet créé", "Date ajoutée"... to screen readers (accessibility pass 2).
+  const { announce, region } = useAnnounce();
 
   // Reads the course and its decks without touching the state, so both the
   // first load (effect) and later reloads (after a click) can use it.
@@ -97,14 +102,17 @@ export function CourseView({ courseId }: { courseId: string }) {
   async function addDeck(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!store || adding) return;
-    setError(null);
+    setDeckError(null);
     setAdding(true);
     try {
       await store.createDeck(courseId, deckName);
+      announce(`Paquet « ${deckName.trim()} » créé.`);
       setDeckName("");
       await reload();
     } catch (e) {
-      setError((e as Error).message);
+      setDeckError((e as Error).message);
+      // The only field of this form: put the focus back in it, so it can be fixed.
+      focusSoon("deck-name");
     } finally {
       setAdding(false);
     }
@@ -112,14 +120,16 @@ export function CourseView({ courseId }: { courseId: string }) {
 
   // Exam dates. The review scheduler makes sure every card gets one
   // last look before the next exam (see dueDate in lib/study/sm2.ts).
-  async function saveExamDates(dates: string[]) {
+  async function saveExamDates(dates: string[], done: string) {
     if (!store) return;
     setExamError(null);
     try {
       setCourse(await store.setExamDates(courseId, dates));
       setExamDate("");
+      announce(done);
     } catch (e) {
       setExamError((e as Error).message);
+      focusSoon("exam-date");
     }
   }
 
@@ -139,6 +149,7 @@ export function CourseView({ courseId }: { courseId: string }) {
 
   return (
     <div className="space-y-6">
+      {region}
       <div>
         <Link href="/" className={`${link} text-sm`}>← Mes cours</Link>
         <h1 className="mt-2 text-3xl font-bold">{course.name}</h1>
@@ -149,8 +160,12 @@ export function CourseView({ courseId }: { courseId: string }) {
         dates={course.examDates}
         value={examDate}
         onChange={setExamDate}
-        onAdd={() => examDate && saveExamDates([...course.examDates, examDate])}
-        onRemove={(d) => saveExamDates(course.examDates.filter((x) => x !== d))}
+        onAdd={() => examDate && saveExamDates([...course.examDates, examDate], `Examen du ${longDate(examDate)} ajouté.`)}
+        onRemove={(d) => {
+          // The "Retirer" button disappears with its date: the focus goes to the date box.
+          focusSoon("exam-date");
+          return saveExamDates(course.examDates.filter((x) => x !== d), `Examen du ${longDate(d)} retiré.`);
+        }}
         error={examError}
       />
 
@@ -215,21 +230,31 @@ export function CourseView({ courseId }: { courseId: string }) {
 
       <form onSubmit={addDeck} className={`${card} space-y-3`}>
         <label htmlFor="deck-name" className={label}>Nouveau paquet</label>
-        <input id="deck-name" required maxLength={80} value={deckName} onChange={(e) => setDeckName(e.target.value)} placeholder="Intégration par parties" className={input} />
-        {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+        {/* aria-invalid + aria-describedby: the error is read with the field, not just shown under it. */}
+        <input
+          id="deck-name"
+          required
+          maxLength={80}
+          value={deckName}
+          onChange={(e) => setDeckName(e.target.value)}
+          placeholder="Intégration par parties"
+          className={input}
+          aria-invalid={deckError ? true : undefined}
+          aria-describedby={deckError ? "deck-error" : undefined}
+        />
+        {deckError && <p id="deck-error" role="alert" className="text-sm text-danger">{deckError}</p>}
         <button type="submit" disabled={adding} className={buttonPrimary}>Créer le paquet</button>
       </form>
 
-      {/* Delete asks first, inside the page; the safe choice comes first. */}
-      {confirmDelete ? (
-        <div className={`${card} space-y-3`}>
-          <p>Supprimer « {course.name} » avec tous ses paquets et cartes ? C&apos;est définitif.</p>
-          <button type="button" className={buttonSecondary} onClick={() => setConfirmDelete(false)} autoFocus>Garder le cours</button>
-          <button type="button" className={`${buttonSecondary} text-danger`} onClick={deleteCourse}>Supprimer</button>
-        </div>
-      ) : (
-        <button type="button" className={`${link} text-sm text-muted`} onClick={() => setConfirmDelete(true)}>Supprimer ce cours</button>
-      )}
+      {/* Delete asks first, inside the page; the safe choice comes first.
+          ConfirmRow also handles the focus and Escape (accessibility pass 2). */}
+      <ConfirmRow
+        openLabel="Supprimer ce cours"
+        question={<>Supprimer « {course.name} » avec tous ses paquets et cartes ? C&apos;est définitif.</>}
+        keepLabel="Garder le cours"
+        onConfirm={deleteCourse}
+      />
+      {error && <p role="alert" className="text-sm text-danger">{error}</p>}
     </div>
   );
 }
@@ -277,10 +302,15 @@ function ExamDates(props: {
         }}
       >
         <label htmlFor="exam-date" className="sr-only">Date d&apos;examen</label>
-        <input id="exam-date" type="date" value={props.value} onChange={(e) => props.onChange(e.target.value)} className={`${input} mt-0 min-w-0 flex-1`} />
+        <input
+          id="exam-date"
+          type="date"
+          aria-invalid={props.error ? true : undefined}
+          aria-describedby={props.error ? "exam-error" : undefined}
+          value={props.value} onChange={(e) => props.onChange(e.target.value)} className={`${input} mt-0 min-w-0 flex-1`} />
         <button type="submit" className={buttonSecondaryInline}>Ajouter</button>
       </form>
-      {props.error && <p role="alert" className="text-sm text-danger">{props.error}</p>}
+      {props.error && <p id="exam-error" role="alert" className="text-sm text-danger">{props.error}</p>}
     </section>
   );
 }

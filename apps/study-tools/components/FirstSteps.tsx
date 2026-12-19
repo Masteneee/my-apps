@@ -9,6 +9,7 @@ import type { Course } from "@/lib/study";
 import { firstSteps, firstStepsKey, showFirstSteps } from "@/lib/study/first-steps";
 import type { Overview } from "@/lib/study/overview";
 import { card } from "./ui";
+import { focusSoon } from "./useAnnounce";
 
 function readHidden(userId: string): boolean {
   try {
@@ -26,6 +27,8 @@ export function FirstSteps({ userId, courses, overview }: { userId: string; cour
   if (!showFirstSteps(steps, hidden)) return null;
 
   function hide() {
+    // The card (and this button) disappear: the focus goes to "Mes cours" just below.
+    focusSoon("mes-cours");
     setHidden(true);
     try {
       window.localStorage.setItem(firstStepsKey(userId), "1");
