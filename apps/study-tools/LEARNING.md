@@ -653,3 +653,6 @@ In the browser console, type `"\;".length` and then `"\;".length`. Why are they 
 
 ### Exercise
 In `globals.css`, change `perspective: 1200px` to `300px` and flip a card. What changes, and why? Then put it back.
+
+### Landmarks (accessibility check, Dec 2026)
+An automated checker (axe) flagged content sitting outside any "landmark". Landmarks are the big regions a screen reader can jump between: header, nav, main, aside, footer, or a section with a label. Everything on the page should live inside one, so nothing gets skipped. Exercise: open the page with your browser's accessibility tree (DevTools, Accessibility panel) and list the landmarks you see.
