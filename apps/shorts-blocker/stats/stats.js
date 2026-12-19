@@ -104,10 +104,26 @@
     }
   }
 
-  chrome.storage.local.get(HISTORY_KEY, (result) => draw(result[HISTORY_KEY]));
+  // What was drawn last, and for which day (see the timer below).
+  let lastStored;
+  let drawnDay = '';
+  function drawAndRemember(stored) {
+    lastStored = stored;
+    drawnDay = localDayKey(new Date());
+    draw(stored);
+  }
+
+  chrome.storage.local.get(HISTORY_KEY, (result) => drawAndRemember(result[HISTORY_KEY]));
 
   // Live: if a tab blocks something while this page is open, redraw.
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area === 'local' && changes[HISTORY_KEY]) draw(changes[HISTORY_KEY].newValue);
+    if (area === 'local' && changes[HISTORY_KEY]) drawAndRemember(changes[HISTORY_KEY].newValue);
   });
+
+  // Left open past midnight, the page kept yesterday as its "today" column
+  // until the next block (bug hunt 3). Once a minute, if the date changed,
+  // draw the same history again with the new day.
+  setInterval(() => {
+    if (drawnDay !== '' && localDayKey(new Date()) !== drawnDay) drawAndRemember(lastStored);
+  }, 60 * 1000);
 })();

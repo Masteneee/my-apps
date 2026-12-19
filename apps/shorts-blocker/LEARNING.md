@@ -580,3 +580,16 @@ Read the files in this order. The function in brackets is the one to read first.
 13. `stats/stats.js`: draws the stats page (`draw`).
 14. `src/focus.js` and `sites/revise.js`: how a Révise focus session turns every site on (`cleanFocusUntil`).
 15. `scripts/make-icons.js`: draws the icon PNGs by hand, only run when the design changes (`colorAt`).
+
+## Bug hunt 3: data and time (Dec 2026)
+
+Third pass, with three new questions: what happens when the 60-day history is as big as it can get, what happens when the browser stays open for days, and what do the pages show when midnight passes while they're open? Tests: `tests/data-time.test.js`.
+
+**1. The popup and the stats page kept yesterday as "today" after midnight (`popup/popup.js`, `stats/stats.js`).** The counter itself was right: `background.js` works out the date at every save. But the popup and the stats page only redrew when something new got blocked. Left open past midnight, the popup still said "7 today" (yesterday's 7), and the stats page's last column, the one marked as today, was still yesterday, until the next Short got blocked. Why: they asked "what day is it?" only when they drew, and nothing made them draw. Fix: they keep the last saved value. The popup's once-a-second timer (already there for the cooldown and focus lines) now also redraws the counts, and the stats page checks once a minute whether the day changed and draws again if it did. The tests show what the old drawing said against what the new day needs, and check that both timers are there.
+
+Checked and fine (tests added): the history at its biggest (every site blocked at every hour for 60 days) is about 21 KB, under 1 % of the 10 MB that `chrome.storage.local` allows, and a block on it still takes well under 1 ms; a year of daily blocks never keeps more than 60 days; the 30-day total is the same whether you add up the days or the sites; a history saved before hours were counted still loads; the counter rolls over at each local midnight, also the night the clocks go back (Nov 1, 2026); the first run shows 30 empty days and no busiest hour.
+
+Tests: 135 before, 145 after.
+
+### Try it yourself
+Open the stats page, then in its DevTools console type `new Date().toString()`. Now imagine it is 23:59:30. Using the code in `stats/stats.js`, how many seconds at most can the page show the wrong "today" column after midnight? Why did we pick 60 seconds and not 1 second for this page, when the popup uses 1 second?

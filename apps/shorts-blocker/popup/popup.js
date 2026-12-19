@@ -87,7 +87,9 @@
 
   // countsForDay shows 0 for "today" if the saved counts are from another day,
   // even before anything new gets blocked today.
+  let lastCounts; // the saved counts, kept so the timer below can redraw them
   function showCounts(stored) {
+    lastCounts = stored;
     const counts = countsForDay(stored, localDayKey(new Date()));
     // toLocaleString adds thousands separators: 1234 -> "1,234".
     todayNumber.textContent = counts.today.toLocaleString();
@@ -181,6 +183,9 @@
     showCooldown();
     if (!focusNote.hidden && !isFocusActive(focusUntilNow, Date.now())) focusNote.hidden = true;
     modeSummaryText.textContent = modeSummary(modeSetting, new Date(), isFocusActive(focusUntilNow, Date.now()));
+    // Same for "today": open across midnight, it showed yesterday's number
+    // until the next block. countsForDay gives 0 once the saved day is over.
+    if (lastCounts !== undefined) showCounts(lastCounts);
   }, 1000);
 
   // Keep the numbers live if something gets blocked while the popup is open.

@@ -56,7 +56,7 @@ Counter and icon:
 
 ```
 npm ci     # once: installs Vitest exactly as package-lock.json says
-npm test   # runs every file in tests/ (about 130 tests, under 2 seconds)
+npm test   # runs every file in tests/ (about 145 tests, under 2 seconds)
 ```
 
 ## Files
