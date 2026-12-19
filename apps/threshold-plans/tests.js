@@ -349,5 +349,64 @@ test('bug hunt 3: a plan closing just after midnight on New Year expires on the 
   assert.strictEqual(status(plan, '2027-01-01T00:06:00.000Z'), 'expired');
 });
 
+// ---------- Bug hunt 4: fuzzing (Dec 2026) ----------
+// "Fuzzing" = throwing thousands of random or broken inputs at a function to
+// see if it crashes. mulberry32 is a tiny "seeded" random generator: the same
+// seed always gives the same numbers, so a failure can be repeated exactly.
+// No bug was found here; these tests keep it that way.
+function mulberry32(seed) {
+  let a = seed;
+  return () => {
+    a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+test('bug hunt 4 (fuzz): isUsablePlan never crashes, and a usable plan never makes the rules crash', () => {
+  const random = mulberry32(2026);
+  const pick = (list) => list[Math.floor(random() * list.length)];
+  // Odd values a hand-edited save could hold, next to good ones.
+  const odd = [null, undefined, 0, -1, 2.5, NaN, '', ' ', 'x', '2026', [], {}, true, 'yes', 'no'];
+  const people = ['host', 'ana', 'constructor', '__proto__', 'toString'];
+  const times = [STARTS, CLOSES, BEFORE_CLOSE, '2026-12-12T20:00:00+05:00', 'not a date'];
+  for (let i = 0; i < 3000; i += 1) {
+    const maybe = (good) => (random() < 0.15 ? pick(odd) : good);
+    const answers = {};
+    for (let k = 0; k < 3; k += 1) answers[pick(people)] = maybe(pick(['yes', 'no']));
+    // JSON.parse(JSON.stringify(...)) = what localStorage gives back. It also
+    // makes "__proto__" a normal key, like a real saved file would.
+    const plan = JSON.parse(JSON.stringify({
+      id: maybe('p1'), hostId: maybe('host'), title: maybe('Bowling'), startsAt: maybe(pick(times)),
+      closesAt: maybe(pick(times)), threshold: maybe(2 + Math.floor(random() * 49)), answers: maybe(answers),
+      onAt: maybe(pick([null, BEFORE_CLOSE])), cancelledAt: maybe(pick([null, null, BEFORE_CLOSE])),
+    }));
+    const usable = logic.isUsablePlan(plan);
+    assert.strictEqual(typeof usable, 'boolean');
+    if (!usable) continue;
+    for (const person of people) {
+      const view = viewFor(plan, person, pick(times.slice(0, 4)));
+      assert.ok(Number.isInteger(view.yesCount) && typeof view.canAnswer === 'boolean');
+      // respond may refuse with a clear Error; when it accepts, the result is still usable.
+      try {
+        const after = respond(plan, person, pick(['yes', 'no']), BEFORE_CLOSE);
+        assert.ok(logic.isUsablePlan(JSON.parse(JSON.stringify(after))));
+      } catch (error) {
+        assert.ok(error instanceof Error && error.message !== '');
+      }
+    }
+  }
+});
+
+test('bug hunt 4: an answer from someone called "__proto__" is a normal answer', () => {
+  // In a plain object, "__proto__" is special: setting it can change the object
+  // itself instead of adding a key. The spread with [personId] adds a real key.
+  const after = respond(samplePlan(), '__proto__', 'yes', BEFORE_CLOSE);
+  assert.strictEqual(viewFor(after, '__proto__', BEFORE_CLOSE).myAnswer, 'yes');
+  assert.strictEqual(viewFor(after, 'host', BEFORE_CLOSE).yesCount, 2);
+  assert.ok(logic.isUsablePlan(JSON.parse(JSON.stringify(after))));
+});
+
 console.log(passed + ' passed, ' + failed + ' failed');
 if (failed > 0) process.exit(1); // a non-zero exit code tells other tools the tests failed

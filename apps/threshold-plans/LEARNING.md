@@ -145,3 +145,13 @@ Read the files in this order. Each line says what the file does, then the one fu
 **Concept: data vs the clock.** Some answers change even when no data changes, because they depend on "now". A page that shows such an answer has to ask again from time to time.
 
 **Try it yourself.** Change the 60 in the `setInterval` line to 5 and post a plan that closes in two minutes. Watch the stamp change without touching anything. Put it back to 60 after: why is once a minute enough for a plan?
+
+## Bug hunt 4: fuzzing (Dec 2026)
+
+**What fuzzing is.** A small program throws thousands of random or broken inputs at a function and checks that nothing crashes and the answers stay valid. `mulberry32` makes the random numbers from a "seed", so the same seed always gives the same inputs.
+
+Fuzzed: `isUsablePlan` on 30,000 hand-edited-looking plans (missing parts, wrong types, `NaN`, times that aren't times, people called `constructor` or `__proto__`), then every rule (`viewFor`, `respond`, `cancel`, `whoToNotify`) on each plan it accepted, and `cleanSaved` from app.js on random saved text. No bug found: a plan that `isUsablePlan` accepts never makes the rules crash, `respond` only ever refuses with a clear message, and its result is still a usable plan after a save and reload. Two tests added. 34 tests before, 36 now.
+
+**Concept: `__proto__`.** Every plain object `{}` has a hidden parent object, reachable through the special name `__proto__`. Writing `obj.__proto__ = x` changes that parent instead of adding a key, which can make data disappear. Here it's safe: `{ ...answers, [personId]: answer }` always adds a real key, and `JSON.parse` does too. The new test proves it.
+
+**Try it yourself.** In the fuzz test, add `'2026-02-30T20:00:00.000Z'` to `times`. Does `isUsablePlan` accept February 30? Try `Date.parse('2026-02-30T20:00:00.000Z')` in Node to see why.
