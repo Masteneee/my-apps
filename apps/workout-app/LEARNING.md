@@ -1117,3 +1117,44 @@ you already closed. 156 tests before, 158 now.
 **Try it:** in tests.js, in the first "bug hunt 2" test, delete `b` on this device too (leave
 it out of the list given to `diffById`). Before running, guess what `merged` becomes. Which
 line of `withPendingChanges` handles it?
+
+## Security review (Dec 2026)
+
+This review read every migration and the code that talks to Supabase (cloud.js, storage.js,
+the community parts of app.js, config.js), looking for ways one account could read or change
+what it shouldn't. One real hole, now fixed.
+
+**Hidden posts kept their conversation.** When an admin hides a post, the old rules only hid
+the post itself. Its comments had their own rule ("not hidden, or yours, or you're an admin"),
+which never looked at the post they belong to. So any member who knew the post's id could
+still read every reply under it, add new replies and upvote it. Getting the id is easy: a fork
+of the hidden post keeps it in `forked_from`, and anyone who saw the post before it was hidden
+already has it. The new test proves it: without the fix, "Max can read the comments of a
+hidden post" stops the run.
+
+*Fix:* migration `20261219100000_security_review.sql` (a NEW file: old migrations are never
+edited, so the history stays honest). Reading a comment, writing a comment and upvoting now
+also need `exists (select 1 from community_routines p where p.id = post_id)`.
+
+New concept, **a policy that leans on another table's policy**: inside a policy, a query on
+another table still goes through THAT table's Row Level Security. So "does this post exist?"
+really asks "does this post exist *for you*?", and the answer is no when the post is hidden
+from you. That lets the comment rule reuse the post rule instead of copying it, so the two can
+never disagree later.
+
+Files: `supabase/migrations/20261219100000_security_review.sql` (the three new rules),
+`supabase/tests/security_review.sql` (7 checks: comments of a hidden post disappear, no new
+comments or votes on it, you still see your own comment, the author and admins still see it,
+un-hiding brings everything back).
+
+Checked and fine: you can't edit or delete someone else's post or comment, vote twice, vote or
+comment in someone else's name, set `hidden` or a count by hand, read other people's votes or
+reports, or make yourself admin. The admin functions check `community_is_admin()` first, and
+every `security definer` function has `set search_path = ''`. All text from the network goes on
+the page with `textContent`.
+
+**Try it:** can Max still REPORT the hidden post? First decide whether that should be allowed
+(is it harmful or useful?). Then read the "Members report as themselves" policy in the
+moderation migration, guess the answer, and add a `do $$ ... $$` block to
+`supabase/tests/security_review.sql` that proves it. Run `tools/supabase-test/run.sh
+apps/workout-app` from the repo root to check your guess.
