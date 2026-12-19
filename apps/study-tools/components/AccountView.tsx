@@ -7,7 +7,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { getAuthService } from "@/lib/auth";
+import { browserStorage, getAuthService } from "@/lib/auth";
 import { dataKey } from "@/lib/study/mock";
 import { useAuth } from "./AuthProvider";
 import { SkeletonPage } from "./Skeleton";
@@ -33,7 +33,9 @@ export function AccountView() {
       await auth.deleteAccount();
       // Demo mode keeps the courses in this browser: remove them too.
       // (With Supabase, the database already deleted them with the account.)
-      if (auth.mode === "mock") window.localStorage.removeItem(dataKey(user.id));
+      // browserStorage(), not window.localStorage: with storage blocked, the
+      // latter throws AFTER the account is gone, and the page said it failed.
+      if (auth.mode === "mock") browserStorage().removeItem(dataKey(user.id));
       router.replace("/");
     } catch (e) {
       setError(e instanceof Error ? e.message : "La suppression n'a pas marché. Réessaie.");

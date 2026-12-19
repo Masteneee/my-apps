@@ -7,7 +7,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { Card, Course, Deck, Review } from "@/lib/study";
 import { availableLevels, LEVELS, LEVEL_LABELS } from "@/lib/practice/levels";
 import { NO_EXPLANATIONS, type Explanations } from "@/lib/study/types";
-import { MAX_IMPORT_BYTES, parseCardsCsv } from "@/lib/study/csv";
+import { decodeImportFile, MAX_IMPORT_BYTES, parseCardsCsv } from "@/lib/study/csv";
 import { localDate, newStartedToday, nextExam, planDeck } from "@/lib/study/sm2";
 import { RichText } from "./RichText";
 import { buttonPrimary, buttonSecondary, card, input, label, link } from "./ui";
@@ -31,6 +31,11 @@ export function DeckView({ deckId }: { deckId: string }) {
   const [course, setCourse] = useState<Course | null>(null);
   const [importText, setImportText] = useState("");
   const [importMessage, setImportMessage] = useState<string | null>(null);
+  // True while a save or an import waits for the database. The buttons are
+  // disabled meanwhile: with Supabase a save takes a moment, and a second
+  // click in that moment used to add the same card (or the whole file) twice.
+  const [saving, setSaving] = useState(false);
+  const [importing, setImporting] = useState(false);
 
   // Same pattern as CourseView: fetch without touching state, then apply.
   const fetchAll = useCallback(async () => {
@@ -76,8 +81,9 @@ export function DeckView({ deckId }: { deckId: string }) {
 
   async function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!store) return;
+    if (!store || saving) return;
     setError(null);
+    setSaving(true);
     try {
       if (editing) await store.updateCard(editing.id, { front, back, explain });
       else await store.createCard(deckId, { front, back, explain });
@@ -85,14 +91,21 @@ export function DeckView({ deckId }: { deckId: string }) {
       await reload();
     } catch (e) {
       setError((e as Error).message);
+    } finally {
+      setSaving(false);
     }
   }
 
   async function remove(c: Card) {
     if (!store) return;
-    await store.deleteCard(c.id);
-    if (editing?.id === c.id) startEdit(null);
-    await reload();
+    // Without this try, a failed delete (no network) did nothing and said nothing.
+    try {
+      await store.deleteCard(c.id);
+      if (editing?.id === c.id) startEdit(null);
+      await reload();
+    } catch (e) {
+      setError((e as Error).message);
+    }
   }
 
   // CSV import: preview first, then add.
@@ -105,11 +118,14 @@ export function DeckView({ deckId }: { deckId: string }) {
       return;
     }
     setImportMessage(null);
-    setImportText(await file.text());
+    // Read the raw bytes, not file.text(): file.text() always assumes UTF-8,
+    // which turned the accents of a French Excel file into "�" (see csv.ts).
+    setImportText(decodeImportFile(new Uint8Array(await file.arrayBuffer())));
   }
 
   async function runImport() {
-    if (!store || !preview || preview.cards.length === 0) return;
+    if (!store || !preview || preview.cards.length === 0 || importing) return;
+    setImporting(true);
     try {
       const added = await store.createCards(deckId, preview.cards);
       setImportText("");
@@ -117,6 +133,8 @@ export function DeckView({ deckId }: { deckId: string }) {
       await reload();
     } catch (e) {
       setImportMessage((e as Error).message);
+    } finally {
+      setImporting(false);
     }
   }
 
@@ -176,7 +194,7 @@ export function DeckView({ deckId }: { deckId: string }) {
           </div>
         )}
         {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-        <button type="submit" className={buttonPrimary}>{editing ? "Enregistrer" : "Ajouter la carte"}</button>
+        <button type="submit" disabled={saving} className={buttonPrimary}>{editing ? "Enregistrer" : "Ajouter la carte"}</button>
         {editing && <button type="button" className={buttonSecondary} onClick={() => startEdit(null)}>Annuler</button>}
       </form>
 
@@ -188,7 +206,11 @@ export function DeckView({ deckId }: { deckId: string }) {
           </p>
           <label className={label}>
             Fichier
-            <input type="file" accept=".csv,.txt,text/csv,text/plain" className="mt-1 block w-full text-sm" onChange={(e) => readFile(e.target.files?.[0])} />
+            <input type="file" accept=".csv,.txt,text/csv,text/plain" className="mt-1 block w-full text-sm" onChange={(e) => {
+              void readFile(e.target.files?.[0]);
+              // Empty the picker, so choosing the SAME file again (after fixing it) still fires onChange.
+              e.target.value = "";
+            }} />
           </label>
           <label htmlFor="import-text" className={label}>ou colle le texte ici</label>
           <textarea id="import-text" rows={4} value={importText} onChange={(e) => setImportText(e.target.value)} className={`${input} py-2 font-mono text-sm`} placeholder={"Dérivée de $x^2$ ?;$2x$\nCapitale du Québec ?;Québec"} />
@@ -207,7 +229,7 @@ export function DeckView({ deckId }: { deckId: string }) {
               <RichText text={preview.cards[0].back} />
             </div>
           )}
-          <button type="button" className={buttonPrimary} disabled={!preview || preview.cards.length === 0} onClick={runImport}>
+          <button type="button" className={buttonPrimary} disabled={!preview || preview.cards.length === 0 || importing} onClick={runImport}>
             Ajouter {preview?.cards.length ?? 0} carte{preview?.cards.length === 1 ? "" : "s"}
           </button>
           {importMessage && <p role="status" className="text-sm text-muted">{importMessage}</p>}
@@ -240,8 +262,12 @@ export function DeckView({ deckId }: { deckId: string }) {
             type="button"
             className={`${buttonSecondary} text-danger`}
             onClick={async () => {
-              await store?.deleteDeck(deck.id);
-              router.push(`/cours/${deck.courseId}`);
+              try {
+                await store?.deleteDeck(deck.id);
+                router.push(`/cours/${deck.courseId}`);
+              } catch (e) {
+                setError((e as Error).message);
+              }
             }}
           >
             Supprimer

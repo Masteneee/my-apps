@@ -33,6 +33,8 @@ export function CourseView({ courseId }: { courseId: string }) {
   const [mistakes, setMistakes] = useState(0);
   // Every answer of the course, for the review calendar.
   const [reviews, setReviews] = useState<Review[]>([]);
+  // True while a new deck is being saved: a second click meanwhile made two decks.
+  const [adding, setAdding] = useState(false);
 
   // Reads the course and its decks without touching the state, so both the
   // first load (effect) and later reloads (after a click) can use it.
@@ -94,14 +96,17 @@ export function CourseView({ courseId }: { courseId: string }) {
 
   async function addDeck(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!store) return;
+    if (!store || adding) return;
     setError(null);
+    setAdding(true);
     try {
       await store.createDeck(courseId, deckName);
       setDeckName("");
       await reload();
     } catch (e) {
       setError((e as Error).message);
+    } finally {
+      setAdding(false);
     }
   }
 
@@ -120,8 +125,13 @@ export function CourseView({ courseId }: { courseId: string }) {
 
   async function deleteCourse() {
     if (!store) return;
-    await store.deleteCourse(courseId);
-    router.push("/");
+    // Without this try, a failed delete (no network) did nothing and said nothing.
+    try {
+      await store.deleteCourse(courseId);
+      router.push("/");
+    } catch (e) {
+      setError((e as Error).message);
+    }
   }
 
   if (!ready || course === undefined) return <SkeletonPage label="Chargement du cours" />;
@@ -207,7 +217,7 @@ export function CourseView({ courseId }: { courseId: string }) {
         <label htmlFor="deck-name" className={label}>Nouveau paquet</label>
         <input id="deck-name" required maxLength={80} value={deckName} onChange={(e) => setDeckName(e.target.value)} placeholder="Intégration par parties" className={input} />
         {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-        <button type="submit" className={buttonPrimary}>Créer le paquet</button>
+        <button type="submit" disabled={adding} className={buttonPrimary}>Créer le paquet</button>
       </form>
 
       {/* Delete asks first, inside the page; the safe choice comes first. */}

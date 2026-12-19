@@ -23,6 +23,7 @@ import {
   minutesThisWeek,
   msLeft,
   progressFraction,
+  sameTimer,
   sessionFrom,
   startTimer,
   type FocusTimer,
@@ -58,6 +59,9 @@ export function FocusView({ initialCourseId }: { initialCourseId: string | null 
   const [loaded, setLoaded] = useState(false);
   // Stops a timer from being saved twice (the tick and a click can race).
   const finishing = useRef(false);
+  // True when the running timer really is in localStorage (written by start(),
+  // or read back from it). False if the browser refused to store it.
+  const persisted = useRef(false);
 
   const loadSessions = useCallback(async () => {
     if (!store) return;
@@ -70,11 +74,18 @@ export function FocusView({ initialCourseId }: { initialCourseId: string | null 
     async (t: FocusTimer, atMs: number) => {
       if (!store || finishing.current) return;
       finishing.current = true;
-      const session = sessionFrom(t, atMs);
+      // Page open in two tabs? Both show the same timer and both reach 0:00.
+      // The first one saves the session and removes the timer from storage.
+      // So if it's gone (or another timer replaced it), this tab must NOT
+      // save it again: before this check, every session was counted twice.
+      const doneElsewhere = storageKey !== null && persisted.current && !sameTimer(safeRead(storageKey), t);
+      const session = doneElsewhere ? null : sessionFrom(t, atMs);
       setTimer(null);
-      if (storageKey) safeRemove(storageKey);
+      persisted.current = false;
+      if (storageKey && !doneElsewhere) safeRemove(storageKey);
       sendFocusSignal(null);
-      setEnded({ kind: t.kind, minutes: session?.minutes ?? 0, completed: session?.completed ?? false });
+      // Done elsewhere: no message here, the stats below reload with what the other tab saved.
+      if (!doneElsewhere) setEnded({ kind: t.kind, minutes: session?.minutes ?? 0, completed: session?.completed ?? false });
       try {
         if (session) await store.recordFocusSession(session);
         await loadSessions();
@@ -98,6 +109,7 @@ export function FocusView({ initialCourseId }: { initialCourseId: string | null 
       // A course in the link (?cours=...) that isn't yours is ignored.
       setCourseId((c) => (c && list.some((x) => x.id === c) ? c : null));
       const saved = cleanTimer(safeRead(storageKey), Date.now());
+      if (saved) persisted.current = true; // it came from storage
       if (saved && isOver(saved, Date.now())) await finish(saved, saved.endsAt);
       else if (saved) {
         setTimer(saved);
@@ -136,7 +148,7 @@ export function FocusView({ initialCourseId }: { initialCourseId: string | null 
   function start(kind: TimerKind) {
     if (!storageKey) return;
     const t = startTimer(kind, courseId, Date.now());
-    safeWrite(storageKey, t);
+    persisted.current = safeWrite(storageKey, t);
     setError(null);
     setEnded(null);
     setNow(t.startedAt);
@@ -296,11 +308,14 @@ function safeRead(key: string): unknown {
     return null;
   }
 }
-function safeWrite(key: string, value: unknown) {
+/** Returns false if the browser refused to save it. */
+function safeWrite(key: string, value: unknown): boolean {
   try {
     window.localStorage.setItem(key, JSON.stringify(value));
+    return true;
   } catch {
     // The timer still works for this visit; it just won't survive a refresh.
+    return false;
   }
 }
 function safeRemove(key: string) {

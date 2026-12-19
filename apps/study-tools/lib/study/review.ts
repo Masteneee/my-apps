@@ -50,8 +50,20 @@ export const isFinished = (session: Session) => session.queue.length === 0;
  */
 export type KeyAction = { kind: "flip" } | { kind: "grade"; grade: Grade } | null;
 
-export function keyAction(key: string, flipped: boolean): KeyAction {
-  if (!flipped) return key === " " || key === "Enter" ? { kind: "flip" } : null;
+/**
+ * Where the key was pressed, as the page sees it.
+ * - withModifier: Ctrl, Cmd (Meta) or Alt was held. Ctrl+1 / Cmd+1 / Alt+1
+ *   switch browser tabs: they must never grade the card (and the page must
+ *   not block them with preventDefault).
+ * - onLinkOrButton: the keyboard focus is on a link or a button (e.g. Tab to
+ *   "← Retour" then Enter). Enter and Space belong to THAT element then:
+ *   they open the link or press the button, they don't flip the card.
+ */
+export type KeyContext = { withModifier?: boolean; onLinkOrButton?: boolean };
+
+export function keyAction(key: string, flipped: boolean, context: KeyContext = {}): KeyAction {
+  if (context.withModifier) return null;
+  if (!flipped) return (key === " " || key === "Enter") && !context.onLinkOrButton ? { kind: "flip" } : null;
   if (key === "1" || key === "2" || key === "3" || key === "4") return { kind: "grade", grade: Number(key) as Grade };
   return null;
 }

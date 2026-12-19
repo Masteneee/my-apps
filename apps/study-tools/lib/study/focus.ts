@@ -109,6 +109,18 @@ export function cleanTimer(value: unknown, nowMs: number): FocusTimer | null {
   return { kind: t.kind, courseId: t.courseId as string | null, startedAt: t.startedAt, endsAt: t.endsAt };
 }
 
+/**
+ * True if `stored` (what localStorage holds right now) is still `timer`.
+ * Why: the focus page can be open in two tabs, both showing the same timer.
+ * The first tab to finish it saves the session and removes it from storage;
+ * the other tab then sees "not there any more" and must not save it again.
+ */
+export function sameTimer(stored: unknown, timer: FocusTimer): boolean {
+  if (!stored || typeof stored !== "object") return false;
+  const s = stored as Record<string, unknown>;
+  return s.kind === timer.kind && s.startedAt === timer.startedAt && s.endsAt === timer.endsAt;
+}
+
 // ---------- Stats ----------
 
 /** The Monday of the week of `today` ("YYYY-MM-DD"). Weeks start on Monday, like at the cégep. */

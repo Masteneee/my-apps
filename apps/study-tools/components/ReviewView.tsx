@@ -93,9 +93,14 @@ export function ReviewView({ source, all = false, max = null }: { source: Review
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
       if (!session || isFinished(session)) return;
+      const target = event.target instanceof HTMLElement ? event.target : null;
       // Typing in the answer box: Space is a space, not "flip".
-      if (event.target instanceof HTMLElement && event.target.closest("input, textarea")) return;
-      const action = keyAction(event.key, flipped);
+      if (target?.closest("input, textarea, select, [contenteditable]")) return;
+      // The rest of the decision is a pure function (tested in study.test.ts).
+      const action = keyAction(event.key, flipped, {
+        withModifier: event.ctrlKey || event.metaKey || event.altKey,
+        onLinkOrButton: Boolean(target?.closest("a, button")),
+      });
       if (!action) return;
       event.preventDefault(); // Space would otherwise scroll the page
       if (action.kind === "flip") setFlipped(true);

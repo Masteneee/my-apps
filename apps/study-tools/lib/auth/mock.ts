@@ -27,6 +27,37 @@ export function createMemoryStorage(): Pick<Storage, "getItem" | "setItem" | "re
   };
 }
 
+// One shared memory storage for when the browser refuses localStorage.
+// Shared (not one per call) so the login and the study data, which each ask
+// for storage, still see each other's data during this visit.
+let fallbackStorage: ReturnType<typeof createMemoryStorage> | null = null;
+
+/**
+ * The browser's localStorage, or a memory stand-in when it can't be used.
+ * `read` is `() => window.localStorage`. Just READING window.localStorage
+ * throws a SecurityError when cookies/site data are blocked (Chrome, Safari),
+ * and it is null in Firefox with storage turned off. Without this, the whole
+ * demo crashed on the first page. With it, the app works; nothing survives a
+ * reload, which is the best a blocked browser allows.
+ */
+export function pickStorage(
+  read: () => Pick<Storage, "getItem" | "setItem" | "removeItem"> | null | undefined,
+): Pick<Storage, "getItem" | "setItem" | "removeItem"> {
+  try {
+    const storage = read();
+    if (storage) return storage;
+  } catch {
+    // blocked: use the fallback below
+  }
+  fallbackStorage ??= createMemoryStorage();
+  return fallbackStorage;
+}
+
+/** localStorage in the browser, a throwaway memory store on the server (during the build). */
+export function browserStorage(): Pick<Storage, "getItem" | "setItem" | "removeItem"> {
+  return typeof window === "undefined" ? createMemoryStorage() : pickStorage(() => window.localStorage);
+}
+
 /** SHA-256 of salt + password, as hex. crypto.subtle exists in browsers and in Node 20+. */
 export async function hashPassword(salt: string, password: string): Promise<string> {
   const bytes = new TextEncoder().encode(salt + ":" + password);

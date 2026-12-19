@@ -683,3 +683,26 @@ New tests: 146 before, 178 after (also: Feb 29 and DST days, an exam today, empt
 
 ### Exercise
 Open the browser console and type `0.15 / 0.1`, then `Number((0.15 / 0.1).toPrecision(12))`. Why is the second one safe to round? Then try `0.1 * 3` and explain what you see.
+
+## Bug hunt 2: the screens (Dec 2026)
+
+The first bug hunt checked the maths in `lib/`. This one checked the pages in `components/`: double clicks, the keyboard, files, two tabs, a browser that blocks storage. When a bug lived in a page, its decision was moved into a small pure function so a test could catch it (the tests are in `lib/study/screens.test.ts`, and each failed before its fix).
+
+**1. Keyboard shortcuts in Réviser took keys that weren't theirs (`lib/study/review.ts`, `ReviewView.tsx`).** Ctrl+1 (Cmd+1 on a Mac, Alt+1 on Linux) switches browser tabs, but the page saw "1", graded the card "À revoir" and blocked the tab switch with `preventDefault`. And with the keyboard focus on "← Retour" (Tab), Enter flipped the card instead of opening the link. Fix: `keyAction` now gets a small context: with Ctrl/Cmd/Alt held it does nothing, and Enter or Space on a focused link or button is left to that link or button. Typing in the answer box was already safe.
+
+**2. CSV from French Excel lost its accents (`lib/study/csv.ts`, `DeckView.tsx`).** Excel's usual "CSV (séparateur : point-virgule)" is saved in an old encoding, Windows-1252, where "é" is one byte that isn't valid UTF-8. `file.text()` always reads UTF-8, so "Dérivée" became "D�riv�e". Fix: `decodeImportFile` tries UTF-8 strictly and falls back to Windows-1252. Small extra: the file picker is emptied after reading, so picking the same file again (after fixing it) works.
+
+**3. A double click saved twice (`DeckView`, `CourseView`, `SlotPlanner`).** With Supabase, saving takes a moment. During that moment the button still worked, so a second click added the same card, deck or slot again, and "Ajouter N cartes" could import a whole file twice. Fix: a `saving` / `importing` / `adding` state disables the button until the answer comes back (the same pattern the account page already used). No test: it's pure page behaviour.
+
+**4. The focus timer counted twice when open in two tabs (`lib/study/focus.ts`, `FocusView.tsx`).** Both tabs read the same timer from localStorage, both reached 0:00, and both saved the session. Fix: the first tab to finish saves it and removes it from storage; `sameTimer` lets the other tab see it's gone and skip the save. If the browser refused to store the timer, nothing changes (it always saves).
+
+**5. A browser that blocks storage crashed the whole demo (`lib/auth/mock.ts`).** With cookies/site data blocked, just reading `window.localStorage` throws an error (in Firefox with storage off, it's `null`). The demo read it on the first page, so nothing worked. Fix: `pickStorage` uses one shared memory stand-in instead. The app works; nothing survives a reload. Same fix in "Supprimer mon compte", which said it failed AFTER the account was deleted.
+
+**6. A failed delete said nothing.** Deleting a card, a deck or a course offline did nothing and showed no message. They now show the error, like the other buttons.
+
+Checked and fine: typing in the answer box (Space and digits never flip or grade there), card text (math goes through KaTeX with `trust: false`, everything else is plain React text, so no HTML from a card ever runs), the timer in a background tab (the clock comes from the saved end time, and the interval is cleared on every change), old or broken timer JSON.
+
+New tests: 178 before, 189 after.
+
+### Exercise
+In the browser console, type `new TextDecoder().decode(new Uint8Array([0x44, 0xe9]))`, then the same with `new TextDecoder("windows-1252")`. Which one says "Dé"? Then explain why `{ fatal: true }` is what lets `decodeImportFile` know it should try the second one.

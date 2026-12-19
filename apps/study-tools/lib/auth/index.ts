@@ -1,10 +1,12 @@
 // The one place that decides WHICH login backend runs.
 
 import { getSupabaseClient } from "../supabase/client";
-import { createMemoryStorage, createMockAuthService } from "./mock";
+import { browserStorage, createMockAuthService } from "./mock";
 import { createSupabaseAuthService } from "./supabase";
 import type { AuthMode, AuthService } from "./types";
 
+// For the few components that touch localStorage themselves (safe when blocked).
+export { browserStorage };
 export type { AuthMode, AuthService, AuthUser } from "./types";
 
 /** Real Supabase only if BOTH values are filled in, otherwise the demo. */
@@ -26,6 +28,6 @@ export function getAuthService(): AuthService {
   service =
     authMode === "supabase"
       ? createSupabaseAuthService(getSupabaseClient())
-      : createMockAuthService(typeof window === "undefined" ? createMemoryStorage() : window.localStorage);
+      : createMockAuthService(browserStorage());
   return service;
 }

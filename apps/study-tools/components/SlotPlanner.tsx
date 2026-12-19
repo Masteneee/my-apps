@@ -18,6 +18,8 @@ export function SlotPlanner({ store, courses, footer }: { store: StudyStore; cou
   const [place, setPlace] = useState("");
   const [courseId, setCourseId] = useState<string>("");
   const [error, setError] = useState<string | null>(null);
+  // True while a slot is being saved: a second click meanwhile added it twice.
+  const [adding, setAdding] = useState(false);
 
   const reload = useCallback(async () => setSlots(await store.listSlots()), [store]);
   useEffect(() => {
@@ -33,13 +35,17 @@ export function SlotPlanner({ store, courses, footer }: { store: StudyStore; cou
 
   async function add(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (adding) return;
     setError(null);
+    setAdding(true);
     try {
       await store.createSlot({ courseId: courseId || null, weekday, start, minutes, place });
       setPlace("");
       await reload();
     } catch (e) {
       setError((e as Error).message);
+    } finally {
+      setAdding(false);
     }
   }
 
@@ -132,7 +138,7 @@ export function SlotPlanner({ store, courses, footer }: { store: StudyStore; cou
           <input id="slot-place" maxLength={60} className={input} value={place} onChange={(e) => setPlace(e.target.value)} placeholder="Bibliothèque, 2e étage" />
         </div>
         {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-        <button type="submit" className={buttonPrimary}>Ajouter la plage</button>
+        <button type="submit" disabled={adding} className={buttonPrimary}>Ajouter la plage</button>
       </form>
       </details>
       {slots && slots.length > 0 && (

@@ -10,6 +10,22 @@ export const MAX_IMPORT_BYTES = 1_000_000;
 
 export type ImportResult = { cards: CardInput[]; skipped: number; error: string | null };
 
+/**
+ * Bytes of an imported file -> text. Most files are UTF-8 (Anki, Google
+ * Sheets, Excel's "CSV UTF-8"). But French Excel's usual "CSV (séparateur :
+ * point-virgule)" is saved in Windows-1252, where "é" is ONE byte that isn't
+ * valid UTF-8: read as UTF-8 it becomes "�". So: try UTF-8 strictly
+ * (fatal: true throws on a bad byte), and if it fails, read Windows-1252.
+ * The UTF-8 decoder also drops the invisible BOM at the start, if any.
+ */
+export function decodeImportFile(bytes: Uint8Array): string {
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return new TextDecoder("windows-1252").decode(bytes);
+  }
+}
+
 /** Which character splits the columns: tab (Anki), ";" (French Excel) or ",". */
 export function detectDelimiter(text: string): string {
   const firstLine = text.split(/\r?\n/).find((l) => l.trim() !== "" && !l.startsWith("#")) ?? "";
