@@ -100,6 +100,11 @@ describe("extractAssetUrls", () => {
     expect(sw.extractAssetUrls(html)).toEqual(["/_next/static/chunks/1d-3z.js"]);
   });
 
+  it("finds the lazy chunks a JavaScript file loads later (speed pass, Dec 2026)", () => {
+    const js = `e.l("static/chunks/2v9h-s41s409u.js"),e.l("static/chunks/2p2ncyj74ka86.js")`;
+    expect(sw.extractAssetUrls(js)).toEqual(["/_next/static/chunks/2v9h-s41s409u.js", "/_next/static/chunks/2p2ncyj74ka86.js"]);
+  });
+
   it("keeps the ?version part some hosts add to file names", () => {
     expect(sw.extractAssetUrls(`<script src="/_next/static/chunks/main.js?dpl=dpl_123"></script>`)).toEqual([
       "/_next/static/chunks/main.js?dpl=dpl_123",

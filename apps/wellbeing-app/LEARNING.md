@@ -949,3 +949,31 @@ Read the files in this order. The function in brackets is the one to read first.
 15. `components/AuthProvider.tsx` with `lib/auth/index.ts`: who is signed in, and their profile (`getAuthService`).
 16. `lib/export.ts` and `lib/breathing.ts`: the data export and the breathing exercise (`buildExport`, `breathingState`).
 17. `supabase/migrations/`: the tables and the security rules (RLS), oldest file first.
+
+## Speed pass (Dec 2026)
+
+Goal: send less JavaScript before a page can start. "First Load JS" is what the browser downloads (gzipped) before a page works. Next.js 16 no longer prints it after `npm run build`, so it was measured from the build files (`.next/`), before and after, in demo mode (no Supabase keys).
+
+| Route | Before | After |
+|---|---|---|
+| every page (shared part) | ~201 KB | ~138 KB |
+| `/` | 217 KB | 152 KB |
+| `/friends` | 214 KB | 150 KB |
+| `/insights` | 213 KB | 149 KB |
+| `/checkin` | 211 KB | 148 KB |
+
+**New concepts**
+
+- **Dynamic import, `import("...")`.** A normal `import` at the top puts code in the page's first download. `await import("./file")` puts it in its own chunk, fetched only when that line runs. The Supabase library (about 50 KB) now loads this way, and only in Supabase mode.
+- **A stand-in object (Proxy).** `lib/lazy.ts` makes an object that looks exactly like the auth service or a store. Calling a method waits for the real one to download, then calls it. One trap: a Proxy answers *any* name, so "does it have `addDemoFriend`?" would say yes. `getDemoFriendTools()` now checks the mode first.
+- **Offline and lazy chunks.** The service worker saves the JavaScript named in each page's HTML. A lazy chunk isn't in the HTML, only inside another JS file. So `public/sw.js` now also reads the JS files it saves and saves the chunks they name (up to 3 levels), so the app still opens offline in Supabase mode.
+
+**Files**
+
+- `lib/lazy.ts` (+ `lazy.test.ts`): `once()` and `lazyService()`.
+- `lib/auth/index.ts`, `lib/checkin/index.ts` (the inner Supabase store; the offline wrapper is unchanged), `lib/friends/index.ts`: Supabase code loads with `import()`.
+- `public/sw.js` (+ a test in `lib/pwa/service-worker.test.ts`): precaches lazy chunks too.
+
+**Looked at and left alone:** the Recursive font (one variable file), no `<img>` tags, the export code on `/profile` (moving it to a click made `/` and `/insights` 0.5 to 1 KB bigger because shared code got split differently, so it was undone).
+
+**Exercise:** with `npm run build && npm start`, open DevTools > Network, tick "Disable cache" and load `/`. In demo mode (no keys) no Supabase chunk is downloaded at all; with keys in `.env.local`, a big `.js` file arrives just after the page. Then read `lazyService()` in `lib/lazy.ts` and explain in your own words why `then` must return `undefined`. (Hint: try `await getAuthService()` in your head.)

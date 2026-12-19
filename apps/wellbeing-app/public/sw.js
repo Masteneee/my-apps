@@ -184,13 +184,32 @@ async function saveAppShell() {
   // The JavaScript/CSS those pages need. One failure here (rare) shouldn't
   // block the whole install, so each file is saved on its own.
   const statics = await caches.open(STATIC_CACHE);
-  await Promise.all(
-    [...assetUrls].map((url) =>
-      statics.add(url).catch(() => {
-        // Fine: it will be saved the first time a page uses it ("cache-first").
+  // "Lazy chunks" (speed pass, Dec 2026): some code, like the Supabase
+  // library, is no longer in the page's HTML. It sits in its own file that a
+  // page's JavaScript loads later with import(), and that JavaScript names it
+  // ("static/chunks/abc.js"). So we also read each saved JS file and save the
+  // files it names, a few levels deep, or that code would be missing offline.
+  let toSave = [...assetUrls];
+  for (let depth = 0; depth < 3 && toSave.length > 0; depth++) {
+    const found = new Set();
+    await Promise.all(
+      toSave.map(async (url) => {
+        try {
+          const response = await fetch(url);
+          if (!shouldCache(response)) return;
+          if (new URL(url, self.location.href).pathname.endsWith(".js")) {
+            const code = await response.clone().text();
+            extractAssetUrls(code).forEach((more) => !assetUrls.has(more) && found.add(more));
+          }
+          await statics.put(url, response);
+        } catch {
+          // Fine: it will be saved the first time a page uses it ("cache-first").
+        }
       }),
-    ),
-  );
+    );
+    found.forEach((url) => assetUrls.add(url));
+    toSave = [...found];
+  }
 }
 
 // ACTIVATE: the new version takes over. Delete caches from older versions.

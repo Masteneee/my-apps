@@ -5,10 +5,9 @@
 
 import { authMode, getAuthService } from "../auth";
 import { browserStorage } from "../auth/mock";
-import { getSupabaseClient } from "../supabase/client";
+import { lazyService, once } from "../lazy";
 import { createMockCheckinStore } from "./mock";
 import { createOfflineAwareStore } from "./offline";
-import { createSupabaseCheckinStore } from "./supabase";
 import type { CheckinStore } from "./types";
 
 export type {
@@ -26,6 +25,16 @@ export { OfflineError } from "./types";
 
 let store: CheckinStore | null = null;
 
+// Speed pass (Dec 2026): the Supabase check-in code and library load with
+// import() on first use, in Supabase mode only. See lib/lazy.ts.
+const loadSupabaseCheckins = once(async (): Promise<CheckinStore> => {
+  const [{ getSupabaseClient }, { createSupabaseCheckinStore }] = await Promise.all([
+    import("../supabase/client"),
+    import("./supabase"),
+  ]);
+  return createSupabaseCheckinStore(getSupabaseClient());
+});
+
 export function getCheckinStore(): CheckinStore {
   if (store) return store;
 
@@ -37,7 +46,8 @@ export function getCheckinStore(): CheckinStore {
 
   if (authMode === "supabase") {
     store = createOfflineAwareStore({
-      inner: createSupabaseCheckinStore(getSupabaseClient()),
+      // `mode` is the only member that isn't async, so it's written out here.
+      inner: lazyService(loadSupabaseCheckins, { mode: "supabase" }),
       storage,
       getCurrentUserId,
       // navigator.onLine is false when the device KNOWS it has no network.
