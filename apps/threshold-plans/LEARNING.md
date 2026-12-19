@@ -96,3 +96,6 @@ show a ring when you reach them with Tab, and shrink a little when pressed.
 **Try it:** add a fifth word to `STAMP_WORDS` for a state that doesn't exist yet (say `full`),
 then give `.stamp.full` its own ink in style.css. Nothing shows until logic.js returns that
 state: why is that a good thing?
+
+### Browser bar colour and icon (Dec 2026)
+`<meta name="theme-color">` tells a phone browser what colour to paint its own address bar, one value for light mode and one for dark (the `media` part). It now matches the page background, so the app looks like one piece on a phone. The small SVG icon is the tab icon: SVG stays sharp at any size.

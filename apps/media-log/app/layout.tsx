@@ -1,6 +1,6 @@
 // The root layout wraps EVERY page: <html>, <body>, the nav bar and the auth
 // state. Pages are rendered where {children} is.
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Big_Shoulders } from "next/font/google";
 import { AuthProvider } from "@/components/AuthProvider";
 import { DemoBanner } from "@/components/DemoBanner";
@@ -21,6 +21,15 @@ const marquee = Big_Shoulders({
   adjustFontFallback: false,
   fallback: ["Arial Narrow", "Roboto Condensed", "sans-serif"],
 });
+
+// Colours the phone's browser bar to match the page (velvet ivory by day,
+// the dark room by night). Keep in sync with --page in globals.css.
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#fbf9f8" },
+    { media: "(prefers-color-scheme: dark)", color: "#140a0c" },
+  ],
+};
 
 export const metadata: Metadata = {
   // "%s" is replaced by each page's own title, e.g. "Log in · Media Log".

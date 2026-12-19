@@ -46,3 +46,6 @@ line, a dot at each station and a filled dot where you arrive.
 **Try it:** in style.css, change `--clear` to another calm colour and switch your system to dark
 mode. Does the status bar still stand out on the black sign? Run the numbers with any online
 contrast checker (aim for at least 3:1 for a bar).
+
+### Browser bar colour and icon (Dec 2026)
+`<meta name="theme-color">` tells a phone browser what colour to paint its own address bar, one value for light mode and one for dark (the `media` part). It now matches the page background, so the app looks like one piece on a phone. The small SVG icon is the tab icon: SVG stays sharp at any size.

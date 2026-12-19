@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- A paper ticket with two notches and a dashed tear line, on the dark table. -->
+  <rect width="64" height="64" rx="12" fill="#23303a"/>
+  <path d="M10 18h44v10a4 4 0 0 0 0 8v10H10V36a4 4 0 0 0 0-8z" fill="#f3ead8"/>
+  <path d="M40 20v24" stroke="#b9ab92" stroke-width="2" stroke-dasharray="3 3"/>
+  <circle cx="25" cy="32" r="6" fill="none" stroke="#c8462b" stroke-width="3"/>
+</svg>
