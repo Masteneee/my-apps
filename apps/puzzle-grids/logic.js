@@ -67,6 +67,8 @@ function updateCell(grid, row, col, changes) {
   const differs = Object.keys(changes).some((key) => cell[key] !== changes[key]);
   if (!differs) return grid;
   const cells = grid.cells.slice(); // a copy of the list, so the old grid stays as it was
+  // Later properties win: the old cell is copied first, then "changes" overwrites
+  // only the fields it names (text, block or color).
   cells[i] = { ...cell, ...changes };
   return { ...grid, cells: cells };
 }
@@ -208,6 +210,8 @@ function previousCell(grid, row, col, direction) {
 function typeInto(oldText, typed) {
   const clean = cleanText(typed).slice(0, 1); // one key = one character
   if (clean === '') return { text: oldText, advance: false };
+  // Comparing one-character strings compares their codes, and '0' to '9' are
+  // next to each other, so this is a quick "is it a digit?".
   const isDigit = clean >= '0' && clean <= '9';
   if (!isDigit) return { text: clean, advance: true };
   const oldIsOneDigit = /^[0-9]$/.test(oldText);
@@ -219,6 +223,8 @@ function typeInto(oldText, typed) {
 // Returns a list of indexes (empty when the cursor is on a block).
 function wordCells(grid, row, col, direction) {
   if (isWall(grid, row, col)) return [];
+  // One loop for both directions: going down means (+1 row, 0 col), going across
+  // means (0 row, +1 col). Walking "back" just subtracts the same steps.
   const rowStep = direction === 'down' ? 1 : 0;
   const colStep = direction === 'down' ? 0 : 1;
   let r = row;
@@ -258,6 +264,8 @@ function emptyHistory() {
 // Call this with the grid as it was BEFORE a change. A new change wipes the
 // redo list, like in every editor: you've gone a different way.
 function record(history, oldGrid) {
+  // slice(-100) keeps the LAST 100 items: when the list is full, the oldest undo
+  // step falls off the front.
   return { past: history.past.concat([oldGrid]).slice(-HISTORY_LIMIT), future: [] };
 }
 
@@ -300,6 +308,8 @@ function encodeGrid(grid, clues) {
     if (cell.block) return '*';
     return cell.text === '' ? '_' : cell.text;
   });
+  // Each colour becomes its position in COLORS ('' is 0, 'sun' is 1...). There
+  // are fewer than 10 colours, so every box takes exactly one digit.
   const colors = grid.cells.map((cell) => COLORS.indexOf(cell.color)).join('');
   const parts = [grid.rows, grid.cols, boxes.join('-'), colors];
   const clean = cleanClues(clues);
@@ -403,6 +413,8 @@ function cleanShelf(raw) {
     if (!entry || typeof entry.id !== 'string' || typeof entry.name !== 'string') return;
     const grid = cleanGrid(entry.grid);
     if (!grid) return;
+    // cleanName gets the shelf built SO FAR, so a blank name picks a "Grid N"
+    // that no earlier entry has.
     shelf.push({ id: entry.id.slice(0, 40), name: cleanName(entry.name, shelf), grid: grid, clues: cleanClues(entry.clues) });
   });
   return shelf.slice(0, SHELF_LIMIT);

@@ -73,6 +73,9 @@ function render() {
     box.appendChild(letter);
 
     // What a screen reader says for this box, e.g. "Row 2, column 5, A".
+    // From a place in the flat list back to row and column: every full row is
+    // "cols" boxes, so dividing gives the row and the remainder (%) the column.
+    // The + 1 is because people count from 1, not 0.
     const row = Math.floor(i / grid.cols) + 1;
     const col = (i % grid.cols) + 1;
     box.setAttribute('aria-label', 'Row ' + row + ', column ' + col + ', ' + (cell.block ? 'block' : cell.text || 'empty'));
@@ -255,8 +258,11 @@ typing.addEventListener('input', () => {
   // The changes go into a local copy first, and commit() keeps it at the end,
   // so one burst of typing is one step to undo.
   let grid = state.grid;
+  // for...of walks the text one real character at a time (an emoji stays whole).
   for (const ch of typed) {
     const cellIndex = indexOf(grid, state.row, state.col);
+    // Only the box where a digit was just typed passes its text on (so "1" then
+    // "2" makes 12); everywhere else typing starts from an empty box.
     const oldText = cellIndex === lastDigitBox ? grid.cells[cellIndex].text : '';
     const result = typeInto(oldText, ch);
     if (result.text === oldText && !result.advance && oldText === '') continue; // a symbol: ignore it
@@ -292,6 +298,7 @@ typing.addEventListener('keydown', (event) => {
   if (!step) return;
   event.preventDefault(); // stop the arrow from moving the text cursor instead
   // An arrow along the other direction also switches direction, like most crossword apps.
+  // step is [rows, columns]: a non-zero first number means up or down.
   const wantsDown = step[0] !== 0;
   if (wantsDown !== (state.direction === 'down')) {
     state.direction = wantsDown ? 'down' : 'across';
@@ -557,6 +564,8 @@ document.getElementById('save-grid').addEventListener('click', () => {
   const typed = prompt('Name for this grid (the same name replaces the old copy):', '');
   if (typed === null) return;
   // A short random id, so two grids with similar names never get mixed up.
+  // toString(36) writes the number with digits and letters (base 36), so it is
+  // short. The time makes it unique; the random part covers two saves in one ms.
   const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   if (storeShelf(addToShelf(shelf, typed, state.grid, id, state.clues))) {
     statusLine.textContent = 'Saved as "' + shelf[0].name + '".';

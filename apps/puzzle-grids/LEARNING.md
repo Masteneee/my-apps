@@ -330,3 +330,14 @@ and saving with storage blocked says so instead of failing quietly. Still 52 tes
 **Try it:** open the app in two tabs, side by side. Save a grid in the left one and watch
 the right one's "My grids". Now type letters in the left grid: does the right grid change?
 Why not? (Hint: look at which key the `storage` listener checks.)
+
+## Map of the code (Dec 2026)
+
+Read the files in this order. Each line says what the file does, then the one function worth reading first.
+
+1. `logic.js`: every rule of a grid as pure functions (numbering, typing, undo, share links, the shelf). Read `clueNumbers` first, then `updateCell` (why every change returns a NEW grid).
+2. `storage.js`: the only file that touches localStorage; every read is cleaned before use. Read `loadSaved`.
+3. `app.js`: the page. Draws the grid and turns taps and keys into logic.js calls. Read `commit` (every change goes through it), then the `typing` input listener (the hidden-space trick for phone keyboards).
+4. `index.html`: the toolbar, the board and the clue lists; the script tags at the bottom load logic.js, storage.js, then app.js.
+5. `style.css`: the look, the colour swatches and the `@media print` part.
+6. `tests.js`: checks for logic.js. Read the share-link tests (encode, then decode, must give the same grid).
