@@ -79,8 +79,11 @@ export function HabitsView() {
     } catch (err) {
       const message = err instanceof Error ? err.message : "Couldn't add the habit.";
       setError(message);
-      // The box the error is about gets the focus (the name if we can't tell).
-      focusSoon(`habit-${habitErrorField(message) ?? "name"}`);
+      // The box the error is about gets the focus. Review fix: only when the
+      // error IS about a box; a network error is not the Name box's fault, so
+      // the focus stays put and role="alert" below reads it instead.
+      const field = habitErrorField(message);
+      if (field) focusSoon(`habit-${field}`);
     } finally {
       setBusy(false);
     }
@@ -121,9 +124,11 @@ export function HabitsView() {
         <p className="mt-1 text-muted">They show up at the end of each check-in. Keep the list short.</p>
       </header>
 
-      {/* id: the form's boxes point to it (aria-describedby) when it's about them. */}
+      {/* id: the form's boxes point to it (aria-describedby) when it's about them.
+          role="alert" only when it's NOT about a box: then the focus moves to
+          that box, which reads this sentence already (no double reading). */}
       {error && (
-        <p id="habit-error" role="alert" className="text-sm text-danger">
+        <p id="habit-error" role={errorField ? undefined : "alert"} className="text-sm text-danger">
           {error}
         </p>
       )}

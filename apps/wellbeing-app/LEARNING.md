@@ -1056,5 +1056,11 @@ Files: `lib/a11y.ts` + test, `components/useAnnounce.tsx` (new), `components/fri
 
 Tests: 439 before, 460 after.
 
+### Review fixes
+
+- **The last friend request is still announced.** Its section disappears once answered, taking its live region with it. The page now keeps one region and passes `announce` down (`useAction(reload, announce)`).
+- **The demo Sam button keeps the focus** while busy: `aria-disabled` + "ignore presses" instead of `disabled`, which drops the focus to the page.
+- **An error is read once.** Where the focus moves to the box, the message lost `role="alert"` (habit name only when the error IS about a box, the username box is no longer "invalid" once you edit it, the reminder's error is its own line).
+
 ### Exercise
 With VoiceOver or NVDA on, do a whole check-in with the keyboard only (Tab, Space, Enter). After each "Next", what is the first thing you hear? Then, in `CheckinFlow.tsx`, comment out the `focusSoon(...)` line in `goTo` and do it again. Write one sentence about the difference.

@@ -19,10 +19,14 @@ export const smallButton =
  * its row (to a section heading, which has tabIndex -1). The section draws
  * `region` once, the empty box the sentences are read from.
  */
-export function useAction(reload: () => void) {
+export function useAction(reload: () => void, sharedAnnounce?: (text: string) => void) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { announce, region } = useAnnounce();
+  const own = useAnnounce();
+  // Review fix: a section that can vanish after the action (the last friend
+  // request) passes in the page's announce, so the sentence is still read.
+  const announce = sharedAnnounce ?? own.announce;
+  const region = sharedAnnounce ? null : own.region;
 
   async function run(action: () => Promise<unknown>, after: After = {}): Promise<boolean> {
     setBusy(true);

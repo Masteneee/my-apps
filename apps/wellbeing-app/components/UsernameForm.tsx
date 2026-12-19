@@ -53,7 +53,12 @@ export function UsernameForm({ email }: { email: string }) {
             autoCapitalize="none"
             spellCheck={false}
             value={username}
-            onChange={(e) => setUsername(e.target.value)}
+            onChange={(e) => {
+              setUsername(e.target.value);
+              // Review fix: editing answers the server's "taken" error, so the
+              // box stops saying it's invalid (unless the rule check fails).
+              setError(null);
+            }}
             // The rule (or the problem) under the box is read with it; a taken
             // username (only the server knows) is added when it happens.
             aria-describedby={error ? "username-help username-error" : "username-help"}
@@ -80,8 +85,10 @@ export function UsernameForm({ email }: { email: string }) {
         />
       </div>
 
+      {/* No role="alert": the focus goes back to the box, which reads this
+          through aria-describedby (with both, it was read twice). */}
       {error && (
-        <p id="username-error" role="alert" className="text-sm text-danger">
+        <p id="username-error" className="text-sm text-danger">
           {error}
         </p>
       )}

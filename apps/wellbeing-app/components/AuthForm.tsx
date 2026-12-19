@@ -111,9 +111,11 @@ export function AuthForm({ kind }: Props) {
           {isSignup && <p id="password-hint" className="mt-1 text-xs text-muted">At least 6 characters.</p>}
         </div>
 
-        {/* role="alert" makes screen readers announce the error right away. */}
+        {/* role="alert" makes screen readers announce the error right away.
+            Not when the focus moved to the box it's about: that box already
+            reads it (aria-describedby), so it would be said twice. */}
         {error && (
-          <p id="auth-error" role="alert" className="text-sm text-danger">
+          <p id="auth-error" role={errorField ? undefined : "alert"} className="text-sm text-danger">
             {error}
           </p>
         )}

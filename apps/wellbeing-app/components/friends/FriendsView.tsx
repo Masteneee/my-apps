@@ -42,9 +42,14 @@ function Friends({ data, reload }: { data: FriendsData; reload: () => void }) {
   const incoming = data.friendships.filter((f) => f.status === "pending" && f.direction === "incoming");
   const outgoing = data.friendships.filter((f) => f.status === "pending" && f.direction === "outgoing");
   const myTurn = nudges(data.summaries);
+  // Review fix: the friend-requests section disappears with its last request,
+  // and its own live region would go with it (so "You and Sam are now friends"
+  // was never read). This region always stays on the page.
+  const { announce, region } = useAnnounce();
 
   return (
     <div className="space-y-5">
+      {region}
       <header>
         <h1 className="text-2xl font-semibold">Friends</h1>
 
@@ -71,7 +76,7 @@ function Friends({ data, reload }: { data: FriendsData; reload: () => void }) {
 
       <AddFriend reload={reload} />
 
-      {incoming.length > 0 && <IncomingRequests requests={incoming} reload={reload} />}
+      {incoming.length > 0 && <IncomingRequests requests={incoming} reload={reload} announce={announce} />}
 
       <FriendList friends={accepted} outgoing={outgoing} reload={reload} />
 
@@ -133,7 +138,9 @@ function AddFriend({ reload }: { reload: () => void }) {
         </button>
       </form>
       {error && (
-        <p id="add-friend-error" role="alert" className="mt-2 text-sm text-danger">
+        // No role="alert": the focus goes to the box, which reads this error
+        // through aria-describedby (with both, it was read twice).
+        <p id="add-friend-error" className="mt-2 text-sm text-danger">
           {error}
         </p>
       )}
@@ -146,15 +153,15 @@ function AddFriend({ reload }: { reload: () => void }) {
   );
 }
 
-function IncomingRequests({ requests, reload }: { requests: FriendshipView[]; reload: () => void }) {
-  const { busy, error, run, region } = useAction(reload);
+function IncomingRequests({ requests, reload, announce }: { requests: FriendshipView[]; reload: () => void; announce: (text: string) => void }) {
+  // The page's announce, not this section's own (see Friends above).
+  const { busy, error, run } = useAction(reload, announce);
   const friends = getFriendsStore();
   // The row (and its buttons) disappears once answered. The focus goes to
   // this list's heading, or to "Your friends" when it was the last request.
   const focus = requests.length > 1 ? "requests" : "friend-list";
   return (
     <section className={card} aria-labelledby="requests">
-      {region}
       <h2 id="requests" tabIndex={-1} className="font-semibold">
         Friend requests
       </h2>
@@ -266,16 +273,20 @@ function DemoFriendCard({ hasSam, reload }: { hasSam: boolean; reload: () => voi
       </p>
       <div className="mt-3 space-y-2">
         {/* One button whose words change (not two buttons swapped): it stays the
-            same element, so it keeps the keyboard focus after the first press. */}
+            same element, so it keeps the keyboard focus after the first press.
+            Review fix: aria-disabled, not disabled. A truly disabled button
+            drops the focus to the page while it waits; this one keeps it and
+            simply ignores presses while busy. */}
         <button
           type="button"
-          disabled={busy}
-          onClick={() =>
-            hasSam
+          aria-disabled={busy || undefined}
+          onClick={() => {
+            if (busy) return;
+            return hasSam
               ? run(() => tools.demoFriendChecksInToday(), { said: "Sam checked in today." })
-              : run(() => tools.addDemoFriend(), { said: "Sam is now your friend." })
-          }
-          className={buttonSecondary}
+              : run(() => tools.addDemoFriend(), { said: "Sam is now your friend." });
+          }}
+          className={`${buttonSecondary} aria-disabled:opacity-50`}
         >
           {hasSam ? "Sam checks in today" : "Add Sam, a demo friend"}
         </button>

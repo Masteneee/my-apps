@@ -20,7 +20,9 @@ export function ReminderCard() {
     const clean = cleanReminderTime(time);
     if (!clean) {
       // Tied to the time box (aria-invalid + aria-describedby), and the focus goes there.
-      setMessage((prev) => freshMessage(prev ?? "", "Pick a time, like 21:00."));
+      // Review fix: shown in its own line, not in the live status line, so
+      // it's read once (by the focused box), not twice.
+      setMessage(null);
       setInvalid(true);
       document.getElementById("reminder-time")?.focus();
       return;
@@ -45,7 +47,7 @@ export function ReminderCard() {
           type="time"
           className={input}
           aria-invalid={invalid ? true : undefined}
-          aria-describedby={invalid ? "reminder-message" : undefined}
+          aria-describedby={invalid ? "reminder-error" : undefined}
           value={time}
           onChange={(e) => setTime(e.target.value)}
         />
@@ -53,6 +55,7 @@ export function ReminderCard() {
       <button type="button" className={buttonSecondary} onClick={download}>
         Download the reminder
       </button>
+      {invalid && <p id="reminder-error" className="text-sm text-danger">Pick a time, like 21:00.</p>}
       <p id="reminder-message" className="text-sm" role="status" aria-live="polite">{message}</p>
       <p className="text-xs text-muted">
         To change the time, download a new one (most calendars replace the old one). To stop it, delete the event in your calendar.
