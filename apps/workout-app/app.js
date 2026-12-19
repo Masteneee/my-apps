@@ -4,6 +4,14 @@
 // ---------- Small helpers ----------
 
 // Shortcut for document.getElementById.
+
+// Smooth scrolling is motion too: people who ask their device for less motion
+// get an instant jump instead. Called each time, so a setting changed while the
+// page is open still counts.
+function scrollMotion() {
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+}
+
 function $(id) {
   return document.getElementById(id);
 }
@@ -120,7 +128,7 @@ $('first-steps-list').addEventListener('click', (event) => {
   if (!button) return;
   // No routine yet: the starter splits are the quickest start.
   if (button.dataset.step === 'routine' || state.routines.length === 0) {
-    $('split-list').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    $('split-list').scrollIntoView({ behavior: scrollMotion(), block: 'start' });
   } else {
     showTab($('tab-log'));
   }
@@ -1239,7 +1247,7 @@ $('split-list').addEventListener('click', (event) => {
   renderRoutines();
   $('splits-message').textContent = 'Added ' + routines.map((r) => r.name).join(', ') + ' to My routines.';
   // Scroll up so you can see the new routines appear.
-  $('routine-list').lastElementChild.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  $('routine-list').lastElementChild.scrollIntoView({ behavior: scrollMotion(), block: 'center' });
 });
 
 // ---------- Progression hints ----------

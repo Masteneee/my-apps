@@ -98,6 +98,14 @@ let budgets = loadBudgets(); // { Food: 20000, ... } monthly limits in cents
 let settings = loadSettings(); // { budgetStyle: 'simple' or '503020', rollover: true/false }
 
 // A unique-enough id for a new entry: the time in base 36 plus random letters.
+
+// Smooth scrolling is motion too: people who ask their device for less motion
+// get an instant jump instead. Called each time, so a setting changed while the
+// page is open still counts.
+function scrollMotion() {
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+}
+
 function makeId() {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 }
@@ -1425,7 +1433,7 @@ document.getElementById('first-steps-list').addEventListener('click', (event) =>
     return;
   }
   const target = document.getElementById(FIRST_STEP_TARGETS[button.dataset.step]);
-  if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (target) target.scrollIntoView({ behavior: scrollMotion(), block: 'start' });
 });
 
 document.getElementById('first-steps-hide').addEventListener('click', () => {

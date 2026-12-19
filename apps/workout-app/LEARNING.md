@@ -1046,3 +1046,5 @@ An automated checker (axe) flagged content sitting outside any "landmark". Landm
 ### Tabs you can drive with the keyboard (Dec 2026)
 The tab bar now follows the standard tabs pattern: Tab lands on the open tab only ("roving tabindex": the others have `tabIndex = -1`), then the Left/Right arrows move between tabs and Home/End jump to the first/last. Screen-reader users expect exactly this from anything marked `role="tab"`. Exercise: make the Up/Down arrows do the same as Left/Right.
 Follow-up fixes: the tablist wrapper now uses `display: flex` instead of `display: contents` (some screen readers forget the role of a `contents` box), and the rest timer never "drops" keyboard focus: when −15 s disables itself or the panel hides, focus moves to +15 s or back to the open tab.
+
+Follow-up: `scrollIntoView({ behavior: "smooth" })` now goes through `scrollMotion()`, which answers "auto" (an instant jump) when the device asks for reduced motion. Smooth scrolling counts as motion too.
