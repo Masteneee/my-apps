@@ -1986,3 +1986,13 @@ Bugs 3, 4, 5, 7 and 8 need a slow network to show up, so they mostly hit the rea
 
 ### Exercise
 Open `lib/ui/latest.test.ts`. Write a new test with THREE loads (a, b, c) that answer in the order c, a, b. Before running it, write down which ones you expect in `shown`. Then run `npx vitest run lib/ui` and check your guess.
+
+## Security review (Dec 2026)
+A full pass over the database rules (every file in `supabase/migrations/`) and the server routes (`app/api/*`), looking only for holes someone could really use. Most of the classic mistakes were already closed by the earlier passes: every table has RLS on, every UPDATE rule has a `with check`, `delete_my_account()` has `set search_path = ''` and only deletes `auth.uid()`, the secret keys have no `NEXT_PUBLIC_`, no route fetches an address the visitor chooses (each source's id is checked or encoded before it goes in a URL), inputs have size limits, and upstream error pages are never sent back as they are.
+
+**The one hole: likes on a private person's reviews were public.** `review_likes` was readable with `using (true)`. Private profiles hide a person's logs, but the likes ON those logs stayed readable by anyone, logged out too: who liked which of their reviews, when, and how many. Fix: a new migration, `20261219000000_security_review.sql` (we never edit an old one, a database that already ran it would never see the change). A like is now readable only if you can read its review, or if it's your own. The trick is `exists (select 1 from public.logs ...)`: a subquery inside a policy runs with the asker's rights, so the logs rule (`can_see_user`) applies inside it, and a hidden log has hidden likes. Run it in Supabase's SQL Editor after the other files.
+
+**A test that reads the SQL.** `lib/security/migrations.test.ts` reads the migration files in date order and "replays" them: each `create policy` adds a rule, each `drop policy` removes one, like the database would. Then it checks what's left: RLS on for every table, every UPDATE rule has `with check`, no private table (`logs`, `lists`, `list_items`, `review_likes`) is readable with `using (true)`, and nobody but the server can add shared titles. Without the new migration, two of its tests fail. It can't prove a rule is right (only a real database can), but it catches the copy-paste mistakes that cause most leaks.
+
+### Exercise
+In a scratch copy of a migration (don't commit it), add an UPDATE policy on `public.lists` with only `using ((select auth.uid()) = user_id)` and no `with check`. Run `npx vitest run lib/security` and read the failure. Then explain in one sentence what an attacker could do with that rule (hint: change `user_id` on their own list). Delete the scratch file.
