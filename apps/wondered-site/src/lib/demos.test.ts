@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEMOS, colourName, rayleighRelativeToRed } from './demos';
+import { DEMOS, colourName, rayleighRelativeToRed, sliderValueText } from './demos';
 
 describe('rayleighRelativeToRed', () => {
   it('is exactly 1 for red itself', () => {
@@ -43,5 +43,14 @@ describe('DEMOS.rayleigh', () => {
 
   it('describes the result in words', () => {
     expect(demo.compute(450).text).toBe('450 nm (blue) is scattered 5.9 times as much as red light at 700 nm.');
+  });
+});
+
+describe('sliderValueText (accessibility pass 2)', () => {
+  it('reads the number with its unit', () => {
+    expect(sliderValueText(450, 'nm')).toBe('450 nm');
+  });
+  it('reads the bare number when there is no unit', () => {
+    expect(sliderValueText(3, '')).toBe('3');
   });
 });

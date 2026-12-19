@@ -71,6 +71,10 @@ const { id, title, answerAt } = Astro.props;
       iframe.allowFullscreen = true;
       // Swap the button for the iframe inside the same 16:9 box.
       button.replaceWith(iframe);
+      // The button had the keyboard focus and it's gone: give it to the video
+      // (accessibility pass 2), so Tab continues from there instead of the top
+      // of the page, and a screen reader says "Video: ...".
+      iframe.focus();
     }
   }
   customElements.define('youtube-embed', YouTubeEmbed);

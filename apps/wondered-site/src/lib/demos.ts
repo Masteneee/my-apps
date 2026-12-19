@@ -72,3 +72,11 @@ export const DEMOS = {
 } satisfies Record<string, SliderDemoConfig>;
 
 export type DemoName = keyof typeof DEMOS;
+
+/**
+ * What a screen reader says for the slider's position (aria-valuetext):
+ * "450 nm" instead of a bare "450" (accessibility pass 2, Dec 2026).
+ */
+export function sliderValueText(value: number, unit: string): string {
+  return unit ? `${value} ${unit}` : String(value);
+}

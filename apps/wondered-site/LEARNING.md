@@ -617,3 +617,20 @@ Tests: 135 before, 143 after.
 
 ### Exercise
 In the browser console, time this: `console.time('a'); ('a' + ' '.repeat(20000) + 'b').replace(/\s*\.\.\.\s*/g, '… '); console.timeEnd('a')`. Then try 40,000 spaces. How much longer did it take, and why is that not 2 times? Then write `split('...')` by hand on `"wait ... what"` and say which piece gets `trimEnd` and which gets `trimStart`.
+
+## Accessibility pass 2 (Dec 2026)
+
+The automatic checker (axe) already passed on every built page. This pass reads each interactive piece the way a keyboard or screen reader user meets it.
+
+- **Slider demo (`SliderDemo.astro`).** The sentence under the slider was itself a live region, so a screen reader read a whole sentence on every arrow key press or drag step. Now the visible line just changes, and a hidden copy is read once the slider rests for 600 ms. The slider also says its unit: `aria-valuetext` gives "455 nm" instead of a bare "455" (`sliderValueText` in `lib/demos.ts`, tested). The colour bar is marked `aria-hidden`, since the sentence says the same thing in words.
+- **Quiz (`QuizCheck.astro`).** After answering, the right choice was shown by a green border and a wrong pick by a red one: colour only. Now each gets words too, "✓ right answer" / "✗ your answer" (`quizMarks` in `lib/quiz.ts`, tested). The explanation was read twice (it had the focus AND was a live region); now only the focus reads it.
+- **YouTube embed.** "Play the video" disappears when the video loads, which dropped the keyboard focus to the top of the page. The focus now goes to the video itself.
+- **Theme toggle.** Its `aria-label` ("Toggle dark mode") hid the visible word "Dark". People using voice control say what they see ("click Dark"), so the name must contain it. Now it is "Switch to Dark mode" (the extra words are `sr-only`).
+- **Suggest form.** Name and email have `autocomplete="name"` / `"email"`, so phones and password managers can fill them in.
+
+Checked and left alone: Pagefind's search already reads the number of results out loud itself (it has its own debounced live region); the header, skip link and focus ring were fine; every animation is inside `prefers-reduced-motion: no-preference`.
+
+Tests: 143 before, 147 after.
+
+### Exercise
+On a page with the slider, turn on a screen reader and move the slider with the arrow keys, fast. Count how many sentences you hear. Then, in `SliderDemo.astro`, change `SPEAK_AFTER_MS` to `0` and try again. Which one would you rather use, and why?

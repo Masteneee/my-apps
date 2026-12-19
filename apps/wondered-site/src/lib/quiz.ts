@@ -38,3 +38,16 @@ export function quizFeedback(quiz: Quiz, picked: number): { right: boolean; text
     text: right ? `Right. ${quiz.why}` : `Not quite: it's "${quiz.choices[quiz.answer]}". ${quiz.why}`,
   };
 }
+
+/**
+ * The small word added to each choice once you've answered (accessibility
+ * pass 2, Dec 2026). The green and red borders said "right" and "your wrong
+ * pick" by colour alone, which colour-blind visitors and screen readers miss.
+ * Returns one mark per choice: '' for the ones that need nothing.
+ */
+export function quizMarks(quiz: Quiz, picked: number): string[] {
+  return quiz.choices.map((_, i) => {
+    if (i === quiz.answer) return i === picked ? '✓ your answer, right' : '✓ right answer';
+    return i === picked ? '✗ your answer' : '';
+  });
+}

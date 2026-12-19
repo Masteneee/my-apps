@@ -7,9 +7,11 @@
   id="theme-toggle"
   type="button"
   class="inline-flex min-h-11 items-center px-2 text-muted underline-offset-4 hover:text-ink hover:underline"
-  aria-label="Toggle dark mode"
 >
-  <span class="dark:hidden">Dark</span><span class="hidden dark:inline">Light</span>
+  <!-- No aria-label: it hid the visible word. Voice control users say what they
+       see ("click Dark"), so the name must contain it. The sr-only words make it
+       "Switch to Dark mode" for screen readers (accessibility pass 2). -->
+  <span class="sr-only">Switch to </span><span class="dark:hidden">Dark</span><span class="hidden dark:inline">Light</span><span class="sr-only"> mode</span>
 </button>
 
 <script>

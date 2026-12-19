@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { quizFeedback, quizProblem, type Quiz } from './quiz';
+import { quizFeedback, quizMarks, quizProblem, type Quiz } from './quiz';
 
 const quiz: Quiz = { question: 'Q?', choices: ['1%', '9%', '50%'], answer: 1, why: 'Because.' };
 
@@ -27,5 +27,14 @@ describe('quizProblem blank choices', () => {
   it('rejects a choice that is only spaces (it would show as an empty button)', () => {
     const quiz = { question: 'Q?', choices: ['Yes', '   '], answer: 0, why: 'Because.' };
     expect(quizProblem(quiz)).not.toBeNull();
+  });
+});
+
+describe('quizMarks (accessibility pass 2)', () => {
+  it('marks the right choice and the wrong pick in words', () => {
+    expect(quizMarks(quiz, 0)).toEqual(['✗ your answer', '✓ right answer', '']);
+  });
+  it('says when your pick was the right one', () => {
+    expect(quizMarks(quiz, 1)).toEqual(['', '✓ your answer, right', '']);
   });
 });

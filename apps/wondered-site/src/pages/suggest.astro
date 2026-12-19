@@ -27,12 +27,12 @@ const inputClass =
       </div>
       <div>
         <label for="name" class="font-semibold">Your name <span class="font-normal text-muted">(optional)</span></label>
-        <input id="name" name="name" type="text" maxlength="100" class={inputClass} />
+        <input id="name" name="name" type="text" maxlength="100" autocomplete="name" class={inputClass} />
       </div>
       <div>
         <label for="email" class="font-semibold">Email <span class="font-normal text-muted">(optional, only if you'd like a reply)</span></label>
         <!-- Formspree uses a field called "email" as the reply-to address. -->
-        <input id="email" name="email" type="email" maxlength="200" class={inputClass} />
+        <input id="email" name="email" type="email" maxlength="200" autocomplete="email" class={inputClass} />
       </div>
       <!-- Honeypot: hidden from people, but spam bots fill in every field.
            Formspree silently drops any submission where _gotcha has a value. -->

@@ -2,7 +2,7 @@
 // "Did it stick?": one question at the end of an answer. Tap a choice and the
 // page says right or not, with one line on why. Nothing is saved or sent: it's
 // just for you. The checking text comes from src/lib/quiz.ts (tested).
-import { quizFeedback, type Quiz } from '../lib/quiz';
+import { quizFeedback, quizMarks, type Quiz } from '../lib/quiz';
 
 interface Props {
   quiz: Quiz;
@@ -11,6 +11,9 @@ const { quiz } = Astro.props;
 // Work out the feedback for every choice now, at build time, so the browser
 // only has to show the right line. No quiz logic runs in the browser.
 const feedback = quiz.choices.map((_, i) => quizFeedback(quiz, i));
+// And the words added to every choice for each possible pick ("✓ right answer"),
+// so right and wrong aren't told by the border colour alone.
+const marks = quiz.choices.map((_, i) => quizMarks(quiz, i));
 ---
 <!-- A card on the page, like a "test yourself" panel beside an exhibit. -->
 <quiz-check class="mt-14 block max-w-[65ch] border border-line bg-card p-5 sm:p-6">
@@ -22,14 +25,17 @@ const feedback = quiz.choices.map((_, i) => quizFeedback(quiz, i));
         type="button"
         data-right={String(feedback[i].right)}
         data-text={feedback[i].text}
+        data-marks={JSON.stringify(marks[i])}
         class="min-h-11 border border-line bg-page px-4 py-2 text-left hover:border-ink disabled:cursor-default"
       >
         {choice}
       </button>
     ))}
   </div>
-  <!-- tabindex="-1": not in the Tab order, but the script can move focus here. -->
-  <p class="mt-4 font-medium" aria-live="polite" tabindex="-1"></p>
+  <!-- tabindex="-1": not in the Tab order, but the script moves the focus here,
+       and a screen reader reads it then. No aria-live as well: with both, the
+       line was read twice (accessibility pass 2). -->
+  <p class="mt-4 font-medium" data-output tabindex="-1"></p>
 </quiz-check>
 
 <script>
@@ -37,7 +43,7 @@ const feedback = quiz.choices.map((_, i) => quizFeedback(quiz, i));
   class QuizCheck extends HTMLElement {
     connectedCallback() {
       const buttons = [...this.querySelectorAll('button')];
-      const output = this.querySelector<HTMLElement>('p[aria-live]');
+      const output = this.querySelector<HTMLElement>('p[data-output]');
       buttons.forEach((button) => {
         button.addEventListener('click', () => {
           const right = button.dataset.right === 'true';
@@ -47,6 +53,15 @@ const feedback = quiz.choices.map((_, i) => quizFeedback(quiz, i));
             if (b.dataset.right === 'true') b.classList.add('quiz-right');
           });
           if (!right) button.classList.add('quiz-wrong');
+          // Words after the choices too ("✓ right answer", "✗ your answer").
+          const marks: string[] = JSON.parse(button.dataset.marks ?? '[]');
+          buttons.forEach((b, i) => {
+            if (!marks[i]) return;
+            const mark = document.createElement('span');
+            mark.className = 'mt-1 block text-sm font-semibold';
+            mark.textContent = marks[i];
+            b.append(mark);
+          });
           if (output) {
             output.textContent = button.dataset.text ?? '';
             // The clicked button is now disabled, and a disabled button drops
