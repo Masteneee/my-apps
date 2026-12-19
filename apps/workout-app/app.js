@@ -3,8 +3,6 @@
 
 // ---------- Small helpers ----------
 
-// Shortcut for document.getElementById.
-
 // Smooth scrolling is motion too: people who ask their device for less motion
 // get an instant jump instead. Called each time, so a setting changed while the
 // page is open still counts.
@@ -12,6 +10,7 @@ function scrollMotion() {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
 }
 
+// Shortcut for document.getElementById.
 function $(id) {
   return document.getElementById(id);
 }

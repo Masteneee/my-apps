@@ -97,8 +97,6 @@ let confirmingGoalId = null; // the goal showing "Delete this goal?", or null
 let budgets = loadBudgets(); // { Food: 20000, ... } monthly limits in cents
 let settings = loadSettings(); // { budgetStyle: 'simple' or '503020', rollover: true/false }
 
-// A unique-enough id for a new entry: the time in base 36 plus random letters.
-
 // Smooth scrolling is motion too: people who ask their device for less motion
 // get an instant jump instead. Called each time, so a setting changed while the
 // page is open still counts.
@@ -106,6 +104,7 @@ function scrollMotion() {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
 }
 
+// A unique-enough id for a new entry: the time in base 36 plus random letters.
 function makeId() {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 }
