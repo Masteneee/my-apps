@@ -165,7 +165,9 @@ export function ReviewView({ source, all = false, max = null }: { source: Review
               the answer. Only drawn once flipped, so the answer can't be read early. */}
           {flipped && shown && (
             <div className={`${card} flip-face flip-back min-h-48 text-lg`}>
-              <div className="text-base text-muted">
+              {/* aria-hidden: screen readers already heard the question on the
+                  front, so on the flip they hear only the answer. */}
+              <div className="text-base text-muted" aria-hidden="true">
                 <RichText text={shown.front} />
               </div>
               <div className="mt-4 space-y-3 border-t border-line pt-4">
@@ -179,7 +181,13 @@ export function ReviewView({ source, all = false, max = null }: { source: Review
                 <RichText text={shown.back} />
               </div>
               {/* key: a new card starts again from your remembered level. */}
-              {showExplain && <CardExplanation key={shown.id} explain={shown.explain} courseId={target.courseId} />}
+              {/* aria-live="off": the card above announces itself, but a long
+                  explanation shouldn't be read out in full the moment it opens. */}
+              {showExplain && (
+                <div aria-live="off">
+                  <CardExplanation key={shown.id} explain={shown.explain} courseId={target.courseId} />
+                </div>
+              )}
             </div>
           )}
         </div>
