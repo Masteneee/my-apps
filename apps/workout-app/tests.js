@@ -1759,6 +1759,41 @@ testAsync('deleteRows sends 100 ids at a time, upsertRows sends { user_id, id, d
   assert.strictEqual((await api.deleteRows('not_a_table', ids, 'tok')).ok, false);
 });
 
+// ---------- Bug hunt 2: the screens (Dec 2026) ----------
+
+test('bug hunt 2: a routine saved during a pull is kept on top of the server list', () => {
+  // What the device had after the last push (the server agreed with it).
+  const a = { id: 'a', name: 'A' };
+  const b = { id: 'b', name: 'B' };
+  const snapshot = logic.snapshotOf([a, b]);
+  // While the pull waited: a new routine, B renamed, A deleted.
+  const fresh = { id: 'n', name: 'New' };
+  const renamedB = { id: 'b', name: 'B2' };
+  const pending = logic.diffById(snapshot, [renamedB, fresh]);
+  // The server's list (another phone added "c" meanwhile).
+  const c = { id: 'c', name: 'C' };
+  const merged = logic.withPendingChanges([a, b, c], pending);
+  assert.deepStrictEqual(merged, [renamedB, c, fresh]);
+  // Nothing pending: the server's list is used exactly (what a normal pull did before).
+  assert.deepStrictEqual(logic.withPendingChanges([a, c], { upserts: [], deleteIds: [] }), [a, c]);
+  // And the next push sends exactly the pending changes.
+  const again = logic.diffById(logic.snapshotOf([a, b, c]), merged);
+  assert.deepStrictEqual(again.upserts.map((item) => item.id), ['b', 'n']);
+  assert.deepStrictEqual(again.deleteIds, ['a']);
+});
+
+test('bug hunt 2: an old community answer is dropped once a newer request started', () => {
+  const loads = logic.makeLatestTracker();
+  const top = loads.start(); // press Top
+  const fresh = loads.start(); // then New, before Top answered
+  assert.strictEqual(loads.isLatest(top), false, 'the slow Top answer must not draw the list');
+  assert.strictEqual(loads.isLatest(fresh), true);
+  // Two trackers don't share tickets.
+  const other = logic.makeLatestTracker();
+  assert.strictEqual(other.isLatest(other.start()), true);
+  assert.strictEqual(loads.isLatest(fresh), true);
+});
+
 // Runs the async tests in order, then prints the total.
 (async () => {
   for (const { name, fn } of asyncTests) {

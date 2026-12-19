@@ -330,6 +330,7 @@ async function pullFromCloud() {
   const session = await freshSession();
   if (!session) return { ok: false, message: 'Your login ran out. Please log in again.' };
   tellSync('saving');
+  let changedMeanwhile = false;
   for (const name of Object.keys(SYNC_TABLES)) {
     const result = await cloud.listRows(SYNC_TABLES[name], session.accessToken);
     if (!result.ok) return pushFailed(result);
@@ -338,9 +339,15 @@ async function pullFromCloud() {
     const list = result.rows
       .map((row) => row.data)
       .filter((item) => isValid(item) && isSyncableId(item.id));
-    saveValue(dataKey(name), list);
-    saveValue(dataKey('synced-' + name), snapshotOf(list));
+    // Anything saved on this device WHILE we waited for the server isn't in
+    // its list yet. Keep it on top instead of erasing it (withPendingChanges
+    // in logic.js), and remember to send it.
+    const pending = diffById(loadSnapshot(name), loadList(dataKey(name), isValid));
+    if (pending.upserts.length > 0 || pending.deleteIds.length > 0) changedMeanwhile = true;
+    saveValue(dataKey(name), withPendingChanges(list, pending));
+    saveValue(dataKey('synced-' + name), snapshotOf(list)); // what the server really has
   }
+  if (changedMeanwhile) schedulePush();
   tellSync('saved');
   return { ok: true };
 }

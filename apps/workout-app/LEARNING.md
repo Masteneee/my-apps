@@ -1080,3 +1080,40 @@ diff and how cloud.js sends deletes (100 ids at a time). 144 tests before, 156 n
 **Try it:** in tests.js, add a line to the first bug-hunt test for 100 kg seen in lb
 (`logic.typedWeightToKg(220.5, 100, 'lb')`). Before running it, guess the answer. Then change
 220.5 to 220.4 and guess again: why is the answer no longer 100?
+
+## Bug hunt 2: the screens (Dec 2026)
+
+This time the search looked at app.js and storage.js: what happens with double clicks, slow
+network answers, full storage and two things happening at once. Three bugs found.
+
+1. **A routine saved during a sync could vanish for good.** When you're logged in, the page
+   pulls your account's data (on load, after logging in, or with Sync). The pull waits for the
+   server, then wrote the server's list over yours. A routine you saved during that wait wasn't
+   in the server's list yet, so it was erased, and because the "snapshot" was also reset, the
+   next push didn't know to send it either. Shown with a scratch script that ran storage.js
+   with a fake server: the routine was there before the pull and gone after. *Fix:*
+   `withPendingChanges` in logic.js lays the changes you made meanwhile on top of the server's
+   list, and storage.js schedules a push for them. Test: "bug hunt 2: a routine saved during a
+   pull is kept on top of the server list".
+2. **The community list could show the wrong posts.** Pressing Top then New (or a fork link,
+   then Back) quickly sends two requests. They can answer in either order, and whichever
+   answered LAST drew the list, so you could see the forks under no filter, or the Top order
+   under the New button. *Fix:* each load takes a ticket from `makeLatestTracker` (logic.js);
+   an answer whose ticket isn't the newest is thrown away. Test: "bug hunt 2: an old community
+   answer is dropped once a newer request started".
+3. **Finish, refused, then Finish again saved the workout twice.** If the browser refused to
+   save (storage full), the finished workout had already been added to the list in memory.
+   The workout stayed "in progress" as promised, so pressing Finish again added a second copy
+   with the same id. *Fix:* build the new list on the side and only keep it once it's saved.
+   This one lives in app.js (it needs the page), so there's no test: the comment above the
+   fix explains it.
+
+Checked and fine: every text from the network or a backup goes in with `el()` (textContent),
+the rest timer clears its interval and its 8-second hide timer, the vote button ignores a
+second click while the first is travelling, the Share, Post comment, Join and Send report
+buttons are disabled while waiting, and an open comments list ignores an answer for a post
+you already closed. 156 tests before, 158 now.
+
+**Try it:** in tests.js, in the first "bug hunt 2" test, delete `b` on this device too (leave
+it out of the list given to `diffById`). Before running, guess what `merged` becomes. Which
+line of `withPendingChanges` handles it?

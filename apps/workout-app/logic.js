@@ -650,11 +650,49 @@ function diffById(snapshot, list) {
   return { upserts, deleteIds };
 }
 
+// A pull (downloading the account's data) takes a moment. If you save a
+// routine during that moment, the server's list doesn't have it yet, and
+// copying the server's list over yours would erase it. So the changes you
+// made but haven't sent ("pending", a diffById result) are laid on top of
+// the server's list: changed or new items replace or join it, deleted ones
+// leave it. The next push then sends them.
+function withPendingChanges(serverList, pending) {
+  const gone = new Set(pending.deleteIds);
+  const changed = new Map(pending.upserts.map((item) => [item.id, item]));
+  const result = serverList
+    .filter((item) => !gone.has(item.id))
+    .map((item) => (changed.has(item.id) ? changed.get(item.id) : item));
+  const ids = new Set(result.map((item) => item.id));
+  pending.upserts.forEach((item) => {
+    if (!ids.has(item.id)) result.push(item); // new on this device
+  });
+  return result;
+}
+
 // The items of "local" whose id the account doesn't have yet: what the
 // "upload this device's data?" offer would add.
 function itemsToUpload(local, account) {
   const ids = new Set(account.map((item) => item.id));
   return local.filter((item) => !ids.has(item.id) && isSyncableId(item.id));
+}
+
+// ---------- Only the newest answer counts ----------
+// Network answers can come back in a different order than the questions went
+// out: press "New" then "Top" quickly and the slow "New" answer may land last,
+// showing the wrong list under the "Top" button. Each request takes a ticket
+// (1, 2, 3...); when an answer arrives, it's only used if its ticket is still
+// the newest one.
+function makeLatestTracker() {
+  let newest = 0;
+  return {
+    start() {
+      newest += 1;
+      return newest;
+    },
+    isLatest(ticket) {
+      return ticket === newest;
+    },
+  };
 }
 
 // ---------- Community ----------
@@ -1315,7 +1353,9 @@ if (typeof module !== 'undefined') {
     isSyncableId,
     snapshotOf,
     diffById,
+    withPendingChanges,
     itemsToUpload,
+    makeLatestTracker,
     COMMUNITY,
     publishProblem,
     publicRoutine,

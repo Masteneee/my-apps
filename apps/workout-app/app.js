@@ -596,11 +596,15 @@ $('finish-workout').addEventListener('click', () => {
     return;
   }
   const finished = { ...state.active, finishedAt: new Date().toISOString() };
-  state.workouts = state.workouts.concat([finished]);
-  if (!saveWorkouts(state.workouts)) {
+  // Build the new list on the side and only keep it once it's saved. If the
+  // save fails, the workout stays "in progress", so pressing Finish again
+  // must not find a first copy already in the list (two copies, same id).
+  const workouts = state.workouts.concat([finished]);
+  if (!saveWorkouts(workouts)) {
     $('finish-message').textContent = 'Could not save on this browser (storage is full or blocked). Your workout is still here.';
     return;
   }
+  state.workouts = workouts;
   state.active = null;
   clearActiveWorkout();
   stopRestTimer();
@@ -1474,7 +1478,20 @@ function communityStatus(text) {
   $('community-status').textContent = text;
 }
 
-async function refreshCommunity() {
+// Top, New, a fork filter, Back and the tab can each start a load before the
+// last one has answered. Only the newest answer may draw the list (see
+// makeLatestTracker in logic.js). communityLoading is the newest load, so an
+// older one can wait for it: "await refreshCommunity()" then always ends
+// with the list on screen matching the buttons.
+const communityLoads = makeLatestTracker();
+let communityLoading = Promise.resolve();
+
+function refreshCommunity() {
+  communityLoading = loadAndShowCommunity(communityLoads.start());
+  return communityLoading;
+}
+
+async function loadAndShowCommunity(ticket) {
   communityStatus('Loading...');
   $('community-refresh').disabled = true;
   // A bar says what you're looking at, and the sort hides.
@@ -1482,6 +1499,8 @@ async function refreshCommunity() {
   $('community-filter-title').textContent = community.filter ? community.filter.title : '';
   document.querySelector('.sort-toggle').hidden = Boolean(community.filter);
   const result = await loadCommunity(community.sort, community.filter);
+  // A newer load started while we waited: this answer is old, drop it.
+  if (!communityLoads.isLatest(ticket)) return communityLoading;
   $('community-refresh').disabled = false;
   if (!result.ok) {
     community.posts = [];
