@@ -70,6 +70,8 @@ describe("validateProgress", () => {
 
   it("refuses progress for movies", () => {
     expect(validateProgress("movie", 1, null, null)).toEqual({ ok: false, error: expect.stringContaining("Movies") });
+    // An album has no progress either, and the message names albums, not movies.
+    expect(validateProgress("album", 1, null, null)).toEqual({ ok: false, error: expect.stringContaining("Albums") });
   });
 
   it("refuses a unit that doesn't fit the type, or an unknown one", () => {

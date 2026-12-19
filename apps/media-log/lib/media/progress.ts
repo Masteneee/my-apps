@@ -106,7 +106,13 @@ export function validateProgress(
   if (progress === null || progress === undefined) return { ok: true, value: { progress: null, progress_unit: null } };
 
   const allowed = progressUnitsFor(type);
-  if (allowed.length === 0) return { ok: false, error: "Movies don't have progress to track." };
+  // Movies and albums are the two types with no units. (A plain word here, not
+  // TYPE_LABELS: display.ts already imports this file, so importing it back
+  // would make a loop.)
+  if (allowed.length === 0) {
+    const what = type === "album" ? "Albums" : "Movies";
+    return { ok: false, error: `${what} don't have progress to track.` };
+  }
 
   // No unit given = the type's default (a form for an anime doesn't need to ask).
   const chosen = unit === null || unit === undefined ? allowed[0] : unit;
