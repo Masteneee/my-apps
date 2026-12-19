@@ -281,3 +281,9 @@ button would stay lit after you tap it.
 Change the stamp's tilt from -8deg to -14deg (it appears in three places in
 style.css: find them all). Then make a 5 × 5 grid, fill it in and watch it
 land. Turn on "reduce motion" in your phone's settings and do it again.
+
+### Landmarks (accessibility check, Dec 2026)
+An automated checker (axe) flagged content sitting outside any "landmark". Landmarks are the big regions a screen reader can jump between: header, nav, main, aside, footer, or a section with a label. Everything on the page should live inside one, so nothing gets skipped. Exercise: open the page with your browser's accessibility tree (DevTools, Accessibility panel) and list the landmarks you see.
+
+### Why the board is role="group"
+A real ARIA "grid" must contain "row" and "gridcell" roles. Our board is a flat list of labelled buttons, so "group" is the honest role: it says "these belong together" without promising keyboard grid behaviour.

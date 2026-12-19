@@ -20,7 +20,9 @@
   <main>
     <!-- The grid itself. app.js builds one button per cell inside it. -->
     <div class="board-wrap">
-      <div id="board" class="board" role="grid" aria-label="Puzzle grid"></div>
+      <!-- role="group", not "grid": a real ARIA grid needs row and cell roles,
+           and each box is already a labelled button ("Row 2, column 3..."). -->
+      <div id="board" class="board" role="group" aria-label="Puzzle grid"></div>
       <!-- The rubber stamp that lands on the grid once every white box is
            filled in. app.js shows or hides it; aria-hidden because the status
            line below says the same thing in words for screen readers. -->
