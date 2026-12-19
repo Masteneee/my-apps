@@ -31,19 +31,28 @@ function yesIds(plan) {
   return Object.keys(plan.answers).filter((id) => plan.answers[id] === 'yes');
 }
 
+// An Error that also says which form box it's about ('title', 'starts',
+// 'closes', 'threshold'), so the page can mark that box and put the cursor in
+// it (accessibility pass 2). It's still a normal Error with a message.
+function fieldError(field, message) {
+  const error = new Error(message);
+  error.field = field;
+  return error;
+}
+
 function createPlan({ id, hostId, title, startsAt, threshold, closesAt }) {
   // We check everything here because this data comes from a person typing.
   // "throw" stops the function and hands the error to whoever called it.
   if (!isFilledString(id)) throw new Error('The plan needs an id.');
   if (!isFilledString(hostId)) throw new Error('The plan needs a host id.');
-  if (!isFilledString(title)) throw new Error('Give the plan a title.');
+  if (!isFilledString(title)) throw fieldError('title', 'Give the plan a title.');
   if (!Number.isInteger(threshold) || threshold < MIN_THRESHOLD || threshold > MAX_THRESHOLD) {
-    throw new Error('The number of people needed must be a whole number from 2 to 50.');
+    throw fieldError('threshold', 'The number of people needed must be a whole number from 2 to 50.');
   }
-  if (Number.isNaN(toTime(startsAt))) throw new Error('The start time is not a valid date.');
-  if (Number.isNaN(toTime(closesAt))) throw new Error('The closing time is not a valid date.');
+  if (Number.isNaN(toTime(startsAt))) throw fieldError('starts', 'The start time is not a valid date.');
+  if (Number.isNaN(toTime(closesAt))) throw fieldError('closes', 'The closing time is not a valid date.');
   if (toTime(closesAt) > toTime(startsAt)) {
-    throw new Error('Answers must close before (or when) the plan starts.');
+    throw fieldError('closes', 'Answers must close before (or when) the plan starts.');
   }
   return {
     id,
@@ -158,6 +167,13 @@ function isUsablePlan(plan) {
 
 // In Node (the tests), "module" exists and we export the functions.
 // In the browser it doesn't, and the functions are simply global.
+// One short sentence a screen reader says after an answer or a cancel
+// (accessibility pass 2): the state of the plan in words, then the count.
+const NEWS_WORDS = { open: 'Waiting', on: "It's on", cancelled: 'Cancelled', expired: 'Expired' };
+function ticketNews(view) {
+  return (NEWS_WORDS[view.status] || view.status) + ': ' + view.yesCount + ' of ' + view.threshold + ' in.';
+}
+
 if (typeof module !== 'undefined') {
-  module.exports = { createPlan, respond, cancel, status, viewFor, whoToNotify, isUsablePlan };
+  module.exports = { fieldError, ticketNews, createPlan, respond, cancel, status, viewFor, whoToNotify, isUsablePlan };
 }

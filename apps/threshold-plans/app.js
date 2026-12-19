@@ -114,8 +114,28 @@ function fillDefaultTimes() {
   if (!$('closes').value) $('closes').value = localInputValue(day, 17);
 }
 
-function showError(message) {
+// The form boxes an error can be about (err.field from logic.js's fieldError).
+const FIELD_BOXES = { title: 'title', starts: 'starts', closes: 'closes', threshold: 'threshold' };
+
+function showError(message, field) {
   $('error').textContent = message;
+  // Take the "wrong" mark off every box, then put it on the one this error is about.
+  for (const id of Object.values(FIELD_BOXES)) {
+    $(id).removeAttribute('aria-invalid');
+    $(id).removeAttribute('aria-describedby');
+  }
+  const box = field && $(FIELD_BOXES[field]);
+  if (box && !box.closest('[hidden]')) {
+    // aria-invalid says "invalid", aria-describedby reads the reason, focus puts you there.
+    box.setAttribute('aria-invalid', 'true');
+    box.setAttribute('aria-describedby', 'error');
+    box.focus();
+  }
+}
+
+// Says a short sentence to screen readers (the hidden #news line).
+function announce(text) {
+  $('news').textContent = text;
 }
 
 // Runs a change, shows its error if it throws, then saves and redraws.
@@ -124,13 +144,29 @@ function act(change) {
     change();
     showError('');
   } catch (err) {
-    showError(err.message);
+    showError(err.message, err.field);
   }
   // save() and render() run even after an error: the screen always shows the
   // real state, and a failed change has left the state as it was (the change
   // throws before it assigns anything).
   save();
   render();
+  keepFocusVisible();
+}
+
+// Many buttons hide themselves once pressed (Post it, I'm in, Cancel plan).
+// A hidden button can't keep the keyboard focus: the browser drops it to the
+// top of the page. So after each redraw, if the focus is on something hidden,
+// move it to the next sensible place: the other answer button, else the
+// ticket's title, else the page's title.
+function keepFocusVisible() {
+  const active = document.activeElement;
+  if (!active || !active.closest('[hidden]')) return;
+  const choices = [$('yes'), $('no'), $('plan-title'), $('form-title'), $('page-title')];
+  const target = choices.find((element) => !element.closest('[hidden]') && (element.tagName === 'BUTTON' || element.textContent));
+  if (!target) return;
+  if (target.tagName !== 'BUTTON') target.setAttribute('tabindex', '-1');
+  target.focus();
 }
 
 // Was the create form showing at the last redraw? Starts false so the very
@@ -218,9 +254,10 @@ $('create').addEventListener('submit', (event) => {
       threshold: Number($('threshold').value),
     });
     // createPlan can't know what time it is, so the page checks this part.
-    if (Date.parse(plan.closesAt) <= Date.parse(t)) throw new Error('Answers have to close later than now.');
+    if (Date.parse(plan.closesAt) <= Date.parse(t)) throw fieldError('closes', 'Answers have to close later than now.');
     state.plan = plan;
     state.notified = [];
+    announce('Posted: ' + plan.title + '.');
   });
 });
 
@@ -233,14 +270,21 @@ function answer(choice) {
     // shows who got the "it's on" message after later answers.
     if (pinged.length > 0) state.notified = pinged;
     state.plan = after;
+    announce(ticketNews(viewFor(after, state.me, t)));
   });
 }
 $('yes').addEventListener('click', () => answer('yes'));
 $('no').addEventListener('click', () => answer('no'));
-$('cancel').addEventListener('click', () => act(() => { state.plan = cancel(state.plan, state.me, now()); }));
+$('cancel').addEventListener('click', () => act(() => {
+  state.plan = cancel(state.plan, state.me, now());
+  announce('Plan cancelled.');
+}));
 
 // `state` is declared with let (not const) exactly so this line can replace it.
-$('start-over').addEventListener('click', () => act(() => { state = freshState(); }));
+$('start-over').addEventListener('click', () => act(() => {
+  state = freshState();
+  announce('Started over. No plan yet.');
+}));
 
 // The clock moves even when nobody presses anything. Before, the page only
 // redrew after a button, so a plan left open on screen past its closing time

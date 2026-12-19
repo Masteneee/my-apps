@@ -13,7 +13,7 @@
 <body>
   <main>
     <header>
-      <h1>Threshold</h1>
+      <h1 id="page-title">Threshold</h1>
       <p class="tagline">It only happens if enough people are in.</p>
     </header>
 
@@ -33,21 +33,23 @@
     </section>
 
     <p id="error" class="error" role="alert"></p>
+    <!-- For screen readers only (accessibility pass 2): "Posted", "It's on: 3 of 3 in"... -->
+    <p id="news" class="visually-hidden" role="status"></p>
 
     <!-- novalidate: skip the browser's own checks so createPlan's messages show. -->
     <form id="create" class="ticket" novalidate>
-      <h2>New plan</h2>
+      <h2 id="form-title">New plan</h2>
       <label>What's the plan?
-        <input id="title" placeholder="Pho on Saint-Denis">
+        <input id="title" autocomplete="off" aria-required="true" placeholder="Pho on Saint-Denis">
       </label>
       <label>Starts
-        <input id="starts" type="datetime-local">
+        <input id="starts" type="datetime-local" aria-required="true">
       </label>
       <label>Answers close
-        <input id="closes" type="datetime-local">
+        <input id="closes" type="datetime-local" aria-required="true">
       </label>
       <label>People needed (you count)
-        <input id="threshold" type="number" min="2" max="50" value="3">
+        <input id="threshold" type="number" inputmode="numeric" min="2" max="50" value="3" aria-required="true">
       </label>
       <button type="submit" class="primary">Post it</button>
     </form>
@@ -61,7 +63,8 @@
       <p class="when">Answers close <b id="plan-closes"></b></p>
       <div class="tear"></div>
       <p id="count" class="count"></p>
-      <div class="meter"><div id="meter-fill"></div></div>
+      <!-- aria-hidden: the count just above says the same thing in words. -->
+      <div class="meter" aria-hidden="true"><div id="meter-fill"></div></div>
       <p id="my-answer"></p>
       <div id="guests" class="guests">
         <h3>Who's going</h3>

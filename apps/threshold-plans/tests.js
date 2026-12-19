@@ -408,5 +408,27 @@ test('bug hunt 4: an answer from someone called "__proto__" is a normal answer',
   assert.ok(logic.isUsablePlan(JSON.parse(JSON.stringify(after))));
 });
 
+// ---------- accessibility pass 2 ----------
+
+test('createPlan errors say which box is wrong', () => {
+  const base = { id: 'p', hostId: 'h', title: 'Pho', startsAt: '2026-12-20T19:00:00.000Z', closesAt: '2026-12-20T17:00:00.000Z', threshold: 3 };
+  const fieldOf = (changes) => {
+    try { createPlan({ ...base, ...changes }); } catch (error) { return error.field; }
+    return 'no error';
+  };
+  assert.strictEqual(fieldOf({}), 'no error');
+  assert.strictEqual(fieldOf({ title: '  ' }), 'title');
+  assert.strictEqual(fieldOf({ threshold: 1 }), 'threshold');
+  assert.strictEqual(fieldOf({ startsAt: '' }), 'starts');
+  assert.strictEqual(fieldOf({ closesAt: 'nope' }), 'closes');
+  assert.strictEqual(fieldOf({ closesAt: '2026-12-20T20:00:00.000Z' }), 'closes');
+  assert.ok(logic.fieldError('title', 'x') instanceof Error);
+});
+
+test('ticketNews says the state and the count in words', () => {
+  assert.strictEqual(logic.ticketNews({ status: 'on', yesCount: 3, threshold: 3 }), "It's on: 3 of 3 in.");
+  assert.strictEqual(logic.ticketNews({ status: 'open', yesCount: 1, threshold: 4 }), 'Waiting: 1 of 4 in.');
+});
+
 console.log(passed + ' passed, ' + failed + ' failed');
 if (failed > 0) process.exit(1); // a non-zero exit code tells other tools the tests failed

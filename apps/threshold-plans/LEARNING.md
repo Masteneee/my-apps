@@ -155,3 +155,13 @@ Fuzzed: `isUsablePlan` on 30,000 hand-edited-looking plans (missing parts, wrong
 **Concept: `__proto__`.** Every plain object `{}` has a hidden parent object, reachable through the special name `__proto__`. Writing `obj.__proto__ = x` changes that parent instead of adding a key, which can make data disappear. Here it's safe: `{ ...answers, [personId]: answer }` always adds a real key, and `JSON.parse` does too. The new test proves it.
 
 **Try it yourself.** In the fuzz test, add `'2026-02-30T20:00:00.000Z'` to `times`. Does `isUsablePlan` accept February 30? Try `Date.parse('2026-02-30T20:00:00.000Z')` in Node to see why.
+
+## Accessibility pass 2 (Dec 2026)
+
+- **Errors point at their box.** `createPlan` now throws errors made by `fieldError(field, message)`, a normal Error with a `field` ('title', 'starts', 'closes', 'threshold'). The page marks that box `aria-invalid`, links it to the message (`aria-describedby="error"`) and puts the cursor in it. Required boxes say so (`aria-required`).
+- **Focus after a button hides itself.** Post it, I'm in, Not this time and Cancel plan all disappear once pressed, which dropped the keyboard at the top of the page. `keepFocusVisible()` moves it to the other answer button, else the ticket's title.
+- **News in words.** A hidden `#news` line (`role="status"`) says "Posted: Pho.", "Waiting: 2 of 3 in." or "It's on: 3 of 3 in." (`ticketNews`), "Plan cancelled.". The coloured meter is now `aria-hidden`: the count above it already says the same in words.
+
+**Concept: an error that carries data.** An Error object is a normal JavaScript object, so you can add your own properties to it (`error.field = 'title'`). Code that only reads `error.message` keeps working; code that knows about `field` can do more.
+
+**Try it yourself.** Add a test that `respond` on a cancelled plan throws an error with NO `field` (it's not about a form box). Then look at `showError`: what does it do when `field` is undefined?
