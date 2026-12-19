@@ -279,6 +279,8 @@ function HabitRow({
   const step = habit.type === "minutes" ? 5 : 1;
   const max = habitValueMax(habit.type);
   const unit = habit.type === "minutes" ? " min" : "";
+  // Clamp between 0 and max (Math.max stops at 0, Math.min stops at max).
+  // "|| null": 0 is "falsy", so a value of 0 becomes null, which removes the entry.
   const set = (next: number) => onChange(habit, Math.min(max, Math.max(0, next)) || null);
   const reached = habit.target !== null && value >= habit.target;
 

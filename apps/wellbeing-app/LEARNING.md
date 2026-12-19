@@ -927,3 +927,25 @@ New tests: 401 before, 413 after.
 
 ### Exercise
 Open `lib/checkin/save-tracker.ts`. Why does `trackSave` remove a save from the set when it FAILS too, not only when it works? Write what would happen to the Home screen if it didn't.
+
+## Map of the code (Dec 2026)
+
+Read the files in this order. The function in brackets is the one to read first.
+
+1. `lib/checkin/types.ts`: the shapes of a check-in, a habit and a habit entry, and the `CheckinStore` list of everything the app can save or load.
+2. `lib/checkin/date.ts`: "date keys" like "2026-11-05" in your own time zone, used everywhere (`todayKey`).
+3. `lib/checkin/index.ts`: picks the demo store, the Supabase store, and wraps it for offline (`getCheckinStore`).
+4. `lib/checkin/mock.ts`: the demo store, plain objects in localStorage, the easiest store to read.
+5. `lib/checkin/merge.ts`: what changed since the last save, so only the difference is sent (`diffCheckin`).
+6. `components/checkin/useCheckinSaver.ts`: save-as-you-go for the check-in screens (`saveNow`).
+7. `components/checkin/CheckinFlow.tsx` with `lib/checkin/steps.ts`: the five steps, one at a time (`CheckinFlow`).
+8. `lib/streaks.ts`: streaks and freezes, worked out from your history (`computeStreak`).
+9. `lib/calendar.ts` with `components/streaks/StreaksView.tsx`: the calendar heatmaps (`buildCalendarGrid`).
+10. `lib/insights.ts` and `lib/patterns.ts`: the weekly mood trend and habit-vs-mood averages (`habitMoodInsight`).
+11. `lib/year-pixels.ts` with `components/insights/YearPixelsView.tsx`: the year in pixels (`yearPixels`).
+12. `lib/friends/shared-streaks.ts` with `components/friends/useFriendsData.ts`: shared streaks with a friend (`computeSharedStreak`).
+13. `lib/checkin/offline.ts`: keeps changes on the phone while offline and sends them later (`createOfflineAwareStore`).
+14. `public/sw.js`: the service worker that lets the app open with no connection (`chooseStrategy`).
+15. `components/AuthProvider.tsx` with `lib/auth/index.ts`: who is signed in, and their profile (`getAuthService`).
+16. `lib/export.ts` and `lib/breathing.ts`: the data export and the breathing exercise (`buildExport`, `breathingState`).
+17. `supabase/migrations/`: the tables and the security rules (RLS), oldest file first.

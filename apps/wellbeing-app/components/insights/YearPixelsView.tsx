@@ -45,6 +45,8 @@ function Pixels({ data }: { data: StreakData }) {
 
   const label = (p: Pixel) => {
     if (!p.date) return "";
+    // Noon, not midnight: a safe time on every date, even on the night a
+    // daylight-saving change skips an hour in some time zones.
     const day = new Date(`${p.date}T12:00:00`).toLocaleDateString("en-CA", { month: "short", day: "numeric" });
     if (p.future) return `${day}: still to come`;
     return `${day}: ${p.mood === null ? "no mood" : (moodFor(p.mood)?.label ?? p.mood)}`;

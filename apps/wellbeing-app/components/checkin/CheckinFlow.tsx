@@ -39,17 +39,22 @@ export function CheckinFlow({
   const { draft, change, saveNow, saveHabit, status, error } = useCheckinSaver(date, fieldsOf(checkin));
 
   const isDone = stepIndex >= STEPS.length;
+  // On the "done" screen stepIndex is STEPS.length, one past the last step.
+  // Math.min keeps the index inside the list, so `step` is never undefined.
   const step = STEPS[Math.min(stepIndex, STEPS.length - 1)];
   const habitsDone = habits.filter((habit) => (values[habit.id] ?? 0) > 0).length;
   const answered = !isDone && isStepAnswered(step.id, draft, habitsDone);
 
   function goTo(index: number) {
+    // `void`: start the save but don't wait for it (the screen changes now,
+    // the save finishes in the background).
     void saveNow(); // send what's typed before the screen changes
     setStepIndex(index);
     window.scrollTo({ top: 0 });
   }
 
   function setHabitValue(habit: Habit, value: number | null) {
+    // [habit.id]: a "computed key", the property is named after the habit's id.
     setValues((old) => ({ ...old, [habit.id]: value ?? 0 }));
     void saveHabit(habit, value);
   }

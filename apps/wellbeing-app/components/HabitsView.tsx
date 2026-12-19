@@ -36,6 +36,9 @@ export function HabitsView() {
   const [icon, setIcon] = useState("");
   const [busy, setBusy] = useState(false);
 
+  // Load the list once the account is known. `cancelled`: if you leave the page
+  // before the answer arrives, the cleanup sets it and the late answer is ignored.
+  // includeArchived: this page also shows archived habits, to bring them back.
   useEffect(() => {
     if (!ready) return;
     let cancelled = false;

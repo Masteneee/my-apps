@@ -54,6 +54,8 @@ export function useCheckinSaver(date: string, initial: CheckinFields) {
     if (timerRef.current) clearTimeout(timerRef.current);
     timerRef.current = null;
     return queue(async () => {
+      // Refs, not state: this runs later (after a timer), and a ref always holds
+      // the latest value, while state captured here could be out of date.
       const changes = diffCheckin(savedRef.current, draftRef.current);
       if (!changes) return false; // nothing new: no request at all
       setStatus("saving");
@@ -68,6 +70,8 @@ export function useCheckinSaver(date: string, initial: CheckinFields) {
       const next: CheckinFields = { ...draftRef.current, ...patch };
       draftRef.current = next;
       setDraft(next);
+      // "Debounce": each change cancels the save planned by the previous one,
+      // so while you type, only the last change (after you stop) is sent.
       if (timerRef.current) clearTimeout(timerRef.current);
       timerRef.current = setTimeout(() => void saveNow(), delayMs);
     },
@@ -96,6 +100,8 @@ export function useCheckinSaver(date: string, initial: CheckinFields) {
     return () => {
       document.removeEventListener("visibilitychange", onHidden);
       window.removeEventListener("pagehide", onPageHide);
+      // The cleanup runs when you leave the check-in page (or the date changes):
+      // one last save, so a half-typed journal line isn't lost.
       void saveNow();
     };
   }, [saveNow]);

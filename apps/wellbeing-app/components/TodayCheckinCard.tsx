@@ -33,6 +33,7 @@ export function TodayCheckinCard() {
   const [summary, setSummary] = useState<Summary | null>(null);
   const [failed, setFailed] = useState(false);
 
+  // Empty dependency list []: load once, after the card first appears.
   useEffect(() => {
     let cancelled = false;
     loadSummary()

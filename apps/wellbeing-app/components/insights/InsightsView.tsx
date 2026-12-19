@@ -54,6 +54,7 @@ export function InsightsView() {
 function Insights({ data }: { data: StreakData }) {
   const summary = buildWeeklySummary({ ...data, timeZone: browserTimeZone() });
   const { trend, thisWeek } = summary;
+  // Moods are whole numbers 1 to 5, an average isn't (3.6), so round it to pick a face.
   const emoji = trend.thisWeek.average === null ? null : moodFor(Math.round(trend.thisWeek.average))?.emoji;
 
   return (
