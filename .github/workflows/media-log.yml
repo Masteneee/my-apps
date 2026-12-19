@@ -8,10 +8,12 @@ on:
     paths:
       - 'apps/media-log/**'
       - '.github/workflows/media-log.yml'
+      - 'tools/supabase-test/**'
   pull_request:
     paths:
       - 'apps/media-log/**'
       - '.github/workflows/media-log.yml'
+      - 'tools/supabase-test/**'
 
 jobs:
   build:
@@ -36,3 +38,12 @@ jobs:
       # The build also type-checks every file. No Supabase keys here, so it
       # builds in demo mode, which is exactly what we want to check.
       - run: npm run build
+      # The database rules (RLS) for real: a throwaway Postgres runs every
+      # migration, then supabase/tests/*.sql (see tools/supabase-test/run.sh).
+      - name: Database security rules
+        working-directory: .
+        run: |
+          if ! ls /usr/lib/postgresql/*/bin/initdb >/dev/null 2>&1; then
+            sudo apt-get update && sudo apt-get install -y postgresql
+          fi
+          tools/supabase-test/run.sh apps/media-log

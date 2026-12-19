@@ -2075,3 +2075,15 @@ A third pass with three new questions: does data survive a round trip (export, i
 
 ### Exercise
 In `lib/ui/today.test.ts`, add a test for the night between Feb 28 and Mar 1, 2028 (a leap year: is there a Feb 29?). Predict the answer for `msUntilNextDay(new Date(2028, 1, 28, 23, 0))` before you run `npx vitest run lib/ui`, then explain in one sentence why `new Date(2028, 1, 29)` and `new Date(2027, 1, 29)` give different days.
+
+## Database tests (Dec 2026)
+**What RLS is.** Row Level Security is a set of rules inside Postgres that decide, row by row, who may read or change what. The browser talks to Supabase with a public key anyone can copy, so these rules are the real lock on the data, not the JavaScript. A `using (...)` rule picks which existing rows you may touch, and a `with check (...)` rule checks the row after your change (that's what stops you from moving your log to someone else's `user_id`).
+
+**Why a second kind of test.** `lib/security/migrations.test.ts` only READS the SQL. The new files in `supabase/tests/` RUN it: a throwaway Postgres gets every migration, then pretend people (Ana, Ben, Cleo, Dan, Eve) try things. Ana and Ben try to read, write, edit and delete each other's rows, a logged-out visitor tries everything, Cleo goes private and the others check they can't see her logs, lists or likes any more, and Dan deletes his account while the test counts every table before and after to prove only his rows went. 100 checks, each printed as `ok - <sentence>`. They found no new hole. Two behaviours are kept on purpose for now and marked "current behaviour" in `06_private_profiles.sql`: who follows a private person stays public, and the likes a private person gives on public reviews stay visible.
+
+**How to run them.** From the repo root (PostgreSQL must be installed): `tools/supabase-test/run.sh apps/media-log`. It ends with `All database checks passed.`, or stops at the first `FAILED: ...` line. The files run in name order on ONE database, so `03_logs.sql` reuses the people made in `01_people_and_profiles.sql`.
+
+**Files.** `supabase/tests/01_people_and_profiles.sql` (people, profiles, and three helpers: `test_ok`, `test_rows`, `test_blocked`), `02_media_items.sql` (only the server adds titles), `03_logs.sql`, `04_lists.sql` (lists and list items), `05_follows_and_likes.sql`, `06_private_profiles.sql`, `07_delete_account.sql` (also checks that every table has RLS on and that `delete_my_account` is the only admin-rights function).
+
+### Exercise
+In `04_lists.sql`, add a check that Ben cannot see Ana's private list by its id (`select count(*) from lists where id = 'c1000000-0000-0000-0000-000000000002'`). Predict the count first, run the tests, then break it on purpose: in a scratch migration (don't commit it), recreate the lists read policy with `using (true)` and watch which `ok` lines turn into `FAILED`.

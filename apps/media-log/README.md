@@ -124,6 +124,11 @@ storage is full (download your log from Settings first, then delete old ones or 
 | `npm run build` | Production build (also type-checks everything) |
 | `npm start` | Serve the production build |
 
+**Database tests (the real RLS rules).** From the repo root (needs PostgreSQL installed locally):
+`tools/supabase-test/run.sh apps/media-log`. It builds a throwaway Postgres, runs every file in
+`supabase/migrations/`, then every file in `supabase/tests/`, and prints one `ok - ...` line per check
+(100 checks: profiles, titles, logs, lists, follows, likes, private profiles, delete my account).
+
 GitHub Actions (`.github/workflows/media-log.yml`) runs lint, tests and build on every push that
 touches this folder.
 
