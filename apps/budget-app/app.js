@@ -640,7 +640,9 @@ function handleDeleteConfirmed() {
   // entry that takes its place instead (handled when the sheet closes).
   const shownIds = [...entryList.querySelectorAll('.entry')].map((button) => button.dataset.id);
   const nextId = neighbourAfterRemoval(shownIds, editingId);
-  sheetOpener = nextId === null ? listTitle : entryList.querySelector('.entry[data-id="' + nextId + '"]');
+  // CSS.escape: an imported id may hold " or \, which would break the selector
+  // (querySelector throws, and the delete below would never run).
+  sheetOpener = nextId === null ? listTitle : entryList.querySelector('.entry[data-id="' + CSS.escape(nextId) + '"]');
   const newEntries = deleteEntry(entries, editingId);
   resetForm();
   closeSheet();
@@ -697,9 +699,9 @@ function returnFocusFromSheet(editedId) {
   let target = sheetOpener;
   sheetOpener = null;
   if (target && !target.isConnected && target.dataset && target.dataset.id) {
-    target = entryList.querySelector('.entry[data-id="' + target.dataset.id + '"]');
+    target = entryList.querySelector('.entry[data-id="' + CSS.escape(target.dataset.id) + '"]');
   }
-  if (!target && editedId !== null) target = entryList.querySelector('.entry[data-id="' + editedId + '"]');
+  if (!target && editedId !== null) target = entryList.querySelector('.entry[data-id="' + CSS.escape(editedId) + '"]');
   if (!target || !target.isConnected || target.closest('[hidden]')) target = addButton;
   if (target === listTitle) focusHeading(listTitle);
   else target.focus();
@@ -902,8 +904,10 @@ budgetList.addEventListener('click', (event) => {
   // Like every other save: if the browser refused, say so instead of "removed"
   // (otherwise the budget would quietly come back on the next visit).
   const text = ok ? category + ' budget removed.' : 'Removed for now, but this browser would not save it.';
-  budgetMessage.textContent = text;
-  showMessage(text); // the "Set a budget" box is usually closed, so say it in the toast too
+  // Both boxes are live regions, so writing to both read it twice. The "Set a
+  // budget" box is usually closed, so the toast (always on screen) says it alone.
+  budgetMessage.textContent = '';
+  showMessage(text);
   focusAfterRemoval(shown, category, budgetList, (c) => 'button[data-category="' + CSS.escape(c) + '"]', document.getElementById('plan-title'));
 });
 
@@ -1258,7 +1262,6 @@ goalList.addEventListener('submit', (event) => {
     return;
   }
   goalNotice = { id: goalId, text: 'Added ' + formatCents(amountCents) + '.' };
-  announce(goalNotice.text);
   // Empty the box BEFORE the redraw: renderGoals keeps typed amounts, and this
   // one is done, so it must not come back.
   depositForm.querySelector('.deposit-input').value = '';
@@ -1267,6 +1270,9 @@ goalList.addEventListener('submit', (event) => {
     goalNotice = { id: goalId, text: 'Added for now, but this browser would not save it.' };
     renderGoals();
   }
+  // Announce only now that we know if the save worked, so a screen reader
+  // never hears "Added" when the browser refused to keep it.
+  announce(goalNotice.text);
 });
 
 goalList.addEventListener('click', (event) => {
@@ -1288,7 +1294,7 @@ goalList.addEventListener('click', (event) => {
     // message there would never be heard: the toast is always on screen.
     showMessage(ok ? 'Goal deleted.' : 'Deleted for now, but this browser would not save the change.');
     focusAfterRemoval(ids, button.dataset.id, goalList,
-      (id) => '[data-action="ask-delete-goal"][data-id="' + id + '"]', document.getElementById('goals-title'));
+      (id) => '[data-action="ask-delete-goal"][data-id="' + CSS.escape(id) + '"]', document.getElementById('goals-title'));
   }
 });
 
@@ -1297,12 +1303,14 @@ function keepGoal() {
   const goalId = confirmingGoalId;
   confirmingGoalId = null;
   renderGoals();
-  const askButton = goalList.querySelector('[data-action="ask-delete-goal"][data-id="' + goalId + '"]');
+  const askButton = goalList.querySelector('[data-action="ask-delete-goal"][data-id="' + CSS.escape(goalId) + '"]');
   if (askButton) askButton.focus();
 }
 // Escape in the question means Keep, like everywhere else in the app.
 goalList.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape' && confirmingGoalId !== null) keepGoal();
+  // Only from inside the question itself: Escape typed in another goal's
+  // "Add money" box must not answer this goal's question.
+  if (event.key === 'Escape' && confirmingGoalId !== null && event.target.closest('.delete-confirm')) keepGoal();
 });
 
 // ---------- Export and import ----------
@@ -1792,7 +1800,7 @@ billList.addEventListener('click', (event) => {
   const removed = bills.find((bill) => bill.id === button.dataset.id);
   const ok = commitBills(bills.filter((bill) => bill.id !== button.dataset.id));
   showMessage(ok ? 'Removed ' + (removed ? removed.name : 'the bill') + '.' : 'Removed for now, but this browser would not save the change.');
-  focusAfterRemoval(ids, button.dataset.id, billList, (id) => 'button[data-id="' + id + '"]', document.getElementById('bills-title'));
+  focusAfterRemoval(ids, button.dataset.id, billList, (id) => 'button[data-id="' + CSS.escape(id) + '"]', document.getElementById('bills-title'));
 });
 
 exportButton.addEventListener('click', handleExport);

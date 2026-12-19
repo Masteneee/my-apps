@@ -1906,3 +1906,10 @@ The automatic checker (axe) already passed: every box had a label, every card a 
 **Left for you:** the big amount box in the sheet has no focus ring (`.sheet .amount-input:focus { outline: 0 }`), only its blinking cursor. That was a design choice; if you want a ring, remove that line.
 
 **Try it yourself.** Make two goals, then with the keyboard only (Tab, Enter, Escape) delete the first one. Where does the focus land? Now read `focusAfterRemoval` in app.js and change it so it lands on the "New goal" box instead. Which do you prefer, and why?
+
+### Review fixes
+
+- **`CSS.escape(id)` in every `[data-id="..."]` selector.** An imported id holding `"` or `\` broke the selector, `querySelector` threw, and deleting that entry silently did nothing.
+- **"Added $X" is announced after the save**, so a refused save is heard as the failure, not as success.
+- **Escape only answers the question you are in** (`event.target.closest('.delete-confirm')`), not Escape typed in another goal's "Add money" box.
+- **Removing a budget is said once** (the toast), not twice: two live regions with the same sentence are both read.
