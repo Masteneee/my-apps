@@ -691,6 +691,42 @@ test('bug hunt 4: huge or odd links are handled fast (no regex that gets stuck)'
   }
 });
 
+// ---------- accessibility pass 2 ----------
+
+test('cellLabel says the place, the number, the letter and the colour in words', () => {
+  let grid = logic.createGrid(3, 3);
+  assert.strictEqual(logic.cellLabel(grid, 0, 0, 1), 'Row 1, column 1, number 1, empty');
+  grid = logic.setText(grid, 1, 2, 'a');
+  grid = logic.setColor(grid, 1, 2, 'mint');
+  assert.strictEqual(logic.cellLabel(grid, 1, 2, 0), 'Row 2, column 3, A, mint');
+  grid = logic.toggleBlock(grid, 2, 2);
+  assert.strictEqual(logic.cellLabel(grid, 2, 2, 0), 'Row 3, column 3, block');
+});
+
+test('cursorNews adds which way typing goes', () => {
+  const grid = logic.createGrid(2, 2);
+  assert.strictEqual(logic.cursorNews(grid, 0, 1, 'down', 2), 'Row 1, column 2, number 2, empty, typing down');
+  assert.strictEqual(logic.cursorNews(grid, 0, 1, 'across', 0), 'Row 1, column 2, empty, typing across');
+});
+
+test('cellTabIndex: only the selected box is a Tab stop', () => {
+  assert.strictEqual(logic.cellTabIndex(4, 4), 0);
+  assert.strictEqual(logic.cellTabIndex(3, 4), -1);
+});
+
+test('every colour in COLORS has a name to say out loud', () => {
+  const COLORS = ['sun', 'mint', 'sky', 'rose', 'lilac'];
+  for (const color of COLORS) assert.ok(logic.COLOR_NAMES[color], color);
+});
+
+test('freshMessage and neighbourAfterRemoval', () => {
+  assert.strictEqual(logic.freshMessage('Link copied.', 'Link copied.'), 'Link copied.\u00a0');
+  assert.strictEqual(logic.freshMessage('a', 'b'), 'b');
+  assert.strictEqual(logic.neighbourAfterRemoval(['a', 'b'], 'a'), 'b');
+  assert.strictEqual(logic.neighbourAfterRemoval(['a', 'b'], 'b'), 'a');
+  assert.strictEqual(logic.neighbourAfterRemoval(['a'], 'a'), null);
+});
+
 // ---------- results ----------
 
 console.log(passed + ' passed, ' + failed + ' failed');

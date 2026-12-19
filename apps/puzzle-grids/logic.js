@@ -442,6 +442,52 @@ function cleanGrid(raw) {
   return { rows: rows, cols: cols, cells: cells };
 }
 
+// ---------- words for screen readers (accessibility pass 2) ----------
+
+// The names the colour buttons have on the page, so a box's colour can be
+// said in words too (a colour is never the only clue).
+const COLOR_NAMES = { sun: 'sun yellow', mint: 'mint', sky: 'sky blue', rose: 'rose', lilac: 'lilac' };
+
+// What a screen reader says for one box, e.g. "Row 2, column 5, number 3, A, mint".
+// number is its clue number (0 for none, or when numbers are hidden).
+function cellLabel(grid, row, col, number) {
+  const cell = grid.cells[indexOf(grid, row, col)];
+  const parts = ['Row ' + (row + 1), 'column ' + (col + 1)];
+  if (number > 0) parts.push('number ' + number);
+  parts.push(cell.block ? 'block' : cell.text || 'empty');
+  if (cell.color) parts.push(COLOR_NAMES[cell.color] || cell.color);
+  return parts.join(', ');
+}
+
+// Said when the cursor moves with the arrows: the box, then which way typing goes.
+function cursorNews(grid, row, col, direction, number) {
+  return cellLabel(grid, row, col, number) + ', typing ' + (direction === 'down' ? 'down' : 'across');
+}
+
+// Only the selected box is a Tab stop ("roving tabindex"): Tab jumps over the
+// whole grid in one press instead of up to 625, and the arrows move inside it.
+function cellTabIndex(index, selectedIndex) {
+  return index === selectedIndex ? 0 : -1;
+}
+
+// A screen reader only reads a live region (role="status") when its text
+// CHANGES: "Link copied." twice in a row would be silent the second time.
+// A no-break space makes it new for the browser and the same to the ear.
+function freshMessage(previous, next) {
+  if (next === '') return '';
+  return previous === next ? next + '\u00a0' : next;
+}
+
+// After a saved grid is deleted, which one's Delete button gets the focus:
+// the next one, else the one before, else null (then the list's heading).
+function neighbourAfterRemoval(ids, removedId) {
+  const index = ids.indexOf(removedId);
+  if (index === -1) return null;
+  if (index + 1 < ids.length) return ids[index + 1];
+  if (index > 0) return ids[index - 1];
+  return null;
+}
+
 // Makes these functions usable from tests.js (Node) and from the page.
 // In the browser "module" doesn't exist, so the functions are just global.
 if (typeof module !== 'undefined') {
@@ -452,5 +498,6 @@ if (typeof module !== 'undefined') {
     encodeGrid, decodeGrid, decodeClues, isBlankGrid, isGridComplete, mirrorOf, toggleBlockMirrored,
     SHELF_LIMIT, cleanName, addToShelf, removeFromShelf, cleanShelf,
     wordStarts, cleanClues, CLUE_LIMIT,
+    COLOR_NAMES, cellLabel, cursorNews, cellTabIndex, freshMessage, neighbourAfterRemoval,
   };
 }

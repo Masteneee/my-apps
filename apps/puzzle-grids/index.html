@@ -32,7 +32,12 @@
     <!-- An invisible text box. Focusing it is what opens the keyboard on a
          phone; app.js reads what you type from it and puts it in the cell. -->
     <input id="typing" class="typing" type="text" autocomplete="off" autocapitalize="characters"
-           autocorrect="off" spellcheck="false" aria-label="Type a letter or number">
+           autocorrect="off" spellcheck="false" aria-label="Type a letter or number" aria-describedby="cursor-now">
+    <!-- For screen readers only (accessibility pass 2): which box the cursor is on.
+         cursor-now is read when the typing box gets focus; cursor-news is said
+         aloud each time the arrows or a tap move the cursor. -->
+    <p id="cursor-now" class="visually-hidden"></p>
+    <p id="cursor-news" class="visually-hidden" role="status"></p>
 
     <section class="tools" aria-label="Tools">
       <div class="tool-row">

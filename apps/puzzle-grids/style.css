@@ -324,7 +324,23 @@ summary:focus-visible {
   color: var(--muted);
 }
 
-.status:empty { display: none; } /* no gap when there's nothing to say */
+/* No gap when there's nothing to say. Not display: none: a live region that is
+   display: none isn't in the accessibility tree, so the first message put in
+   it was often never read out (accessibility pass 2). */
+.status:empty { margin: 0; }
+
+/* Text only screen readers get (the cursor lines under the typing box). */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
 
 .help {
   margin-top: 0.5rem;

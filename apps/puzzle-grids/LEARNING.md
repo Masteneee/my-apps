@@ -361,3 +361,16 @@ Fuzzed: share links (thousands of random grids, every size from 3 to 25, with le
 **Concept: a property.** A normal test checks one example ("CAT comes back as CAT"). A property is a rule that must hold for every input ("whatever the grid, decoding its link gives it back"). Fuzzing checks a property on thousands of inputs at once.
 
 **Try it yourself.** In the share-link fuzz test, change `mulberry32(2026)` to another seed and the loop to 3000 rounds. Run it and time it (`time node tests.js`). How long did it take? Put it back to 300 so the tests stay fast.
+
+## Accessibility pass 2 (Dec 2026)
+
+- **One Tab stop for the whole grid, not 625.** Only the selected box has `tabIndex = 0` (`cellTabIndex` in logic.js, "roving tabindex"); the arrow keys move between boxes when a box has the focus, and Enter starts typing.
+- **A screen reader now knows where the cursor is.** The hidden typing box used to say only "Type a letter or number". Now it points (`aria-describedby`) at a hidden line that always describes the selected box, and a hidden live line says the new box when the arrows or a tap move the cursor ("Row 2, column 3, number 4, A, mint, typing across", from `cursorNews`). Typing letters is not announced, so it doesn't talk on every key.
+- **Colour in words.** A box's label now says its colour and its clue number (`cellLabel`), so the colour is never the only clue.
+- **Undo at the end of the history** disabled the Undo button you were on, which threw the focus to the top: it now moves to Redo (and the other way round).
+- **Deleting a saved grid** puts the focus on the next grid's Delete, or the "My grids" heading. Open and Delete now say which grid ("Delete Weekend puzzle").
+- `.status:empty` was `display: none`: a live region that is display: none isn't in the accessibility tree, so the first message was often never read. Now it only loses its margin. Saying the same message twice ("Link copied.") is read again thanks to `freshMessage`.
+
+**Concept: roving tabindex.** In a widget with many items (a grid, a toolbar), only one item is in the Tab order at a time (`tabindex="0"`), the rest have `-1`. Tab enters and leaves the widget in one press; the arrow keys move inside it, and the code moves the `0` along.
+
+**Try it yourself.** In `cellLabel`, the word "block" is said for a black box. Add a test in tests.js for a block that also has a clue number (can that happen?), then try it with the keyboard: Tab to the grid and arrow onto a block.

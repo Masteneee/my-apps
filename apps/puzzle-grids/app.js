@@ -25,6 +25,27 @@ const swatches = document.querySelectorAll('.swatch');
 const undoButton = document.getElementById('undo');
 const redoButton = document.getElementById('redo');
 
+// The status line says each message, even the same one twice (freshMessage in logic.js).
+function setStatus(text) {
+  statusLine.textContent = freshMessage(statusLine.textContent, text);
+}
+
+// Two hidden lines for screen readers (accessibility pass 2):
+// - cursorNowBox always describes the selected box. The typing box points at it
+//   with aria-describedby, so landing on it says where you are.
+// - cursorNewsBox is a live region, filled only when the cursor MOVES by an arrow
+//   or a tap, so the reader says the new box without reading every letter typed.
+const cursorNowBox = document.getElementById('cursor-now');
+const cursorNewsBox = document.getElementById('cursor-news');
+function selectedNumber() {
+  if (!state.showNumbers) return 0;
+  return clueNumbers(state.grid)[indexOf(state.grid, state.row, state.col)] || 0;
+}
+function announceCursor() {
+  const news = cursorNews(state.grid, state.row, state.col, state.direction, selectedNumber());
+  cursorNewsBox.textContent = freshMessage(cursorNewsBox.textContent, news);
+}
+
 // Undo and redo (see the history functions in logic.js). Kept in memory only:
 // a reload starts a fresh history, but the grid itself is saved.
 let undoHistory = emptyHistory();
@@ -48,6 +69,9 @@ function render() {
   // The CSS uses --cols to size the columns and the letters.
   board.style.setProperty('--cols', grid.cols);
   board.style.setProperty('--rows', grid.rows); // used by the print size
+  // Was the keyboard on one of the boxes? They're all about to be replaced,
+  // so the new selected box gets the focus back afterwards.
+  const focusWasOnBoard = board.contains(document.activeElement);
   board.replaceChildren(); // empties the board
 
   grid.cells.forEach((cell, i) => {
@@ -76,17 +100,28 @@ function render() {
     // From a place in the flat list back to row and column: every full row is
     // "cols" boxes, so dividing gives the row and the remainder (%) the column.
     // The + 1 is because people count from 1, not 0.
-    const row = Math.floor(i / grid.cols) + 1;
-    const col = (i % grid.cols) + 1;
-    box.setAttribute('aria-label', 'Row ' + row + ', column ' + col + ', ' + (cell.block ? 'block' : cell.text || 'empty'));
+    // (cellLabel in logic.js also says the clue number and the colour in words.)
+    const row = Math.floor(i / grid.cols);
+    const col = i % grid.cols;
+    box.setAttribute('aria-label', cellLabel(grid, row, col, state.showNumbers ? numbers[i] : 0));
+    // Only the selected box is a Tab stop; the arrow keys move between boxes.
+    box.tabIndex = cellTabIndex(i, selected);
+    if (i === selected) box.setAttribute('aria-current', 'true'); // "current" = the cursor
     board.appendChild(box);
   });
+  if (focusWasOnBoard) board.children[selected].focus({ preventScroll: true });
+  cursorNowBox.textContent = cursorNews(grid, state.row, state.col, state.direction, state.showNumbers ? numbers[selected] : 0);
 
   directionButton.textContent = state.direction === 'down' ? 'Down ↓' : 'Across →';
   numbersBox.checked = state.showNumbers;
   mirrorBox.checked = state.mirror;
   undoButton.disabled = undoHistory.past.length === 0;
   redoButton.disabled = undoHistory.future.length === 0;
+  // A button that turns disabled drops the keyboard focus to the top of the
+  // page. Undo-ing the last step disables Undo while you're on it: hand the
+  // focus to its partner (which just woke up) instead.
+  if (document.activeElement === undoButton && undoButton.disabled && !redoButton.disabled) redoButton.focus();
+  if (document.activeElement === redoButton && redoButton.disabled && !undoButton.disabled) undoButton.focus();
 
   renderClues();
   renderStamp();
@@ -112,7 +147,7 @@ function renderStamp() {
   // turns that animation off for the very first drawing.
   stamp.classList.toggle('is-quiet', wasComplete === null);
   stamp.hidden = !complete;
-  if (complete && wasComplete === false) statusLine.textContent = 'Grid complete: every box is filled in.';
+  if (complete && wasComplete === false) setStatus('Grid complete: every box is filled in.');
   wasComplete = complete;
 }
 
@@ -177,9 +212,9 @@ function commit(newGrid) {
   undoHistory = record(undoHistory, state.grid);
   state.grid = newGrid;
   if (save(state)) {
-    statusLine.textContent = '';
+    setStatus('');
   } else {
-    statusLine.textContent = "This browser won't let the page save. Your grid is gone if you close it.";
+    setStatus("This browser won't let the page save. Your grid is gone if you close it.");
   }
   render();
   keepTyping();
@@ -229,6 +264,17 @@ board.addEventListener('click', (event) => {
   // Focus the hidden text box so the phone opens its keyboard.
   typing.value = SENTINEL;
   typing.focus({ preventScroll: true });
+  announceCursor();
+});
+
+// Arrow keys while a box itself has the focus (reached with Tab): move the
+// cursor and the focus together. Enter or Space then opens typing (a click).
+board.addEventListener('keydown', (event) => {
+  const moves = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
+  const step = moves[event.key];
+  if (!step || !event.target.closest('.cell')) return;
+  event.preventDefault(); // no page scrolling
+  moveTo(moveBy(state.grid, state.row, state.col, step[0], step[1])); // render() refocuses the new box
 });
 
 function toggleDirection() {
@@ -236,6 +282,7 @@ function toggleDirection() {
   save(state);
   render();
   keepTyping();
+  announceCursor();
 }
 
 // ---------- typing ----------
@@ -305,6 +352,7 @@ typing.addEventListener('keydown', (event) => {
     save(state);
   }
   moveTo(moveBy(state.grid, state.row, state.col, step[0], step[1]));
+  announceCursor(); // the reader says the new box (typing letters is not announced)
 });
 
 // Ctrl+Z / Ctrl+Y (Cmd on a Mac), and Ctrl+Shift+Z for redo too. Listened
@@ -464,9 +512,9 @@ document.getElementById('share').addEventListener('click', async () => {
   }
   try {
     await navigator.clipboard.writeText(link);
-    statusLine.textContent = 'Link copied. Whoever opens it gets a copy of this grid.';
+    setStatus('Link copied. Whoever opens it gets a copy of this grid.');
   } catch (error) {
-    statusLine.textContent = 'Copy this link: ' + link;
+    setStatus('Copy this link: ' + link);
   }
 });
 
@@ -490,13 +538,13 @@ function openSharedLink() {
     // Some browsers refuse this on a file opened from disk: harmless.
   }
   if (!shared) {
-    statusLine.textContent = "That link doesn't hold a grid (maybe it was cut short). Here's yours.";
+    setStatus("That link doesn't hold a grid (maybe it was cut short). Here's yours.");
     return;
   }
   // Undo only lasts until the tab is closed, so ask before replacing a grid
   // you've worked on. An untouched grid is replaced without asking.
   if (!isBlankGrid(state.grid) && !confirm('Open the shared grid? It replaces yours on this device (Undo brings yours back until you close the page).')) {
-    statusLine.textContent = 'Kept your grid.';
+    setStatus('Kept your grid.');
     return;
   }
   state.row = 0;
@@ -507,7 +555,7 @@ function openSharedLink() {
   cluesShape = '';
   commit(shared); // commit() puts your own grid in the undo list first
   showSize(shared);
-  statusLine.textContent = 'Opened a shared grid. Undo brings yours back.';
+  setStatus('Opened a shared grid. Undo brings yours back.');
 }
 
 // ---------- my grids (the shelf) ----------
@@ -542,6 +590,10 @@ function renderShelf() {
     remove.type = 'button';
     remove.className = 'tool quiet';
     remove.textContent = 'Delete';
+    remove.dataset.delete = entry.id; // to find it again after a redraw
+    // "Open" and "Delete" alone don't say which grid: the label does.
+    open.setAttribute('aria-label', 'Open ' + entry.name);
+    remove.setAttribute('aria-label', 'Delete ' + entry.name);
     remove.addEventListener('click', () => deleteFromShelf(entry));
     item.append(name, size, open, remove);
     shelfList.appendChild(item);
@@ -553,7 +605,7 @@ function storeShelf(newShelf) {
   shelf = newShelf;
   const ok = saveShelf(shelf);
   if (!ok) {
-    statusLine.textContent = "This browser won't let the page save your grids.";
+    setStatus("This browser won't let the page save your grids.");
   }
   renderShelf();
   return ok;
@@ -568,7 +620,7 @@ document.getElementById('save-grid').addEventListener('click', () => {
   // short. The time makes it unique; the random part covers two saves in one ms.
   const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   if (storeShelf(addToShelf(shelf, typed, state.grid, id, state.clues))) {
-    statusLine.textContent = 'Saved as "' + shelf[0].name + '".';
+    setStatus('Saved as "' + shelf[0].name + '".');
   }
 });
 
@@ -585,12 +637,22 @@ function openFromShelf(entry) {
   save(state); // commit() skips saving when it's the grid you just saved, but the clues changed
   render(); // ...and skips the redraw, but the cursor moved
   showSize(entry.grid);
-  statusLine.textContent = 'Opened "' + entry.name + '".';
+  setStatus('Opened "' + entry.name + '".');
 }
 
 function deleteFromShelf(entry) {
   if (!confirm('Delete "' + entry.name + '" from My grids? This can\'t be undone.')) return;
-  storeShelf(removeFromShelf(shelf, entry.id));
+  const ids = shelf.map((item) => item.id);
+  if (storeShelf(removeFromShelf(shelf, entry.id))) setStatus('Deleted "' + entry.name + '".');
+  // The list was redrawn: land on the next grid's Delete, or the heading.
+  const nextId = neighbourAfterRemoval(ids, entry.id);
+  const nextButton = nextId === null ? null : shelfList.querySelector('[data-delete="' + nextId + '"]');
+  if (nextButton) nextButton.focus();
+  else {
+    const title = document.getElementById('shelf-title');
+    title.setAttribute('tabindex', '-1');
+    title.focus();
+  }
 }
 
 // The page keeps its own copy of "My grids" in memory, read once when it
