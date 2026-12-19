@@ -14,4 +14,5 @@ it comes from. The weather thresholds (-15 °C feels-like, 0.5 mm rain,
 0.2 cm snow) are at the top of the weather part of `logic.js`.
 
 ## Test it
-`node tests.js` checks the route search and the weather verdict in `logic.js`.
+`node tests.js` (from inside `apps/go-under`) checks the route search, the real
+map data and the weather verdict in `logic.js`, clock changes included.

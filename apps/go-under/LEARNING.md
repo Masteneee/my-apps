@@ -49,3 +49,19 @@ contrast checker (aim for at least 3:1 for a bar).
 
 ### Browser bar colour and icon (Dec 2026)
 `<meta name="theme-color">` tells a phone browser what colour to paint its own address bar, one value for light mode and one for dark (the `media` part). It now matches the page background, so the app looks like one piece on a phone. The small SVG icon is the tab icon: SVG stays sharp at any size.
+
+## Bug hunt (Dec 2026)
+
+No bugs found in `logic.js` this time. The search looked at: the hour key at midnight, New
+Year and both clock changes (in November, 1:00 to 2:00 happens twice and both are written
+"01:00"), the exact thresholds (-15 °C and 0.2 cm count, -14.9 doesn't), the last hour of the
+forecast (no reading of what falls after it), broken forecast answers, and the map data
+(no link listed twice, métro lines only use real stations). Each of these is now a test,
+17 before, 22 now, so a later change can't quietly break them.
+
+One thing to check by hand next November: on the night the clocks fall back, Open-Meteo may
+list "01:00" twice. The app picks the first one, so for that one hour it could read the
+forecast an hour late. It can't be checked from here, and it's one hour a year.
+
+**Try it:** in tests.js, copy the "thresholds" test and change -15 to -15.4. Does it still go
+under? Now look at how the reason sentence rounds the number (`Math.round`): what does it say?

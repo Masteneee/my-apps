@@ -154,5 +154,62 @@ test('names of built-in object parts are not places', () => {
   assert.strictEqual(logic.findRoute(real, 'constructor', 'mcgill'), null);
 });
 
+// --- More edge cases (Dec 2026 bug hunt: no bugs found, these lock it in) ---
+
+test('currentHourKey: midnight, New Year and the two clock changes', () => {
+  // 05:10 UTC on Jan 1 is 00:10 in Montreal: written 00, never 24.
+  assert.strictEqual(logic.currentHourKey(new Date('2027-01-01T05:10:00Z')), '2027-01-01T00:00');
+  // 04:59 UTC on Jan 1 is still Dec 31 in Montreal.
+  assert.strictEqual(logic.currentHourKey(new Date('2027-01-01T04:59:00Z')), '2026-12-31T23:00');
+  // Mar 8, 2026: 2:00 jumps to 3:00. 07:30 UTC is 03:30 (UTC-4 now).
+  assert.strictEqual(logic.currentHourKey(new Date('2026-03-08T06:59:00Z')), '2026-03-08T01:00');
+  assert.strictEqual(logic.currentHourKey(new Date('2026-03-08T07:30:00Z')), '2026-03-08T03:00');
+  // Nov 1, 2026: 1:00 to 2:00 happens twice. Both are written "01:00".
+  assert.strictEqual(logic.currentHourKey(new Date('2026-11-01T05:30:00Z')), '2026-11-01T01:00');
+  assert.strictEqual(logic.currentHourKey(new Date('2026-11-01T06:30:00Z')), '2026-11-01T01:00');
+  assert.strictEqual(logic.currentHourKey(new Date('2026-11-01T07:30:00Z')), '2026-11-01T02:00');
+});
+
+test('thresholds: exactly -15 °C and exactly 0.2 cm of snow count', () => {
+  const cold = logic.weatherVerdict(forecast([5, -15, 5, 5, 5], [0, 0, 0, 0, 0], [0, 0, 0, 0, 0]), '2026-12-11T18:00');
+  assert.deepStrictEqual(cold.reasons, ['Feels like -15 °C at 18:00.']);
+  const snow = logic.weatherVerdict(forecast([5, 5, 5, 5, 5], [0, 0, 0.2, 0, 0], [0, 0, 0.2, 0.1, 0]), '2026-12-11T18:00');
+  assert.deepStrictEqual(snow.reasons, ['Snow, 0.2 cm from 18:00 to 19:00.']);
+  const warm = logic.weatherVerdict(forecast([-14.9, -14.9, -14.9, -14.9, -14.9], [0, 0, 0, 0, 0], [0, 0, 0, 0, 0]), '2026-12-11T18:00');
+  assert.strictEqual(warm.goUnder, false);
+});
+
+test('the last hours of the forecast: no "rain after" reading, still a verdict', () => {
+  // Now = 21:00, the last hour listed: we know how cold it is, not what falls next.
+  const v = logic.weatherVerdict(forecast([5, 5, 5, 5, -20], [0, 0, 0, 0, 9], [0, 0, 0, 0, 0]), '2026-12-11T21:00');
+  assert.deepStrictEqual(v, { goUnder: true, reasons: ['Feels like -20 °C at 21:00.'] });
+  // Lists shorter than "time" (a broken answer) read as missing, not as 0.
+  const short = { time: ['2026-12-11T18:00', '2026-12-11T19:00'], apparent_temperature: [], precipitation: [], snowfall: [] };
+  assert.strictEqual(logic.weatherVerdict(short, '2026-12-11T18:00').goUnder, null);
+});
+
+test('real data: no link is listed twice, and métro lines only use known stations', () => {
+  const seen = new Set();
+  for (const link of WALK_LINKS) {
+    const key = [link.a, link.b].sort().join(' / ');
+    assert.ok(!seen.has(key), 'listed twice: ' + key);
+    seen.add(key);
+  }
+  const metroIds = new Set(PLACES.filter((p) => p.kind === 'metro').map((p) => p.id));
+  for (const line of METRO_LINES) {
+    for (const station of line.stations) assert.ok(metroIds.has(station), line.name + ' has ' + station);
+  }
+});
+
+test('describeRoute: no steps gives no lines; a walk between two rides splits them', () => {
+  assert.deepStrictEqual(logic.describeRoute([], TINY_PLACES), []);
+  const steps = [
+    { from: 'a', to: 'b', how: 'green line' },
+    { from: 'b', to: 'c', how: 'walk' },
+    { from: 'c', to: 'd', how: 'green line' },
+  ];
+  assert.deepStrictEqual(logic.describeRoute(steps, TINY_PLACES).map((l) => l.how), ['green line', 'walk', 'green line']);
+});
+
 console.log(passed + ' passed, ' + failed + ' failed');
 if (failed > 0) process.exit(1);
