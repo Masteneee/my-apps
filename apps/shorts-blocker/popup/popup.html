@@ -36,8 +36,10 @@
     <p class="focus-note" id="focus-note" hidden></p>
 
     <!-- The 60-second wait before blocking can be switched off (src/cooldown.js).
-         popup.js shows it and redraws the countdown every second. -->
-    <p class="cooldown-note" id="cooldown-note" role="status" hidden></p>
+         popup.js shows it and redraws the countdown every second. Not a live
+         region: it would be read aloud every second. #announcer says it once. -->
+    <p class="cooldown-note" id="cooldown-note" hidden></p>
+    <p class="visually-hidden" id="announcer" role="status"></p>
 
     <h2>Block on</h2>
     <!-- popup.js fills this list with one switch per site from src/settings.js. -->

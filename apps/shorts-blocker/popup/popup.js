@@ -19,23 +19,29 @@
   // Turning blocking off (or making it less strict) first needs a 60-second
   // wait. We only keep the START time of the wait, in chrome.storage.local:
   // the popup and its timers die when it closes, the saved time doesn't.
-  const { COOLDOWN_KEY, cooldownStatus, clockLabel } = globalThis.BlockerCooldown;
+  const { COOLDOWN_KEY, cooldownStatus, cooldownMessage, cooldownAnnouncement, freshMessage } = globalThis.BlockerCooldown;
   const cooldownNote = document.getElementById('cooldown-note');
   let cooldownStartedAt = null;
+
+  // The hidden line screen readers hear (accessibility pass 2). The note above
+  // changes every second, so it is NOT a live region (it would talk non-stop);
+  // this one only gets a sentence when something happens.
+  const announcer = document.getElementById('announcer');
+  function announce(text) {
+    announcer.textContent = freshMessage(announcer.textContent, text);
+  }
+  let lastCooldownState = null; // null until the first drawing: opening the popup says nothing
 
   // Draw the note from the saved start time and the clock. Called once per
   // second by setInterval below, only to update the numbers on screen.
   function showCooldown() {
     const status = cooldownStatus(cooldownStartedAt, Date.now());
-    if (status.state === 'waiting') {
-      cooldownNote.textContent = `Wait ${clockLabel(status.secondsLeft)} before you can turn this off. Blocking stays on meanwhile.`;
-    } else if (status.state === 'unlocked') {
-      cooldownNote.textContent = `You can turn blocking off for the next ${clockLabel(status.secondsLeft)}.`;
-    } else {
-      cooldownNote.hidden = true;
-      return;
-    }
-    cooldownNote.hidden = false;
+    const news = cooldownAnnouncement(lastCooldownState, status);
+    if (news) announce(news);
+    lastCooldownState = status.state;
+    const text = cooldownMessage(status);
+    cooldownNote.hidden = text === '';
+    cooldownNote.textContent = text;
   }
 
   // Ask before any change that blocks less. Returns true if it may happen now.
@@ -47,7 +53,11 @@
       cooldownStartedAt = Date.now();
       chrome.storage.local.set({ [COOLDOWN_KEY]: cooldownStartedAt });
     }
+    lastCooldownState = null; // the line below says it: showCooldown mustn't say it twice
     showCooldown();
+    // Every refused try is told why, even the second or third one (the switch
+    // or key you just pressed was put back as it was).
+    announce(cooldownMessage(cooldownStatus(cooldownStartedAt, Date.now())));
     return false;
   }
 
@@ -60,6 +70,8 @@
       const checkbox = document.createElement('input');
       checkbox.type = 'checkbox';
       checkbox.className = 'switch';
+      // It looks like an on/off switch, so screen readers say "on"/"off" too.
+      checkbox.setAttribute('role', 'switch');
       checkbox.checked = settings[site.id];
       checkbox.addEventListener('change', () => {
         // Switching ON is instant. Switching OFF waits for the cooldown:

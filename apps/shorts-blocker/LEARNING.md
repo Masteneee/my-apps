@@ -612,3 +612,13 @@ Tests: 145 before, 150 after.
 
 ### Try it yourself
 In the DevTools console, type `({}).toString` and then `Object.create(null).toString`. What does each one give? Then type `({})['constructor'] || 0` and explain why that's not 0. Bonus: why does `JSON.parse('{"__proto__": 5}')` not cause the same problem?
+
+## Accessibility pass 2 (Dec 2026)
+
+- **The cooldown talked every second.** The "Wait 0:59 before you can turn this off" note was a live region and is redrawn every second, so a screen reader said "Wait 0:59... Wait 0:58..." non-stop. The note is now plain text; a hidden `#announcer` speaks once when the state changes (`cooldownAnnouncement` in src/cooldown.js: waiting, "The wait is over", "Locked again") and each time a switch or key you pressed is put back ("Wait 0:42 before..."), with `freshMessage` so the same sentence twice is still read.
+- **Switches say on and off.** Each site checkbox has `role="switch"`, so it's read as "on"/"off", matching how it looks. It's still a real checkbox (Space toggles it).
+- Checked and fine: the strict/gentle/schedule keys are real radio buttons (arrow keys work), the breathing circle on the blocked page and the popup's fade only run when the computer allows motion, and the stats chart has a sentence and a label per day.
+
+**Concept: say changes, not ticks.** A countdown that updates every second is great to look at and awful to listen to. Show the clock; announce the moments that matter (start, end, a refused action).
+
+**Try it yourself.** In tests/cooldown.test.js, add a case: what should `cooldownAnnouncement('waiting', { state: 'locked', secondsLeft: 0 })` say (can that even happen)? Decide, write the test, then make `cooldownAnnouncement` agree.

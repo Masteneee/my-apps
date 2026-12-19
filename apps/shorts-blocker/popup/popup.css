@@ -408,3 +408,16 @@ h1 {
     transform: translateY(2px) scale(0.97);
   }
 }
+
+/* Text only screen readers get (#announcer in the popup). */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}

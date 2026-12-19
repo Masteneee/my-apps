@@ -81,3 +81,33 @@ describe('cooldownStatus at the exact edges', () => {
     expect(cooldownStatus(-Infinity, start).state).toBe('locked');
   });
 });
+
+// Accessibility pass 2: the note is redrawn every second, but a screen reader
+// should only hear about a CHANGE of state.
+describe('announcements', () => {
+  const { cooldownMessage, cooldownAnnouncement, freshMessage } = BlockerCooldown;
+
+  it('has a sentence for waiting and unlocked, none for locked', () => {
+    expect(cooldownMessage({ state: 'waiting', secondsLeft: 45 })).toBe('Wait 0:45 before you can turn this off. Blocking stays on meanwhile.');
+    expect(cooldownMessage({ state: 'unlocked', secondsLeft: 120 })).toBe('You can turn blocking off for the next 2:00.');
+    expect(cooldownMessage({ state: 'locked', secondsLeft: 0 })).toBe('');
+  });
+
+  it('says nothing while the state stays the same (no talking every second)', () => {
+    expect(cooldownAnnouncement('waiting', { state: 'waiting', secondsLeft: 44 })).toBe('');
+    expect(cooldownAnnouncement('locked', { state: 'locked', secondsLeft: 0 })).toBe('');
+    expect(cooldownAnnouncement(null, { state: 'waiting', secondsLeft: 30 })).toBe(''); // the popup just opened
+  });
+
+  it('speaks once when the state changes', () => {
+    expect(cooldownAnnouncement('locked', { state: 'waiting', secondsLeft: 60 })).toMatch(/^Wait 1:00/);
+    expect(cooldownAnnouncement('waiting', { state: 'unlocked', secondsLeft: 120 })).toMatch(/^The wait is over/);
+    expect(cooldownAnnouncement('unlocked', { state: 'locked', secondsLeft: 0 })).toMatch(/^Locked again/);
+  });
+
+  it('freshMessage changes the text when the same sentence comes twice', () => {
+    expect(freshMessage('a', 'a')).toBe('a\u00a0');
+    expect(freshMessage('a', 'b')).toBe('b');
+    expect(freshMessage('a', '')).toBe('');
+  });
+});
