@@ -35,6 +35,14 @@
   --cat-tech: #1d7672; /* teal */
   --cat-everyday: #7a5a3c; /* umber */
 
+  /* Quiz answers: green for the right one, brick for a wrong pick. Used as a
+     border plus a pale wash, always next to the explanation text, so colour is
+     never the only clue. */
+  --right: #2f6b3a;
+  --right-wash: #e3eedc;
+  --wrong: #a3402a;
+  --wrong-wash: #f6e1d8;
+
   /* Motion tokens: one place to tune how fast things move.
      The curve starts quickly and settles gently (no bounce). */
   --dur-fast: 120ms;
@@ -62,6 +70,10 @@ html.dark {
   --cat-everyday: #d0ad88;
 
   color-scheme: dark;
+  --right: #8fcf95;
+  --right-wash: #23301f;
+  --wrong: #ec9a84;
+  --wrong-wash: #3a221b;
 }
 
 /* ---------- 2. Teach Tailwind the job names ----------
@@ -157,3 +169,7 @@ html:root {
   --pf-skeleton: var(--line); /* grey placeholder bars while results load */
   --pf-skeleton-shine: var(--card);
 }
+
+/* Quiz feedback (QuizCheck.astro adds these classes after a pick). */
+.quiz-right { border-color: var(--right); background: var(--right-wash); }
+.quiz-wrong { border-color: var(--wrong); background: var(--wrong-wash); }

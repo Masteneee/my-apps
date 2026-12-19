@@ -515,3 +515,6 @@ The site got its own look, inspired by the printed labels next to specimens in a
 ### Try it yourself
 
 In `global.css`, change `--cat-tech` (the light one, under `:root`) to `#9fd8d4`, run `npm run dev` and look at a tech swatch on the cream page. It nearly vanishes: that's what failing 3:1 looks like. Put it back, then try picking your own seventh colour that passes (paste both colours into any online "contrast checker").
+
+### Quiz colours as tokens (Dec 2026)
+The quiz used Tailwind's stock emerald and rose, the only colours on the site that weren't ours. Now `--right` / `--wrong` (plus a pale "wash" of each) live in global.css next to the other tokens, with dark-mode values, and QuizCheck adds `.quiz-right` / `.quiz-wrong`. Plain CSS outside Tailwind's layers wins over utility classes, which is why the two rules sit at the end of the file. Exercise: give the picked answer a 2px border instead of 1px and see if it reads better.
