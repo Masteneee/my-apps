@@ -65,3 +65,20 @@ forecast an hour late. It can't be checked from here, and it's one hour a year.
 
 **Try it:** in tests.js, copy the "thresholds" test and change -15 to -15.4. Does it still go
 under? Now look at how the reason sentence rounds the number (`Math.round`): what does it say?
+
+## Bug hunt 2: the screens (Dec 2026)
+
+No bugs found in app.js. Checked: route steps and weather reasons go in with textContent;
+saved picks that are broken JSON, a number, or a place that no longer exists fall back to
+McGill and Gare Centrale; the forecast gives up after 10 seconds, and a failed fetch, an
+error status or bad JSON all show "Couldn't load the forecast" while the routes keep working.
+
+Two things for you to decide (not changed):
+- The forecast is loaded once, when the page opens. A tab left open on your phone for hours
+  still says "Fine outside for the next 3 hours" about this morning. It could reload when you
+  come back to the tab.
+- `AbortSignal.timeout` (the 10-second limit) only exists in Safari 16 and newer. On an older
+  iPhone the forecast would always say it couldn't load.
+
+**Try it:** in the browser's DevTools, Network tab, pick "Offline", then reload. Which line
+of `showWeather` decides what you see?
