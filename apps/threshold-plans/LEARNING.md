@@ -123,3 +123,13 @@ This time the page itself (`app.js`): what it saves, what it reads back, and wha
 **Concept: never trust saved data.** localStorage outlives your code: next month's page reads what this month's page wrote. Check its shape on the way in, like typed input, and fall back calmly.
 
 **Try it yourself.** In the browser console, run `localStorage.setItem('threshold-plans-prototype', '{"me":"zoe","offsetMs":"later"}')` and reload. Which values does `cleanSaved` keep, and which does it replace? Then write one more `isUsablePlan` test for a plan whose `answers` has a person who said `"Yes"` with a capital Y.
+
+## Map of the code (Dec 2026)
+
+Read the files in this order. Each line says what the file does, then the one function worth reading first.
+
+1. `logic.js`: every rule of a plan (create, answer, cancel, status, who sees what), as pure functions. Read `viewFor` first: it is where the secret guest list is kept secret.
+2. `tests.js`: proves the rules, including "no other person's id leaks into a view". Read the "viewFor (privacy)" tests.
+3. `app.js`: the prototype page, where one device plays five friends and a pretend clock. Read `act` (every button goes through it), then `drawTicket`.
+4. `index.html`: the controls, the create form and the ticket; the two script tags at the bottom load logic.js then app.js.
+5. `style.css`: the ticket look and the rubber stamp. Read the `.stamp` rules.

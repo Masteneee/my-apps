@@ -80,6 +80,8 @@ function respond(plan, personId, answer, now) {
   // one. The old plan is left untouched, so nothing else holding it gets surprised.
   const answers = { ...plan.answers, [personId]: answer };
   let onAt = plan.onAt;
+  // yesIds only reads .answers, so we hand it a tiny object { answers } with
+  // the NEW answers instead of building the whole new plan first.
   if (!onAt && yesIds({ answers }).length >= plan.threshold) {
     onAt = now; // remember the moment it happened, so "on" can never be undone
   }
@@ -128,6 +130,7 @@ function viewFor(plan, viewerId, now) {
 // Compares the plan before and after a respond() call. Only the moment it
 // flips from open to on sends notifications, so nobody gets pinged twice.
 function whoToNotify(before, after, now) {
+  // Same `now` for both: otherwise "before" could look expired and "after" not.
   if (status(before, now) === 'open' && status(after, now) === 'on') return yesIds(after);
   return [];
 }
@@ -145,6 +148,8 @@ function isUsablePlan(plan) {
   const answers = plan.answers;
   const answersOk = typeof answers === 'object' && answers !== null && !Array.isArray(answers) &&
     Object.values(answers).every((answer) => answer === 'yes' || answer === 'no');
+  // One long "and" chain: the first false part stops it and the plan is
+  // rejected. Each line below checks one field that the functions above read.
   return isFilledString(plan.id) && isFilledString(plan.hostId) && isFilledString(plan.title) &&
     Number.isInteger(plan.threshold) && plan.threshold >= MIN_THRESHOLD && plan.threshold <= MAX_THRESHOLD &&
     isTime(plan.startsAt) && isTime(plan.closesAt) &&

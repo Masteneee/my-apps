@@ -126,6 +126,9 @@ function act(change) {
   } catch (err) {
     showError(err.message);
   }
+  // save() and render() run even after an error: the screen always shows the
+  // real state, and a failed change has left the state as it was (the change
+  // throws before it assigns anything).
   save();
   render();
 }
@@ -157,6 +160,7 @@ function drawTicket(view) {
   $('plan-starts').textContent = formatTime(view.startsAt);
   $('plan-closes').textContent = formatTime(view.closesAt);
   $('count').textContent = `${view.yesCount} of ${view.threshold} in`;
+  // Math.min caps the bar at 100%: more yeses than needed must not overflow it.
   $('meter-fill').style.width = Math.min(100, (view.yesCount / view.threshold) * 100) + '%';
 
   if (view.isHost) $('my-answer').textContent = "You're hosting. You can't see who's in until it's on.";
@@ -183,6 +187,8 @@ function drawTicket(view) {
 
 // --- Buttons and form ---
 
+// new Option(text, value) makes an <option>. map turns each person into one,
+// and "..." spreads the list so append() gets them as separate arguments.
 $('me').append(...PEOPLE.map((p) => new Option(p.id === HOST_ID ? `${p.name} (host)` : p.name, p.id)));
 $('me').addEventListener('change', () => act(() => { state.me = $('me').value; }));
 
@@ -214,6 +220,8 @@ function answer(choice) {
     const t = now(); // one moment for both calls, so they agree
     const after = respond(state.plan, state.me, choice, t);
     const pinged = whoToNotify(state.plan, after, t);
+    // Keep the last list when nobody new is pinged, so the "Notified" box still
+    // shows who got the "it's on" message after later answers.
     if (pinged.length > 0) state.notified = pinged;
     state.plan = after;
   });
@@ -222,6 +230,7 @@ $('yes').addEventListener('click', () => answer('yes'));
 $('no').addEventListener('click', () => answer('no'));
 $('cancel').addEventListener('click', () => act(() => { state.plan = cancel(state.plan, state.me, now()); }));
 
+// `state` is declared with let (not const) exactly so this line can replace it.
 $('start-over').addEventListener('click', () => act(() => { state = freshState(); }));
 
 render();
