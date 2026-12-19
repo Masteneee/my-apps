@@ -133,13 +133,22 @@ function act(change) {
   render();
 }
 
+// Was the create form showing at the last redraw? Starts false so the very
+// first render() counts as "the form just appeared".
+let createWasShown = false;
+
 function render() {
   $('me').value = state.me;
   $('clock').textContent = formatTime(now()) + (state.offsetMs ? ' (pretend)' : '');
 
   const isHost = state.me === HOST_ID;
   $('create').hidden = !(state.plan === null && isHost);
-  if (!$('create').hidden) fillDefaultTimes();
+  // Fill the default times only when the form APPEARS (first load, Start over,
+  // switching to the host), not on every redraw. The once-a-minute redraw
+  // below used to refill a half-typed time box: the browser reads a
+  // half-entered datetime-local as empty, so your typing got replaced.
+  if (!createWasShown && !$('create').hidden) fillDefaultTimes();
+  createWasShown = !$('create').hidden;
   $('no-plan').hidden = !(state.plan === null && !isHost);
   $('ticket').hidden = state.plan === null;
   if (state.plan) drawTicket(viewFor(state.plan, state.me, now()));

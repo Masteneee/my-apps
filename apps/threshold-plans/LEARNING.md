@@ -138,6 +138,8 @@ Read the files in this order. Each line says what the file does, then the one fu
 
 **Bug: the page didn't notice the clock.** The rules were right (a plan past `closesAt` is "expired" and takes no answers), but the page only redrew after a button press. Leave a plan on screen until after its closing time: the stamp still said "waiting", the clock was stuck, and Yes/No were still there (pressing one only said "Answers are closed"). *Fix:* `setInterval(render, 60 * 1000)` in app.js redraws once a minute. `render()` only reads the state, so redrawing changes no data. Test (the rule the redraw relies on): "bug hunt 3: the same plan, asked again later, flips from open to expired".
 
+**Follow-up bug: the minute redraw ate a half-typed time.** `render()` refilled every empty time box, and the browser reads a half-entered date-and-time box as empty, so within a minute your typing became 19:00 again. *Fix:* `render()` fills the default times only when the create form appears (first load, Start over, switching to the host), tracked with `createWasShown`. The clock and ticket still redraw every minute.
+
 **Checked and fine (now with tests):** a plan saved as text and read back is the same plan, open, on or cancelled, and shows the same view; a plan closing just after midnight on New Year expires on the right side of it. There are no big lists here (one plan, five friends), so a year of use isn't a worry. 31 tests before, 34 now.
 
 **Concept: data vs the clock.** Some answers change even when no data changes, because they depend on "now". A page that shows such an answer has to ask again from time to time.
