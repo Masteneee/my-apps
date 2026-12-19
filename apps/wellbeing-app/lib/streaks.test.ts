@@ -288,3 +288,47 @@ describe("streakHint", () => {
     expect(streakHint(streakOf("D..."))).toContain("start again");
   });
 });
+
+describe("bug hunt (Dec 2026): more edges", () => {
+  it("counts Feb 29 in a leap year as a real day", () => {
+    const s = streakOf("DDD", "2028-02-28"); // Feb 28, Feb 29, Mar 1
+    expect(s.current).toBe(3);
+    expect(s.missedDays).toEqual([]);
+  });
+
+  it("a freeze covers New Year's Eve", () => {
+    const s = streakOf("DD.D", "2026-12-29"); // Dec 29, 30, (31 missed), Jan 1
+    expect(s.current).toBe(3);
+    expect(s.frozenDays).toEqual(["2026-12-31"]);
+  });
+
+  it("a freeze covers the day the clocks change (keys are calendar days, not 24 h)", () => {
+    const s = streakOf("D.D", "2027-03-13"); // Mar 14 2027 is only 23 hours long in Toronto
+    expect(s.frozenDays).toEqual(["2027-03-14"]);
+    expect(s.current).toBe(2);
+  });
+
+  it("a freeze is NOT ready 6 days after the last one", () => {
+    // Freeze on day 3, then a single miss on day 9 (6 days later): the streak breaks.
+    const s = streakOf("DD.DDDDD.D");
+    expect(s.frozenDays).toEqual(["2026-11-03"]);
+    expect(s.current).toBe(1);
+    expect(s.best).toBe(7);
+  });
+
+  it("only future days: no streak, and they don't count as done", () => {
+    expect(computeStreak(["2026-11-06", "2026-11-07"], "2026-11-05").status).toBe("none");
+  });
+
+  it("a habit entry with 0 or a negative value is not done", () => {
+    expect(isHabitDone({ type: "checkbox", target: null }, 0)).toBe(false);
+    expect(isHabitDone({ type: "number", target: null }, -2)).toBe(false);
+  });
+
+  it("todayKey uses the phone's time zone, and a bad zone falls back to Toronto", () => {
+    const instant = new Date("2026-11-06T03:30:00Z"); // 10:30 PM on Nov 5 in Toronto
+    expect(todayKey(instant, "America/Toronto")).toBe("2026-11-05");
+    expect(todayKey(instant, "Not/AZone")).toBe("2026-11-05");
+    expect(dateKeyInTimeZone(instant, "Asia/Tokyo")).toBe("2026-11-06");
+  });
+});

@@ -38,6 +38,16 @@ export const MIN_TREND_DAYS = 3;
 /** Differences smaller than this (on the 1 to 5 mood scale) count as "about the same". */
 export const SAME_BAND = 0.3;
 
+/**
+ * Is a difference small enough to call "about the same" (under SAME_BAND)?
+ * Averages carry tiny computer noise: 3.8 - 3.5 gives 0.2999999999999998, not
+ * 0.3, so a plain `< 0.3` called a real 0.3 change "about the same". Rounding
+ * to 6 decimals first removes that noise (no real mood average needs more).
+ */
+export function aboutTheSame(difference: number): boolean {
+  return Math.abs(Number(difference.toFixed(6))) < SAME_BAND;
+}
+
 /** The average of some numbers, or null for an empty list (there IS no average of nothing). */
 export function average(values: number[]): number | null {
   if (values.length === 0) return null;
@@ -120,7 +130,7 @@ export function moodTrend(weeks: WeekMood[], minDays: number = MIN_TREND_DAYS): 
     return { direction: "not-enough", change: null, thisWeek, lastWeek };
   }
   const change = thisWeek.average - lastWeek.average;
-  const direction: TrendDirection = Math.abs(change) < SAME_BAND ? "steady" : change > 0 ? "up" : "down";
+  const direction: TrendDirection = aboutTheSame(change) ? "steady" : change > 0 ? "up" : "down";
   return { direction, change, thisWeek, lastWeek };
 }
 
@@ -210,7 +220,7 @@ export function habitMoodInsight(
   const difference = enough && doneAverage !== null && notDoneAverage !== null ? doneAverage - notDoneAverage : null;
 
   let verdict: HabitMoodVerdict = "not-enough";
-  if (difference !== null) verdict = Math.abs(difference) < SAME_BAND ? "same" : difference > 0 ? "better" : "lower";
+  if (difference !== null) verdict = aboutTheSame(difference) ? "same" : difference > 0 ? "better" : "lower";
 
   return { habit, doneDays: done.length, notDoneDays: notDone.length, doneAverage, notDoneAverage, difference, verdict };
 }

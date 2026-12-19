@@ -141,3 +141,18 @@ describe("splitSharedDays and summarizeSharedStreaks", () => {
     expect(friendName({ username: "sam_demo", display_name: "  " })).toBe("sam_demo");
   });
 });
+
+describe("bug hunt (Dec 2026): shared streak edges", () => {
+  it("duplicates and empty lists never crash or double count", () => {
+    expect(computeSharedStreak([], [], TODAY).streak.current).toBe(0);
+    const r = computeSharedStreak([TODAY, TODAY, addDays(TODAY, -1)], [TODAY, addDays(TODAY, -1), addDays(TODAY, -1)], TODAY);
+    expect(r.streak.current).toBe(2);
+    expect(r.streak.status).toBe("done-today");
+  });
+
+  it("a friend ahead of me (already tomorrow) is not 'done today' for me", () => {
+    const r = computeSharedStreak([], [addDays(TODAY, 1)], TODAY);
+    expect(r.friendDoneToday).toBe(false);
+    expect(r.nudge).toBe(false);
+  });
+});

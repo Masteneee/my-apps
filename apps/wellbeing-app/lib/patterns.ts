@@ -13,7 +13,7 @@
 
 import { addDays, isDateKey, weekdayOf } from "./checkin/date";
 import type { CheckinDay } from "./checkin/types";
-import { average, SAME_BAND } from "./insights";
+import { aboutTheSame, average } from "./insights";
 
 /** How many weeks back the patterns look (about two months). */
 export const PATTERN_WEEKS = 8;
@@ -82,7 +82,7 @@ export function weekdayPattern(days: CheckinDay[], today: string, weeks: number 
   const sorted = [...ranked].sort((a, b) => (b.average as number) - (a.average as number));
   const high = sorted[0];
   const low = sorted[sorted.length - 1];
-  if ((high.average as number) - (low.average as number) < SAME_BAND) return { weekdays, high: null, low: null };
+  if (aboutTheSame((high.average as number) - (low.average as number))) return { weekdays, high: null, low: null };
   return { weekdays, high, low };
 }
 

@@ -47,3 +47,18 @@ describe("pixelYears", () => {
     expect(pixelYears([], "2027-01-02")).toEqual([2027]);
   });
 });
+
+describe("bug hunt (Dec 2026): year pixels edges", () => {
+  it("a mood on Feb 29 of a leap year gets its pixel", () => {
+    const grid = yearPixels([{ date: "2028-02-29", mood: 3 }], 2028, "2028-12-31");
+    expect(grid.months[1].pixels[28]).toEqual({ date: "2028-02-29", mood: 3, future: false });
+    expect(grid.counts[3]).toBe(1);
+  });
+
+  it("no check-ins: an empty year, no crash", () => {
+    const grid = yearPixels([], 2026, "2026-01-01");
+    expect(grid.moodDays).toBe(0);
+    expect(grid.months[0].pixels[0].future).toBe(false); // Jan 1 is today, not the future
+    expect(grid.months[0].pixels[1].future).toBe(true);
+  });
+});

@@ -72,3 +72,22 @@ describe("bounceBack", () => {
     expect(bounceSentence(b)).toBe("");
   });
 });
+
+describe("bug hunt (Dec 2026): the 0.3 line in weekday patterns", () => {
+  it("a weekday exactly 0.3 above the lowest one stands out", () => {
+    // 8 weeks back from Sunday 2026-11-29. Mondays: 4,4,4,4,3 (3.8). Tuesdays and
+    // Wednesdays: 4,3,4,3 (3.5). 3.8 - 3.5 is 0.2999999999999998 in a computer.
+    const today = "2026-11-29";
+    const mondays = ["2026-10-12", "2026-10-19", "2026-10-26", "2026-11-02", "2026-11-09"];
+    const tuesdays = ["2026-10-13", "2026-10-20", "2026-10-27", "2026-11-03"];
+    const wednesdays = ["2026-10-14", "2026-10-21", "2026-10-28", "2026-11-04"];
+    const days = [
+      ...mondays.map((d, i) => day(d, i === 4 ? 3 : 4)),
+      ...tuesdays.map((d, i) => day(d, i % 2 === 0 ? 4 : 3)),
+      ...wednesdays.map((d, i) => day(d, i % 2 === 0 ? 4 : 3)),
+    ];
+    const pattern = weekdayPattern(days, today);
+    expect(pattern.high?.name).toBe("Monday");
+    expect(pattern.low).not.toBeNull();
+  });
+});

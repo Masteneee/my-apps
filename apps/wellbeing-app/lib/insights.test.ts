@@ -282,3 +282,72 @@ describe("words for the screen", () => {
     expect(habitSentence({ ...base, habit: habit(), verdict: "same", difference: 0.1 })).toContain("about the same");
   });
 });
+
+describe("bug hunt (Dec 2026): the 0.3 line", () => {
+  // 3.8 - 3.5 is 0.2999999999999998 inside a computer, not 0.3. The rule says
+  // a change of 0.3 or more is "higher", so these must not say "about the same".
+  const week = (moods: number[], isCurrent: boolean): WeekMood => ({
+    weekStart: "2026-11-02",
+    weekEnd: "2026-11-08",
+    moodDays: moods.length,
+    average: average(moods),
+    isCurrent,
+  });
+
+  it("a week exactly 0.3 higher is 'up', not 'about the same'", () => {
+    const trend = moodTrend([week([4, 3, 4, 3], false), week([4, 4, 4, 4, 3], true)]);
+    expect(trend.direction).toBe("up");
+    expect(trendSentence(trend)).toBe("Higher than last week (3.8 vs 3.5).");
+  });
+
+  it("a week exactly 0.3 lower is 'down'", () => {
+    expect(moodTrend([week([4, 4, 4, 4, 3], false), week([4, 3, 4, 3], true)]).direction).toBe("down");
+  });
+
+  it("just under 0.3 is still 'about the same'", () => {
+    // 3.75 vs 3.5 = 0.25
+    expect(moodTrend([week([4, 3, 4, 3], false), week([4, 4, 4, 3], true)]).direction).toBe("steady");
+  });
+
+  it("a habit with exactly 0.3 more on done days is 'better'", () => {
+    // Done days: 4, 4, 4, 4, 3 (3.8). Not done: 4, 3, 4, 3 (3.5).
+    const doneDays = ["2026-10-26", "2026-10-27", "2026-10-28", "2026-10-29", "2026-10-30"];
+    const otherDays = ["2026-10-31", "2026-11-01", "2026-11-02", "2026-11-03"];
+    const moods = new Map<string, number>([
+      ...doneDays.map((d, i): [string, number] => [d, i === 4 ? 3 : 4]),
+      ...otherDays.map((d, i): [string, number] => [d, i % 2 === 0 ? 4 : 3]),
+    ]);
+    const insight = habitMoodInsight(habit(), moods, doneDays.map((d) => entry(d)), { from: "2026-10-26", to: "2026-11-04" });
+    expect(insight.doneAverage).toBeCloseTo(3.8);
+    expect(insight.notDoneAverage).toBeCloseTo(3.5);
+    expect(insight.verdict).toBe("better");
+  });
+});
+
+describe("bug hunt (Dec 2026): weeks and windows", () => {
+  it("weeks run Monday to Sunday across a new year", () => {
+    const weeks = weeklyMoods([], "2027-01-01", 2);
+    expect(weeks.map((w) => [w.weekStart, w.weekEnd])).toEqual([
+      ["2026-12-21", "2026-12-27"],
+      ["2026-12-28", "2027-01-01"],
+    ]);
+  });
+
+  it("on a Monday, the habit window still ends yesterday (Sunday)", () => {
+    expect(insightWindow("2026-11-09")).toEqual({ from: "2026-10-19", to: "2026-11-08" });
+  });
+
+  it("a habit created late at night counts from ITS local day", () => {
+    // 03:30 UTC on Nov 6 is 10:30 PM on Nov 5 in Toronto.
+    expect(habitStartDate(habit({ created_at: "2026-11-06T03:30:00.000Z" }), [], "America/Toronto")).toBe("2026-11-05");
+    expect(habitStartDate(habit({ created_at: "not a date" }), [], "America/Toronto")).toBeNull();
+  });
+
+  it("no check-ins at all: nothing to compare, and no NaN anywhere", () => {
+    const summary = buildWeeklySummary({ habits: [habit()], checkinDays: [], entries: [], today: TODAY });
+    expect(summary.trend.direction).toBe("not-enough");
+    expect(summary.weeks.every((w) => w.average === null)).toBe(true);
+    expect(summary.habits[0].verdict).toBe("not-enough");
+    expect(formatMood(summary.weeks[0].average)).toBe("–");
+  });
+});

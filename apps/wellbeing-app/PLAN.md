@@ -20,6 +20,8 @@ Default. Make it a PWA (installable on a phone from the browser, works offline f
 
 ## Stages
 
+**Status (Dec 2026):** all 5 stages are built and tested. Not deployed yet (README has the Vercel steps). Built on top of the plan: year in pixels (`/insights/year`), weekday patterns and "bouncing back" on `/insights`, and a daily reminder you download as a calendar file (Profile).
+
 ### Stage 1: Skeleton + accounts + PWA
 - Reuse the login/profile setup from the media log (copy the code, don't rebuild from scratch).
 - PWA manifest + service worker, installable on a phone.

@@ -895,3 +895,16 @@ An automated checker (axe) flagged content sitting outside any "landmark". Landm
 The first thing in the page is now a "Skip to content" link that stays hidden (`sr-only`) until you press Tab. Then it appears in the corner, and pressing Enter jumps past the banner and the nav straight to `<main id="main">`. Without it, a keyboard user tabs through every nav link on every page. Exercise: press Tab once on any page and follow the link.
 
 Follow-up: on touch screens every field is at least 16px (`@media (pointer: coarse)` in globals.css), so an iPhone never zooms the page when you tap a small field. Same rule as media-log.
+
+## Bug hunt (Dec 2026)
+
+A careful pass over the logic in `lib/` (streaks, freezes, calendar, year pixels, insights, patterns), looking for edge cases. Each suspected bug got a test that failed first, then the smallest fix. The new tests are in "bug hunt (Dec 2026)" blocks.
+
+**1. A real 0.3 change said "about the same" (`lib/insights.ts`, `lib/patterns.ts`).** The rule: a change of 0.3 or more is "higher" or "lower". But 3.8 − 3.5 inside a computer is 0.2999999999999998, because 3.8 can't be stored exactly in binary. So a week at 3.8 after a week at 3.5 said "About the same as last week (3.8 vs 3.5)", which contradicts the rule written on the page. Same for habits (done vs not done) and the weekday pattern. Fix: one small function, `aboutTheSame(difference)`, rounds to 6 decimals before comparing with 0.3. All three places use it now, so they can't disagree.
+
+Checked and fine (tests added so it stays that way): Feb 29 in a leap year, a freeze on New Year's Eve and on the day the clocks change, a freeze NOT ready after 6 days, days in the future, a friend who's already "tomorrow", duplicates, empty histories, a habit created late at night, weeks across a new year.
+
+New tests: 381 before, 401 after.
+
+### Exercise
+In the browser console, type `3.8 - 3.5`, then `Number((3.8 - 3.5).toFixed(6))`. Then find two moods averages you could really get (like 4.2 and 3.9) and check if their difference is "exactly" 0.3 for the computer.

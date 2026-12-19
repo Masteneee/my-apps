@@ -49,6 +49,11 @@ Taken in demo mode on a phone-sized screen, with made-up history for a demo pers
 - **Weekly insights** (`/insights`): your average mood this week vs last week, 8 weeks of averages, and
   for each habit the average mood on days you did it vs days you didn't (with how many days are behind
   each number). Simple averages, explained honestly (see "How insights work" below).
+- **Year in pixels** (`/insights/year`): a whole year of moods, one square per day. On `/insights`, two
+  gentle patterns: which weekday your mood tends to be highest and lowest, and how often the day after a
+  low day was better (both need a few weeks of moods first).
+- **Daily reminder** (Profile): pick a time and download a calendar file (.ics); your calendar app
+  reminds you every day. Nothing is sent anywhere.
 - **Export my data** (Profile > Your data): download everything you saved as **JSON** (a full backup)
   or **CSV** (one row per day, opens in Excel or Google Sheets). Journal included: it's yours.
 - **Privacy note** (`/privacy`, and [PRIVACY.md](PRIVACY.md)): what's stored, who sees what, how to export
@@ -113,6 +118,9 @@ uploaded) by `lib/export.ts` (tested in `lib/export.test.ts`):
 cd apps/wellbeing-app
 npm install
 npm run dev        # http://localhost:3001
+npm test           # the logic tests (Vitest)
+npm run lint
+npm run build      # the production build (also checks the TypeScript types)
 ```
 
 The app uses port **3001** (not 3000) on purpose: a service worker controls a whole address, so if
