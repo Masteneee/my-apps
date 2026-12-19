@@ -64,6 +64,7 @@ function showRoute() {
   for (const line of lines) {
     const item = document.createElement('li');
     // "green line" -> class "green-line", so style.css can colour it.
+    // replace() with a string only changes the FIRST space; line names have one.
     item.className = line.how.replace(' ', '-');
     item.textContent = line.text;   // textContent, never innerHTML: data stays text
     list.appendChild(item);
@@ -100,11 +101,16 @@ async function showWeather() {
     verdict = { goUnder: null, reasons: ["Couldn't load the forecast. The routes still work."] };
   }
 
+  // Three states, three classes: true -> 'under', false -> 'outside', null
+  // (unknown) -> 'unknown'. style.css colours the sign's top bar from these.
   box.className = 'weather ' + (verdict.goUnder === true ? 'under' : verdict.goUnder === false ? 'outside' : 'unknown');
   if (verdict.goUnder === true) title.textContent = 'Go under.';
   else if (verdict.goUnder === false) title.textContent = 'Fine outside for the next 3 hours.';
   else title.textContent = 'Weather unknown.';
 
+  // replaceChildren removes the old title and old reasons in one go and puts
+  // the new title in; the new reasons are added just below. Without it, a
+  // second load (coming back to the tab) would pile new reasons under old ones.
   box.replaceChildren(title);
   for (const reason of verdict.reasons) {
     const p = document.createElement('p');
@@ -118,6 +124,8 @@ showRoute();
 showWeather();
 
 // Coming back to the tab after more than 30 minutes: load the forecast again.
+// 'visibilitychange' fires when you switch tabs or lock the phone. We only
+// reload on coming BACK, and only if the forecast is old, to save requests.
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && Date.now() - weatherLoadedAt > 30 * 60 * 1000) showWeather();
 });

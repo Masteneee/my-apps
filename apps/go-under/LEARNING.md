@@ -84,3 +84,14 @@ Two things for you to decide (not changed):
 of `showWeather` decides what you see?
 
 Follow-ups: the forecast request now works on older iPhones too (`timeoutSignal` builds the 10-second limit by hand where `AbortSignal.timeout` is missing), and coming back to the tab after 30 minutes reloads the forecast, since the verdict is about the next 3 hours.
+
+## Map of the code (Dec 2026)
+
+Read the files in this order. Each line says what the file does, then the one function worth reading first.
+
+1. `data/reso.js`: the map itself, as plain lists (places, indoor walk links, métro lines), with a source for each link. Read `PLACES` and one entry of `WALK_LINKS`.
+2. `logic.js`: the thinking, with no page and no network, so tests can check it. Read `findRoute` first (breadth-first search), then `weatherVerdict`.
+3. `app.js`: the page. Fills the dropdowns, shows the route, loads the forecast. Read `showWeather` (fetch, timeout, then the sign).
+4. `index.html`: the page's skeleton; the script tags at the bottom load the three files above in order.
+5. `style.css`: the "quai de métro" look. Read the token list at the top first.
+6. `tests.js`: checks for logic.js. Read the test about rain being read one hour later.

@@ -50,6 +50,9 @@ function findRoute(graph, fromId, toId) {
   const queue = [fromId];       // places to explore, oldest first
 
   while (queue.length > 0) {
+    // shift() takes from the FRONT of the list and push() adds to the BACK, so
+    // places are explored in the order they were found. That "first in, first
+    // out" order is what makes this breadth-first.
     const current = queue.shift();
     for (const edge of graph[current]) {
       if (Object.hasOwn(cameFrom, edge.to)) continue;   // already reached, by a route as short or shorter
@@ -58,6 +61,7 @@ function findRoute(graph, fromId, toId) {
         // Walk backwards from the goal, then flip the list.
         const steps = [];
         let step = cameFrom[toId];
+        // The start place was stored as null, so the loop stops there.
         while (step) {
           steps.push(step);
           step = cameFrom[step.from];
@@ -144,13 +148,17 @@ function weatherVerdict(hourly, hourKey) {
   }
 
   const reasons = [];
+  // Counts real numbers we read. If it stays 0, the forecast was empty, and
+  // "no reasons" would wrongly mean "fine outside".
   let numbersSeen = 0;
+  // Math.min stops us at the end of the forecast if fewer than 3 hours are left.
   const end = Math.min(start + HOURS_AHEAD, hourly.time.length);
   for (let i = start; i < end; i++) {
     const feels = value(hourly.apparent_temperature, i);
     if (feels !== null) {
       numbersSeen += 1;
       if (feels <= COLD_FEELS_LIKE_C) {
+        // slice(11, 16) cuts "18:00" out of "2026-12-11T18:00" (characters 11 to 15).
         reasons.push('Feels like ' + Math.round(feels) + ' °C at ' + hourly.time[i].slice(11, 16) + '.');
       }
     }
