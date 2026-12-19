@@ -19,7 +19,7 @@ const inputClass =
   </p>
 
   {action ? (
-    <form action={action} method="POST" class="space-y-5">
+    <form id="suggest-form" action={action} method="POST" class="space-y-5">
       <div>
         <label for="question" class="font-semibold">Your question</label>
         <textarea id="question" name="question" required rows="3" maxlength="500" class={inputClass}
@@ -48,3 +48,25 @@ const inputClass =
     </p>
   )}
 </Base>
+
+<script>
+  import { isDoubleSubmit } from '../lib/formspree';
+
+  // The form still posts the normal way (it works without JavaScript too).
+  // This only stops the same question being sent twice by a double click.
+  const form = document.getElementById('suggest-form');
+  let lastSentAt: number | null = null;
+  form?.addEventListener('submit', (event) => {
+    // "submit" only fires once the browser's own checks (required, email) passed.
+    if (isDoubleSubmit(lastSentAt, Date.now())) {
+      event.preventDefault(); // the first send is already on its way
+      return;
+    }
+    lastSentAt = Date.now();
+  });
+  // Coming back with Back can show this page from memory, with lastSentAt
+  // still set. Clear it so a new question can go straight away.
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted) lastSentAt = null;
+  });
+</script>

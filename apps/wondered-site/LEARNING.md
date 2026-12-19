@@ -542,3 +542,22 @@ Two bugs found in `src/lib/scriptToPage.ts`, each shown first by a failing test,
 
 ### Try it yourself
 In `scriptToPage.test.ts`, add a test for `slugify('Ça coûte 5 $ ?')`. Write what you expect first. Then try the Turkish dotted capital `İ`: what does `toLowerCase()` give, and does the slug still look right?
+
+## Bug hunt 2: the screens (Dec 2026)
+
+The first hunt checked the pure helpers in `src/lib`. This one checked the code that runs in the visitor's browser: the small `<script>` parts of the components and pages. Three bugs found. A browser can't run inside the tests, so where possible the decision moved into a pure, tested function, and the rest is explained in a comment next to the fix.
+
+**1. Back could bring a page back in the wrong theme.** Browsers keep recent pages in memory (the "back/forward cache") and show them again instantly when you press Back, WITHOUT running their scripts again. So: switch to dark on a question page, press Back, and the home page came back light, the way you left it. Clicking the toggle there then made it "dark" again, which looked broken. Fix: `ThemeToggle.astro` listens for `pageshow` (it fires on those cached returns too, with `event.persisted` true) and re-applies the saved choice. The rule "saved choice wins, otherwise follow the computer" is now a pure function, `resolveTheme` in `src/lib/theme.ts`. The inline script in `Base.astro` can't import it (it has to run before the page is drawn), so it keeps its own copy of the same rule, with a comment to change both together. Tests: `theme.test.ts`.
+
+**2. The slider's sentence could disagree with the slider.** Browsers put a slider back where you left it when you reload (Firefox) or come back with Back (Chrome), but they don't fire the `input` event for that. `SliderDemo.astro` only redrew on `input`, so the page could show the slider at 600 nm next to the build-time sentence about 450 nm. Fix: draw once when the component starts, from whatever value the slider really has. Checked by reasoning, see the comment in the file.
+
+**3. A double click on "Send my question" could send it twice.** The form posts to Formspree the normal way. A second click (or Enter pressed twice) before the browser has left the page sends a second request, so you'd get the same suggestion in two emails. Fix: a small script on `suggest.astro` ignores a second send within 5 seconds (`isDoubleSubmit` in `src/lib/formspree.ts`, tested), and forgets the last send when you come back with Back, so a new question isn't blocked. The form still works without JavaScript. Tests: `formspree.test.ts`, "stops a second send a moment after the first (double click, Enter twice)" and 3 more.
+
+**Tests added (119 -> 126).** 3 for `resolveTheme` (saved choice, nothing saved, an old or broken saved value) and 4 for `isDoubleSubmit` (first send, second send inside the window, after the window, a clock moved backwards).
+
+**Looked at, nothing to fix.** Nothing on the site puts text into the page with `innerHTML` or `set:html`: the quiz, the slider and the video all use `textContent` or Astro's normal `{...}`, which escapes text. The quiz locks its buttons after the first click, the "Play" button listens only once, and the Random button never sends you to the page you're on. Search results arriving out of order are handled inside Pagefind's own components.
+
+**Small things you may want to decide (not changed).** A question made only of spaces passes the form's `required` check and reaches Formspree empty. After a quiz answer, the buttons are disabled, so a keyboard user's focus jumps back to the top of the page; `aria-disabled` instead of `disabled` would keep their place, but it changes how the buttons look and behave.
+
+### Try it yourself
+Open any question page, switch the theme, click a link, then press Back. Now open DevTools, Application panel, "Back/forward cache" section, and click "Test back/forward cache" to see if the browser could keep the page. Then read the `pageshow` part of `ThemeToggle.astro` and explain in one sentence why a normal page load doesn't need it.

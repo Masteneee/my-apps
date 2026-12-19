@@ -45,15 +45,21 @@ const inputId = `slider-${demo}`;
       const text = this.querySelector('[data-text]');
       if (!config || !input || !valueOut || !bar || !text) return;
 
-      // "input" fires continuously while dragging ("change" would only fire on release).
-      input.addEventListener('input', () => {
+      const draw = () => {
         const value = Number(input.value); // slider values are strings, so convert
         const result = config.compute(value);
         valueOut.textContent = String(value);
         bar.style.width = `${result.barFraction * 100}%`;
         bar.style.background = result.barColor;
         text.textContent = result.text;
-      });
+      };
+      // "input" fires continuously while dragging ("change" would only fire on release).
+      input.addEventListener('input', draw);
+      // Draw once now too. Browsers put a slider back where you left it when you
+      // reload (Firefox) or come back with Back (Chrome), but they don't fire
+      // "input" for that, so the sentence still said the build-time start value
+      // (450 nm) next to a slider sitting at, say, 600 nm.
+      draw();
     }
   }
   customElements.define('slider-demo', SliderDemo);

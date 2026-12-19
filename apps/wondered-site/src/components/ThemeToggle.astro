@@ -13,16 +13,32 @@
 </button>
 
 <script>
-  import { saveTheme } from '../lib/theme';
+  import { readSavedTheme, resolveTheme, saveTheme, type Theme } from '../lib/theme';
+
+  // Puts one theme on the page: the class, Pagefind's attribute and the phone's bar.
+  function applyTheme(theme: Theme) {
+    const isDark = theme === 'dark';
+    document.documentElement.classList.toggle('dark', isDark);
+    // Pagefind's search components look for this attribute instead of our class.
+    document.documentElement.dataset.pfTheme = isDark ? 'dark' : 'light';
+    // Repaint the phone's browser bar too (same colours as --page in global.css).
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', isDark ? '#1b1814' : '#f3eee3');
+  }
 
   const button = document.getElementById('theme-toggle');
   button?.addEventListener('click', () => {
-    // classList.toggle returns true if the class is now on.
-    const isDark = document.documentElement.classList.toggle('dark');
-    // Pagefind's search components look for this attribute instead of our class.
-    document.documentElement.dataset.pfTheme = isDark ? 'dark' : 'light';
-    saveTheme(isDark ? 'dark' : 'light');
-    // Repaint the phone's browser bar too (same colours as --page in global.css).
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', isDark ? '#1b1814' : '#f3eee3');
+    const theme = document.documentElement.classList.contains('dark') ? 'light' : 'dark';
+    applyTheme(theme);
+    saveTheme(theme);
+  });
+
+  // Back/Forward bug fix: the browser can keep a whole page in memory (the
+  // "back/forward cache") and show it again WITHOUT re-running any script.
+  // So if you switched to dark on page B and pressed Back, page A came back
+  // light, the way you left it. "pageshow" fires on those returns too
+  // (event.persisted is true), so we re-apply the saved choice there.
+  window.addEventListener('pageshow', (event) => {
+    if (!event.persisted) return; // a normal load: Base.astro's inline script already did it
+    applyTheme(resolveTheme(readSavedTheme(), window.matchMedia('(prefers-color-scheme: dark)').matches));
   });
 </script>
