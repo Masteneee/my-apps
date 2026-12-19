@@ -90,6 +90,9 @@ h1 { margin: 0; font-size: 1.6rem; letter-spacing: -0.01em; }
 .tagline { margin: 4px 0 12px; }
 
 .tabs { display: flex; gap: 4px; }
+/* The tablist wrapper takes no box of its own: its buttons lay out as if
+   they were direct children of .tabs. */
+.tabs > [role="tablist"] { display: contents; }
 .tabs button {
   flex: 1;
   border: 0;

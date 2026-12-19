@@ -24,11 +24,16 @@
 
   <!-- The tabs. Each button controls one <section> below.
        aria-selected tells screen readers which tab is open. -->
-  <nav class="tabs" role="tablist" aria-label="Sections">
+  <nav class="tabs" aria-label="Sections">
+    <!-- The tablist sits inside the nav so the nav still counts as a landmark
+         ("region" a screen reader can jump to). display: contents in style.css
+         lets the buttons keep their old flex layout. -->
+    <div role="tablist" aria-label="Sections">
     <button type="button" role="tab" id="tab-routines" aria-controls="panel-routines" aria-selected="true">Routines</button>
     <button type="button" role="tab" id="tab-log" aria-controls="panel-log" aria-selected="false">Log</button>
     <button type="button" role="tab" id="tab-learn" aria-controls="panel-learn" aria-selected="false">Learn</button>
     <button type="button" role="tab" id="tab-community" aria-controls="panel-community" aria-selected="false">Community</button>
+    </div>
   </nav>
 
   <main>
@@ -387,8 +392,8 @@
   </main>
 
   <!-- The rest timer, stuck above the tab bar while it runs. -->
-  <div id="rest-timer" class="rest-timer" role="timer" aria-live="off" hidden>
-    <div class="rest-text">
+  <section id="rest-timer" class="rest-timer" aria-label="Rest timer" hidden>
+    <div class="rest-text" role="timer" aria-live="off">
       <span id="rest-label">Rest</span>
       <strong id="rest-time">1:30</strong>
     </div>
@@ -399,7 +404,7 @@
       <button type="button" id="rest-more" class="secondary" aria-label="15 seconds more">+15 s</button>
       <button type="button" id="rest-skip" class="secondary">Skip</button>
     </div>
-  </div>
+  </section>
 
   <!-- Chart.js, a charting library someone else wrote, from a CDN.
        The exact version is pinned, and "integrity" is a fingerprint of that

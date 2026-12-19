@@ -1039,3 +1039,6 @@ A look-and-feel pass, plus one small new button. The rest timer is now the big t
 
 ### Exercise
 Change the stripe so it turns `--ok` green when every set is ticked. Hint: in `updateActiveProgress`, toggle a class like `is-complete` on `#sets-stripe` when `percent === 100`, then add one CSS rule for it.
+
+### Landmarks (accessibility check, Dec 2026)
+An automated checker (axe) flagged content sitting outside any "landmark". Landmarks are the big regions a screen reader can jump between: header, nav, main, aside, footer, or a section with a label. Everything on the page should live inside one, so nothing gets skipped. Exercise: open the page with your browser's accessibility tree (DevTools, Accessibility panel) and list the landmarks you see.
