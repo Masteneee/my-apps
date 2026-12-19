@@ -149,4 +149,5 @@ Concept worth understanding: computers store most decimals as close guesses (0,2
 - [x] Craft layer on all 10 apps (motion tokens + reduced motion, focus rings, press states, tabular numbers, 44px targets)
 - [x] New identities: wondered-site (museum label), go-under (metro platform), threshold-plans (tokens + light mode)
 - [x] Signature moves: media-log posters/diary/stars, study-tools card flip + timer, wellbeing mood colours, budget goal states, workout rest timer, puzzle stamp, shorts-blocker breathing pause
+- [x] Second pass: axe check on all pages (0 issues left), 8 review fixes, skip links, browser-bar colours and icons, design/README.md as the shared craft guide
 - [?] Look at it in a browser and say if it merges into main
