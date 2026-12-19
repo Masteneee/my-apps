@@ -11,7 +11,7 @@ between devices. The prototype is saved in this browser; Start over clears it.
 
 ## Test it
 `node tests.js` checks the rules in `logic.js` (create, respond, cancel,
-status, viewFor, whoToNotify). It ends with `28 passed, 0 failed`.
+status, viewFor, whoToNotify). It ends with `31 passed, 0 failed`.
 
 By hand: post a plan as Sam with 2 people needed, switch to Lina and say yes
 so it turns on, then press +1 day. The ticket still says on, and the Yes/No buttons are gone

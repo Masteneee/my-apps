@@ -111,3 +111,15 @@ A check of the rules and the page, looking hard at plan states, closing times an
 **Concept: one rule, one place.** The "can this person answer now?" rule already lived in `respond()`. Writing it a second time in the page, in a slightly different way, is what made the two disagree. Now the view carries the answer, worked out next to the rule itself, so the page and the rule can't drift apart again.
 
 **Try it yourself.** Ids that look like numbers break the "host first" guest order: `Object.keys` always puts keys like `"42"` before other keys. Write a test where the host is `"host"` and a friend with id `"42"` says yes, and look at `viewFor(...).guests`. How could the plan remember the order people said yes in, without relying on `Object.keys`?
+
+## Bug hunt 2: the screens (Dec 2026)
+
+This time the page itself (`app.js`): what it saves, what it reads back, and what it does with your typing.
+
+**Bug: old or broken saved data left a blank page.** `load()` took whatever was in localStorage and spread it over a fresh state. A plan without `answers`, or `notified` that wasn't a list, made `render()` throw on its first line, so nothing was drawn. Evidence: running the old `app.js` with `{"notified": null}` saved gives "Cannot read properties of null (reading 'length')"; the test "the evidence: a saved plan with no answers makes viewFor throw" shows the plan case. Fix: `cleanSaved` in `app.js` keeps each part only if it's usable (a known person, a sensible clock offset, a list of names) and asks `isUsablePlan` (new in `logic.js`, tested) about the plan. A broken part falls back to its fresh value; the rest is kept. Tests: "isUsablePlan: every plan the rules make is usable..." and "...missing, wrong or broken parts make it unusable".
+
+**Bug: "Invalid time value".** Browsers without a date picker show a plain text box. Typing `tomorrow` there made `new Date('tomorrow').toISOString()` throw, and that raw message was shown. Now `toIso` returns `''` for a date it can't read, and `createPlan` says "The start time is not a valid date."
+
+**Concept: never trust saved data.** localStorage outlives your code: next month's page reads what this month's page wrote. Check its shape on the way in, like typed input, and fall back calmly.
+
+**Try it yourself.** In the browser console, run `localStorage.setItem('threshold-plans-prototype', '{"me":"zoe","offsetMs":"later"}')` and reload. Which values does `cleanSaved` keep, and which does it replace? Then write one more `isUsablePlan` test for a plan whose `answers` has a person who said `"Yes"` with a capital Y.

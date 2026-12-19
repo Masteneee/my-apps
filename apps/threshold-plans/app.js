@@ -26,11 +26,29 @@ function freshState() {
 // (private mode, storage full, broken saved text), so we never let it crash the page.
 function load() {
   try {
-    const saved = JSON.parse(localStorage.getItem(SAVE_KEY));
-    return saved ? { ...freshState(), ...saved } : freshState();
+    return cleanSaved(JSON.parse(localStorage.getItem(SAVE_KEY)));
   } catch {
     return freshState();
   }
+}
+
+// Saved text can be from an older version of this page or edited by hand.
+// Before, it was used as is: a plan without "answers", or "notified" that
+// wasn't a list, made render() throw on the first line it touched, and the
+// page stayed blank. Now each part is kept only if it's usable, and a broken
+// part falls back to its fresh value (the rest is kept).
+function cleanSaved(saved) {
+  const fresh = freshState();
+  if (typeof saved !== 'object' || saved === null) return fresh;
+  return {
+    plan: isUsablePlan(saved.plan) ? saved.plan : null, // isUsablePlan is in logic.js (tested)
+    me: PEOPLE.some((p) => p.id === saved.me) ? saved.me : fresh.me,
+    // A whole, non-negative number of ms, and not absurdly big: a huge one
+    // makes new Date(...) invalid, and toISOString() then throws.
+    offsetMs: Number.isInteger(saved.offsetMs) && saved.offsetMs >= 0 && saved.offsetMs <= 1000 * 24 * HOUR
+      ? saved.offsetMs : fresh.offsetMs,
+    notified: Array.isArray(saved.notified) ? saved.notified.filter((id) => typeof id === 'string') : fresh.notified,
+  };
 }
 
 function save() {
@@ -67,8 +85,12 @@ function formatTime(iso) {
 // <input type="datetime-local"> gives local time like "2026-12-12T20:00".
 // new Date() reads it as local time; toISOString() turns it into the plan's format.
 // An empty box stays '' so createPlan can say "not a valid date".
+// Browsers without a date picker show a plain text box, where you can type
+// anything. new Date('tomorrow').toISOString() throws "Invalid time value",
+// which is what the page used to show; '' gets createPlan's clear message.
 function toIso(value) {
-  return value ? new Date(value).toISOString() : '';
+  const date = new Date(value);
+  return value && !Number.isNaN(date.getTime()) ? date.toISOString() : '';
 }
 
 // Two digits, so 7 becomes "07".

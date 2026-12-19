@@ -132,8 +132,27 @@ function whoToNotify(before, after, now) {
   return [];
 }
 
+// True if a plan has every part the functions above read, with the right
+// types. The page uses it on what it saved in localStorage last time: saved
+// text can come from an older version of the page or be edited by hand, and a
+// plan without "answers" made viewFor throw, which left the page blank.
+// (Later, the server can use the same check on what it stores.)
+function isUsablePlan(plan) {
+  if (typeof plan !== 'object' || plan === null || Array.isArray(plan)) return false;
+  // Only real text counts as a time: Date.parse(2026) would accept a number.
+  const isTime = (value) => typeof value === 'string' && !Number.isNaN(toTime(value));
+  const isTimeOrNull = (value) => value === null || isTime(value);
+  const answers = plan.answers;
+  const answersOk = typeof answers === 'object' && answers !== null && !Array.isArray(answers) &&
+    Object.values(answers).every((answer) => answer === 'yes' || answer === 'no');
+  return isFilledString(plan.id) && isFilledString(plan.hostId) && isFilledString(plan.title) &&
+    Number.isInteger(plan.threshold) && plan.threshold >= MIN_THRESHOLD && plan.threshold <= MAX_THRESHOLD &&
+    isTime(plan.startsAt) && isTime(plan.closesAt) &&
+    answersOk && isTimeOrNull(plan.onAt) && isTimeOrNull(plan.cancelledAt);
+}
+
 // In Node (the tests), "module" exists and we export the functions.
 // In the browser it doesn't, and the functions are simply global.
 if (typeof module !== 'undefined') {
-  module.exports = { createPlan, respond, cancel, status, viewFor, whoToNotify };
+  module.exports = { createPlan, respond, cancel, status, viewFor, whoToNotify, isUsablePlan };
 }

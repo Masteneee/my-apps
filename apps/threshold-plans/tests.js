@@ -1,7 +1,8 @@
 // tests.js: checks the rules in logic.js. Run it with: node tests.js
 // Node's built-in "assert" throws an error when something isn't what we expected.
 const assert = require('assert');
-const { createPlan, respond, cancel, status, viewFor, whoToNotify } = require('./logic.js');
+const logic = require('./logic.js');
+const { createPlan, respond, cancel, status, viewFor, whoToNotify } = logic;
 
 let passed = 0;
 let failed = 0;
@@ -273,6 +274,49 @@ test('whoToNotify: someone saying yes after closesAt changes nothing (it throws 
   const plan = samplePlan({ threshold: 2 });
   assert.throws(() => respond(plan, 'ana', 'yes', AFTER_CLOSE), /closed/);
   assert.deepStrictEqual(whoToNotify(plan, plan, AFTER_CLOSE), []);
+});
+
+// ---------- Bug hunt 2: the screens ----------
+// The page saves the whole prototype in localStorage and reads it back on the
+// next visit. Saved text can be old (an earlier version of the page) or edited
+// by hand. These checks decide whether a saved plan can be drawn at all.
+
+test('the evidence: a saved plan with no answers makes viewFor throw (the page went blank)', () => {
+  const broken = { ...samplePlan() };
+  delete broken.answers;
+  assert.throws(() => viewFor(broken, 'host', BEFORE_CLOSE));
+});
+
+test('isUsablePlan: every plan the rules make is usable, whatever happened to it', () => {
+  const plan = samplePlan({ threshold: 2 });
+  const on = respond(plan, 'ana', 'yes', BEFORE_CLOSE);
+  const cancelled = cancel(plan, 'host', BEFORE_CLOSE);
+  for (const p of [plan, on, cancelled, respond(plan, 'ana', 'no', BEFORE_CLOSE)]) {
+    assert.strictEqual(logic.isUsablePlan(p), true);
+  }
+  // It survives the trip through localStorage (text and back).
+  assert.strictEqual(logic.isUsablePlan(JSON.parse(JSON.stringify(on))), true);
+});
+
+test('isUsablePlan: missing, wrong or broken parts make it unusable', () => {
+  const plan = samplePlan();
+  const without = (name) => { const copy = { ...plan }; delete copy[name]; return copy; };
+  assert.strictEqual(logic.isUsablePlan(null), false);
+  assert.strictEqual(logic.isUsablePlan('plan'), false);
+  assert.strictEqual(logic.isUsablePlan([]), false);
+  for (const name of ['id', 'hostId', 'title', 'startsAt', 'closesAt', 'threshold', 'answers', 'onAt', 'cancelledAt']) {
+    assert.strictEqual(logic.isUsablePlan(without(name)), false, 'without ' + name);
+  }
+  assert.strictEqual(logic.isUsablePlan({ ...plan, answers: null }), false);
+  assert.strictEqual(logic.isUsablePlan({ ...plan, answers: ['yes'] }), false);
+  assert.strictEqual(logic.isUsablePlan({ ...plan, answers: { host: 'maybe' } }), false);
+  assert.strictEqual(logic.isUsablePlan({ ...plan, threshold: '3' }), false);
+  assert.strictEqual(logic.isUsablePlan({ ...plan, threshold: 99 }), false);
+  assert.strictEqual(logic.isUsablePlan({ ...plan, closesAt: 'soon' }), false);
+  // A number is not a time here, even though Date.parse(2026) would accept it.
+  assert.strictEqual(logic.isUsablePlan({ ...plan, startsAt: 2026 }), false);
+  assert.strictEqual(logic.isUsablePlan({ ...plan, onAt: 'yesterday' }), false);
+  assert.strictEqual(logic.isUsablePlan({ ...plan, cancelledAt: true }), false);
 });
 
 console.log(passed + ' passed, ' + failed + ' failed');
