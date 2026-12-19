@@ -63,6 +63,9 @@ const { id, title, answerAt } = Astro.props;
       }
       const button = this.querySelector('button:not([data-jump])');
       if (!button) return;
+      // Review fix: remember whether Play itself had the focus. "Jump to the
+      // answer" also calls play(), and it stays on the page, so it keeps its focus.
+      const hadFocus = document.activeElement === button;
       const iframe = document.createElement('iframe');
       iframe.src = src;
       iframe.title = this.dataset.title ?? 'YouTube video';
@@ -74,7 +77,7 @@ const { id, title, answerAt } = Astro.props;
       // The button had the keyboard focus and it's gone: give it to the video
       // (accessibility pass 2), so Tab continues from there instead of the top
       // of the page, and a screen reader says "Video: ...".
-      iframe.focus();
+      if (hadFocus) iframe.focus();
     }
   }
   customElements.define('youtube-embed', YouTubeEmbed);

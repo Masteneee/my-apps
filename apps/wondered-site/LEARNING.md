@@ -632,5 +632,9 @@ Checked and left alone: Pagefind's search already reads the number of results ou
 
 Tests: 143 before, 147 after.
 
+### Review fixes
+
+- **"Jump to the answer" keeps its focus.** Pressing it before Play also loads the video, and the video used to grab the focus. Now the video takes it only if Play had it.
+
 ### Exercise
 On a page with the slider, turn on a screen reader and move the slider with the arrow keys, fast. Count how many sentences you hear. Then, in `SliderDemo.astro`, change `SPEAK_AFTER_MS` to `0` and try again. Which one would you rather use, and why?
