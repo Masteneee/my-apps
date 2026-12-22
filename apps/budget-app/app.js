@@ -375,7 +375,9 @@ function renderLeftoverCard(leftCents) {
     tr.append(when);
     for (const cents of [row.putInCents, ...row.values]) {
       const cell = document.createElement('td');
-      cell.textContent = formatCents(cents);
+      // Whole dollars: cents on "$194,511.57" are noise in a rough example,
+      // and four columns with cents did not fit on a phone.
+      cell.textContent = formatCentsShort(Math.round(cents / 100) * 100);
       tr.append(cell);
     }
     body.append(tr);
@@ -432,6 +434,11 @@ function renderCharts(monthEntries, previousEntries, today, isThisMonth) {
       'Spending so far this month compared with ' + monthLabel(previousKey));
   }
 
+  // Brand new, with no entry at all: an empty calendar and an empty bar chart
+  // say nothing, so both cards stay hidden until there is something to draw.
+  const hasEntries = entries.length > 0;
+  document.getElementById('heat-card').hidden = !hasEntries;
+  document.getElementById('trend-card').hidden = !hasEntries;
   drawHeat(heatBox, thisDays, viewedMonth, isThisMonth ? daysSoFar : 0);
   drawTrend(trendBox, monthlyTrend(entries, viewedMonth, 6), 'Money in and out over the last six months');
 }
@@ -632,6 +639,10 @@ function startEditing(id) {
   formMessage.textContent = '';
 
   render(); // to highlight the entry being edited
+  // render() just replaced the button that was clicked with a new one, so the
+  // keyboard focus fell off the page. Put it on the new button: openSheet()
+  // remembers it, and closing the sheet comes back to this entry.
+  entryList.querySelector('.entry[data-id="' + CSS.escape(id) + '"]')?.focus({ preventScroll: true });
   openSheet();
 }
 
@@ -1075,7 +1086,6 @@ function renderGoals() {
     practiceButton.className = 'quiet-button';
     practiceButton.textContent = 'What could this become?';
     practiceButton.addEventListener('click', () => openPracticeFor(goal));
-    item.appendChild(practiceButton);
 
     const notice = document.createElement('p');
     notice.className = 'form-message goal-notice';
@@ -1085,7 +1095,12 @@ function renderGoals() {
     notice.textContent = goalNotice !== null && goalNotice.id === goal.id ? goalNotice.text : '';
     item.appendChild(notice);
 
-    item.appendChild(makeGoalDeleteArea(goal));
+    // The two quiet links share one row: the question on the left, Delete on
+    // the right. Stacked and centred, Delete looked like a main action.
+    const links = document.createElement('div');
+    links.className = 'goal-links';
+    links.append(practiceButton, makeGoalDeleteArea(goal));
+    item.appendChild(links);
     goalList.appendChild(item);
   }
 
@@ -1729,7 +1744,10 @@ function renderPriceAlerts(today) {
 
     const why = document.createElement('p');
     why.className = 'goal-detail';
-    why.textContent = 'You paid ' + formatCents(found.newCents) + ' on ' + friendlyDate(found.entry.date, today) +
+    // "on Dec 19", but "today" and "yesterday" take no "on".
+    const day = friendlyDate(found.entry.date, today);
+    const when = day === 'Today' || day === 'Yesterday' ? day.toLowerCase() : 'on ' + day;
+    why.textContent = 'You paid ' + formatCents(found.newCents) + ' ' + when +
       ' (' + found.entry.note + '). Your bill says ' + formatCents(found.oldCents) +
       '. That is ' + formatCents(found.yearlyExtraCents) + ' more a year.';
 

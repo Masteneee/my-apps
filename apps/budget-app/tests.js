@@ -812,7 +812,7 @@ test('budgetRows: going over keeps the bar at 100 and left goes below zero', () 
 test('budgetStatusText: calm sentences, no alarm words', () => {
   const row = (spentCents, limitCents) => ({ spentCents, limitCents, leftCents: limitCents - spentCents });
   assert.strictEqual(logic.budgetStatusText(row(0, 20000)), '$200 to use');
-  assert.strictEqual(logic.budgetStatusText(row(7550, 20000)), '$124.50 left of $200');
+  assert.strictEqual(logic.budgetStatusText(row(7550, 20000)), '$124.50 left');
   assert.strictEqual(logic.budgetStatusText(row(20000, 20000)), 'All $200 used');
   const over = logic.budgetStatusText(row(21200, 20000));
   assert.strictEqual(over, '$12 past the plan');

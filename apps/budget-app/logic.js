@@ -26,19 +26,25 @@ const CATEGORY_ICONS = {
   Gift: '🎁',
 };
 
-// One calm colour per expense category, for the donut chart and the dots in
-// its legend. No red on purpose: spending isn't an emergency. The blues step
-// from dark to light so neighbours on the chart still look different, and none
-// disappears on the black dark-mode background.
+// One calm colour per expense category, for the donut chart, the dots in its
+// legend and the Plan bars. Stamp-ink colours that go with the receipt look.
+// No red on purpose: spending isn't an emergency.
+// Two rules picked them:
+// - every slice stands out by at least 3:1 on the light paper AND on the
+//   dark paper, so each one is a middle tone;
+// - neighbours differ in LIGHTNESS, not only in hue (three darker, three
+//   lighter). About 1 person in 12 can't tell some hues apart (red-green
+//   colour blindness); a darker slice next to a lighter one still reads.
+// These are never saved: backups hold category names, not colours.
 const CATEGORY_COLORS = {
-  Food: '#2f5597',      // deep blue
-  Transport: '#8fb0e0', // sky
-  Fun: '#5b84c4',       // mid blue
-  School: '#c0cde3',    // pale blue
-  Bills: '#4d6380',     // slate navy
-  Other: '#8a99b3',     // blue-grey
+  Food: '#b5522a',      // copper (darker)
+  Transport: '#247275', // deep teal (darker)
+  Fun: '#cf70cc',       // orchid (lighter)
+  School: '#ce7f24',    // ochre (lighter)
+  Bills: '#3d62cf',     // ink blue (darker)
+  Other: '#908b7c',     // warm grey (lighter)
 };
-const FALLBACK_COLOR = '#a3adbf'; // for a category we don't know (shouldn't happen)
+const FALLBACK_COLOR = '#908b7c'; // for a category we don't know (shouldn't happen)
 
 // Returns the list of category names for 'expense' or 'income'.
 function categoriesFor(type) {
@@ -1367,7 +1373,7 @@ function budgetRows(monthEntries, limits, rolledOver = {}) {
 // A calm sentence for one budget row. Facts only, no "warning" or "too much".
 function budgetStatusText(row) {
   if (row.spentCents === 0) return formatCentsShort(row.limitCents) + ' to use';
-  if (row.leftCents > 0) return formatCentsShort(row.leftCents) + ' left of ' + formatCentsShort(row.limitCents);
+  if (row.leftCents > 0) return formatCentsShort(row.leftCents) + ' left'; // the limit is already on the line above ("$75.50 of $200.00")
   if (row.leftCents === 0) return 'All ' + formatCentsShort(row.limitCents) + ' used';
   return formatCentsShort(-row.leftCents) + ' past the plan';
 }

@@ -302,7 +302,7 @@ function renderPractice() {
     ? 'Same as when you started.'
     : gainText(totals.sinceStartCents, null) + ' since you started with ' + formatCents(practice.portfolio.startCents) + '.';
   byId('wallet-note').textContent = totals.missingPrices
-    ? 'Some holdings have no price yet, so they count at what you paid. Press "Refresh prices".'
+    ? 'Some holdings have no price yet, so they count at what you paid. Press "Refresh".'
     : '';
 
   const quote = practice.shown;
@@ -331,8 +331,10 @@ function renderPractice() {
     detail.className = 'muted';
     detail.textContent = 'Paid ' + formatCents(row.avgCostCents) + ' each' +
       (row.priceCents === null ? '' : ' · now ' + formatCents(row.priceCents) + (row.sample ? ' (sample)' : '')) +
-      ' · worth ' + (row.valueCents === null ? '?' : formatCents(row.valueCents)) +
-      ' · ' + gainText(row.gainCents, row.gainPercent);
+      // No price yet: say what to do, instead of "worth ?".
+      (row.valueCents === null
+        ? ' · not priced yet, press Refresh'
+        : ' · worth ' + formatCents(row.valueCents) + ' · ' + gainText(row.gainCents, row.gainPercent));
     item.append(head, detail);
     list.append(item);
   });

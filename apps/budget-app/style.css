@@ -1032,7 +1032,9 @@ h2 { font-size: 1.05rem; font-weight: 650; margin-bottom: 14px; }
 /* ---------- The + button and the sheet ---------- */
 .fab {
   position: fixed;
-  right: max(20px, calc(50% - 17rem + 4px)); /* stay inside the column on wide screens */
+  /* On a phone: 20px from the edge. On a wide window: in the empty margin
+     just outside the column, so it never sits on top of an amount. */
+  right: max(20px, calc(50% - 17rem - 76px));
   bottom: 24px;
   width: 60px;
   height: 60px;
@@ -1042,7 +1044,7 @@ h2 { font-size: 1.05rem; font-weight: 650; margin-bottom: 14px; }
   color: var(--accent-ink);
   font-size: 2rem;
   line-height: 1;
-  box-shadow: 0 8px 24px rgba(31, 47, 74, 0.28);
+  box-shadow: 0 8px 24px rgba(60, 45, 30, 0.28); /* warm brown, like --shadow (it was navy) */
   cursor: pointer;
   z-index: 5;
 }
@@ -1454,4 +1456,107 @@ a:focus-visible,
   .more-card summary::after {
     transition: transform var(--dur) var(--ease);
   }
+}
+
+/* ---------- Design pass 3 (Dec 2026): gaps, wallet row, goal links, columns ---------- */
+
+/* An empty message under a row of buttons kept a blank line "so the buttons
+   don't jump". But these messages sit BELOW their buttons, so nothing above
+   them can jump: the blank line was only a hole in the card. */
+#rollover-message:empty,
+#trade-message:empty,
+.form-actions + .form-message:empty {
+  min-height: 0;
+  margin: 0;
+}
+
+/* Look up and Live prices: a little air between the text box and its button. */
+#quote-form .form-actions,
+#key-form .form-actions { margin-top: 8px; }
+
+/* Practice wallet: Cash and Invested side by side, Total on its own row
+   under a dashed line. (Total kept the dashed LEFT border meant for three
+   figures in a row, which left a stray line beside a centred number.) */
+#panel-practice .summary { grid-template-columns: 1fr 1fr; }
+.summary-item.summary-left {
+  border-left: 0;
+  border-top: 1px dashed var(--border);
+  margin-top: 4px;
+  padding-top: 10px;
+}
+
+/* A goal's two quiet links on one row: the question left, Delete right. */
+.goal-links {
+  display: flex;
+  flex-wrap: wrap;            /* the "Delete for good?" box drops to its own line */
+  justify-content: space-between;
+  align-items: center;
+  column-gap: 12px;
+}
+.goal-links .quiet-button { width: auto; margin: 0; }
+.goal-links .delete-area { margin-top: 0; }
+
+/* The "Delete for good?" box takes the whole row, under the link, instead of
+   being squeezed beside it. :has() reads "a delete area that contains the box". */
+.goal-links .delete-area:has(.delete-confirm) { flex-basis: 100%; }
+
+/* "See entries" in the top card: a quiet link, 44px tall for a thumb. */
+.jump-link {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+/* In and Out share a row; Left gets its own row below, like Total in the
+   practice wallet. Three side by side was too tight on a phone and in the
+   laptop columns: an amount like $12,500.00 broke in the middle. */
+#this-month .summary { grid-template-columns: 1fr 1fr; }
+#this-month .summary-item:last-child {
+  grid-column: 1 / -1;
+  border-left: 0;
+  border-top: 1px dashed var(--border);
+  margin-top: 4px;
+  padding-top: 10px;
+}
+
+/* A narrow phone (under 400px). */
+@media (max-width: 399px) {
+  /* The title and the two tabs don't fit side by side at 320px: let the tabs
+     drop to their own line. */
+  .app-header { flex-wrap: wrap; }
+  /* Four columns of amounts: slightly smaller text so the table fits its card. */
+  .whatif-table { font-size: 0.8rem; }
+  .whatif-table th,
+  .whatif-table td { padding-left: 2px; padding-right: 2px; }
+}
+/* A very large amount breaks onto a second line instead of pushing the card
+   wider than the screen. */
+.summary-item { min-width: 0; }
+.summary-value { overflow-wrap: anywhere; text-align: center; }
+
+/* A laptop is wide: two columns instead of one long strip with empty space
+   on both sides. Each .column box from index.html is one column of a grid.
+   The cards never move from one column to the other, so opening "New bill"
+   or Settings only makes its own column longer and nothing jumps.
+   minmax(0, 1fr): two equal columns that may shrink, so a wide table can't
+   stretch one of them. :not([hidden]) leaves the hidden tab hidden. */
+@media (min-width: 60rem) {
+  .app-header,
+  main {
+    /* 160px = 80px each side, the room the round + button needs beside the
+       columns on a window that is only just wide enough. */
+    max-width: min(66rem, calc(100% - 160px));
+  }
+  #panel-budget:not([hidden]),
+  #panel-practice:not([hidden]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 18px;
+    align-items: start;
+  }
+  .fab { right: max(20px, calc(50% - 33rem - 76px)); } /* the column is twice as wide here */
 }

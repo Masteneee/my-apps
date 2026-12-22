@@ -1932,3 +1932,43 @@ The automatic checker (axe) already passed: every box had a label, every card a 
 **Files:** `logic.js` (`billsDueThisMonthCents`, `safeToSpend`, `decodeBankText`, `guessBankColumns`, `lookAlikeCount`), `app.js`, `tests.js`. 222 tests before, 232 now.
 
 **Try it yourself.** Add a bill due tomorrow and watch Safe to spend go down. Log an expense with the bill's name in the note: does the number change again? Then change that expense to half the amount: what is set aside now, and why?
+
+## Design pass 3: order, columns, colours (Dec 2026)
+
+A review of the real screens, filled with a month of entries, on a phone (390 wide) and a laptop (1366 wide), light and dark. Five things changed. Nothing saved changed shape.
+
+1. **The "What if" table was cut off on a phone** ("$194,511.57" ran out of its card) and sat right under the hero. It now shows whole dollars and lives after Goals, where saving is the subject.
+2. **The page was one strip about 7,000px long, even on a laptop.** Entries, the longest card, is now last (Settings sits just above it), so Plan, Goals and Bills are no longer buried under it. Because that puts Entries far down on a phone, the top card has a "See entries" link that jumps to it. On a window 960px wide or more, the cards sit in two columns. With no entry at all, "Spending days" and "Six months" stay hidden instead of showing an empty calendar and an empty chart.
+3. **The donut and the Plan bars were still the old navy blues.** Three slices were too pale on the light paper and two too dark on the dark paper. They are now six stamp-ink colours (copper, teal, orchid, ochre, ink blue, warm grey), three darker and three lighter.
+4. **Holes in cards.** An empty message kept a blank line under buttons; the wallet's Total had a stray dashed line beside it; "Get price" touched its text box.
+5. **Words.** "You paid $12.99 on Yesterday" is now "yesterday"; the wallet says Press "Refresh" (the button's real name); a holding with no price says "not priced yet, press Refresh" instead of "worth ?"; a Plan row says "$118.10 left" (the limit is already on the line above); a goal's "What could this become?" and "Delete" share one row.
+
+**Concept: two boxes and a grid.** In `index.html` the cards sit in two plain `<div class="column">` boxes: this month (up to Plan) and what you keep (Goals to Entries). On a phone the boxes just follow each other. From 960px, `display: grid` with `grid-template-columns: minmax(0, 1fr) minmax(0, 1fr)` puts them side by side; `align-items: start` stops the shorter one from being stretched. The order in the HTML does not change, so a screen reader and the Tab key go through the cards exactly as on a phone. The first try was `columns: 2`, which pours cards like newspaper text. It looked the same, but the browser re-balances the two columns every time a card gets taller: opening "New bill" could throw the card you just clicked off the screen. With two fixed boxes a card never changes column.
+
+**Concept: a media query by width.** `@media (min-width: 60rem) { ... }` only applies when the window is at least 60rem (960px) wide. Below that, the phone layout is untouched.
+
+**Concept: one colour set for two themes, and colour-blind readers.** The category colours live in `logic.js`, not in the CSS tokens, so the same six are used in light and dark. A shape that carries meaning needs 3:1 against its background. To pass on near-white paper AND near-black paper, a colour has to be a middle tone, which leaves a narrow band of lightness. Inside that band the six still differ in lightness, not only in hue: three sit near the dark edge (Food, Transport, Bills) and three near the light edge (Fun, School, Other). About 1 person in 12 mixes up some hues, mostly red and green; to them a teal and a plum of the same lightness are the same grey-ish colour, but a darker slice next to a lighter one still reads.
+
+**Concept: `:empty`.** `.form-message:empty` matches the paragraph only while it has no text at all. The moment app.js writes a message into it, the rule stops applying and the normal spacing comes back.
+
+**Choice: the columns are fixed, not balanced.** The right column is usually longer (it holds Entries). That is the price for cards that stay where they are. Also in that media query: `max-width: min(66rem, calc(100% - 160px))` keeps 80px free on each side, so the round + button is never on top of a card.
+
+**Concept: giving focus back.** `render()` rebuilds the entry list, so the button you clicked to edit an entry is thrown away and a new one is drawn. Focus that was on the old button falls back to the top of the page. `startEditing` now calls `.focus({ preventScroll: true })` on the new button right after `render()`; the sheet remembers it and returns there on Save or Escape. The `?.` before `.focus` means "only if the button was found".
+
+**Concept: `:has()`.** `.delete-area:has(.delete-confirm)` matches the delete area only while the "Delete for good?" box is inside it. Then it takes the full row instead of being squeezed beside the link.
+
+**Room for the amounts.** In, Out and Left side by side were too tight: the card scrolled sideways at 320px, and $12,500.00 broke in the middle on a laptop. Left now has its own row at every width. Under 400px, the tabs also drop under the title and the "What if" table uses slightly smaller text.
+
+**Files:** `index.html` (cards moved, two ids, the two `.column` boxes on both tabs, the "See entries" link), `style.css` (the + button's place and shadow, the "Design pass 3" block at the end), `app.js` (`renderLeftoverCard`, `renderCharts`, the goal links row, the price slip sentence, focus in `startEditing`), `practice.js` (two sentences), `logic.js` (`CATEGORY_COLORS`, `budgetStatusText`), `tests.js` (one expected sentence). 232 tests before, 232 now.
+
+**Try it yourself.** In `logic.js`, change `Fun` in `CATEGORY_COLORS` to a very pale colour like `#f3d9ea`, reload, and look at the donut in light mode: the slice almost disappears. Put the DevTools colour picker on it to read the contrast ratio, then find a pink that gets back above 3:1 in both light and dark mode. Then, in DevTools > Rendering > "Emulate vision deficiencies", pick Deuteranopia and check that you can still tell Fun from Transport.
+
+<details><summary>Quiz: on a laptop, Goals is drawn at the top right, beside the top card. Does the Tab key go there second?</summary>
+
+No. The grid only decides where the two boxes are drawn. The Tab key follows the order in the HTML: every card of the left box first (down to Plan), then Goals and the rest of the right box.
+</details>
+
+<details><summary>Quiz: are the new category colours written into a backup file?</summary>
+
+No. An entry saves the category's name ("Food"). The colour is looked up in `CATEGORY_COLORS` each time the chart is drawn, so old backups show the new colours.
+</details>

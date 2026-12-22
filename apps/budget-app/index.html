@@ -29,6 +29,10 @@
 
   <main>
     <div id="panel-budget" role="tabpanel" aria-labelledby="tab-budget">
+    <!-- Two plain boxes of cards. On a phone they simply follow each other.
+         On a wide window each box is a column: this month on the left, what
+         you plan and keep on the right. -->
+    <div class="column">
     <!-- One calm "hero" card at the top, like the
          Journal app. The month switcher is two small arrows around the name. -->
     <section id="this-month" class="card hero" aria-labelledby="month-title">
@@ -59,16 +63,8 @@
         </div>
       </div>
       <p id="left-note" class="gentle-note" hidden></p>
-    </section>
-
-    <!-- Only shows when this month's "Left" is above zero. -->
-    <section id="leftover-card" class="card" aria-labelledby="leftover-title" hidden>
-      <h2 id="leftover-title">What if you set <span id="leftover-amount"></span> aside every month?</h2>
-      <table class="whatif-table">
-        <thead><tr><th scope="col">After</th><th scope="col">You put in</th><th scope="col">At 3% a year</th><th scope="col">At 6% a year</th></tr></thead>
-        <tbody id="leftover-rows"></tbody>
-      </table>
-      <p class="muted small">Examples, not predictions, in CAD. Real years go up and down (some drop 30%+), and past results don't predict the future.</p>
+      <!-- The list of entries is at the bottom of the page: one tap to get there. -->
+      <a href="#list-title" class="jump-link">See entries</a>
     </section>
 
     <!-- First steps: app.js fills it, and hides it when all
@@ -102,12 +98,12 @@
       <p class="chart-key"><span class="key-line"></span> <span id="pace-this-label">This month</span> <span class="key-line is-dashed"></span> <span id="pace-last-label">Last month</span></p>
     </section>
 
-    <section class="card" aria-labelledby="heat-title">
+    <section id="heat-card" class="card" aria-labelledby="heat-title">
       <h2 id="heat-title">Spending days</h2>
       <div id="heat-box"></div>
     </section>
 
-    <section class="card" aria-labelledby="trend-title">
+    <section id="trend-card" class="card" aria-labelledby="trend-title">
       <h2 id="trend-title">Six months</h2>
       <div id="trend-box" class="chart-box"></div>
       <p class="chart-key"><span class="key-dot is-in"></span> In <span class="key-dot is-out"></span> Out</p>
@@ -118,13 +114,6 @@
       <h2 id="compare-title">vs last month</h2>
       <ul id="compare-list" class="compare-list"></ul>
       <p id="compare-empty" class="empty-message"></p>
-    </section>
-
-    <!-- This month's entries, newest first. Tap one to edit it. -->
-    <section class="card" aria-labelledby="list-title">
-      <h2 id="list-title">Entries</h2>
-      <ul id="entry-list" class="entry-list"></ul>
-      <p id="list-empty" class="empty-message">Nothing yet. Tap + to add.</p>
     </section>
 
     <!-- A monthly budget per category. -->
@@ -168,6 +157,8 @@
       </details>
     </section>
 
+    </div>
+    <div class="column">
     <!-- Savings goals. -->
     <section class="card" aria-labelledby="goals-title">
       <h2 id="goals-title">Goals</h2>
@@ -193,6 +184,18 @@
           </div>
         </form>
       </details>
+    </section>
+
+    <!-- Only shows when this month's "Left" is above zero. It sits after Goals:
+         both are about money you set aside, and the top of the page stays
+         for what happened this month. -->
+    <section id="leftover-card" class="card" aria-labelledby="leftover-title" hidden>
+      <h2 id="leftover-title">What if you set <span id="leftover-amount"></span> aside every month?</h2>
+      <table class="whatif-table">
+        <thead><tr><th scope="col">After</th><th scope="col">You put in</th><th scope="col">At 3% a year</th><th scope="col">At 6% a year</th></tr></thead>
+        <tbody id="leftover-rows"></tbody>
+      </table>
+      <p class="muted small">Examples, not predictions, in CAD. Real years go up and down (some drop 30%+), and past results don't predict the future.</p>
     </section>
 
     <!-- The punch card. app.js fills #punch-grid. -->
@@ -291,6 +294,17 @@
       <p id="bank-message" class="form-message" role="status" aria-live="polite"></p>
     </details>
 
+    <!-- This month's entries, newest first. Tap one to edit it. The list is
+         last because it is the longest card: above Plan, Goals and Bills it
+         pushed them several screens down. "See entries" in the top card
+         jumps here. -->
+    <section class="card" aria-labelledby="list-title">
+      <h2 id="list-title" tabindex="-1">Entries</h2>
+      <ul id="entry-list" class="entry-list"></ul>
+      <p id="list-empty" class="empty-message">Nothing yet. Tap + to add.</p>
+    </section>
+    </div>
+
     <!-- The add form lives in a "sheet" that slides up from the
          bottom, opened by the round + button. <dialog> is built into browsers:
          showModal() opens it on top of the page, close() hides it, and the
@@ -353,6 +367,7 @@
 
     <!-- Practice investing with fake money. -->
     <div id="panel-practice" role="tabpanel" aria-labelledby="tab-practice" hidden>
+      <div class="column">
       <!-- Opened from a savings goal's "Practice investing this amount". -->
       <section id="whatif-card" class="card" aria-labelledby="whatif-title" hidden>
         <h2 id="whatif-title">What could <span id="whatif-amount"></span> become?</h2>
@@ -427,6 +442,8 @@
         </div>
       </section>
 
+      </div>
+      <div class="column">
       <!-- Six short lessons, max 80 words each (tests.js checks). -->
       <section class="card" aria-labelledby="lessons-title">
         <h2 id="lessons-title">Lessons</h2>
@@ -469,6 +486,7 @@
         </form>
         <p id="key-message" class="form-message" role="status" aria-live="polite"></p>
       </details>
+      </div>
     </div>
   </main>
 
