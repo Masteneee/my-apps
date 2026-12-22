@@ -19,7 +19,7 @@
 - `tests.js`: 25 tests for logic.js.
 
 ### Decisions
-- **Verdict cut-offs are a house rule:** 15%+ under the median = aubaine (renamed from "Vol" on Dec 22: in Quebec French "c'est du vol" means a rip-off), 5-15% = good, within ±5% = market price, 5%+ over = expensive. Under 5 comparables the verdict says "peu de comparables".
+- **Verdict cut-offs are a house rule:** 15 to 30% under the median = aubaine, 30%+ = "À vérifier (trop bas)" (often rebuilt, accident-titled or a scam) (renamed from "Vol" on Dec 22: in Quebec French "c'est du vol" means a rip-off), 5-15% = good, within ±5% = market price, 5%+ over = expensive. Under 5 comparables the verdict says "peu de comparables".
 - **No scraping.** Marketplace and AutoTrader don't allow it, and it breaks often. Pasting 5 prices takes a minute and keeps the app simple.
 - **Upkeep default $1,000/year is a rough guess** for an older used car, not a statistic. Change it.
 - **Gas price and insurance start empty** on purpose: a wrong default would look like a real number.

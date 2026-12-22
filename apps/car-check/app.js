@@ -114,6 +114,7 @@ function render() {
   $('detail').replaceChildren(...detail.map((t) => li(t)));
 
   const warnings = [...r.flags];
+  if (r.verdict.key === 'check') warnings.push("30 % ou plus sous le marché : cherche « reconstruit », « VGA », « tel quel », et vérifie au RDPRM avant d'y croire.");
   if ($('km').value.trim() && !car.km) warnings.push('Kilométrage illisible : écris-le comme 145000 ou 145 000.');
   if (!costs.insuranceCents) warnings.push("Assurance pas entrée : le coût mensuel est trop bas.");
   if (r.ignoredCount) warnings.push('Prix semblables illisibles, pas comptés : ' + r.ignoredCount + '.');

@@ -171,11 +171,14 @@ function percentBelowMedian(priceCents, medianCents) {
 }
 
 // Turns that percent into a verdict. The cut-offs are our own rule of
-// thumb, not an official scale: 15%+ under the market is a steal.
+// thumb, not an official scale: 15 to 30% under the market is an aubaine,
+// more than that is suspicious. Same rule as the car picks proposal.
 function verdict(percentBelow, comparableCount) {
   if (percentBelow === null) return { key: 'none', label: 'Ajoute des prix comparables' };
   let result;
-  if (percentBelow >= 15) result = { key: 'steal', label: 'Aubaine' };
+  // 30%+ under is too good: often a rebuilt or accident title, or a scam.
+  if (percentBelow >= 30) result = { key: 'check', label: 'À vérifier (trop bas)' };
+  else if (percentBelow >= 15) result = { key: 'steal', label: 'Aubaine' };
   else if (percentBelow >= 5) result = { key: 'good', label: 'Bon prix' };
   else if (percentBelow > -5) result = { key: 'fair', label: 'Prix du marché' };
   else result = { key: 'high', label: 'Cher pour le marché' };

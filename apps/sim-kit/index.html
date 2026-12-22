@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Only our own files may run. Nothing is sent anywhere: no connect-src. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Sim Kit: physics clips for Shorts</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <h1>Sim Kit</h1>
+    <p class="muted">Real physics on a 1080 × 1920 canvas, recorded to a video file for Shorts.</p>
+  </header>
+
+  <main class="layout">
+    <form id="form" class="card" autocomplete="off">
+      <label class="field">Simulation
+        <select id="preset">
+          <option value="projectile">Projectile: no air vs air drag</option>
+          <option value="pendulum">Pendulum: small-angle formula vs real</option>
+        </select>
+      </label>
+
+      <label class="field">Title on the video (your hook)
+        <input id="title" maxlength="90">
+        <span class="hint">Up to 3 lines on the video. Keep it short: it has to read in one second.</span>
+      </label>
+
+      <fieldset id="projectileFields">
+        <legend>Projectile</legend>
+        <label class="field">Quick fill
+          <select id="object">
+            <option value="baseball">Baseball (145 g, 7.4 cm)</option>
+            <option value="pingpong">Ping-pong ball (2.7 g, 4 cm)</option>
+            <option value="soccer">Soccer ball (430 g, 22 cm)</option>
+            <option value="shotput">Shot put (7.26 kg, 12 cm)</option>
+            <option value="custom">Custom (keep my numbers)</option>
+          </select>
+          <span class="hint">Fills the fields below. Cd values are typical, not exact (see README).</span>
+        </label>
+        <div class="row">
+          <label class="field">Launch speed (m/s)<input id="speed" type="number" step="any" min="0"></label>
+          <label class="field">Angle (degrees)<input id="angle" type="number" step="any" min="0" max="90"></label>
+        </div>
+        <div class="row">
+          <label class="field">Mass (kg)<input id="mass" type="number" step="any" min="0"></label>
+          <label class="field">Drag coefficient Cd<input id="cd" type="number" step="any" min="0"></label>
+        </div>
+        <label class="field">Cross-section area (m²)
+          <input id="area" type="number" step="any" min="0">
+          <span class="hint">For a ball: π × (diameter ÷ 2)². Air: 1.225 kg/m³, g = 9.81 m/s².</span>
+        </label>
+      </fieldset>
+
+      <fieldset id="pendulumFields" hidden>
+        <legend>Pendulum</legend>
+        <div class="row">
+          <label class="field">Length (m)<input id="length" type="number" step="any" min="0"></label>
+          <label class="field">Start angle (degrees)<input id="startAngle" type="number" step="any" min="0" max="179"></label>
+        </div>
+        <label class="field">Simulated time (s)<input id="duration" type="number" step="any" min="1" max="120"></label>
+      </fieldset>
+
+      <div class="row">
+        <label class="field">Playback speed
+          <select id="playSpeed">
+            <option value="0.25">0.25× (slow motion)</option>
+            <option value="0.5">0.5× (slow motion)</option>
+            <option value="1" selected>1× (real time)</option>
+            <option value="2">2× (fast)</option>
+          </select>
+        </label>
+        <label class="field">Hold last frame (s)<input id="hold" type="number" step="any" min="0" max="10" value="3"></label>
+      </div>
+
+      <label class="check"><input id="guides" type="checkbox" checked> Show Shorts safe-area guides (never recorded)</label>
+
+      <ul id="errors" class="errors" aria-live="polite"></ul>
+
+      <div class="buttons">
+        <button id="play" type="button" class="btn">Play</button>
+        <button id="reset" type="button" class="btn secondary">Reset</button>
+        <button id="record" type="button" class="btn record">Record video</button>
+      </div>
+      <p id="status" class="hint" aria-live="polite"></p>
+      <p id="download" class="hint"></p>
+    </form>
+
+    <section class="stage-wrap">
+      <!-- The canvas really is 1080 × 1920 pixels; CSS only shows it smaller. -->
+      <canvas id="stage" width="1080" height="1920" aria-label="Simulation preview"></canvas>
+    </section>
+  </main>
+
+  <footer class="muted foot">
+    Everything runs on your device. Nothing is sent anywhere. Physics model: point mass, constant Cd, no wind or spin; the pendulum has a massless rod and no friction.
+  </footer>
+
+  <!-- Plain scripts in order, no modules, so it works by opening the file. -->
+  <script src="logic.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

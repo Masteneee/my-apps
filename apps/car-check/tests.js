@@ -79,6 +79,8 @@ test('percentBelowMedian sign: cheaper is positive', () => {
 });
 test('verdict thresholds', () => {
   assert.strictEqual(L.verdict(15, 6).key, 'steal');
+  assert.strictEqual(L.verdict(29.9, 6).key, 'steal');
+  assert.strictEqual(L.verdict(30, 6).key, 'check');
   assert.strictEqual(L.verdict(14.9, 6).key, 'good');
   assert.strictEqual(L.verdict(5, 6).key, 'good');
   assert.strictEqual(L.verdict(0, 6).key, 'fair');

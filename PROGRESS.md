@@ -74,3 +74,9 @@ Group small tasks: one subagent per phase is fine for phases 0 to 3.
   Concept worth understanding: a comma is a decimal point in French and a thousands separator in English, so the code looks at what follows it.
 - [ ] Stage 3: Compare 2 or 3 saved cars side by side, plus a 3-year cost view
 
+## 9. sim-kit (plain HTML/JS, see its CLAUDE.md)
+- [x] Stage 1: Projectile (no air vs drag) and pendulum (formula vs real) on a 1080x1920 canvas, live Record to .webm. Built Dec 22, 35 tests.
+- [ ] Stage 2: Deterministic frame export for ffmpeg + the EP.001 look (see PLAN.md)
+- [ ] Stage 3: Third preset
+- [ ] Stage 4: Polish for the channel
+

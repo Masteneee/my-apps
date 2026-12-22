@@ -17,7 +17,7 @@ price and the reference value, or uses my own insurance quote and my own km.
 ### Stage 1: Deal check (done Dec 22, 2026)
 - Form: title, year, km, price, private or dealer, optional valeur estimative, link.
 - Comparable prices pasted one per line, median, % under or over, verdict
-  (15%+ under = aubaine, 5-15% = good, ±5% = market, 5%+ over = expensive).
+  (30%+ under = à vérifier, 15-30% under = aubaine, 5-15% = good, ±5% = market, 5%+ over = expensive).
 - Taxes: private = QST 9.975% on max(price, valeur estimative); dealer = GST 5% + QST.
 - Costs saved between visits: insurance, plates (default $346.42 = 2026 Montreal-area
   fee minus the SAAQ $50 rebate running to Aug 31 2027), km per year, L/100 km,
