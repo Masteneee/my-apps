@@ -32,7 +32,7 @@ Choices made when the task left something open (the simplest option each time):
 - **Budgets (3.2): one monthly limit per expense category, the same for every month.** Budgets are optional; a category without one isn't shown in "Monthly plan". Changing a limit also changes how past months look, because we don't store a history of limits (simplest). Looking back at October shows October's spending against today's limits.
 - **Going over a budget (3.2)** fills the bar in the category's usual calm colour and says "$12 more than planned. A plan is a guide, not a test." No red, no warning icon. "Remove" deletes a budget straight away without a confirm step: it's one number, quick to set again, and no history is lost.
 - **Budgets in backups (3.2):** like the wage, a budget from the file is used only for a category that has none here.
-- **"Remaining bills" (3.3) = the unspent part of the Bills budget.** The app has no list of bills, so if you set a Bills budget of $80 and have logged $30 of Bills, $50 is kept aside. No Bills budget means nothing is kept aside for bills (the card doesn't nag about it). Bills spent past the budget count as 0 still to pay, never negative.
+- **"Remaining bills" (3.3) = the unspent part of the Bills budget, or what is still to pay on this month's bills in the Bills list, whichever is bigger (changed Dec 2026, see "Bills and bank import fixes").** With only a budget: if you set a Bills budget of $80 and have logged $30 of Bills, $50 is kept aside. No Bills budget and no bill due means nothing is kept aside for bills (the card doesn't nag about it). Bills spent past the budget count as 0 still to pay, never negative.
 - **"Money planned for goals" (3.3):** only goals with a date have a monthly plan: what was still missing on the 1st of the month, shared equally over the months left (this month and the target month included), rounded up to the cent. Goals without a date, already reached, or whose date has passed plan nothing (a passed date gets a calm "No rush" line). For each goal, the bigger of "this month's plan" and "money added this month" is set aside, because money you already put in a goal is no longer in your pocket.
 - **Days left include today (3.3):** on Nov 5 there are 26 days left, on the last day of the month 1. The per-day amount is rounded DOWN to the cent ($100 over 3 days = $33.33), so the app never promises a cent that isn't there.
 - **Safe to spend is only shown for the current month (3.3),** since it's about the days left. When nothing extra is available (no income yet, more out than in, or everything set aside), the big number is hidden and a calm sentence explains why. It never shows a negative number. "Left this month" turned grey so this box is the one highlighted number.
@@ -1469,7 +1469,7 @@ while (due < todayIsoDate && count < 1200) {
 - `tests.js`: 5 new tests (138 in total).
 
 ### Decisions
-- **Bills don't change "Safe to spend" yet.** That number already counts the "Bills" budget category. Counting both would subtract bills twice. A later task could link them.
+- **Bills didn't change "Safe to spend" at first.** That number already counted the "Bills" budget category, and counting both would subtract bills twice. Linked in Dec 2026: see "Bills and bank import fixes".
 - **Remove has no "are you sure?".** A bill takes 10 seconds to add back, unlike a goal with its savings history.
 - **The total says "about"**, because monthly bills times 12 is a close estimate (prices change, you might cancel).
 
@@ -1913,3 +1913,22 @@ The automatic checker (axe) already passed: every box had a label, every card a 
 - **"Added $X" is announced after the save**, so a refused save is heard as the failure, not as success.
 - **Escape only answers the question you are in** (`event.target.closest('.delete-confirm')`), not Escape typed in another goal's "Add money" box.
 - **Removing a budget is said once** (the toast), not twice: two live regions with the same sentence are both read.
+
+## Bills and bank import fixes (Dec 2026)
+
+1. **Safe to spend ignored the Bills list.** With $600 of rent due on the 28th, it still said $100 a day. Now what is still to pay on this month's bills is set aside. An expense with the bill's name in its note takes off what you paid (half the rent leaves the other half). Without the name, category "Bills" and the exact amount also counts as the payment. One expense never pays two bills.
+2. **Bank files with old accents.** Some files are Windows-1252, not UTF-8, and "Dépôt" came out broken, so its column wasn't recognised. `decodeBankText` reads UTF-8 first, and the older way only if some letters are unreadable and no accented letter came out right (one cut-off letter at the end of a UTF-8 file isn't enough).
+3. **Files with no header could take the account number as the amount.** A guessed amount column must now show cents in one of the first 30 lines. If none does, the menu stays empty and says "Pick the amount column.". If the file has whole-dollar amounts and a balance with cents, the guess lands on the balance: check the preview.
+4. **Look-alikes.** "coffee" typed by hand and "TIM HORTONS #123" from the bank are two different notes, so the same coffee counted twice. The preview now says "1 looks like an entry you already have (same day and amount)". It only warns: you delete the double yourself.
+
+**Concept: two views of the same thing, take the bigger.** The Bills budget and the Bills list both describe your bills. Adding them would count the rent twice, so `safeToSpend` uses `Math.max(budget left, bills to pay)`.
+
+**Choice: a bill stays set aside after its date, until you log the payment.** The first version dropped it the day after, so with $2,000 and an unpaid $600 rent, Dec 28 said $350 a day and Dec 29 said $666. If you never log your bills, "left" still contains the rent money all month, so keeping it aside is right for you too. The new month starts fresh.
+
+**When it can still be too low:** a payment the app can't recognise (another amount without the name, or a category other than Bills without the name), a bill that cost less than its amount in the list (the rest looks like it's still to pay), a bill paid at the end of the month before, two bills with the same name, or a Bills budget with the rent logged under another category (imported lines start as "Other"). Putting the bill's name in the note and picking "Bills" fixes the payments the app didn't recognise. For a cheaper bill, remove it from the list and add it again with the new amount. **When it can be too high:** an expense in "Bills" that happens to cost exactly the same as an unpaid bill counts as its payment.
+
+**Still open:** files with no header and two columns (out and in) need you to pick the "in" column. We have no real file to check a guess against.
+
+**Files:** `logic.js` (`billsDueThisMonthCents`, `safeToSpend`, `decodeBankText`, `guessBankColumns`, `lookAlikeCount`), `app.js`, `tests.js`. 222 tests before, 232 now.
+
+**Try it yourself.** Add a bill due tomorrow and watch Safe to spend go down. Log an expense with the bill's name in the note: does the number change again? Then change that expense to half the amount: what is set aside now, and why?

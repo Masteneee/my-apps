@@ -32,7 +32,7 @@ It prints `All tests passed (N tests)`. GitHub Actions runs the same command on 
 
 12. Goals: in **Savings goals**, create "Bike", `300`, a date a few months away. Type `20` in its box, **Add money**: "$20.00 of $300.00", a 6% bar and "This month's plan". Reload: still there. **Delete goal** asks first.
 13. Budgets: in **Monthly plan**, pick Fun, type `50`, **Save budget**. Spend $62 on Fun: the bar is full, same calm colour, and it says "$12 more than planned". **Remove** takes it away.
-14. Safe to spend: with money in logged, the top box shows "$X a day" and the math in words. Set a Bills budget and a dated goal: their amounts are subtracted. Log more out than in: the number disappears and a calm sentence shows instead. Look at a previous month: the box hides.
+14. Safe to spend: with money in logged, the top box shows "$X a day" and the math in words. Set a Bills budget and a dated goal: their amounts are subtracted. So is a bill in the Bills list for this month until you log its payment (the list or the budget, whichever is bigger). Log more out than in: the number disappears and a calm sentence shows instead. Look at a previous month: the box hides.
 15. Budget style: tap **50/30/20**. The rule is explained and three bars show Needs, Wants and Savings against 50/30/20 of your money in. Reload: still 50/30/20.
 16. Rollover: add a Fun entry dated last month (e.g. $30), set Fun to $50, tick **Roll unspent budget over**: this month's Fun becomes $70 with "Includes $20 not spent in October". Untick: back to $50.
 17. Backup: export, then import in a private window: entries, goals, budgets and settings all come back. An old backup from before Phase 3 still imports (entries and wage).

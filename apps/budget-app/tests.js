@@ -1381,6 +1381,78 @@ function makeBill(overrides) {
   return { id: 'b1', name: 'Phone', amountCents: 3500, period: 'month', firstDue: '2026-12-15', createdAt: 1, ...overrides };
 }
 
+const rentBill = makeBill({ id: 'r', name: 'Rent', amountCents: 60000, firstDue: '2026-10-28' });
+const billsDue = (bills, entries, today = '2026-12-10') => logic.billsDueThisMonthCents(bills, entries, today);
+
+test('billsDueThisMonthCents: this month\'s bills, also after their date', () => {
+  assert.strictEqual(billsDue([rentBill, makeBill()], []), 63500); // Phone is due on the 15th
+  assert.strictEqual(billsDue([rentBill], [], '2026-12-28'), 60000);
+  assert.strictEqual(billsDue([rentBill], [], '2026-12-29'), 60000); // not logged yet: no jump the day after
+  assert.strictEqual(billsDue([makeBill({ firstDue: '2027-01-02' })], []), 0);
+  assert.strictEqual(billsDue([makeBill({ period: 'year', firstDue: '2026-03-01' })], []), 0);
+});
+
+test('billsDueThisMonthCents: a payment with the name takes off what was paid', () => {
+  assert.strictEqual(billsDue([rentBill], [makeEntry({ amountCents: 60000, note: 'December rent' })]), 0);
+  assert.strictEqual(billsDue([rentBill], [makeEntry({ amountCents: 62000, note: 'Rent' })]), 0); // never below 0
+  const half = makeEntry({ amountCents: 30000, note: 'Rent' });
+  assert.strictEqual(billsDue([rentBill], [half]), 30000);
+  assert.strictEqual(billsDue([rentBill], [half, half]), 0);
+  // Same word, other thing: only $12 is taken off, not the whole rent.
+  assert.strictEqual(billsDue([rentBill], [makeEntry({ category: 'Fun', amountCents: 1200, note: 'Rent a bike' })]), 58800);
+});
+
+test('billsDueThisMonthCents: without the name, category Bills and the exact amount', () => {
+  const paid = (fields) => makeEntry({ category: 'Bills', amountCents: 60000, note: '', ...fields });
+  assert.strictEqual(billsDue([rentBill], [paid()]), 0);
+  assert.strictEqual(billsDue([rentBill], [paid({ note: 'LOYER DEC' })]), 0); // the bank's own words
+  assert.strictEqual(billsDue([rentBill], [paid({ amountCents: 59900 })]), 60000);
+  assert.strictEqual(billsDue([rentBill], [paid({ category: 'Fun' })]), 60000);
+});
+
+test('billsDueThisMonthCents: a small named expense or a later bill does not confuse the match', () => {
+  // "Rent a bike" takes $12 off the rent, then the real rent still clears it.
+  const bike = makeEntry({ amountCents: 1200, note: 'Rent a bike' });
+  const rent = makeEntry({ category: 'Bills', amountCents: 60000, note: '' });
+  assert.strictEqual(billsDue([rentBill], [bike, rent]), 0);
+  // Paying a bill due in January leaves this month's bill of the same amount alone.
+  const phone = makeBill({ id: 'p', name: 'Phone', amountCents: 3500 });
+  const insurance = makeBill({ id: 'i', name: 'Phone insurance', amountCents: 3500, period: 'year', firstDue: '2027-01-10' });
+  const early = makeEntry({ category: 'Bills', amountCents: 3500, note: 'Phone insurance' });
+  assert.strictEqual(billsDue([phone, insurance], [early]), 3500);
+  // Same name twice: the payment goes to the one due this month.
+  const monthly = makeBill({ id: 'm', name: 'Phone insurance', amountCents: 3500 });
+  assert.strictEqual(billsDue([insurance, monthly], [early]), 0);
+});
+
+test('billsDueThisMonthCents: one payment never pays two bills', () => {
+  const netflix = makeBill({ id: 'n', name: 'Netflix', amountCents: 1500 });
+  const spotify = makeBill({ id: 's', name: 'Spotify', amountCents: 1500 });
+  const pay15 = (note) => makeEntry({ category: 'Bills', amountCents: 1500, note });
+  assert.strictEqual(billsDue([netflix, spotify], [pay15('')]), 1500);
+  assert.strictEqual(billsDue([netflix, spotify], [pay15(''), pay15('')]), 0);
+  assert.strictEqual(billsDue([netflix, spotify], [pay15(''), pay15('Netflix')]), 0);
+  // "Phone insurance" also contains "Phone": it goes to the longer name.
+  const insurance = makeBill({ id: 'i', name: 'Phone insurance', amountCents: 1000 });
+  assert.strictEqual(billsDue([makeBill(), insurance], [makeEntry({ amountCents: 1000, note: 'phone insurance' })]), 3500);
+});
+
+test('safeToSpend: rent paid with no note is subtracted once', () => {
+  const entries = [makeEntry({ type: 'income', category: 'Job', amountCents: 200000 }), makeEntry({ category: 'Bills', amountCents: 60000, note: '' })];
+  assert.strictEqual(logic.safeToSpend(entries, [], { Bills: 60000 }, '2026-12-10', [rentBill]).availableCents, 140000);
+});
+
+test('safeToSpend: the Bills list and the Bills budget are not added together', () => {
+  const income = [makeEntry({ type: 'income', category: 'Job', amountCents: 110000, date: '2026-12-01' })];
+  const rent = [makeBill({ name: 'Rent', amountCents: 60000, firstDue: '2026-12-28' })];
+  const safe = (limits, bills) => logic.safeToSpend(income, [], limits, '2026-12-21', bills);
+  assert.strictEqual(safe({}, rent).billsCents, 60000);
+  assert.strictEqual(safe({}, rent).perDayCents, 4545); // $500 over 11 days
+  assert.strictEqual(safe({ Bills: 60000 }, rent).billsCents, 60000); // the same rent, once
+  assert.strictEqual(safe({ Bills: 80000 }, rent).billsCents, 80000);
+  assert.strictEqual(safe({}, []).billsCents, 0);
+});
+
 test('addMonths keeps the day, or the last day of a shorter month', () => {
   assert.strictEqual(logic.addMonths('2027-01-31', 1), '2027-02-28');
   assert.strictEqual(logic.addMonths('2027-01-31', 2), '2027-03-31');
@@ -1504,6 +1576,40 @@ test('guessBankColumns: "Transaction Date" is the date, not the description', ()
   // A "Transaction Type" column holds DEBIT/CREDIT: the real description wins.
   const typed = logic.parseCsv('Date,Transaction Type,Description,Amount\n2026-12-01,DEBIT,IGA,-45.10');
   assert.strictEqual(logic.guessBankColumns(typed).description, 2);
+});
+
+test('guessBankColumns: without a header, an amount must show its cents', () => {
+  // Made-up line: account number, date, line number, description, amount.
+  const rows = logic.parseCsv('0123456,2026/12/01,00001,IGA,"1,045.10"');
+  assert.strictEqual(logic.guessBankColumns(rows).amount, 4); // not the account number
+  assert.strictEqual(logic.guessBankColumns(logic.parseCsv('2026-12-01;IGA;-45,10 $')).amount, 2);
+  assert.strictEqual(logic.guessBankColumns(logic.parseCsv('2026-12-01,IGA,(45.10)')).amount, 2);
+  // The first line can be whole dollars: one line with cents is enough.
+  const mixed = logic.parseCsv('2026-12-01,GAS,-20\n2026-12-02,IGA,-45.10\n2026-12-03,PAY,600.00');
+  assert.strictEqual(logic.guessBankColumns(mixed).amount, 2);
+  // No cents anywhere: no guess, you pick the column.
+  assert.strictEqual(logic.guessBankColumns(logic.parseCsv('2026-12-01,IGA,0123456')).amount, -1);
+});
+
+test('decodeBankText: UTF-8, or the older Windows-1252 when it is not valid UTF-8', () => {
+  const text = 'Date;Libellé;Dépôt';
+  assert.strictEqual(logic.decodeBankText(new TextEncoder().encode(text)), text);
+  // latin1 writes é and ô as the same single bytes as Windows-1252.
+  assert.strictEqual(logic.decodeBankText(Buffer.from(text, 'latin1')), text);
+  // A UTF-8 file cut in the middle of its last letter (é is 2 bytes): the rest stays right.
+  const cut = new TextEncoder().encode(text + ';é').slice(0, -1);
+  assert.strictEqual(logic.decodeBankText(cut), text + ';\uFFFD');
+});
+
+test('lookAlikeCount: same day and amount with another note, each entry used once', () => {
+  const typed = makeEntry({ type: 'expense', amountCents: 325, date: '2026-12-01', note: 'coffee' });
+  const line = { type: 'expense', amountCents: 325, date: '2026-12-01', note: 'TIM HORTONS #123' };
+  assert.strictEqual(logic.lookAlikeCount([typed], [line]), 1);
+  assert.strictEqual(logic.lookAlikeCount([typed], [line, line]), 1); // one coffee typed, so one look-alike
+  assert.strictEqual(logic.lookAlikeCount([typed], [{ ...line, date: '2026-12-02' }]), 0);
+  assert.strictEqual(logic.lookAlikeCount([typed], [{ ...line, type: 'income' }]), 0);
+  // Already imported (same note): that's "already here", not a look-alike.
+  assert.strictEqual(logic.lookAlikeCount([{ ...typed, note: line.note }], [line]), 0);
 });
 
 test('bankRowsToItems: one signed column, or two columns', () => {

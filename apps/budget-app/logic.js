@@ -668,6 +668,18 @@ function monthRecap(lastEntries, beforeEntries, goals, limits, lastKey) {
 const MAX_BANK_FILE_BYTES = 1024 * 1024; // 1 MB is years of transactions
 const MAX_BANK_ROWS = 5000;
 
+// Turns the file's bytes into text. Most files are UTF-8, but some banks still
+// use an older French/English alphabet, Windows-1252, where "é" is one byte
+// that means nothing in UTF-8 ("Dépôt" became "D?p?t", so the column names
+// weren't recognised). TextDecoder puts U+FFFD, the "unreadable" sign, in place of
+// such a byte. But a UTF-8 file cut in the middle of its last letter has one too:
+// if another accented letter (À to ÿ) came out right, the file IS UTF-8, so keep it.
+function decodeBankText(bytes) {
+  const text = new TextDecoder('utf-8').decode(bytes);
+  if (!text.includes('\uFFFD') || /[À-ÿ]/.test(text)) return text;
+  return new TextDecoder('windows-1252').decode(bytes);
+}
+
 // Splits CSV text into rows of cells. Handles "quoted, cells" and "" (a quote
 // inside quotes). The separator is whichever of , ; or tab appears most in
 // the first line. Empty lines are dropped.
@@ -779,7 +791,12 @@ function guessBankColumns(rows) {
   }
   // No header: the first cell that reads as a date, the first that reads as an amount, the longest text.
   const dateCol = first.findIndex((c) => parseBankDate(c, guessDateOrder([c])) !== null);
-  const amountCol = first.findIndex((c, i) => i !== dateCol && parseBankAmount(c) !== null && /\d/.test(c));
+  // An amount column must show cents (45.10 or 45,10) somewhere in the first 30
+  // lines: without that rule, an account number like 0123456 was read as $123,456.00.
+  // [.,]\d{2} = the cents, \D*$ = then nothing but signs like "$" or ")" to the end.
+  const showsCents = (c) => parseBankAmount(c) !== null && /[.,]\d{2}\D*$/.test(c);
+  const amountCol = first.findIndex((c, i) => i !== dateCol && parseBankAmount(c) !== null &&
+    rows.slice(0, 30).some((row) => showsCents(row[i])));
   let descCol = -1;
   first.forEach((c, i) => {
     if (i !== dateCol && i !== amountCol && (descCol < 0 || c.length > first[descCol].length)) descCol = i;
@@ -841,6 +858,16 @@ function onlyNewItems(existingEntries, items) {
     } else fresh.push(item);
   }
   return { fresh, alreadyHere };
+}
+
+// How many of the "new" lines look like an entry you typed yourself: same type,
+// day and amount, but another note ("coffee" by hand, "TIM HORTONS #123" from the bank).
+// Trick: count the matches once more with every note emptied. The matches that
+// only show up without the notes are the look-alikes.
+function lookAlikeCount(existingEntries, items) {
+  const withoutNote = (e) => ({ ...e, note: '' });
+  const loose = onlyNewItems(existingEntries.map(withoutNote), items.map(withoutNote));
+  return loose.alreadyHere - onlyNewItems(existingEntries, items).alreadyHere;
 }
 
 // Cuts text to at most `limit` characters without breaking an emoji in two.
@@ -1427,8 +1454,8 @@ function goalsSetAsideCents(goals, key) {
   return total;
 }
 
-// "Remaining bills": the app has no bills list, so we use the Bills budget.
-// The part of it not spent yet is money already promised to bills.
+// "Remaining bills", from the Bills budget: the part of it not spent yet is
+// money already promised to bills.
 // No Bills budget, or Bills already spent past it: 0.
 function billsStillToPayCents(monthEntries, limits) {
   const limitCents = limits.Bills || 0;
@@ -1439,15 +1466,58 @@ function billsStillToPayCents(monthEntries, limits) {
   return Math.max(0, limitCents - spentCents);
 }
 
+// "Remaining bills", from the Bills LIST: what is still to pay on every bill due
+// this month. A bill whose date has passed still counts until a payment is
+// logged: until then, its money is still inside "left" (see LEARNING.md).
+// Each expense pays at most ONE bill:
+// - the bill's name is in the note: the bill goes down by what you paid, so half
+//   the rent leaves the other half;
+// - no bill's name, but category Bills and exactly a bill's amount: that bill is paid.
+function billsDueThisMonthCents(bills, monthEntries, todayIsoDate) {
+  const key = monthKey(todayIsoDate);
+  // All bills, not only this month's: a payment noted "Phone insurance" (due in
+  // January) must find its own bill, or it would be taken for "Phone".
+  const rows = bills
+    .map((bill) => ({
+      bill,
+      leftCents: bill.amountCents,
+      dueThisMonth: monthKey(nextDueDate(bill, key + '-01')) === key,
+    }))
+    // Longest name first, so "Phone insurance" isn't taken for "Phone". Same
+    // length: the bill due this month first (true - false is 1).
+    .sort((a, b) => b.bill.name.length - a.bill.name.length || b.dueThisMonth - a.dueThisMonth);
+  const withoutName = [];
+  for (const entry of monthEntries) {
+    if (entry.type !== 'expense') continue;
+    const named = rows.find((row) => paymentMatchesBill(entry.note, row.bill.name));
+    if (named) named.leftCents -= entry.amountCents;
+    else if (entry.category === 'Bills') withoutName.push(entry);
+  }
+  const unpaid = rows.filter((row) => row.dueThisMonth);
+  // Second, so a payment WITH a name always goes to its own bill first.
+  for (const entry of withoutName) {
+    const same = unpaid.find((row) => row.leftCents > 0 && row.bill.amountCents === entry.amountCents);
+    if (same) same.leftCents = 0;
+  }
+  // Math.max: paying a bit more than planned doesn't make other bills cheaper.
+  return unpaid.reduce((sum, row) => sum + Math.max(0, row.leftCents), 0);
+}
+
 // All the numbers behind "safe to spend", for TODAY's month.
 // perDayCents is rounded DOWN to a whole cent: $100 over 3 days is $33.33 a
 // day, never $33.34 (rounding up would promise 1 cent that isn't there).
 // When nothing is available, perDayCents is 0, never negative.
-function safeToSpend(monthEntries, goals, limits, todayIsoDate) {
+// bills = [] means "an empty list if you don't pass one".
+function safeToSpend(monthEntries, goals, limits, todayIsoDate, bills = []) {
   const key = monthKey(todayIsoDate);
   const totals = monthTotals(monthEntries);
   const goalsCents = goalsSetAsideCents(goals, key);
-  const billsCents = billsStillToPayCents(monthEntries, limits);
+  // The Bills budget and the Bills list are two ways to plan the SAME bills, so
+  // we keep the bigger one. Adding them would set the rent aside twice.
+  const billsCents = Math.max(
+    billsStillToPayCents(monthEntries, limits),
+    billsDueThisMonthCents(bills, monthEntries, todayIsoDate),
+  );
   const availableCents = totals.leftCents - goalsCents - billsCents;
   const daysLeft = daysLeftInMonth(todayIsoDate);
   return {
@@ -2181,9 +2251,11 @@ if (typeof module !== 'undefined' && module.exports) {
     parseBankAmount,
     parseBankDate,
     guessDateOrder,
+    decodeBankText,
     guessBankColumns,
     bankRowsToItems,
     onlyNewItems,
+    lookAlikeCount,
     RECAP_DAYS,
     showRecap,
     monthRecap,
@@ -2236,6 +2308,7 @@ if (typeof module !== 'undefined' && module.exports) {
     goalMonthlyPlanCents,
     goalsSetAsideCents,
     billsStillToPayCents,
+    billsDueThisMonthCents,
     safeToSpend,
     safeToSpendDetail,
     goalPlanText,

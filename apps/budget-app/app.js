@@ -326,7 +326,7 @@ function renderMonthSwitcher(range, isThisMonth) {
 function renderSafeToSpend(monthEntries, today, isThisMonth) {
   safeBox.hidden = !isThisMonth; // looking back at October: "days left" makes no sense
   if (!isThisMonth) return;
-  const safe = safeToSpend(monthEntries, goals, budgets, today);
+  const safe = safeToSpend(monthEntries, goals, budgets, today, bills);
   const hasSome = safe.perDayCents > 0;
   safeLine.hidden = !hasSome;
   safePerDay.textContent = formatCents(safe.perDayCents);
@@ -1457,7 +1457,8 @@ const bankSelects = ['bank-date', 'bank-amount', 'bank-in', 'bank-desc'].map((id
 // Your column choices, read from the form.
 function bankMapping() {
   // A menu's value is always text ("2"), so Number() turns it into a column number.
-  const [date, amount, moneyIn, description] = bankSelects.map((select) => Number(select.value));
+  // Nothing picked yet is '', and Number('') is 0, the FIRST column: use -1 (none).
+  const [date, amount, moneyIn, description] = bankSelects.map((select) => (select.value === '' ? -1 : Number(select.value)));
   return {
     hasHeader: document.getElementById('bank-header').checked,
     date, amount, moneyIn, description,
@@ -1500,9 +1501,15 @@ function renderBankPreview() {
     list.appendChild(line);
   }
   const parts = [fresh.length + ' new'];
+  // Only a warning: two real $3 coffees on one day exist, so you decide.
+  const lookAlikes = lookAlikeCount(entries, items);
+  if (lookAlikes > 0) {
+    parts.push(lookAlikes + (lookAlikes === 1 ? ' looks like an entry' : ' look like entries') + ' you already have (same day and amount)');
+  }
   if (alreadyHere > 0) parts.push(alreadyHere + ' already here');
   if (skipped > 0) parts.push(skipped + ' unreadable');
-  document.getElementById('bank-summary').textContent = parts.join(' · ');
+  // No amount column: every line would be "unreadable", so say what to do instead.
+  document.getElementById('bank-summary').textContent = mapping.amount < 0 ? 'Pick the amount column.' : parts.join(' · ');
   document.getElementById('bank-import').disabled = fresh.length === 0;
 }
 
@@ -1517,7 +1524,8 @@ bankFile.addEventListener('change', async () => {
   }
   let text;
   try {
-    text = await file.text();
+    // The raw bytes, not file.text(): that always reads the file as UTF-8.
+    text = decodeBankText(await file.arrayBuffer());
   } catch (error) {
     // The file was moved or deleted after picking it, or can't be read.
     // Without this, nothing at all happened on the screen.
