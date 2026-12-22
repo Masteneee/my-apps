@@ -1,13 +1,14 @@
 "use client";
-// The /habits page: add a habit (checkbox, number or minutes), archive one,
-// or bring an archived one back. Archiving hides a habit from the check-in
+// The /habits page: add a habit (checkbox, number or minutes), change its name
+// or goal, archive one, or bring an archived one back. Archiving hides a habit from the check-in
 // but keeps its history for the streaks and calendars.
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { getCheckinStore, type Habit, type HabitType } from "@/lib/checkin";
-import { HABIT_NAME_MAX, habitErrorField, habitValueMax } from "@/lib/checkin/validation";
+import { getCheckinStore, type Habit, type HabitEdit, type HabitType } from "@/lib/checkin";
+import { goalFromText, HABIT_NAME_MAX, habitErrorField } from "@/lib/checkin/validation";
 import { neighbourAfterRemoval } from "@/lib/a11y";
+import { EditHabitForm } from "./EditHabitForm";
 import { focusSoon, useAnnounce } from "./useAnnounce";
 import { buttonPrimary, buttonSecondary, card, input, label, link } from "./ui";
 import { useRequireAccount } from "./useRequireAccount";
@@ -37,6 +38,14 @@ export function HabitsView() {
   const [target, setTarget] = useState("");
   const [icon, setIcon] = useState("");
   const [busy, setBusy] = useState(false);
+  // The box of the "Add a habit" form the error is about. null: no box's fault.
+  // Kept apart from `error`: restoring an archived habit can also say "You
+  // already have a habit with that name", and that's not about this form.
+  const [errorField, setErrorField] = useState<ReturnType<typeof habitErrorField>>(null);
+  // The id of the habit whose row is the edit form right now, and of the last
+  // one that was: its "Edit" button takes the focus back when the form closes.
+  const [editing, setEditing] = useState<string | null>(null);
+  const [lastEdited, setLastEdited] = useState<string | null>(null);
   // Says "Added Drink water", "Archived Stretch" out loud (accessibility pass 2).
   const { announce, region } = useAnnounce();
 
@@ -62,14 +71,14 @@ export function HabitsView() {
   async function handleAdd(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
+    setErrorField(null);
     setBusy(true);
     try {
       await getCheckinStore().createHabit({
         name,
         type,
         icon,
-        // An empty box means "no goal". Number() turns "8" into 8.
-        target: type === "checkbox" || target.trim() === "" ? null : Number(target),
+        target: type === "checkbox" ? null : goalFromText(target),
       });
       announce(`Added ${name.trim()}.`);
       setName("");
@@ -83,14 +92,37 @@ export function HabitsView() {
       // error IS about a box; a network error is not the Name box's fault, so
       // the focus stays put and role="alert" below reads it instead.
       const field = habitErrorField(message);
+      setErrorField(field);
       if (field) focusSoon(`habit-${field}`);
     } finally {
       setBusy(false);
     }
   }
 
+  function openEdit(habit: Habit) {
+    setEditing(habit.id);
+    setLastEdited(habit.id);
+  }
+
+  // Only closes THIS habit's form: if you opened another one while this one was
+  // saving, that form stays open and keeps the focus.
+  function closeEdit(habit: Habit) {
+    setEditing((now) => (now === habit.id ? null : now));
+  }
+
+  async function saveEdit(habit: Habit, edit: HabitEdit) {
+    const saved = await getCheckinStore().updateHabit(habit, edit); // an error here is shown by the form
+    // Swap the new version into the list: no need to load everything again.
+    setHabits((list) => (list ?? []).map((h) => (h.id === saved.id ? saved : h)));
+    closeEdit(habit);
+    announce(`Saved ${saved.name}.`);
+  }
+
   async function setArchived(habit: Habit, archived: boolean) {
     setError(null);
+    setErrorField(null);
+    // The focus goes where the lines below say, not to this habit's "Edit" button.
+    setLastEdited((now) => (now === habit.id ? null : now));
     // The habit moves to the other list and its button goes with it. The focus
     // goes to the same button on the next habit of the list it left, or, when
     // that list is now empty, to the "Name" box (archive) or "Active" (restore).
@@ -109,7 +141,6 @@ export function HabitsView() {
   if (!ready || (habits === null && !error)) return <SkeletonPage />;
 
   // aria-invalid + aria-describedby on the box the error is about.
-  const errorField = error ? habitErrorField(error) : null;
   const invalidIf = (field: "name" | "target" | "icon") =>
     errorField === field ? { "aria-invalid": true, "aria-describedby": "habit-error" } : {};
 
@@ -139,7 +170,11 @@ export function HabitsView() {
         </h2>
         {active.length === 0 && <p className="text-sm text-muted">None yet. Add your first one below.</p>}
         <ul className="space-y-2">
-          {active.map((habit) => (
+          {active.map((habit) => editing === habit.id ? (
+            <li key={habit.id}>
+              <EditHabitForm habit={habit} onSave={(edit) => saveEdit(habit, edit)} onCancel={() => closeEdit(habit)} />
+            </li>
+          ) : (
             <li key={habit.id} className="flex items-center gap-3 rounded-2xl border border-line bg-card px-4 py-3">
               <div className="min-w-0 flex-1">
                 <p className="truncate font-medium">
@@ -148,6 +183,15 @@ export function HabitsView() {
                 </p>
                 <p className="text-sm text-muted">{describeHabit(habit)}</p>
               </div>
+              <button
+                type="button"
+                autoFocus={lastEdited === habit.id}
+                onClick={() => openEdit(habit)}
+                aria-label={`Edit ${habit.name}`}
+                className="min-h-11 rounded-xl border border-line px-3 text-sm"
+              >
+                Edit
+              </button>
               <button
                 id={`archive-${habit.id}`}
                 type="button"
@@ -205,11 +249,11 @@ export function HabitsView() {
             </label>
             <input
               id="habit-target"
-              type="number"
+              // "text", not "number": see the amount box in CheckinSteps.tsx.
+              type="text"
               {...invalidIf("target")}
               inputMode="numeric"
-              min={1}
-              max={habitValueMax(type)}
+              autoComplete="off"
               value={target}
               onChange={(e) => setTarget(e.target.value)}
               placeholder={type === "minutes" ? "20" : "8"}

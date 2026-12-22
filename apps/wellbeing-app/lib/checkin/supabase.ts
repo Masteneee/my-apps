@@ -161,6 +161,22 @@ export function createSupabaseCheckinStore(supabase: SupabaseClient): CheckinSto
       return result.data as Habit;
     },
 
+    async updateHabit(habit, edit) {
+      const userId = await requireUser();
+      const check = validateNewHabit({ ...edit, type: habit.type }); // same rules as a new habit
+      if (!check.ok) throw new Error(check.error);
+      const { name, target } = check.value;
+      const result = await supabase
+        .from("habits")
+        .update({ name, target })
+        .eq("id", habit.id)
+        .eq("user_id", userId)
+        .select(HABIT_COLUMNS)
+        .single();
+      throwIfError(result);
+      return result.data as Habit;
+    },
+
     async setHabitArchived(habitId, archived) {
       const userId = await requireUser();
       const result = await supabase

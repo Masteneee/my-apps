@@ -180,6 +180,7 @@ describe("offline-aware store: habits", () => {
   it("can't create or archive habits offline, and says why", async () => {
     goOffline();
     await expect(store.createHabit({ name: "Run", type: "checkbox" })).rejects.toThrow("back online");
+    await expect(store.updateHabit({ id: "h1", type: "number" }, { name: "Run", target: 3 })).rejects.toThrow("back online");
   });
 
   it("queues habit ticks offline and sends the newest value", async () => {

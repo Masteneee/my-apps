@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { emptyFields } from "./merge";
-import { addMinutes, answeredCount, formatMinutes, isStepAnswered, moodFor, spokenSaveStatus, STEPS } from "./steps";
+import { addMinutes, answeredCount, checkinCardWords, formatMinutes, isStepAnswered, moodFor, spokenSaveStatus, STEPS } from "./steps";
 
 describe("the steps", () => {
   it("go mood → screen time → gratitude → journal → habits", () => {
@@ -21,6 +21,23 @@ describe("the steps", () => {
 
   it("can be counted for the summary", () => {
     expect(answeredCount({ ...emptyFields(), mood: 4, journal_text: "ok" }, 1)).toBe(3);
+  });
+});
+
+describe("checkinCardWords (Home's check-in card)", () => {
+  it("invites you to start when nothing is saved yet", () => {
+    expect(checkinCardWords(false, 0).button).toBe("Start check-in");
+  });
+
+  it("says you've checked in once something is saved, even with skipped parts", () => {
+    expect(checkinCardWords(true, 1)).toEqual({
+      text: "Checked in. 1 of 5 parts answered. Skipped parts are fine.",
+      button: "Add or change answers",
+    });
+  });
+
+  it("says all done when every part is answered", () => {
+    expect(checkinCardWords(true, STEPS.length).text).toBe("5 of 5 parts answered. All done for today.");
   });
 });
 

@@ -137,6 +137,27 @@ export function createMockCheckinStore({
       return habit;
     },
 
+    async updateHabit(habit, edit) {
+      const userId = await requireUser();
+      const db = load();
+      const saved = db.habits.find((h) => h.id === habit.id && h.user_id === userId);
+      if (!saved) throw new Error("That habit doesn't exist.");
+      const check = validateNewHabit({ ...edit, type: saved.type }); // same rules as a new habit
+      if (!check.ok) throw new Error(check.error);
+      const { name, target } = check.value;
+      // Another ACTIVE habit can't have the same name, like the database's rule.
+      if (
+        !saved.is_archived &&
+        db.habits.some((h) => h.id !== saved.id && h.user_id === userId && !h.is_archived && sameName(h.name, name))
+      ) {
+        throw new Error("You already have a habit with that name.");
+      }
+      saved.name = name;
+      saved.target = target;
+      save(db);
+      return { ...saved };
+    },
+
     async setHabitArchived(habitId, archived) {
       const userId = await requireUser();
       const db = load();

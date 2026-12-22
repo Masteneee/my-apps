@@ -17,6 +17,7 @@ export type {
   CheckinPatch,
   CheckinStore,
   Habit,
+  HabitEdit,
   HabitEntry,
   HabitType,
   NewHabit,

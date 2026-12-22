@@ -63,6 +63,18 @@ export function answeredCount(fields: CheckinFields, habitsDone: number): number
   return STEPS.filter((step) => isStepAnswered(step.id, fields, habitsDone)).length;
 }
 
+/**
+ * The words on Home's "Today's check-in" card. Every part can be skipped, so
+ * a check-in is never "unfinished": once something is saved, the card says the
+ * same thing as the end of the check-in ("Skipped parts are fine").
+ */
+export function checkinCardWords(started: boolean, answered: number): { text: string; button: string } {
+  if (!started) return { text: "About 5 minutes. Skip anything.", button: "Start check-in" };
+  const parts = `${answered} of ${STEPS.length} parts answered.`;
+  if (answered === STEPS.length) return { text: `${parts} All done for today.`, button: "Change my answers" };
+  return { text: `Checked in. ${parts} Skipped parts are fine.`, button: "Add or change answers" };
+}
+
 /** 135 -> "2 h 15 min", 60 -> "1 h", 45 -> "45 min", null -> "Not set". */
 export function formatMinutes(minutes: number | null): string {
   if (minutes === null) return "Not set";

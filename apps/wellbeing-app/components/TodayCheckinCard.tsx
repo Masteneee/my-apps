@@ -1,6 +1,6 @@
 "use client";
-// The "Today's check-in" card on the home page: Start / Continue / Done,
-// with a short summary of what's answered so far.
+// The "Today's check-in" card on the home page: start it, or see that it's
+// done with a short summary (the words are in checkinCardWords, steps.ts).
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -8,7 +8,7 @@ import { getCheckinStore } from "@/lib/checkin";
 import { todayKey } from "@/lib/checkin/date";
 import { fieldsOf } from "@/lib/checkin/merge";
 import { savesSettled } from "@/lib/checkin/save-tracker";
-import { answeredCount, moodFor, STEPS } from "@/lib/checkin/steps";
+import { answeredCount, checkinCardWords, moodFor } from "@/lib/checkin/steps";
 import { buttonPrimary, buttonSecondary, card } from "./ui";
 import { SkeletonLines } from "@/components/Skeleton";
 
@@ -46,22 +46,19 @@ export function TodayCheckinCard() {
   }, []);
 
   const mood = moodFor(summary?.moodValue ?? null);
-  const done = summary !== null && summary.answered === STEPS.length;
+  // Not loaded yet, or it failed: the same words as a check-in you haven't started.
+  const started = summary?.started ?? false;
+  const words = checkinCardWords(started, summary?.answered ?? 0);
 
   return (
     <section className={card}>
       <h2 className="font-semibold">Today&apos;s check-in</h2>
 
       {!summary && !failed && <SkeletonLines />}
-      {(failed || (summary && !summary.started)) && (
-        <p className="mt-1 text-sm text-muted">
-          About 5 minutes. Skip anything.
-        </p>
-      )}
-      {summary?.started && (
+      {(failed || summary) && (
         <p className="mt-1 text-sm text-muted">
           {mood && <span aria-hidden="true">{mood.emoji} </span>}
-          {summary.answered} of {STEPS.length} parts answered{done ? ". All done for today." : "."}
+          {words.text}
         </p>
       )}
       {summary !== null && summary.waiting > 0 && (
@@ -71,8 +68,8 @@ export function TodayCheckinCard() {
         </p>
       )}
 
-      <Link href="/checkin" className={`mt-4 ${done ? buttonSecondary : buttonPrimary}`}>
-        {!summary?.started ? "Start check-in" : done ? "Change my answers" : "Continue check-in"}
+      <Link href="/checkin" className={`mt-4 ${started ? buttonSecondary : buttonPrimary}`}>
+        {words.button}
       </Link>
       <Link href="/habits" className="mt-2 inline-flex min-h-11 items-center text-sm text-muted underline-offset-4 hover:underline">
         Manage habits

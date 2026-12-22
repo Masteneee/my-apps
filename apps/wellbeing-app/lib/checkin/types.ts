@@ -25,6 +25,9 @@ export type NewHabit = {
   target?: number | null;
 };
 
+/** What you can change on a habit you already have. The type stays, so old amounts still make sense. */
+export type HabitEdit = { name: string; target: number | null };
+
 /**
  * The answers of one check-in. Every one can be empty, because every step is
  * skippable: null = "not answered", [] or "" slots = nothing written.
@@ -92,6 +95,8 @@ export interface CheckinStore {
   /** Your habits, oldest first. Archived ones only if asked. */
   listHabits(options?: { includeArchived?: boolean }): Promise<Habit[]>;
   createHabit(input: NewHabit): Promise<Habit>;
+  /** Changes a habit's name and daily goal. Its history stays. */
+  updateHabit(habit: Pick<Habit, "id" | "type">, edit: HabitEdit): Promise<Habit>;
   setHabitArchived(habitId: string, archived: boolean): Promise<Habit>;
 
   getHabitEntries(date: string): Promise<HabitEntry[]>;

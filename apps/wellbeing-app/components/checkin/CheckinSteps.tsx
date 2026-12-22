@@ -4,8 +4,9 @@
 // Big tap targets everywhere: min-h-12 (48px) or more.
 
 import Link from "next/link";
+import { useState } from "react";
 import { addMinutes, formatMinutes, MOOD_TAGS, MOODS } from "@/lib/checkin/steps";
-import { GRATITUDE_MAX, habitValueMax, JOURNAL_MAX, MOOD_TAGS_MAX } from "@/lib/checkin/validation";
+import { GRATITUDE_MAX, habitValueMax, JOURNAL_MAX, MOOD_TAGS_MAX, wholeNumberFromText } from "@/lib/checkin/validation";
 import type { Habit } from "@/lib/checkin";
 import { buttonSecondary, card, input, link } from "../ui";
 import { EmptyNote } from "@/components/EmptyNote";
@@ -232,7 +233,7 @@ export function HabitsStep({
         <HabitRow key={habit.id} habit={habit} value={values[habit.id] ?? 0} onChange={onChange} />
       ))}
       <Link href="/habits" className={`inline-block min-h-11 py-3 ${link}`}>
-        Add or archive habits
+        Add or change habits
       </Link>
     </div>
   );
@@ -247,6 +248,8 @@ function HabitRow({
   value: number;
   onChange: (habit: Habit, value: number | null) => void;
 }) {
+  // What's typed in the amount box when it isn't a whole number ("2,5"). null = all good.
+  const [mistyped, setMistyped] = useState<string | null>(null);
   const name = (
     <span className="min-w-0 flex-1 truncate text-left font-medium">
       {habit.icon && <span aria-hidden="true">{habit.icon} </span>}
@@ -286,7 +289,16 @@ function HabitRow({
   const unit = habit.type === "minutes" ? " min" : "";
   // Clamp between 0 and max (Math.max stops at 0, Math.min stops at max).
   // "|| null": 0 is "falsy", so a value of 0 becomes null, which removes the entry.
-  const set = (next: number) => onChange(habit, Math.min(max, Math.max(0, next)) || null);
+  const set = (next: number) => {
+    setMistyped(null);
+    onChange(habit, Math.min(max, Math.max(0, next)) || null);
+  };
+  function typeAmount(text: string) {
+    const amount = wholeNumberFromText(text);
+    if (amount === null) setMistyped(text); // keep it on screen, but don't save it
+    else set(amount);
+  }
+  const errorId = `amount-error-${habit.id}`;
   const reached = habit.target !== null && value >= habit.target;
 
   return (
@@ -312,14 +324,17 @@ function HabitRow({
           −
         </button>
         <input
-          type="number"
+          // "text", not "number": Chrome in English silently drops the comma from
+          // a number box, so "2,5" was saved as 25. As text, we see what you typed.
+          type="text"
           inputMode="numeric"
-          min={0}
-          max={max}
+          autoComplete="off"
           aria-label={`${habit.name}${unit ? " in minutes" : ""}`}
-          value={value === 0 ? "" : value}
+          aria-invalid={mistyped !== null || undefined}
+          aria-describedby={mistyped !== null ? errorId : undefined}
+          value={mistyped ?? (value === 0 ? "" : value)}
           placeholder="0"
-          onChange={(e) => set(Number.parseInt(e.target.value, 10) || 0)}
+          onChange={(e) => typeAmount(e.target.value)}
           className="h-12 min-w-0 flex-1 rounded-xl border border-line bg-page text-center text-lg outline-none focus:border-accent"
         />
         <button
@@ -331,6 +346,12 @@ function HabitRow({
           +
         </button>
       </div>
+      {/* role="alert": the focus stays in the box, so this has to be read by itself. */}
+      {mistyped !== null && (
+        <p id={errorId} role="alert" className="mt-2 text-sm text-danger">
+          Whole numbers only. {value === 0 ? "Nothing" : value} is saved for now.
+        </p>
+      )}
     </div>
   );
 }

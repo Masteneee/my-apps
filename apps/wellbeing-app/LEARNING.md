@@ -1064,3 +1064,20 @@ Tests: 439 before, 460 after.
 
 ### Exercise
 With VoiceOver or NVDA on, do a whole check-in with the keyboard only (Tab, Space, Enter). After each "Next", what is the first thing you hear? Then, in `CheckinFlow.tsx`, comment out the `focusSoon(...)` line in `goTo` and do it again. Write one sentence about the difference.
+
+## Home agrees with the check-in, and habits you can change (Dec 2026)
+
+**1. A check-in with skipped parts is a real check-in.** The end of the check-in said "Skipped parts are fine", but Home kept a big "Continue check-in" button until all 5 parts were answered. With no habits that could never happen, while the streak card said "Done today". Now, once something is saved, Home says "Checked in. 1 of 5 parts answered. Skipped parts are fine." with a quieter "Add or change answers" button. The words are in `checkinCardWords()` (`lib/checkin/steps.ts`), a pure function, so a test can check them without drawing the page.
+
+**2. "Edit" on a habit.** You can fix the name and change the daily goal; the history and the archive stay as they are. The type can't change: 25 minutes of reading isn't 25 glasses of water. `updateHabit` is in the demo store, the Supabase store and the offline wrapper (like archiving, it needs the internet), and reuses `validateNewHabit`, so an edited habit follows the same rules as a new one.
+
+**While a habit is saving.** Escape and "Cancel" do nothing (the change is already on its way). You can open another habit's form meanwhile: `setEditing((now) => (now === habit.id ? null : now))` closes a form only if it's still the one that was saved. With a plain `setEditing(null)`, the late answer closed the other form and lost what you typed. A name you already use now sends the focus to the Name box; restoring an archived habit can give the same sentence, but then no box is to blame, so it's only read out.
+
+**Careful with goals.** We save only ONE goal per habit, today's. `isHabitDone()` in `lib/streaks.ts` compares every past day with it, so going from 6 glasses to 8 makes last week's 6-glass days "not done", in shared streaks too. Going down does the opposite. The form says so under the box. Keeping each day's own goal would need a new column in the database.
+
+**3. "2,5" was saved as 25.** In a `type="number"` box, Chrome in English drops the comma before our code sees it. The amount and goal boxes are now `type="text"` with `inputMode="numeric"` (same keypad on a phone). `wholeNumberFromText()` accepts only digits. In the check-in, "2,5" stays on screen with "Whole numbers only. 2 is saved for now." (the 2 was saved when you typed it, before the comma). Just cutting at the comma wasn't enough: the box would redraw "2", and the "5" typed next would make 25 again.
+
+**Files.** `lib/checkin/steps.ts`, `validation.ts`, `types.ts`, `mock.ts`, `supabase.ts`, `offline.ts` (each with tests except `supabase.ts` and `types.ts`), `components/TodayCheckinCard.tsx`, `components/EditHabitForm.tsx` (new), `components/HabitsView.tsx`, `components/checkin/CheckinSteps.tsx`.
+
+### Exercise
+Let people change the icon too. Add `icon` to `HabitEdit`, save it in both stores (an empty box should become `null`, look at how `createHabit` does it), and add the box to `EditHabitForm.tsx`. Write the store test first. Which part of `habitErrorField` already helps you?

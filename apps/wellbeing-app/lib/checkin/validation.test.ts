@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  goalFromText,
   cleanCheckinPatch,
   cleanGratitude,
   cleanJournal,
@@ -10,6 +11,7 @@ import {
   validateDateRange,
   validateEntryValue,
   validateNewHabit,
+  wholeNumberFromText,
 } from "./validation";
 
 describe("cleaning check-in answers", () => {
@@ -136,6 +138,25 @@ describe("validateNewHabit", () => {
   });
 });
 
+describe("amounts typed as text (Dec 2026)", () => {
+  it("reads whole numbers, and an empty box as 0", () => {
+    expect(wholeNumberFromText(" 12 ")).toBe(12);
+    expect(wholeNumberFromText("")).toBe(0);
+  });
+
+  it("never turns '2,5' into 25 or 2", () => {
+    for (const text of ["2,5", "2.5", "2,", "-3", "1e3", "0x10", "abc"]) expect(wholeNumberFromText(text)).toBeNull();
+  });
+
+  it("an empty goal means no goal, and '2,5' is refused with the goal's message", () => {
+    expect(goalFromText("  ")).toBeNull();
+    expect(goalFromText("8")).toBe(8);
+    const result = validateNewHabit({ name: "Water", type: "number", target: goalFromText("2,5") });
+    expect(!result.ok && result.error).toContain("whole number");
+    expect(validateNewHabit({ name: "Water", type: "number", target: goalFromText("0") }).ok).toBe(false);
+  });
+});
+
 describe("validateEntryValue", () => {
   it("turns any 'yes' into 1 for a checkbox, and 'no' into remove", () => {
     expect(validateEntryValue({ type: "checkbox" }, 1)).toEqual({ ok: true, value: 1 });
@@ -177,6 +198,9 @@ describe("habitErrorField (accessibility pass 2)", () => {
   it("points the name errors at the name box", () => {
     expect(habitErrorField(errorOf({ name: "  ", type: "checkbox" }))).toBe("name");
     expect(habitErrorField(errorOf({ name: "x".repeat(500), type: "checkbox" }))).toBe("name");
+  });
+  it("points a name you already use at the name box (the stores' sentence)", () => {
+    expect(habitErrorField("You already have a habit with that name.")).toBe("name");
   });
   it("points the goal error at the goal box", () => {
     expect(habitErrorField(errorOf({ name: "Water", type: "number", target: 0 }))).toBe("target");

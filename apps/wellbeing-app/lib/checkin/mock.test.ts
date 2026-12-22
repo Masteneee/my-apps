@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { createMemoryStorage } from "../auth/mock";
+import { habitDoneDates } from "../streaks";
 import { createMockCheckinStore, MOCK_CHECKIN_STORAGE_KEY } from "./mock";
 import type { CheckinStore } from "./types";
+import { habitErrorField } from "./validation";
 
 const DAY = "2026-11-05";
 
@@ -140,6 +142,40 @@ describe("demo store: habits", () => {
     await expect(store.setHabitArchived(read.id, false)).rejects.toThrow("already have");
     await store.setHabitArchived(newRead.id, true);
     expect((await store.setHabitArchived(read.id, false)).is_archived).toBe(false);
+  });
+
+  // Changing a habit (Dec 2026): before, a typo or a new goal meant a new habit and a lost history.
+  it("changes the name and the goal, keeps the type, icon and history, and survives a reload", async () => {
+    const water = await store.createHabit({ name: "Watre", type: "number", target: 8, icon: "💧" });
+    await store.saveHabitEntry(water, DAY, 6);
+    const edited = await store.updateHabit(water, { name: "  Drink   water ", target: 6 });
+    expect(edited).toEqual({ ...water, name: "Drink water", target: 6 });
+    expect(await store.listHabits()).toEqual([edited]);
+    const entries = await store.getHabitEntries(DAY);
+    expect(entries).toMatchObject([{ habit_id: water.id, value: 6 }]);
+    // Every day is judged by the goal the habit has NOW: 6 glasses count with a goal of 6, not with 8.
+    expect(habitDoneDates(water, entries)).toEqual([]);
+    expect(habitDoneDates(edited, entries)).toEqual([DAY]);
+    // null = no goal any more
+    expect((await store.updateHabit(water, { name: "Drink water", target: null })).target).toBeNull();
+  });
+
+  it("refuses a bad edit and changes nothing", async () => {
+    const water = await store.createHabit({ name: "Water", type: "number", target: 8 });
+    const read = await store.createHabit({ name: "Read", type: "minutes", target: 20 });
+    await expect(store.updateHabit(water, { name: " ", target: 8 })).rejects.toThrow("habit a name");
+    await expect(store.updateHabit(water, { name: "read", target: 8 })).rejects.toThrow("already have");
+    // The stores' own sentence points at the Name box, so the form can put the focus there.
+    const taken = await store.updateHabit(water, { name: "read", target: 8 }).catch((e: Error) => e.message);
+    expect(habitErrorField(taken as string)).toBe("name");
+    await expect(store.updateHabit(water, { name: "Water", target: 2.5 })).rejects.toThrow("whole number");
+    await expect(store.updateHabit(read, { name: "Read", target: 1441 })).rejects.toThrow("1 to 1440");
+    // Its own name in another case is fine: it's the same habit.
+    expect((await store.updateHabit(read, { name: "READ", target: 20 })).name).toBe("READ");
+    currentUser = "user-b";
+    await expect(store.updateHabit(water, { name: "Mine now", target: 1 })).rejects.toThrow("doesn't exist");
+    currentUser = "user-a";
+    expect((await store.listHabits())[0]).toEqual(water);
   });
 
   it("refuses an invalid habit", async () => {

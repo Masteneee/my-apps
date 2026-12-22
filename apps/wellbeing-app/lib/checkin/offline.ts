@@ -376,6 +376,15 @@ export function createOfflineAwareStore({
       }
     },
 
+    async updateHabit(habit, edit) {
+      try {
+        return await online(() => inner.updateHabit(habit, edit));
+      } catch (error) {
+        if (error instanceof OfflineError) throw new OfflineError("You're offline. Change habits once you're back online.");
+        throw error;
+      }
+    },
+
     async setHabitArchived(habitId, archived) {
       try {
         return await online(() => inner.setHabitArchived(habitId, archived));

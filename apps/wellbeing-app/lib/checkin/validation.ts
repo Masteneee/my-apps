@@ -101,6 +101,22 @@ export function habitValueMax(type: HabitType): number {
   return type === "minutes" ? HABIT_MINUTES_MAX : HABIT_NUMBER_MAX;
 }
 
+/**
+ * "12" -> 12, "" -> 0 (nothing typed). Anything else ("2,5", "abc", "-3") -> null.
+ * Amounts are whole numbers: "2,5" must never turn into 25 or into 2 without a word.
+ */
+export function wholeNumberFromText(text: string): number | null {
+  const trimmed = text.trim();
+  if (trimmed === "") return 0;
+  return /^\d+$/.test(trimmed) ? Number(trimmed) : null; // \d+ = only digits
+}
+
+/** The "Daily goal" box: empty = no goal (null). Not a whole number = NaN, which validateNewHabit refuses. */
+export function goalFromText(text: string): number | null {
+  if (text.trim() === "") return null;
+  return wholeNumberFromText(text) ?? NaN;
+}
+
 /** Checks the "new habit" form and returns a clean version of it. */
 export function validateNewHabit(input: NewHabit): Result<Required<NewHabit>> {
   const name = input.name.trim().replace(/\s+/g, " "); // "  Drink   water " -> "Drink water"
@@ -156,7 +172,7 @@ export function validateDateRange(from: string, to: string): Result<{ from: stri
  * null: not about one box (no network...), the message is only shown and read.
  */
 export function habitErrorField(message: string): "name" | "target" | "icon" | null {
-  if (/habit a name|habit names/i.test(message)) return "name";
+  if (/habit a name|habit names|already have a habit/i.test(message)) return "name";
   if (/daily goal/i.test(message)) return "target";
   if (/icon/i.test(message)) return "icon";
   return null;
