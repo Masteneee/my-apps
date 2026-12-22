@@ -153,3 +153,18 @@ Concept worth understanding: computers store most decimals as close guesses (0,2
 - [x] Dec 19: 4 bug-hunt waves (logic, screens, data and time, fuzzing): 109 bugs fixed plus 13 regressions caught by review, each with a test or a written reason; tests 1,710 -> 2,308
 - [x] Dec 19: security review (2 holes fixed by new migrations), 158 real database rule checks for media-log and wellbeing-app (in CI), speed pass (Next.js pages about 30% lighter), keyboard and screen-reader pass on every screen, beginner comments and a code map in each LEARNING.md, tools/design-check.js in CI
 - [?] Look at it in a browser and say if it merges into main
+
+## Night on the PC (Dec 21 to 22, branch claude/project-thread-4eeyrl, not merged)
+Lint, tests and builds run on Windows for the first time, then every app got a review of its bugs and its screens. Whoever reviewed a change never wrote it.
+Tests now: media-log 793, study-tools 262, wellbeing-app 472, wondered-site 154, shorts-blocker 156, budget-app 232, workout-app 183, go-under 38, puzzle-grids 66, threshold-plans 40.
+- [x] Windows: the media-log tests that read SQL files work with Windows line endings (one check was passing without checking anything).
+- [x] Security updates for the packages of the five apps that have some. Left: a low one in study-tools (KaTeX) and four medium ones in wondered-site (Astro), because the fixes change major versions.
+- [x] media-log: change the rating, review and finished date of a saved log; an old tab no longer overwrites newer data; "1,000" pages is refused instead of read as 1; the home page no longer scrolls sideways.
+- [x] study-tools: exam mode shows enough new cards to finish in time; rename a course or a deck; decks come first on the course page.
+- [x] wellbeing-app: edit a habit's name and goal; honest "3 of 5 parts answered"; a real empty state for Insights and Streaks.
+- [x] budget-app: Safe to spend counts the bills list; Windows bank files read correctly; two steady columns on a laptop; colours that colour-blind readers can tell apart.
+- [x] workout-app: delete a workout, add your own exercise, planks count in seconds. shorts-blocker: TikTok stays visible after "Watch anyway".
+- [x] puzzle-grids: long clues wrap and print whole. go-under: shorter weather sign, route drawn like a line map. threshold-plans: the ticket says where you stand. wondered-site: numbered lists, longer search excerpts.
+- [?] study-tools: passing a card twice the same evening counts as "acquise". Changing it would re-score past reviews, so it's your call.
+- [ ] Never tried yet: a real Supabase database, a real bank CSV, real TikTok, a real phone.
+Concept worth understanding: when you save a form, send only what changed. If you send everything, an old tab quietly puts yesterday's values back.
