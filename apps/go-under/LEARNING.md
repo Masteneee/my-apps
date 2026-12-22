@@ -136,3 +136,18 @@ Also added: a route fuzz test with odd ids (`constructor`, `toString`, `''`, emo
 **Files:** `logic.js` (`chooseRoute`), `app.js` (uses it, and the retry), `tests.js` (2 tests; 29 before, 31 now).
 
 **Try it yourself.** Change `<=` to `<` in `chooseRoute` and run the tests. Which one fails, and why?
+
+## Design pass 3 (Dec 2026)
+
+- **The sign says one line per cause, not one per hour.** A cold, snowy evening filled it with 6 lines ("Feels like -19 °C at 23:00." three times, "Snow, 0.9 cm..." three times). Now `weatherVerdict` remembers the first and last hour each cause crosses its threshold, and writes "Feels as cold as -21 °C from 23:00 to 01:00." and "Snow, 2.7 cm from 23:00 to 02:00.". One bad hour still reads exactly as before. The snow or rain total covers every hour between the two times it gives, light hours too, and a snowy hour is left out of the rain total (its melted snow is not rain).
+- **"from... to" or "between... and".** If an hour in the middle stays under the threshold (cold, milder, cold again), "from 18:00 to 20:00" would promise cold the whole way. Then the sentence says "between 18:00 and 20:00".
+- **A note says how far the app looked.** Under "Go under." the first small line is "In the next 3 hours:" (the verdict's new `note`): the times in the sentences stop where the app stops looking, not where the weather does. Near the end of the forecast it says "the next 2 hours" or "the next hour".
+- **"Fine outside."** is the whole title now; the note under it says "No deep cold, little or no rain or snow in the next 3 hours." "Little or no", because 0.4 mm of rain an hour is under the threshold and still rain. With no rain or snow numbers in the forecast it only says "No deep cold in the next 3 hours."
+- **The route is a line map.** Each place is written once, in bold next to its dot, with how you leave it underneath ("walk inside", "green line, 4 stops"), and the place you arrive at closes the list with "you arrive". Before, each line was a sentence naming two places, so every name appeared twice. `describeRoute` now also returns `from`, `to` and `label`.
+- "1000 De La Gauchetière (bus terminal)" was cut off in the picker on a phone; it is "(bus)" now, which fits at 390px wide. On the narrowest phones (320px) it is still cut: the picker can't wrap a name, and the full name is in the route just below.
+
+**Concept: summarise, but stay true.** Shortening six lines to two is only worth it if the two are still true and still tell you what you need to decide: how bad, and from when to when. That is why the total adds the light hours between its two times, and why the tests give the exact sentence.
+
+**Files:** `logic.js` (`weatherVerdict`, `describeRoute`), `app.js` (`showRoute`, `routeItem`, the "Fine outside." line), `style.css` (the route and the sign), `data/reso.js` (one name), `tests.js` (7 tests; 31 before, 38 now).
+
+**Try it yourself.** Add `0.3 + 0.3 + 0.3` in Node and look at the answer. Then, in `weatherVerdict`, change `Math.round(sum * 100) / 100` to just `sum` and run `node tests.js`: which test fails, and what does its message show?

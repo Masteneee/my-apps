@@ -35,7 +35,7 @@ const PLACES = [
   { id: 'chateau-champlain', name: 'Château Champlain', kind: 'building' },
   { id: 'place-du-canada', name: 'Place du Canada', kind: 'building' },
   { id: 'place-bonaventure', name: 'Place Bonaventure', kind: 'building' },
-  { id: '1000-de-la-gauchetiere', name: '1000 De La Gauchetière (bus terminal)', kind: 'building' },
+  { id: '1000-de-la-gauchetiere', name: '1000 De La Gauchetière (bus)', kind: 'building' },
   { id: 'gare-windsor', name: 'Gare Windsor', kind: 'building' },
   { id: 'centre-bell', name: 'Centre Bell', kind: 'building' },
   { id: 'oaci', name: 'OACI headquarters', kind: 'building' },

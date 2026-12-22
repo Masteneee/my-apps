@@ -64,8 +64,27 @@ test('back-to-back rides on one line become one sentence', () => {
   ]);
   assert.deepStrictEqual(logic.describeRoute([steps[1]], TINY_PLACES), [{
     how: 'green line',
+    from: 'B',
+    to: 'C',
+    label: 'green line, 1 stop',
     text: 'Take the green line from B to C, 1 stop.',
   }]);
+});
+
+test('design pass 3: each line also gives its two places and a short label (for the line map)', () => {
+  const steps = [
+    { from: 'a', to: 'b', how: 'walk' },
+    { from: 'b', to: 'c', how: 'green line' },
+    { from: 'c', to: 'd', how: 'green line' },
+  ];
+  const lines = logic.describeRoute(steps, TINY_PLACES);
+  assert.deepStrictEqual(lines.map((l) => [l.from, l.label, l.to]), [
+    ['A', 'walk inside', 'B'],
+    ['B', 'green line, 2 stops', 'D'],
+  ]);
+  // The page writes each line's `from`, then the last line's `to`: together
+  // that must be every stop once, in order, with no gap between two lines.
+  for (let i = 1; i < lines.length; i += 1) assert.strictEqual(lines[i].from, lines[i - 1].to);
 });
 
 // --- The real downtown data ---
@@ -136,7 +155,7 @@ test('currentHourKey writes the Montreal hour like Open-Meteo', () => {
 
 test('mild and dry: no need to go under', () => {
   const v = logic.weatherVerdict(forecast([2, 2, 2, 2, 2], [0, 0, 0, 0, 0], [0, 0, 0, 0, 0]), '2026-12-11T18:00');
-  assert.deepStrictEqual(v, { goUnder: false, reasons: [] });
+  assert.deepStrictEqual(v, { goUnder: false, note: 'No deep cold, little or no rain or snow in the next 3 hours.', reasons: [] });
 });
 
 test('cold in the next 3 hours counts, cold after that does not', () => {
@@ -204,7 +223,8 @@ test('thresholds: exactly -15 °C and exactly 0.2 cm of snow count', () => {
 test('the last hours of the forecast: no "rain after" reading, still a verdict', () => {
   // Now = 21:00, the last hour listed: we know how cold it is, not what falls next.
   const v = logic.weatherVerdict(forecast([5, 5, 5, 5, -20], [0, 0, 0, 0, 9], [0, 0, 0, 0, 0]), '2026-12-11T21:00');
-  assert.deepStrictEqual(v, { goUnder: true, reasons: ['Feels like -20 °C at 21:00.'] });
+  // Only one hour is left to read, so the note doesn't claim three.
+  assert.deepStrictEqual(v, { goUnder: true, note: 'In the next hour:', reasons: ['Feels like -20 °C at 21:00.'] });
   // Lists shorter than "time" (a broken answer) read as missing, not as 0.
   const short = { time: ['2026-12-11T18:00', '2026-12-11T19:00'], apparent_temperature: [], precipitation: [], snowfall: [] };
   assert.strictEqual(logic.weatherVerdict(short, '2026-12-11T18:00').goUnder, null);
@@ -332,7 +352,7 @@ test('bug hunt 4: a forecast with a broken hour in the list gives a verdict, not
   // forecast" even though the hour we need was fine. Now a broken hour ends
   // the forecast there, like the end of the list does.
   const hourly = { time: ['2026-12-11T10:00', 0], apparent_temperature: [-20, -20], precipitation: [0, 0], snowfall: [0, 0] };
-  assert.deepStrictEqual(logic.weatherVerdict(hourly, '2026-12-11T10:00'), { goUnder: true, reasons: ['Feels like -20 °C at 10:00.'] });
+  assert.deepStrictEqual(logic.weatherVerdict(hourly, '2026-12-11T10:00'), { goUnder: true, note: 'In the next hour:', reasons: ['Feels like -20 °C at 10:00.'] });
 });
 
 test('bug hunt 4 (fuzz): weatherVerdict never crashes and never writes NaN or undefined', () => {
@@ -351,6 +371,9 @@ test('bug hunt 4 (fuzz): weatherVerdict never crashes and never writes NaN or un
     const verdict = logic.weatherVerdict(hourly, '2026-12-11T1' + Math.floor(random() * 3) + ':00');
     assert.ok([true, false, null].includes(verdict.goUnder));
     assert.ok(verdict.reasons.every((reason) => typeof reason === 'string' && !/NaN|undefined/.test(reason)), JSON.stringify(verdict));
+    // The note: a sentence when there is a verdict, absent when the weather is unknown.
+    if (verdict.goUnder === null) assert.strictEqual(verdict.note, undefined);
+    else assert.ok(/^(In |No deep cold|Little or no ).*the next (hour|[23] hours)[.:]$/.test(verdict.note), JSON.stringify(verdict));
   }
 });
 
@@ -360,6 +383,69 @@ test('accessibility pass 2: freshMessage and routeSummary', () => {
   assert.strictEqual(logic.freshMessage('a', ''), '');
   assert.strictEqual(logic.routeSummary([{}]), '1 step, all inside.');
   assert.strictEqual(logic.routeSummary([{}, {}, {}]), '3 steps, all inside.');
+});
+
+// --- Design pass 3: one line per cause on the sign, not one per hour ---
+
+test('design pass 3: three cold, snowy hours give 2 lines, with the coldest and the snow total', () => {
+  // Before: 6 lines (a "feels like" and a "snow" for each hour).
+  // Snow from 18:00 to 21:00 is stored at 19:00, 20:00 and 21:00: 0.3 + 0.3 + 0.3.
+  const v = logic.weatherVerdict(forecast([0, -19.4, -21.2, -20, 0], [0, 0, 1, 1, 1], [0, 0, 0.3, 0.3, 0.3]), '2026-12-11T18:00');
+  assert.deepStrictEqual(v, {
+    goUnder: true,
+    note: 'In the next 3 hours:',
+    reasons: ['Feels as cold as -21 °C from 18:00 to 20:00.', 'Snow, 0.9 cm from 18:00 to 21:00.'],
+  });
+  // That total needs its rounding: JavaScript's own sum is a hair off.
+  assert.strictEqual(0.3 + 0.3 + 0.3, 0.8999999999999999);
+});
+
+test('design pass 3: a better hour in the middle turns "from... to" into "between... and"', () => {
+  // Cold at 18:00 and 20:00, but only -10 at 19:00: not cold the whole way.
+  const cold = logic.weatherVerdict(forecast([0, -18, -10, -22, 0], [0, 0, 0, 0, 0], [0, 0, 0, 0, 0]), '2026-12-11T18:00');
+  assert.deepStrictEqual(cold.reasons, ['Feels as cold as -22 °C between 18:00 and 20:00.']);
+  // Rain in the first and third hour, dry in the second.
+  const rain = logic.weatherVerdict(forecast([0, 0, 0, 0, 0], [0, 0, 1, 0, 0.6], [0, 0, 0, 0, 0]), '2026-12-11T18:00');
+  assert.deepStrictEqual(rain.reasons, ['Rain, 1.6 mm between 18:00 and 21:00.']);
+});
+
+test('design pass 3: the "fine" note only says what is true, and only what we had numbers for', () => {
+  // 0.4 mm of rain an hour is under the threshold: fine, but not "no rain".
+  const drizzle = logic.weatherVerdict(forecast([2, 2, 2, 2, 2], [0, 0.4, 0.4, 0.4, 0.4], [0, 0, 0, 0, 0]), '2026-12-11T18:00');
+  assert.deepStrictEqual(drizzle, { goUnder: false, note: 'No deep cold, little or no rain or snow in the next 3 hours.', reasons: [] });
+  // No rain or snow numbers at all: say nothing about them.
+  const tempsOnly = logic.weatherVerdict(forecast([2, 2, 2, 2, 2], undefined, undefined), '2026-12-11T18:00');
+  assert.strictEqual(tempsOnly.note, 'No deep cold in the next 3 hours.');
+  // No temperatures: say nothing about the cold.
+  const fallingOnly = logic.weatherVerdict(forecast(undefined, [0, 0, 0, 0, 0], [0, 0, 0, 0, 0]), '2026-12-11T18:00');
+  assert.strictEqual(fallingOnly.note, 'Little or no rain or snow in the next 3 hours.');
+  // Two hours left in the forecast (20:00 and 21:00): the note says two.
+  const late = logic.weatherVerdict(forecast([2, 2, 2, 2, 2], [0, 0, 0, 0, 0], [0, 0, 0, 0, 0]), '2026-12-11T20:00');
+  assert.strictEqual(late.note, 'No deep cold, little or no rain or snow in the next 2 hours.');
+});
+
+test('design pass 3: the times say when each thing starts and stops, earliest first', () => {
+  // Fine at 18:00; rain from 19:00 to 21:00 (0.6 + 0.7); cold only at 20:00.
+  const v = logic.weatherVerdict(forecast([0, 0, -5, -16, 0], [0, 0, 0, 0.6, 0.7], [0, 0, 0, 0, 0]), '2026-12-11T18:00');
+  assert.deepStrictEqual(v.reasons, ['Rain, 1.3 mm from 19:00 to 21:00.', 'Feels like -16 °C at 20:00.']);
+});
+
+test('design pass 3: a total covers every hour between its two times, light ones too', () => {
+  // Snow: 0.5, then a light 0.1 (under the 0.2 threshold), then 0.3.
+  // Between 18:00 and 21:00, 0.9 cm falls, not 0.8. ("between": the middle
+  // hour is a light one, see the test above.)
+  const snow = logic.weatherVerdict(forecast([0, 0, 0, 0, 0], [0, 0, 0, 0, 0], [0, 0, 0.5, 0.1, 0.3]), '2026-12-11T18:00');
+  assert.deepStrictEqual(snow.reasons, ['Snow, 0.9 cm between 18:00 and 21:00.']);
+  // Snow that fell BEFORE now (the 18:00 value) or after the 3 hours is not added.
+  const edges = logic.weatherVerdict(forecast([0, 0, 0, 0, 0], [0, 0, 0, 0, 0], [0, 5, 0.4, 0, 0]), '2026-12-11T18:00');
+  assert.deepStrictEqual(edges.reasons, ['Snow, 0.4 cm from 18:00 to 19:00.']);
+});
+
+test('design pass 3: rain, then snow, then rain: the snowy hour stays out of the rain total', () => {
+  // Precipitation counts melted snow too: the 2 mm at 20:00 IS the 1.5 cm of snow.
+  const v = logic.weatherVerdict(forecast([0, 0, 0, 0, 0], [0, 0, 1, 2, 0.8], [0, 0, 0, 1.5, 0]), '2026-12-11T18:00');
+  // "between" for the rain: its middle hour was snow, not rain.
+  assert.deepStrictEqual(v.reasons, ['Rain, 1.8 mm between 18:00 and 21:00.', 'Snow, 1.5 cm from 19:00 to 20:00.']);
 });
 
 console.log(passed + ' passed, ' + failed + ' failed');

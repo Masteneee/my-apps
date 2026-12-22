@@ -68,14 +68,32 @@ function showRoute() {
   }
   const lines = describeRoute(steps, PLACES);
   setSummary(summary, routeSummary(lines));
+  // Drawn like a line map: each place is written ONCE, next to its dot, with
+  // how you leave it underneath ("walk inside", "green line, 4 stops"). Before,
+  // every line was a sentence naming two places, so each name appeared twice.
+  // A screen reader reads an item as "McGill (métro), walk inside": the place,
+  // then how you get to the next one.
   for (const line of lines) {
-    const item = document.createElement('li');
     // "green line" -> class "green-line", so style.css can colour it.
     // replace() with a string only changes the FIRST space; line names have one.
-    item.className = line.how.replace(' ', '-');
-    item.textContent = line.text;   // textContent, never innerHTML: data stays text
-    list.appendChild(item);
+    list.appendChild(routeItem(line.how.replace(' ', '-'), line.from, line.label));
   }
+  // One last item for where you arrive, in words too ("Gare Centrale, you
+  // arrive"), so the end of the route isn't only a filled dot.
+  list.appendChild(routeItem('arrive', lines[lines.length - 1].to, 'you arrive'));
+}
+
+// One stop of the route: <li class="..."><b>place</b><span>how you leave it</span></li>
+function routeItem(className, place, label) {
+  const item = document.createElement('li');
+  item.className = className;
+  const name = document.createElement('b');
+  name.textContent = place;   // textContent, never innerHTML: data stays text
+  item.appendChild(name);
+  const how = document.createElement('span');
+  how.textContent = label;
+  item.appendChild(how);
+  return item;
 }
 
 // AbortSignal.timeout() is new (Safari 16+). On an older iPhone it doesn't
@@ -118,14 +136,18 @@ async function showWeather() {
   // (unknown) -> 'unknown'. style.css colours the sign's top bar from these.
   box.className = 'weather ' + (verdict.goUnder === true ? 'under' : verdict.goUnder === false ? 'outside' : 'unknown');
   if (verdict.goUnder === true) title.textContent = 'Go under.';
-  else if (verdict.goUnder === false) title.textContent = 'Fine outside for the next 3 hours.';
+  else if (verdict.goUnder === false) title.textContent = 'Fine outside.';
   else title.textContent = 'Weather unknown.';
+  // A sign says one short thing, so the title stays short. The small lines
+  // under it start with the verdict's note, which says how far ahead we looked
+  // ("In the next 3 hours:"), then the reasons. No note when the weather is unknown.
+  const lines = verdict.note ? [verdict.note].concat(verdict.reasons) : verdict.reasons;
 
   // replaceChildren removes the old title and old reasons in one go and puts
   // the new title in; the new reasons are added just below. Without it, a
   // second load (coming back to the tab) would pile new reasons under old ones.
   box.replaceChildren(title);
-  for (const reason of verdict.reasons) {
+  for (const reason of lines) {
     const p = document.createElement('p');
     p.textContent = reason;
     box.appendChild(p);

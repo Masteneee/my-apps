@@ -90,7 +90,14 @@ function chooseRoute(graph, walkGraph, fromId, toId) {
 
 // --- 3. Turning steps into sentences ------------------------------------------
 // Back-to-back rides on the same line become one sentence ("3 stops").
-// Returns [{ how: 'walk' or the line's name, text: 'Walk inside from ...' }].
+// Returns one object per line:
+//   how    'walk' or the line's name
+//   from   the name of the place the line starts at
+//   to     the name of the place it ends at
+//   label  how you get from one to the other, in a few words ('walk inside')
+//   text   the same as one full sentence ('Walk inside from A to B.')
+// The page draws from / label / to as a line map (each place written once);
+// `text` is the whole thing in one sentence, which the tests read.
 function describeRoute(steps, places) {
   const nameOf = Object.create(null); // no hidden parent, so any id works (see buildGraph)
   for (const place of places) nameOf[place.id] = place.name;
@@ -100,7 +107,13 @@ function describeRoute(steps, places) {
   while (i < steps.length) {
     const step = steps[i];
     if (step.how === 'walk') {
-      lines.push({ how: 'walk', text: 'Walk inside from ' + nameOf[step.from] + ' to ' + nameOf[step.to] + '.' });
+      lines.push({
+        how: 'walk',
+        from: nameOf[step.from],
+        to: nameOf[step.to],
+        label: 'walk inside',
+        text: 'Walk inside from ' + nameOf[step.from] + ' to ' + nameOf[step.to] + '.',
+      });
       i += 1;
       continue;
     }
@@ -110,10 +123,14 @@ function describeRoute(steps, places) {
       stops += 1;
     }
     const lastStep = steps[i + stops - 1];
+    const stopCount = stops + (stops === 1 ? ' stop' : ' stops');
     lines.push({
       how: step.how,
+      from: nameOf[step.from],
+      to: nameOf[lastStep.to],
+      label: step.how + ', ' + stopCount,
       text: 'Take the ' + step.how + ' from ' + nameOf[step.from] + ' to ' +
-        nameOf[lastStep.to] + ', ' + stops + (stops === 1 ? ' stop.' : ' stops.'),
+        nameOf[lastStep.to] + ', ' + stopCount + '.',
     });
     i += stops;
   }
@@ -145,8 +162,11 @@ function currentHourKey(date) {
 // per hour: time, apparent_temperature (°C, at that moment), precipitation
 // (mm) and snowfall (cm). Careful: rain and snow at a time are what fell in
 // the hour BEFORE it, so the hour from 18:00 to 19:00 is stored at 19:00.
-// Returns { goUnder: true/false, reasons: [...] }, or goUnder: null when the
-// forecast has nothing for the hours we care about.
+// Returns { goUnder: true/false, note: '...', reasons: [...] }, or goUnder: null
+// (and no note) when the forecast has nothing for the hours we care about.
+//   note     one short line for under the sign's title. It always says how far
+//            ahead we looked: the app knows nothing about later than that.
+//   reasons  one sentence per cause (cold, snow, rain), only when goUnder is true.
 function weatherVerdict(hourly, hourKey) {
   if (!hourly || !Array.isArray(hourly.time)) {
     return { goUnder: null, reasons: ['No forecast.'] };
@@ -161,7 +181,29 @@ function weatherVerdict(hourly, hourKey) {
     return list && typeof list[i] === 'number' ? list[i] : null;
   }
 
-  const reasons = [];
+  // slice(11, 16) cuts "18:00" out of "2026-12-11T18:00" (characters 11 to 15).
+  function clock(i) {
+    return hourly.time[i].slice(11, 16);
+  }
+  // Is the hour that starts at position i a snowy one? (Stored one later, see above.)
+  function isSnowy(i) {
+    const snow = value(hourly.snowfall, i + 1);
+    return snow !== null && snow >= SNOW_CM_PER_HOUR;
+  }
+
+  // The sign shows ONE line per cause (cold, snow, rain), not one per hour:
+  // before, a cold snowy evening filled it with 6 lines. So the loop only
+  // remembers, for each cause, the first and last hour that crossed its
+  // threshold (positions in the lists, -1 = never), plus the coldest value.
+  // The counts say how many hours crossed it: fewer than "first to last" means
+  // there is a better hour in the middle (see `when` below).
+  let coldFirst = -1, coldLast = -1, coldCount = 0, coldest = 0;
+  let snowFirst = -1, snowLast = -1, snowCount = 0;
+  let rainFirst = -1, rainLast = -1, rainCount = 0;
+  // What we really got to read, so the note never claims more than that.
+  let hoursRead = 0;        // hours looked at: 3, or fewer at the end of the forecast
+  let sawFeels = false;     // at least one feels-like temperature
+  let sawFalling = false;   // at least one rain or snow number
   // Counts real numbers we read. If it stays 0, the forecast was empty, and
   // "no reasons" would wrongly mean "fine outside".
   let numbersSeen = 0;
@@ -171,32 +213,107 @@ function weatherVerdict(hourly, hourKey) {
     // A broken hour (not text) ends the forecast there, like the end of the
     // list does. Before, .slice() on it threw and we lost the whole verdict.
     if (typeof hourly.time[i] !== 'string') break;
+    hoursRead += 1;
     const feels = value(hourly.apparent_temperature, i);
     if (feels !== null) {
       numbersSeen += 1;
+      sawFeels = true;
       if (feels <= COLD_FEELS_LIKE_C) {
-        // slice(11, 16) cuts "18:00" out of "2026-12-11T18:00" (characters 11 to 15).
-        reasons.push('Feels like ' + Math.round(feels) + ' °C at ' + hourly.time[i].slice(11, 16) + '.');
+        if (coldFirst === -1 || feels < coldest) coldest = feels;
+        if (coldFirst === -1) coldFirst = i;
+        coldLast = i;
+        coldCount += 1;
       }
     }
     // What falls during this hour is stored at the next hour (see above).
     if (i + 1 >= hourly.time.length || typeof hourly.time[i + 1] !== 'string') continue;
-    const between = ' from ' + hourly.time[i].slice(11, 16) + ' to ' + hourly.time[i + 1].slice(11, 16) + '.';
-    const snow = value(hourly.snowfall, i + 1);
     const rain = value(hourly.precipitation, i + 1);
-    if (snow !== null || rain !== null) numbersSeen += 1;
-    if (snow !== null && snow >= SNOW_CM_PER_HOUR) {
-      reasons.push('Snow, ' + snow + ' cm' + between);
+    if (value(hourly.snowfall, i + 1) !== null || rain !== null) {
+      numbersSeen += 1;
+      sawFalling = true;
+    }
+    if (isSnowy(i)) {
+      if (snowFirst === -1) snowFirst = i;
+      snowLast = i;
+      snowCount += 1;
     } else if (rain !== null && rain >= RAIN_MM_PER_HOUR) {
       // Open-Meteo counts melted snow as precipitation too, so only call it
       // rain when it isn't already reported as snow.
-      reasons.push('Rain, ' + rain + ' mm' + between);
+      if (rainFirst === -1) rainFirst = i;
+      rainLast = i;
+      rainCount += 1;
     }
   }
   if (numbersSeen === 0) {
     return { goUnder: null, reasons: ['The forecast is empty for the next 3 hours.'] };
   }
-  return { goUnder: reasons.length > 0, reasons: reasons };
+
+  // Adds up what falls from the hour at position `first` to the one at `last`.
+  // Every hour in between counts, even a light one under the threshold, so the
+  // total is true for the times the sentence gives. `skipSnowy` leaves out the
+  // snowy hours (for the rain total: their melted snow is not rain).
+  // `> 0` also drops a broken value (NaN), which would turn the sum into NaN.
+  // Adding decimals gives things like 2.7000000000000006, so round to 2 places.
+  function total(list, first, last, skipSnowy) {
+    let sum = 0;
+    for (let i = first; i <= last; i++) {
+      if (skipSnowy && isSnowy(i)) continue;
+      const fell = value(list, i + 1);
+      if (fell > 0) sum += fell;
+    }
+    return Math.round(sum * 100) / 100;
+  }
+
+  // The two times of a sentence. `count` is how many hours crossed the
+  // threshold between positions `first` and `last`. If that's all of them:
+  // "from 18:00 to 21:00." If an hour in the middle stayed under it, "from...
+  // to" would promise bad weather the whole way, so: "between 18:00 and 21:00."
+  function when(first, last, count, endTime) {
+    const noGap = count === last - first + 1;
+    return (noGap ? ' from ' : ' between ') + clock(first) + (noGap ? ' to ' : ' and ') + endTime + '.';
+  }
+
+  // Each line remembers where it starts (`at`), so the sign can list what hits first.
+  const found = [];
+  if (coldFirst !== -1) {
+    found.push({
+      at: coldFirst,
+      // One cold hour: say when. Several: the coldest, and from when to when.
+      text: coldFirst === coldLast
+        ? 'Feels like ' + Math.round(coldest) + ' °C at ' + clock(coldFirst) + '.'
+        : 'Feels as cold as ' + Math.round(coldest) + ' °C' + when(coldFirst, coldLast, coldCount, clock(coldLast)),
+    });
+  }
+  if (snowFirst !== -1) {
+    found.push({
+      at: snowFirst,
+      text: 'Snow, ' + total(hourly.snowfall, snowFirst, snowLast, false) + ' cm' + when(snowFirst, snowLast, snowCount, clock(snowLast + 1)),
+    });
+  }
+  if (rainFirst !== -1) {
+    found.push({
+      at: rainFirst,
+      text: 'Rain, ' + total(hourly.precipitation, rainFirst, rainLast, true) + ' mm' + when(rainFirst, rainLast, rainCount, clock(rainLast + 1)),
+    });
+  }
+  // Earliest first. sort() keeps the order above for two that start together.
+  found.sort((a, b) => a.at - b.at);
+  const reasons = found.map((line) => line.text);
+
+  // How far we looked. Near the end of the forecast that can be under 3 hours.
+  const ahead = hoursRead === 1 ? 'the next hour' : 'the next ' + hoursRead + ' hours';
+  if (reasons.length > 0) {
+    return { goUnder: true, note: 'In ' + ahead + ':', reasons: reasons };
+  }
+  // "Fine" must stay true: a light rain under the threshold is still rain, so
+  // it's "little or no", not "no". And each half is only said when we had its
+  // numbers: with no rain or snow data, the note doesn't mention them at all.
+  const fine = [];
+  if (sawFeels) fine.push('no deep cold');
+  if (sawFalling) fine.push('little or no rain or snow');
+  const sentence = fine.join(', ') + ' in ' + ahead + '.';
+  // The sentence starts with a small letter ("no..." or "little..."): make it a capital.
+  return { goUnder: false, note: sentence[0].toUpperCase() + sentence.slice(1), reasons: [] };
 }
 
 // ---------- Screen readers (accessibility pass 2) ----------
