@@ -32,7 +32,6 @@ h2:first-child { margin-top: 0; }
 @media (min-width: 860px) {
   .layout { grid-template-columns: 1.1fr 1fr; align-items: start; }
   #form { grid-row: span 2; }
-  .result { position: sticky; top: 16px; }
 }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
 
@@ -62,7 +61,7 @@ details.costs summary h2 { display: inline; color: var(--ink); }
 .numbers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 14px 0; }
 .numbers div { background: var(--page); border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
 .numbers .label { display: block; font-size: 0.75rem; color: var(--muted); }
-.numbers strong { font-size: 1.15rem; }
+.numbers strong { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
 @media (max-width: 420px) { .numbers { grid-template-columns: 1fr; } }
 
 ul.plain, ul.flags, ol.list { list-style: none; padding: 0; margin: 6px 0; }
@@ -77,7 +76,8 @@ ul.plain li { padding: 3px 0; border-bottom: 1px dashed var(--line); }
   background: var(--accent); color: var(--accent-ink); font: inherit; font-weight: 700;
 }
 .btn:hover { background: var(--accent-hover); }
-.link-btn { background: none; border: 0; padding: 0; color: var(--muted); text-decoration: underline; cursor: pointer; font: inherit; font-size: 0.85rem; }
+/* 44px tall: easy to hit with a thumb. */
+.link-btn { min-height: 44px; background: none; border: 0; padding: 0; color: var(--muted); text-decoration: underline; cursor: pointer; font: inherit; font-size: 0.85rem; }
 
 .list-item { padding: 10px 0; border-bottom: 1px solid var(--line); }
 .list-item p { margin: 4px 0; font-size: 0.9rem; }

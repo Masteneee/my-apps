@@ -41,6 +41,25 @@ test('parsePriceList splits on lines and ; and skips junk and zeros', () => {
   assert.deepStrictEqual(L.parsePriceList('9 000\n$10,500; 11000\n\nabc\n0'), [900000, 1050000, 1100000]);
 });
 
+test('parsePriceList splits prices separated by commas on one line', () => {
+  assert.deepStrictEqual(L.parsePriceList('9000, 10500, 11000'), [900000, 1050000, 1100000]);
+  assert.deepStrictEqual(L.parsePriceList('9000,10500,11000'), [900000, 1050000, 1100000]);
+  assert.deepStrictEqual(L.parsePriceList('9 000 $, 10 500 $'), [900000, 1050000]);
+  assert.deepStrictEqual(L.parsePriceList('$9,000, $10,500'), [900000, 1050000]);
+  assert.deepStrictEqual(L.parsePriceList('$9,000,$10,500'), [900000, 1050000]);
+  assert.deepStrictEqual(L.parsePriceList('9 000 $,10 500 $'), [900000, 1050000]);
+  assert.deepStrictEqual(L.parsePriceList('9500,50'), [950050]);
+});
+
+test('units copied with a number are dropped, unreadable lines are counted', () => {
+  assert.strictEqual(L.toCents('9500 CAD'), 950000);
+  assert.deepStrictEqual(L.parsePriceList('9 000 $\n145 000 km'), [900000]); // km is not a price
+  const car = { priceCents: 900000, sellerType: 'dealer', comparablesText: '9500 CAD\nvendu\n\n10500' };
+  const r = L.analyse(car, {}, 2026, 0);
+  assert.strictEqual(r.comparableCount, 2);
+  assert.strictEqual(r.ignoredCount, 1); // "vendu"; the empty line doesn't count
+});
+
 // --- median ---
 test('median of odd and even lists', () => {
   assert.strictEqual(L.median([3, 1, 2]), 2);
