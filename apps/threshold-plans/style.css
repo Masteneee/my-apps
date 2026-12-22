@@ -80,7 +80,16 @@ h1 { font: 700 34px/1 ui-monospace, "Courier New", monospace; letter-spacing: 0.
 .tagline { margin: 0; color: var(--table-ink-soft); }
 
 .controls { color: var(--table-ink); display: grid; gap: 10px; margin-bottom: 14px; font-size: 14px; }
-.controls select { margin-left: 6px; }
+/* The "You are" picker, drawn like the demo buttons beside it. Left alone, the
+   browser paints it pure white (light mode) or its own grey (dark mode). */
+.controls select {
+  margin-left: 6px; padding: 0 8px;
+  border: 2px solid var(--table-ink); border-radius: 6px;
+  background: transparent; color: var(--table-ink);
+}
+/* The opened list is drawn by the browser on its own surface, so give the
+   names paper colours that are readable in both modes. */
+.controls select option { background: var(--paper); color: var(--paper-ink); }
 .clock { display: grid; gap: 6px; }
 /* tabular-nums: every digit the same width, so the clock doesn't jiggle as it changes. */
 #clock { font-variant-numeric: tabular-nums; }
@@ -123,6 +132,9 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 
 .ticket {
   --focus: var(--accent); /* red ink rings on the paper */
+  /* The paper is light in BOTH modes. This tells the browser so: otherwise, in
+     dark mode, it draws the date boxes' calendar icon in white, on cream. */
+  color-scheme: light;
   position: relative;
   background: var(--paper);
   border-radius: 10px;
@@ -150,13 +162,19 @@ form.ticket input { width: 100%; padding: 8px; border: 2px solid var(--paper-ink
 .count { font: 700 30px/1 ui-monospace, "Courier New", monospace; margin: 0 0 8px; font-variant-numeric: tabular-nums; }
 .meter { height: 8px; background: var(--meter-track); border-radius: 4px; overflow: hidden; margin-bottom: 12px; }
 #meter-fill { height: 100%; background: var(--accent); }
+/* A plan that's over keeps its count, but in grey stamp ink: red would still
+   look like something in progress. :has() means "a ticket that contains...". */
+.ticket:has(.stamp.cancelled) #meter-fill, .ticket:has(.stamp.expired) #meter-fill { background: var(--stamp-wait); }
 
-/* The status, pressed on like a rubber stamp in the corner. It always shows a
+/* The status, pressed on like a rubber stamp in the corner. It floats to the
+   right, so only the title's FIRST line makes room for it and the next lines
+   use the full width. (Before, the whole title kept 110px free on the right
+   and a normal title took 3 or 4 short lines.) It always shows a
    word (app.js picks it), so the colour is a bonus, never the only clue.
    The double ring: a solid border, then an inset shadow in paper colour and a
    second thin inset shadow in ink, which draws a second ring inside the first. */
 .stamp {
-  position: absolute; top: 14px; right: 14px; margin: 0;
+  float: right; margin: -6px -6px 0 12px; /* negative: tucked into the corner */
   padding: 3px 9px;
   border: 2px solid currentColor; border-radius: 4px;
   box-shadow: inset 0 0 0 2px var(--paper), inset 0 0 0 3px currentColor;
@@ -167,12 +185,13 @@ form.ticket input { width: 100%; padding: 8px; border: 2px solid var(--paper-ink
 }
 .stamp.on { color: var(--stamp-on); transform: rotate(-4deg); }
 .stamp.cancelled, .stamp.expired { color: var(--stamp-off); }
-.ticket h2#plan-title { padding-right: 110px; }
 
 .guests { margin-bottom: 12px; }
 .guests ul { margin: 0; padding-left: 20px; }
 
 .note, .outbox { color: var(--table-ink); }
+/* "No plan yet": a dashed outline the size of a ticket, where one will lie. */
+.note { border: 2px dashed var(--table-line); border-radius: 10px; padding: 28px 20px; margin: 0 0 14px; text-align: center; }
 .outbox { border: 1px dashed var(--table-line); border-radius: 8px; padding: 10px 14px; margin-bottom: 8px; font-size: 14px; }
 .outbox h3 { margin: 0 0 4px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.1em; }
 .outbox p { margin: 0; }

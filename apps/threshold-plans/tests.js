@@ -430,5 +430,53 @@ test('ticketNews says the state and the count in words', () => {
   assert.strictEqual(logic.ticketNews({ status: 'open', yesCount: 1, threshold: 4 }), 'Waiting: 1 of 4 in.');
 });
 
+test('design pass 3: ticketNote says where you stand, and a plan that is over says so', () => {
+  const base = { status: 'open', isHost: false, myAnswer: null, canAnswer: true };
+  assert.strictEqual(logic.ticketNote(base), "You haven't answered.");
+  // On, but answers closed (no buttons left): don't sound like they still can.
+  assert.strictEqual(logic.ticketNote({ ...base, status: 'on', canAnswer: false }), "Answers are closed. You didn't answer.");
+  assert.strictEqual(logic.ticketNote({ ...base, status: 'on', canAnswer: true }), "You haven't answered.");
+  // Someone who did answer keeps their own sentence after closing time.
+  assert.strictEqual(logic.ticketNote({ ...base, status: 'on', canAnswer: false, myAnswer: 'no' }), 'You said not this time.');
+  // The same through viewFor, with a real plan: on at 11:00, closed at 18:00, read at 19:00.
+  const plan = logic.respond(logic.respond(logic.createPlan({
+    id: 'p', hostId: 'sam', title: 'Pho', threshold: 3,
+    startsAt: '2026-12-12T20:00:00.000Z', closesAt: '2026-12-12T18:00:00.000Z',
+  }), 'lina', 'yes', '2026-12-12T10:00:00.000Z'), 'omar', 'yes', '2026-12-12T11:00:00.000Z');
+  assert.strictEqual(logic.ticketNote(logic.viewFor(plan, 'jade', '2026-12-12T19:00:00.000Z')), "Answers are closed. You didn't answer.");
+  assert.strictEqual(logic.ticketNote({ ...base, myAnswer: 'yes' }), "You said you're in.");
+  assert.strictEqual(logic.ticketNote({ ...base, myAnswer: 'no' }), 'You said not this time.');
+  assert.strictEqual(logic.ticketNote({ ...base, isHost: true, myAnswer: 'yes' }), "You're hosting. You can't see who's in until it's on.");
+  // On: the host sees the list now, so the "can't see" sentence would be false.
+  assert.strictEqual(logic.ticketNote({ ...base, status: 'on', isHost: true, myAnswer: 'yes' }), "You're hosting, and it's on.");
+  // Over: the same sentence whatever you answered, and the host reads "You".
+  for (const myAnswer of [null, 'yes', 'no']) {
+    assert.strictEqual(logic.ticketNote({ ...base, status: 'cancelled', myAnswer }), 'This plan was cancelled.');
+    assert.strictEqual(logic.ticketNote({ ...base, status: 'expired', myAnswer }), "Answers closed before enough people were in, so it's off.");
+  }
+  assert.strictEqual(logic.ticketNote({ ...base, status: 'cancelled', isHost: true, myAnswer: 'yes' }), 'You cancelled this plan.');
+});
+
+test('design pass 3: ticketNote never names anyone, in any state, for any viewer', () => {
+  const open = logic.respond(logic.createPlan({
+    id: 'p', hostId: 'sam', title: 'Pho', threshold: 3,
+    startsAt: '2026-12-12T20:00:00.000Z', closesAt: '2026-12-12T18:00:00.000Z',
+  }), 'lina', 'yes', '2026-12-12T10:00:00.000Z');
+  const on = logic.respond(open, 'omar', 'yes', '2026-12-12T11:00:00.000Z');
+  const cancelled = logic.cancel(open, 'sam', '2026-12-12T11:00:00.000Z');
+  const people = ['sam', 'lina', 'omar', 'jade'];
+  // Three plans and two moments: open, on, cancelled, and (the next day) expired.
+  for (const plan of [open, on, cancelled]) {
+    for (const now of ['2026-12-12T12:00:00.000Z', '2026-12-13T12:00:00.000Z']) {
+      for (const viewer of people) {
+        const note = logic.ticketNote(logic.viewFor(plan, viewer, now)).toLowerCase();
+        for (const name of people) assert.ok(!note.includes(name), viewer + ' reads: ' + note);
+        // A guest is not told who posted it, so no "the host did this" either.
+        if (viewer !== 'sam') assert.ok(!note.includes('host'), viewer + ' reads: ' + note);
+      }
+    }
+  }
+});
+
 console.log(passed + ' passed, ' + failed + ' failed');
 if (failed > 0) process.exit(1); // a non-zero exit code tells other tools the tests failed

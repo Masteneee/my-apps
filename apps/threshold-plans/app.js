@@ -208,10 +208,8 @@ function drawTicket(view) {
   // Math.min caps the bar at 100%: more yeses than needed must not overflow it.
   $('meter-fill').style.width = Math.min(100, (view.yesCount / view.threshold) * 100) + '%';
 
-  if (view.isHost) $('my-answer').textContent = "You're hosting. You can't see who's in until it's on.";
-  else if (view.myAnswer === 'yes') $('my-answer').textContent = "You said you're in.";
-  else if (view.myAnswer === 'no') $('my-answer').textContent = 'You said not this time.';
-  else $('my-answer').textContent = "You haven't answered.";
+  // Where this person stands, in one sentence (ticketNote is in logic.js, tested).
+  $('my-answer').textContent = ticketNote(view);
 
   // view.guests only exists when the plan is on AND this person said yes.
   $('guests').hidden = !view.guests;

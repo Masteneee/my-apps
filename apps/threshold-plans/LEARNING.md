@@ -165,3 +165,16 @@ Fuzzed: `isUsablePlan` on 30,000 hand-edited-looking plans (missing parts, wrong
 **Concept: an error that carries data.** An Error object is a normal JavaScript object, so you can add your own properties to it (`error.field = 'title'`). Code that only reads `error.message` keeps working; code that knows about `field` can do more.
 
 **Try it yourself.** Add a test that `respond` on a cancelled plan throws an error with NO `field` (it's not about a form box). Then look at `showError`: what does it do when `field` is undefined?
+
+## Design pass 3 (Dec 2026)
+
+- **A plan that is over says so.** A cancelled ticket told a guest "You haven't answered." and an expired one told the host "You can't see who's in until it's on.", both under a red bar that looked in progress. The sentence now comes from `ticketNote(view)` in logic.js: "This plan was cancelled." (the host reads "You cancelled this plan."), or "Answers closed before enough people were in, so it's off.". A plan that is on with answers closed tells a guest who never answered "Answers are closed. You didn't answer." instead of "You haven't answered." The bar turns grey. It only reads the view, so it can't name anyone, and a guest is never told who the host is; a test checks every state for every viewer.
+- **The stamp floats.** The title kept 110px free on its right on every line, so "Board games at Randolph then poutine at La Banquise" took four short lines. With `float: right` on the stamp, only the first line makes room.
+- **The paper is light in both modes** (`color-scheme: light` on the ticket): in dark mode the calendar icon in the date boxes was drawn white on cream. The "You are" picker is drawn like the buttons next to it instead of the browser's white or grey box.
+- **No plan yet** is a dashed outline where a ticket will lie, and says what to do: set "You are" to Sam.
+
+**Concept: float.** A floated box moves to one side and the text after it wraps around it, only for as many lines as the box is tall. That is how a newspaper wraps text around a photo.
+
+**Files:** `logic.js` (`ticketNote`), `app.js` (uses it), `style.css`, `index.html` (the empty line), `tests.js` (2 tests; 38 before, 40 now).
+
+**Try it yourself.** In style.css, change the stamp's `float: right` to `float: left` and fix its margins so it sits in the top left corner. What happens to the title's first line?

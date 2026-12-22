@@ -174,6 +174,26 @@ function ticketNews(view) {
   return (NEWS_WORDS[view.status] || view.status) + ': ' + view.yesCount + ' of ' + view.threshold + ' in.';
 }
 
+// The sentence under the count on the ticket: where YOU stand with this plan.
+// It only reads the view (what viewFor lets this person see), so it can't
+// give away a name: a guest's view doesn't even say who the host is.
+// A plan that's over (cancelled or expired) says so first. Before, a cancelled
+// ticket still told a guest "You haven't answered", as if they still could.
+function ticketNote(view) {
+  if (view.status === 'cancelled') return view.isHost ? 'You cancelled this plan.' : 'This plan was cancelled.';
+  // The count is printed just above for everyone, so this tells nothing new.
+  if (view.status === 'expired') return "Answers closed before enough people were in, so it's off.";
+  if (view.isHost) {
+    // Once it's on, the host sees the list like everyone who's in.
+    return view.status === 'on' ? "You're hosting, and it's on." : "You're hosting. You can't see who's in until it's on.";
+  }
+  if (view.myAnswer === 'yes') return "You said you're in.";
+  if (view.myAnswer === 'no') return 'You said not this time.';
+  // A plan can be on with answers closed: "haven't answered" would sound like
+  // you still can, and there are no buttons left to do it with.
+  return view.canAnswer ? "You haven't answered." : "Answers are closed. You didn't answer.";
+}
+
 if (typeof module !== 'undefined') {
-  module.exports = { fieldError, ticketNews, createPlan, respond, cancel, status, viewFor, whoToNotify, isUsablePlan };
+  module.exports = { fieldError, ticketNews, ticketNote, createPlan, respond, cancel, status, viewFor, whoToNotify, isUsablePlan };
 }
