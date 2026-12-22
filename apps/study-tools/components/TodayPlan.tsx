@@ -1,6 +1,6 @@
 "use client";
 // Home screen: what to review today in every course, soonest exam
-// first, never more than DAILY_CAP cards. Each line opens that deck's review
+// first, at most DAILY_CAP cards (more only right before an exam). Each line opens that deck's review
 // with ?max=N so the session stops at its share of the day.
 
 import Link from "next/link";
@@ -16,7 +16,7 @@ import { card } from "./ui";
 export function TodayPlan({ store, courses, decks, today }: { store: StudyStore; courses: Course[]; decks: DeckToday[]; today: string }) {
   // The decks come from CoursesView (lib/study/overview.ts loads them once,
   // for this plan and for the progress rings). This only orders them.
-  const plan = useMemo<Plan>(() => planToday(decks), [decks]);
+  const plan = useMemo<Plan>(() => planToday(decks, DAILY_CAP, today), [decks, today]);
   const [slots, setSlots] = useState<StudySlot[]>([]);
 
   useEffect(() => {
@@ -76,7 +76,7 @@ export function TodayPlan({ store, courses, decks, today }: { store: StudyStore;
       )}
       {plan.waiting > 0 && (
         <p className="text-sm text-muted">
-          {plan.waiting} autre{plan.waiting === 1 ? "" : "s"} attendent les prochains jours : {DAILY_CAP} cartes par jour, c&apos;est assez.
+          {plan.waiting} autre{plan.waiting === 1 ? "" : "s"} attendent les prochains jours : {plan.total > DAILY_CAP ? "ton examen passe d'abord." : `${DAILY_CAP} cartes par jour, c'est assez.`}
         </p>
       )}
     </section>

@@ -9,12 +9,14 @@ import { availableLevels, LEVELS, LEVEL_LABELS } from "@/lib/practice/levels";
 import { NO_EXPLANATIONS, type Explanations } from "@/lib/study/types";
 import { decodeImportFile, MAX_IMPORT_BYTES, parseCardsCsv } from "@/lib/study/csv";
 import { localDate, newStartedToday, nextExam, planDeck } from "@/lib/study/sm2";
+import { deckErrorField } from "@/lib/study/validation";
 import { RichText } from "./RichText";
 import { buttonPrimary, buttonSecondary, card, input, label, link } from "./ui";
 import { useStudy } from "./useStudy";
 import { SkeletonPage } from "./Skeleton";
 import { EmptyPage } from "./EmptyPage";
 import { ConfirmRow } from "./ConfirmRow";
+import { RenameForm } from "./RenameForm";
 import { focusSoon, useAnnounce } from "./useAnnounce";
 import { neighbourAfterRemoval } from "@/lib/a11y";
 
@@ -183,6 +185,16 @@ export function DeckView({ deckId }: { deckId: string }) {
         <div className="mt-2 flex items-center justify-between gap-3">
           <h1 className="text-3xl font-bold">{deck.name}</h1>
         </div>
+        <RenameForm
+          title="Renommer le paquet"
+          name={deck.name}
+          errorField={deckErrorField}
+          onSave={async (name) => {
+            if (!store) return;
+            setDeck(await store.renameDeck(deckId, name));
+            announce("Paquet renommé.");
+          }}
+        />
         {cards.length > 0 && <TodayPlan deckId={deckId} cards={cards} reviews={reviews} examDates={course?.examDates ?? []} />}
       </div>
 
@@ -321,7 +333,7 @@ export function DeckView({ deckId }: { deckId: string }) {
   );
 }
 
-// "Today": what SM-2 says is due, plus up to 20 new cards.
+// "Today": what SM-2 says is due, plus up to 20 new cards (more if the exam is close, see newLimit in sm2.ts).
 function TodayPlan({ deckId, cards, reviews, examDates }: { deckId: string; cards: Card[]; reviews: Review[]; examDates: string[] }) {
   const today = localDate(new Date().toISOString());
   const exam = nextExam(examDates, today);

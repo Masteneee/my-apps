@@ -104,9 +104,22 @@ export function dueDate(state: CardState, exam: string | null): string | null {
 
 export const NEW_PER_DAY = 20; // new cards a day, so a 300-card import doesn't land all at once
 
+/**
+ * How many new cards a deck may start today. Usually NEW_PER_DAY, but with an
+ * exam coming it can be more: enough that every card has been seen before the
+ * exam. `unseen` = cards never answered, counting the ones you started today
+ * (so the limit doesn't shrink while you review).
+ * Example: 100 new cards, exam in 3 days: 100 / 3 rounded up = 34 a day, not 20.
+ */
+export function newLimit(unseen: number, today: string, exam: string | null): number {
+  if (!exam || exam <= today) return NEW_PER_DAY; // no exam, or it's today: nothing left to spread
+  // Today counts as a day to study, the exam day doesn't (same count as readiness.ts).
+  return Math.max(NEW_PER_DAY, Math.ceil(unseen / daysBetween(today, exam)));
+}
+
 export type DeckPlan = {
   dueIds: string[]; // seen before and due today (most overdue first)
-  newIds: string[]; // never seen, up to the daily limit
+  newIds: string[]; // never seen, up to the daily limit (newLimit)
   newLeft: number; // new cards waiting for later days
   learned: number; // seen and not due yet
   nextDue: string | null; // when the next card comes back (if nothing is due now)
@@ -137,7 +150,8 @@ export function planDeck(
     }
   }
   due.sort((a, b) => a.date.localeCompare(b.date));
-  const allowed = Math.max(0, NEW_PER_DAY - newAlreadyToday);
+  const limit = newLimit(fresh.length + newAlreadyToday, today, exam);
+  const allowed = Math.max(0, limit - newAlreadyToday);
   return {
     dueIds: due.map((d) => d.id),
     newIds: fresh.slice(0, allowed),

@@ -30,6 +30,11 @@ export function courseErrorField(message: string): "name" | "code" | null {
   return null;
 }
 
+/** The same for a deck, which only has a name: checkDeckName's sentences point at it, the rest at nothing. */
+export function deckErrorField(message: string): "name" | null {
+  return message === "Donne un nom au paquet." || message === `Le nom doit faire au plus ${LIMITS.deckName} caractères.` ? "name" : null;
+}
+
 export function checkDeckName(raw: string): Checked<string> {
   const name = raw.trim();
   if (!name) return { ok: false, error: "Donne un nom au paquet." };

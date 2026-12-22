@@ -9,6 +9,7 @@ import { formatDuration, minutesThisWeek, weekStart } from "@/lib/study/focus";
 import { daysBetween, localDate, nextExam } from "@/lib/study/sm2";
 import { deckMastery, mistakeNotebook, type DeckMastery } from "@/lib/study/mastery";
 import { sumCounts } from "@/lib/study/readiness";
+import { courseErrorField } from "@/lib/study/validation";
 import type { Review } from "@/lib/study";
 import { ExamReadiness } from "./ExamReadiness";
 import { MasteryLegend, MasteryStrip } from "./MasteryMap";
@@ -17,6 +18,7 @@ import { useStudy } from "./useStudy";
 import { SkeletonPage } from "./Skeleton";
 import { EmptyPage } from "./EmptyPage";
 import { ConfirmRow } from "./ConfirmRow";
+import { RenameForm } from "./RenameForm";
 import { focusSoon, useAnnounce } from "./useAnnounce";
 
 export function CourseView({ courseId }: { courseId: string }) {
@@ -154,6 +156,17 @@ export function CourseView({ courseId }: { courseId: string }) {
         <Link href="/" className={`${link} text-sm`}>← Mes cours</Link>
         <h1 className="mt-2 text-3xl font-bold">{course.name}</h1>
         {course.code && <p className="text-muted">{course.code}</p>}
+        <RenameForm
+          title="Renommer le cours"
+          name={course.name}
+          code={course.code}
+          errorField={courseErrorField}
+          onSave={async (name, code) => {
+            if (!store) return;
+            setCourse(await store.updateCourse(courseId, { name, code }));
+            announce("Cours renommé.");
+          }}
+        />
       </div>
 
       <ExamDates

@@ -5,7 +5,7 @@ import { createMockStudyStore, dataKey } from "./mock";
 import { answer, currentCard, isFinished, keyAction, mixedQueue, sameAnswer, shuffle, startSession } from "./review";
 import { renderMath } from "./math";
 import { tokenize } from "./rich-text";
-import { checkCard, checkCourse, checkDeckName, courseErrorField } from "./validation";
+import { checkCard, checkCourse, checkDeckName, courseErrorField, deckErrorField } from "./validation";
 
 function newStore(storage = createMemoryStorage(), userId = "u1") {
   let n = 0;
@@ -35,6 +35,38 @@ describe("validation", () => {
     // A network error is nobody's typo: no box gets the blame.
     expect(courseErrorField("Failed to fetch")).toBeNull();
     expect(courseErrorField("Le stockage du navigateur est plein (code 22).")).toBeNull();
+  });
+});
+
+describe("renaming (Dec 2026)", () => {
+  it("a course keeps its decks, cards, answers and exam dates", async () => {
+    const storage = createMemoryStorage();
+    const store = newStore(storage);
+    const course = await store.createCourse({ name: "Chimei", code: "" });
+    const deck = await store.createDeck(course.id, "Atomse");
+    const card = await store.createCard(deck.id, { front: "q", back: "r" });
+    await store.recordReview(card.id, 3);
+    await store.setExamDates(course.id, ["2026-12-18"]);
+
+    expect(await store.updateCourse(course.id, { name: " Chimie ", code: "202-nyb" })).toMatchObject({ id: course.id, name: "Chimie", code: "202-NYB", examDates: ["2026-12-18"] });
+    await store.renameDeck(deck.id, " Atomes ");
+
+    const reloaded = newStore(storage); // a second store on the same data = a page reload
+    expect((await reloaded.getCourse(course.id))?.name).toBe("Chimie");
+    expect(await reloaded.listDecks(course.id)).toEqual([{ ...deck, name: "Atomes", cardCount: 1 }]);
+    expect(await reloaded.listReviews(deck.id)).toHaveLength(1);
+  });
+
+  it("an empty name is refused, points at the name box, and changes nothing", async () => {
+    const store = newStore();
+    const course = await store.createCourse({ name: "Chimie", code: "" });
+    const deck = await store.createDeck(course.id, "Atomes");
+    await expect(store.updateCourse(course.id, { name: "  ", code: "" })).rejects.toThrow("Donne un nom au cours.");
+    await expect(store.renameDeck(deck.id, "  ")).rejects.toThrow("Donne un nom au paquet.");
+    expect((await store.getCourse(course.id))?.name).toBe("Chimie");
+    expect((await store.getDeck(deck.id))?.name).toBe("Atomes");
+    expect(deckErrorField("Donne un nom au paquet.")).toBe("name");
+    expect(deckErrorField("Failed to fetch")).toBeNull();
   });
 });
 

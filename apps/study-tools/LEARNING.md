@@ -68,7 +68,7 @@ We don't store the state of each card. We store every answer (`study_reviews`), 
 
 **Exam mode (`dueDate`).** Normally a card is due on `last review + wait`. If an exam is coming, the due date is capped at the day before the exam, so every card gets one last look. Two edge rules: never the same day you just reviewed it, and once the exam is past, the normal schedule comes back. The exam used is the first one on or after today (`nextExam`).
 
-**A daily plan (`planDeck`).** It takes all the deck's cards and reviews and sorts them into: due today (most overdue first), new (up to 20, minus the new ones you already started today), learned (waiting), and the date the next card comes back. The deck page and the review page both use it, so they always agree.
+**A daily plan (`planDeck`).** It takes all the deck's cards and reviews and sorts them into: due today (most overdue first), new (up to 20, or more when an exam is close, see "Exam mode shows every card" at the end; minus the new ones you already started today), learned (waiting), and the date the next card comes back. The deck page and the review page both use it, so they always agree.
 
 **Parsing CSV by hand (`lib/study/csv.ts`).** A CSV line can't just be split on commas, because `"a, b",c` is two cells, not three. `parseRows` reads one character at a time and remembers whether it's inside quotes (`""` inside quotes means one `"`). `detectDelimiter` looks at the first lines and picks tab, `;` or `,` (Anki uses tabs, Excel in French uses `;`). Lines starting with `#` (Anki's settings) and a header row like `recto,verso` are skipped. No library: the job is small and this way you can read every line of it.
 
@@ -249,7 +249,7 @@ Some teachers say "the last review should be 2 days before, not the eve, so you 
 ## Stage 5.3: Today's plan across courses (2026-12-05)
 
 ### What we built
-The home screen now starts with "Aujourd'hui : 45 cartes" and one line per deck that has something to do: "Chimie · Atomes, Examen dans 4 jours, 20 →". The course with the soonest exam is first, courses without an exam come last. A tap opens that deck's review, which stops after its share of the day. Across all courses, the day never goes over 80 cards (about 25 minutes); if more is waiting, a line says how many cards wait for the next days.
+The home screen now starts with "Aujourd'hui : 45 cartes" and one line per deck that has something to do: "Chimie · Atomes, Examen dans 4 jours, 20 →". The course with the soonest exam is first, courses without an exam come last. A tap opens that deck's review, which stops after its share of the day. Across all courses, the day never goes over 80 cards (about 25 minutes; since Dec 2026, except in the last 7 days before an exam); if more is waiting, a line says how many cards wait for the next days.
 
 Calls I made on my own: 80 cards a day; due cards are served before new ones (forgetting a card you already learned costs more than learning a new one a day later); the 20-new-cards-per-deck limit from Stage 2 still applies inside each deck.
 
@@ -268,7 +268,7 @@ Calls I made on my own: 80 cards a day; due cards are served before new ones (fo
 - `app/paquet/[id]/reviser/page.tsx`, `components/ReviewView.tsx`: the `?max=` limit.
 
 ### Quiz
-1. Chimie (exam in 3 days) has 10 due + 20 new, Bio (no exam) has 70 due. With a cap of 80, what does each get?
+1. Chimie (exam in 3 weeks) has 10 due + 20 new, Bio (no exam) has 70 due. With a cap of 80, what does each get?
 2. Why is "9999" used for decks without an exam?
 
 Answers
@@ -842,3 +842,18 @@ Tests: 231 before, 250 after.
 
 ### Exercise
 Turn on VoiceOver (Mac: Cmd+F5) or NVDA (Windows, free). On a deck page, delete two cards in a row with the keyboard only. Listen: is « Carte supprimée » said both times? Now, in `useAnnounce.tsx`, replace `freshMessage(prev, text)` by just `text` and try again. Explain in one sentence why the second delete went silent.
+
+## Exam mode shows every card, and « Renommer » (Dec 2026)
+
+**1. Every card is seen before the exam.** The course page promised « les cartes seront planifiées pour que tu les revoies toutes avant », but a deck never started more than 20 new cards a day. With 100 new cards and an exam in 3 days, 40 were never shown. Now `newLimit()` in `lib/study/sm2.ts` works backwards from the date: 100 cards / 3 days, rounded up, is 34 a day. It never goes under 20, so a far exam changes nothing. The division counts today but not the exam day, like « environ 34 par jour » in `readiness.ts`, so the two numbers agree.
+
+**Why count the cards you already started today?** `unseen` includes them. Without that, the limit would shrink while you review: after 10 cards, 90 / 3 = 30 minus the 10 done leaves 20 instead of 24.
+
+**The home screen's cap.** Home stops at 80 cards a day. Early on that's fine: a card cut today comes back tomorrow, and the limit is worked out again each day. In the last 7 days there may be no tomorrow, so that course isn't cut any more (`EXAM_RUSH_DAYS` in `lib/study/today.ts`). The other courses get what's left of the 80, and the line under the list says « ton examen passe d'abord ». The test in `today.test.ts` plays every day until the exam, doing only what the home screen offers, and checks that every card was seen.
+
+**2. A typo no longer costs you your cards.** The stores could already rename (`updateCourse`, `renameDeck`), but no button used them. `components/RenameForm.tsx` is one form for both: the page gives it the current name and an `onSave` function, and the form doesn't know if it's saving a course or a deck. That's "passing a function as a prop". A course also gets the code box; a deck leaves `code` out, so the box isn't drawn. While it saves, Escape and « Annuler » do nothing: the change is already on its way, so closing would look like a cancel that didn't work.
+
+**Files.** `lib/study/sm2.ts`, `lib/study/today.ts`, `lib/study/validation.ts` (`deckErrorField`), `components/RenameForm.tsx` (new), `components/CourseView.tsx`, `components/DeckView.tsx`, `components/TodayPlan.tsx`. Tests: 250 before, 262 after.
+
+### Exercise
+You may want the eve of the exam free of NEW cards, just for reviewing. In `newLimit`, spread the cards over one day less (`daysBetween(today, exam) - 1`), but never divide by 0: what should happen on the eve itself? Predict what the four « every card is seen before the exam » tests will say, then run them.

@@ -64,7 +64,7 @@ export function ReviewView({ source, all = false, max = null }: { source: Review
       setStates(statesFrom(list, loaded.decks.flatMap((d) => d.reviews)));
       const today = localDate(new Date().toISOString());
       const exam = nextExam(loaded.examDates, today);
-      // Each deck plans its own day (so each keeps its 20-new-cards limit),
+      // Each deck plans its own day (so each keeps its own daily limit of new cards),
       // then the due cards of every deck are shuffled together, then the new ones.
       const plans = loaded.decks.map((d) => planDeck(d.cards.map((c) => c.id), d.reviews, today, exam, newStartedToday(d.reviews, today)));
       const queue = all || loaded.onlyChosen

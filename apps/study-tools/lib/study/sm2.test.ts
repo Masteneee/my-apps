@@ -124,6 +124,28 @@ describe("planDeck", () => {
   });
 });
 
+describe("new cards when an exam is coming (Dec 2026)", () => {
+  const ids = Array.from({ length: 100 }, (_, i) => `c${i}`);
+
+  it("starts enough cards a day to see them all: 100 cards, 3 days = 34", () => {
+    const plan = planDeck(ids, [], "2026-12-21", "2026-12-24");
+    expect(plan.newIds).toHaveLength(34);
+    expect(plan.newLeft).toBe(66);
+    expect(planDeck(ids, [], "2026-12-23", "2026-12-24").newIds).toHaveLength(100); // the eve: all of them
+  });
+
+  it("doesn't shrink or grow while you review today's cards", () => {
+    const started = ids.slice(0, 10).map((id) => review(id, 3, "2026-12-21"));
+    expect(planDeck(ids, started, "2026-12-21", "2026-12-24", 10).newIds).toHaveLength(24); // 34 - 10
+  });
+
+  it("stays at 20 with a far exam, no exam, or the exam today", () => {
+    for (const exam of ["2027-02-01", null, "2026-12-21"]) {
+      expect(planDeck(ids, [], "2026-12-21", exam).newIds).toHaveLength(NEW_PER_DAY);
+    }
+  });
+});
+
 describe("CSV / Anki import", () => {
   it("detects the separator", () => {
     expect(detectDelimiter("a\tb")).toBe("\t");
