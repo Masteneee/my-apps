@@ -1234,3 +1234,23 @@ axe already passed. This pass reads every screen as a keyboard and screen-reader
 **Files:** `logic.js` (`customExercise`, `canAddCustom`, `carryWeight`), `app.js` (`renderSearchResults`, `readSetRow`, `askDeleteWorkout`, `keepWorkout`, `deleteWorkout`), `index.html`, `style.css`, `tests.js` (4 tests: 176 before, 180 now). No database change: the tables store the whole routine or workout as JSON and don't check exercise names.
 
 **Try it yourself.** In tests.js, add a set list 60, 60, 80 to the `carryWeight` test and change set 1 to 65. Which sets do you expect to follow? Run it, then decide: should the 80 become 85?
+
+## Design review fixes (Dec 2026)
+
+1. **Rows that open now show it.** "How it works", "What's inside", "Plate math", "Delete my account" and every History row are `<details>` boxes, but nothing said so: they looked like headings. Each now ends with a **+** (closed) or **−** (open).
+2. **A smaller rest timer.** It was a quarter of the screen and sat on the next set you wanted to fill in. Digits and buttons are about a third smaller (buttons still 44px), and on a computer it is exactly as wide as the cards.
+3. **Wording and defaults in Log.**
+   - Progress opens on the first exercise that has a chart, not on "Dead bug" (bodyweight, so an empty chart).
+   - "Plank (seconds)" is written in seconds: "30 s", not "30 reps", in History, "Last:", records and the share card (`isTimed` and `formatSet` in logic.js).
+   - With no routine, the Log tab now has a **Go to Routines** button under its note.
+   - A missing full stop in one reading card.
+4. **Two small ones.** A gap between "Nothing matches" and the Add button. With accounts switched off, Community no longer shows Refresh, Top and New, which did nothing.
+5. **Seconds all the way.** For "Plank (seconds)" the workout screen's column says **Sec**, the routine editor's box says **Seconds**, a screen reader hears "set 1 seconds", and the hint says "try a few more seconds per set" (`progressionText` now takes the exercise's name).
+6. **"kg moved" skips held exercises.** `workoutSummary` added weight × reps for every set, so a 10 kg plank held 30 seconds counted as 300 kg moved. Timed exercises still count as sets done, but add nothing to the total. Only the number shown changes; saved workouts are untouched.
+7. **Progress remembers only what you pick.** The exercise list used to keep whatever was selected, including the app's own first guess. Now a variable (`progressChoice`) is set only in the list's `change` event, which fires when YOU change it. Until then the app works out its default again on every redraw.
+
+**Concept: why `<summary>` lost its triangle.** The triangle is drawn because a summary is a "list item" (`display: list-item`). Give it `display: flex` or `grid` and it stops being one, so the triangle goes. `::after` adds a made-up last child to an element from CSS, here the + sign; `content: '+' / ''` gives it an empty spoken text, so a screen reader says only "collapsed" or "expanded".
+
+**Files:** `logic.js` (`isTimed`, `formatSet`, `lastSetText`, `recordText`, `shareCardData`, `workoutSummary`, `progressionText`), `app.js` (`renderProgress` and `progressChoice`, `renderDraft`, `renderActive`, `renderHints`, the Go to Routines button, `loadAndShowCommunity`, two `formatSet` calls), `index.html`, `style.css`, `data/reading-cards.js`, `tests.js` (3 tests: 180 before, 183 now). No change to saved data.
+
+**Try it yourself.** Make your own exercise called "Wall sit (seconds)", log a set, and look at History. Why does it show seconds without any other change? Then write a test for `isTimed('Wall sit (Seconds)')` (capital S): what should it answer?

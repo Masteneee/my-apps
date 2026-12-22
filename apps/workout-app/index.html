@@ -109,7 +109,11 @@
       <!-- Pick a routine and start. Hidden while a workout is going. -->
       <div id="start-card" class="card">
         <h2 id="start-title">Start a workout</h2>
-        <p id="start-empty" class="empty-note">Make a routine in the Routines tab first.</p>
+        <!-- Shown when there is no routine yet: the note, and the way there. -->
+        <div id="start-empty">
+          <p class="empty-note">Make a routine in the Routines tab first.</p>
+          <button type="button" id="start-go-routines" class="secondary wide">Go to Routines</button>
+        </div>
         <div id="start-form">
           <label class="field">
             <span>Routine</span>

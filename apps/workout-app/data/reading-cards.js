@@ -28,7 +28,7 @@ const READING_CARDS = [
   { topic: 'training', title: 'Small steps', text: 'Small, healthy movement choices through the day can make a big difference, according to the guidelines. Taking the stairs is a real choice, not a token one.', source: CSEP },
   { topic: 'training', title: 'Worth it', text: 'The guideline authors state that the benefits of following them far exceed the possible harms. Start where you are and build up.', source: CSEP },
   { topic: 'training', title: 'Some beats none', text: 'The WHO puts it simply: any amount of physical activity is better than none, and all physical activity counts. A short session is still a session.', source: WHO },
-  { topic: 'training', title: 'Strength is for everyone', text: 'The WHO says muscle-strengthening activity benefits everyone It is not only for people who want to look strong.', source: WHO },
+  { topic: 'training', title: 'Strength is for everyone', text: 'The WHO says muscle-strengthening activity benefits everyone. It is not only for people who want to look strong.', source: WHO },
   { topic: 'training', title: 'What activity protects', text: 'Regular activity is linked to a lower risk of early death, heart disease, high blood pressure, type 2 diabetes and some cancers.', source: WHO },
   { topic: 'sleep', title: 'Mind and sleep', text: 'The WHO lists better mental health, better thinking and better sleep among the benefits of being active. One more reason to keep training through exam weeks.', source: WHO },
   { topic: 'training', title: 'Everyone should sit less', text: 'The WHO advises every age group to limit time spent sitting still. Even light movement in place of sitting helps.', source: WHO },

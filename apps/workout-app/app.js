@@ -430,7 +430,8 @@ function renderDraft() {
       ]),
       el('div', { class: 'number-fields' }, [
         numberField('Sets', 'sets', sets),
-        numberField('Reps', 'reps', reps),
+        // A held exercise ("Plank (seconds)") counts seconds in this box.
+        numberField(isTimed(ex.name) ? 'Seconds' : 'Reps', 'reps', reps),
         numberField('Rest (sec)', 'rest', ex.restSec),
       ]),
       el('div', { class: 'button-row compact' }, [
@@ -466,7 +467,7 @@ function syncDraftFromInputs() {
     read('reps').setAttribute('aria-invalid', String(reps === null));
     read('rest').setAttribute('aria-invalid', String(rest === null));
     if (!problem && sets === null) problem = ex.name + ': sets should be 1 to ' + LIMITS.maxSets + '.';
-    if (!problem && reps === null) problem = ex.name + ': reps should be 1 to ' + LIMITS.maxReps + '.';
+    if (!problem && reps === null) problem = ex.name + ': ' + (isTimed(ex.name) ? 'seconds' : 'reps') + ' should be 1 to ' + LIMITS.maxReps + '.';
     if (!problem && rest === null) problem = ex.name + ': rest should be 0 to ' + LIMITS.maxRestSec + ' seconds.';
     // Only keep numbers that make sense; a bad box keeps the old value.
     if (sets !== null && reps !== null) state.draft.exercises[index] = withSetsAndReps(ex, sets, reps);
@@ -598,6 +599,12 @@ function todayString() {
   return localDateString(new Date());
 }
 
+// No routine yet: the button under the note takes you to where they're made.
+$('start-go-routines').addEventListener('click', () => {
+  showTab($('tab-routines'));
+  focusHeading($('routines-title')); // the button you pressed is in a hidden tab now
+});
+
 function renderStartCard() {
   const hasRoutines = state.routines.length > 0;
   $('start-card').hidden = Boolean(state.active);
@@ -654,6 +661,8 @@ function renderActive() {
   list.replaceChildren();
   workout.exercises.forEach((ex, exIndex) => {
     const last = lastTimeFor(state.workouts, ex.exerciseId);
+    // A held exercise ("Plank (seconds)") counts seconds where others count reps.
+    const timed = isTimed(ex.name);
     list.append(el('li', { class: 'card log-exercise', 'data-ex': exIndex }, [
       el('div', { class: 'log-exercise-head' }, [
         el('h3', {}, ex.name),
@@ -662,14 +671,14 @@ function renderActive() {
       // Filled with a progression hint, if any. Empty paragraphs are hidden.
       el('p', { class: 'hint', 'data-hint': exIndex }),
       el('div', { class: 'set-head', 'aria-hidden': 'true' }, [
-        el('span', {}, 'Set'), el('span', {}, unit()), el('span', {}, 'Reps'), el('span', {}, 'Done'),
+        el('span', {}, 'Set'), el('span', {}, unit()), el('span', {}, timed ? 'Sec' : 'Reps'), el('span', {}, 'Done'),
       ]),
       el('ol', { class: 'set-list' }, ex.sets.map((set, setIndex) => el('li', {
         class: 'set-row' + (set.done ? ' is-done' : ''), 'data-set': setIndex,
       }, [
         el('span', { class: 'set-number' }, [
           String(setIndex + 1),
-          el('span', { class: 'last-time' }, lastSetText(last, setIndex, unit())),
+          el('span', { class: 'last-time' }, lastSetText(last, setIndex, unit(), ex.name)),
         ]),
         el('input', {
           type: 'text', inputmode: 'decimal', class: 'weight-input', 'data-field': 'weight',
@@ -678,7 +687,7 @@ function renderActive() {
         }),
         el('input', {
           type: 'text', inputmode: 'numeric', class: 'reps-input', 'data-field': 'reps',
-          value: String(set.reps), 'aria-label': ex.name + ' set ' + (setIndex + 1) + ' reps (target ' + set.targetReps + ')',
+          value: String(set.reps), 'aria-label': ex.name + ' set ' + (setIndex + 1) + (timed ? ' seconds' : ' reps') + ' (target ' + set.targetReps + ')',
         }),
         el('button', {
           type: 'button', class: 'tick', 'data-tick': 'yes', 'aria-pressed': String(set.done),
@@ -1001,7 +1010,7 @@ function renderHistory() {
       ]),
       el('ul', { class: 'history-sets' }, doneExercises.map((ex) => el('li', {}, [
         el('strong', {}, ex.name + ': '),
-        ex.sets.filter((set) => set.done).map((set) => formatSet(set, unit())).join(', '),
+        ex.sets.filter((set) => set.done).map((set) => formatSet(set, unit(), ex.name)).join(', '),
       ]))),
       shareRow(workout),
     ])));
@@ -1330,6 +1339,9 @@ $('muscle-view-sets').addEventListener('click', () => { muscleView = 'sets'; ren
 $('muscle-view-recent').addEventListener('click', () => { muscleView = 'recent'; renderMuscleMap(); });
 
 let chart = null; // the Chart.js chart, so we can destroy it before redrawing
+// The exercise you picked in the Progress list, or null while the app is
+// still choosing for you.
+let progressChoice = null;
 
 function renderProgress() {
   const exercises = loggedExercises(state.workouts);
@@ -1338,9 +1350,18 @@ function renderProgress() {
   if (exercises.length === 0) return;
 
   const select = $('progress-exercise');
-  const previous = select.value;
   select.replaceChildren(...exercises.map((ex) => el('option', { value: ex.exerciseId }, ex.name)));
-  if (exercises.some((ex) => ex.exerciseId === previous)) select.value = previous;
+  if (exercises.some((ex) => ex.exerciseId === progressChoice)) {
+    select.value = progressChoice; // what you picked stays picked
+  } else {
+    // Nothing picked yet: the list is in A to Z order, and its first name is
+    // often a bodyweight exercise ("Dead bug"), which has no weight to chart.
+    // Open on the first exercise that has a chart to show instead. This is
+    // worked out again on every redraw, so it follows your workouts until
+    // you choose one yourself.
+    const withChart = exercises.find((ex) => bestWeightHistory(state.workouts, ex.exerciseId).length > 0);
+    if (withChart) select.value = withChart.exerciseId;
+  }
 
   const points = bestWeightHistory(state.workouts, select.value);
   const today = todayString();
@@ -1399,7 +1420,11 @@ function renderProgress() {
   });
 }
 
-$('progress-exercise').addEventListener('change', renderProgress);
+// Only a change YOU make in the list counts as a choice (see renderProgress).
+$('progress-exercise').addEventListener('change', () => {
+  progressChoice = $('progress-exercise').value;
+  renderProgress();
+});
 
 // ---------- Road to a goal lift ----------
 // The goal is typed in your unit and stored in kg, like every weight.
@@ -1556,7 +1581,7 @@ function renderHints() {
     const hint = progressionHint(state.workouts, ex.exerciseId, unit());
     box.replaceChildren();
     if (!hint) return;
-    box.append(progressionText(hint, unit()));
+    box.append(progressionText(hint, unit(), ex.name));
     if (hint.kind === 'weight') {
       box.append(' ', el('button', { type: 'button', class: 'link-button', 'data-use-weight': hint.toKg }, 'Use ' + formatWeight(hint.toKg, unit())));
     }
@@ -1791,10 +1816,14 @@ function refreshCommunity() {
 async function loadAndShowCommunity(ticket) {
   communityStatus('Loading...');
   $('community-refresh').disabled = true;
+  // Accounts off (config.js is empty): there is nothing to refresh or sort,
+  // so those buttons go and only the sentence that says why stays.
+  const off = !cloudIsOn();
+  $('community-refresh').hidden = off;
   // A bar says what you're looking at, and the sort hides.
   $('community-filter').hidden = !community.filter;
   $('community-filter-title').textContent = community.filter ? community.filter.title : '';
-  document.querySelector('.sort-toggle').hidden = Boolean(community.filter);
+  document.querySelector('.sort-toggle').hidden = off || Boolean(community.filter);
   const result = await loadCommunity(community.sort, community.filter);
   // A newer load started while we waited: this answer is old, drop it.
   if (!communityLoads.isLatest(ticket)) return communityLoading;
@@ -1814,7 +1843,7 @@ async function loadAndShowCommunity(ticket) {
   // Not joined yet, the join card replaces the list.
   const joining = result.ok && !result.member;
   $('community-join').hidden = !joining;
-  document.querySelector('.sort-toggle').hidden = joining || Boolean(community.filter);
+  document.querySelector('.sort-toggle').hidden = off || joining || Boolean(community.filter);
   $('reports-button').hidden = !community.admin;
   renderCommunity();
 }

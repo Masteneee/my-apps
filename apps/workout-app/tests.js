@@ -182,6 +182,48 @@ test('formatSet shows weight × reps, or just reps for bodyweight', () => {
   assert.strictEqual(logic.formatSet({ weightKg: 0, reps: 1 }, 'kg'), '1 rep');
 });
 
+test('an exercise named "(seconds)" is shown in seconds, everywhere a set is written', () => {
+  const plank = 'Plank (seconds)';
+  assert.strictEqual(logic.isTimed(plank), true);
+  assert.strictEqual(logic.isTimed('Bench press'), false);
+  assert.strictEqual(logic.isTimed(undefined), false);
+  // One set: bodyweight, then with a plate on your back.
+  assert.strictEqual(logic.formatSet({ weightKg: 0, reps: 30 }, 'kg', plank), '30 s');
+  assert.strictEqual(logic.formatSet({ weightKg: 10, reps: 30 }, 'kg', plank), '10 kg × 30 s');
+  assert.strictEqual(logic.formatSet({ weightKg: 0, reps: 30 }, 'kg', 'Push-up'), '30 reps');
+  // "Last time" next to a set.
+  const last = { date: '2026-12-01', sets: [{ weightKg: 0, reps: 45 }] };
+  assert.strictEqual(logic.lastSetText(last, 0, 'kg', plank), 'Last: 45 s');
+  // A record line.
+  const record = { name: plank, kind: 'strength', set: { weightKg: 10, reps: 40 }, previous: { weightKg: 10, reps: 30 } };
+  assert.strictEqual(logic.recordText(record, 'kg'), 'Plank (seconds): 10 kg × 40 s, your strongest set yet (was 10 kg × 30 s)');
+  // The share card.
+  const sets = [{ weightKg: 0, reps: 30, done: true }, { weightKg: 0, reps: 40, done: true }];
+  const workout = { routineName: 'Core', date: '2026-12-11', exercises: [{ exerciseId: 'plank', name: plank, sets }] };
+  assert.strictEqual(logic.shareCardData(workout, [], 'kg').lines[0].best, '40 s  (2 sets)');
+});
+
+test('the hint for a "(seconds)" exercise talks about seconds, not reps', () => {
+  const plank = 'Plank (seconds)';
+  assert.strictEqual(logic.progressionText({ kind: 'reps' }, 'kg', plank),
+    'You held every set for its full time two sessions in a row. If it felt easy, try a few more seconds per set.');
+  assert.strictEqual(logic.progressionText({ kind: 'weight', fromKg: 10, toKg: 12.5 }, 'kg', plank),
+    'You held every set for its full time at 10 kg two sessions in a row. If it felt good, you could try 12.5 kg today.');
+  // Any other exercise keeps the old sentence.
+  assert.strictEqual(logic.progressionText({ kind: 'reps' }, 'kg', 'Push-up'),
+    'You hit every rep two sessions in a row. If it felt easy, try one or two more reps per set.');
+});
+
+test('"kg moved" leaves out held exercises: seconds are not reps', () => {
+  const done = (weightKg, reps) => ({ weightKg, reps, done: true });
+  const workout = { exercises: [
+    { name: 'Bench press', sets: [done(60, 10)] },
+    { name: 'Plank (seconds)', sets: [done(10, 30), done(10, 30)] },
+  ] };
+  // 3 sets ticked, but only the bench press moved weight: 60 × 10.
+  assert.deepStrictEqual(logic.workoutSummary(workout), { setsDone: 3, volumeKg: 600 });
+});
+
 // ---------- Dates ----------
 test('friendlyDate says Today, Yesterday, or a short date', () => {
   assert.strictEqual(logic.friendlyDate('2026-12-01', '2026-12-01'), 'Today');

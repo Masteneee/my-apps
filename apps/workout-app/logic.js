@@ -253,10 +253,19 @@ function formatWeight(kg, unit) {
   return roundForDisplay(kgToUnit(kg, unit)) + ' ' + unit;
 }
 
+// Some exercises are held, not repeated: "Plank (seconds)". Their "reps" box
+// holds seconds. The name is the only place that says so, so we read it there.
+function isTimed(exerciseName) {
+  return /\(seconds\)\s*$/i.test(String(exerciseName || ''));
+}
+
 // One set as text: "60 kg × 8", or "8 reps" when there's no added weight.
-function formatSet(set, unit) {
-  if (!set.weightKg) return plural(set.reps, 'rep');
-  return roundForDisplay(kgToUnit(set.weightKg, unit)) + ' ' + unit + ' × ' + set.reps;
+// Give the exercise's name too, so a plank reads "30 s" and not "30 reps"
+// (without a name, it is counted in reps as before).
+function formatSet(set, unit, exerciseName) {
+  const timed = isTimed(exerciseName);
+  if (!set.weightKg) return timed ? set.reps + ' s' : plural(set.reps, 'rep');
+  return roundForDisplay(kgToUnit(set.weightKg, unit)) + ' ' + unit + ' × ' + set.reps + (timed ? ' s' : '');
 }
 
 // Reads a weight from a text box. Accepts "60", "62.5" and "62,5" (Quebec
@@ -336,14 +345,17 @@ function lastWeightForSet(last, index) {
 }
 
 // Counts the ticked sets and the total weight moved (weight × reps added up).
+// A held exercise ("Plank (seconds)") counts as sets but moves nothing: its
+// number is seconds, and 10 kg × 30 seconds is not 300 kg moved.
 function workoutSummary(workout) {
   let setsDone = 0;
   let volumeKg = 0;
   workout.exercises.forEach((ex) => {
+    const timed = isTimed(ex.name);
     ex.sets.forEach((set) => {
       if (!set.done) return;
       setsDone += 1;
-      volumeKg += set.weightKg * set.reps;
+      if (!timed) volumeKg += set.weightKg * set.reps;
     });
   });
   return { setsDone, volumeKg: Math.round(volumeKg) };
@@ -397,11 +409,11 @@ function lastTimeFor(workouts, exerciseId) {
   return null;
 }
 
-// The little grey text next to a set: "Last: 60 kg × 8".
-function lastSetText(last, index, unit) {
+// The little grey text next to a set: "Last: 60 kg × 8" ("Last: 30 s" for a plank).
+function lastSetText(last, index, unit, exerciseName) {
   if (!last) return 'First time';
   const set = last.sets[index];
-  return set ? 'Last: ' + formatSet(set, unit) : 'Last: no set ' + (index + 1);
+  return set ? 'Last: ' + formatSet(set, unit, exerciseName) : 'Last: no set ' + (index + 1);
 }
 
 // ---------- Rest timer ----------
@@ -680,12 +692,17 @@ function progressionHint(workouts, exerciseId, unit) {
 }
 
 // Neutral wording: a suggestion, never an order, and no judgement either way.
-function progressionText(hint, unit) {
+// Give the exercise's name too: a held one ("Plank (seconds)") talks about
+// seconds, not reps.
+function progressionText(hint, unit, exerciseName) {
   if (!hint) return '';
+  const timed = isTimed(exerciseName);
   if (hint.kind === 'reps') {
-    return 'You hit every rep two sessions in a row. If it felt easy, try one or two more reps per set.';
+    return timed
+      ? 'You held every set for its full time two sessions in a row. If it felt easy, try a few more seconds per set.'
+      : 'You hit every rep two sessions in a row. If it felt easy, try one or two more reps per set.';
   }
-  return 'You hit every rep at ' + formatWeight(hint.fromKg, unit) +
+  return (timed ? 'You held every set for its full time at ' : 'You hit every rep at ') + formatWeight(hint.fromKg, unit) +
     ' two sessions in a row. If it felt good, you could try ' + formatWeight(hint.toKg, unit) + ' today.';
 }
 
@@ -1157,7 +1174,7 @@ function recordText(record, unit) {
   if (record.kind === 'weight') {
     return record.name + ': ' + formatWeight(record.set.weightKg, unit) + ', your heaviest yet (was ' + formatWeight(record.previous.weightKg, unit) + ')';
   }
-  return record.name + ': ' + formatSet(record.set, unit) + ', your strongest set yet (was ' + formatSet(record.previous, unit) + ')';
+  return record.name + ': ' + formatSet(record.set, unit, record.name) + ', your strongest set yet (was ' + formatSet(record.previous, unit, record.name) + ')';
 }
 
 // How many records each workout set, by workout id, for the History list.
@@ -1248,7 +1265,7 @@ function shareCardData(workout, earlier, unit) {
       b.weightKg > a.weightKg || (b.weightKg === a.weightKg && b.reps > a.reps) ? b : a);
     return {
       name: ex.name,
-      best: formatSet(best, unit) + (doneSets.length > 1 ? '  (' + doneSets.length + ' sets)' : ''),
+      best: formatSet(best, unit, ex.name) + (doneSets.length > 1 ? '  (' + doneSets.length + ' sets)' : ''),
       record: recordIds.has(ex.exerciseId),
     };
   });
@@ -1474,6 +1491,7 @@ if (typeof module !== 'undefined') {
     formatWeight,
     typedWeightToKg,
     carryWeight,
+    isTimed,
     formatSet,
     parseWeight,
     localDateString,
