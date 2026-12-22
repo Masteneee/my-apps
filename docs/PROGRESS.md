@@ -155,7 +155,7 @@ Concept worth understanding: computers store most decimals as close guesses (0,2
 - [?] Look at it in a browser and say if it merges into main
 
 ## Night on the PC (Dec 21 to 22, branch claude/project-thread-4eeyrl, not merged)
-Lint, tests and builds run on Windows for the first time, then every app got a review of its bugs and its screens. Whoever reviewed a change never wrote it.
+Lint, tests and builds ran on Windows this time, then every app got a review of its bugs and its screens. Whoever reviewed a change never wrote it.
 Tests now: media-log 793, study-tools 262, wellbeing-app 472, wondered-site 154, shorts-blocker 156, budget-app 232, workout-app 183, go-under 38, puzzle-grids 66, threshold-plans 40.
 - [x] Windows: the media-log tests that read SQL files work with Windows line endings (one check was passing without checking anything).
 - [x] Security updates for the packages of the five apps that have some. Left: a low one in study-tools (KaTeX) and four medium ones in wondered-site (Astro), because the fixes change major versions.
