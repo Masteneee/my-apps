@@ -22,6 +22,15 @@ test('toCents reads common price formats', () => {
   assert.strictEqual(L.toCents('12 500'), 1250000);
   assert.strictEqual(L.toCents('99.99'), 9999);
 });
+test('a French decimal comma is not a thousands separator', () => {
+  assert.strictEqual(L.toCents('1,65'), 165);
+  assert.strictEqual(L.toCents('12 500,50 $'), 1250050);
+  assert.strictEqual(L.toCents('1,234,567'), 123456700);
+  assert.strictEqual(L.cleanNumber('8,5'), '8.5');
+  assert.strictEqual(L.cleanNumber('145,000'), '145000');
+  assert.strictEqual(L.gasPriceToCents('1,659'), 166); // $1.659/L, not $1,659
+  assert.strictEqual(L.gasPriceToCents(''), null);
+});
 test('toCents refuses junk', () => {
   assert.strictEqual(L.toCents(''), null);
   assert.strictEqual(L.toCents('abc'), null);

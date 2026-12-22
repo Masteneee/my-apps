@@ -19,7 +19,7 @@ const COST_FIELDS = {
 
 // Plain number (km, years, litres). Returns 0 when empty or not a number.
 function num(id) {
-  const value = Number(String($(id).value).replace(/[\s,]/g, ''));
+  const value = Number(cleanNumber($(id).value));
   return Number.isFinite(value) && value > 0 ? value : 0;
 }
 
@@ -42,7 +42,7 @@ function readCosts() {
     registrationCents: toCents($('registration').value) || 0,
     kmPerYear: num('kmPerYear'),
     litresPer100: num('consumption'),
-    gasPriceCents: toCents($('gasPrice').value) || 0,
+    gasPriceCents: gasPriceToCents($('gasPrice').value) || 0,
     maintenanceCents: toCents($('maintenance').value) || 0,
     inspectionCents: toCents($('inspection').value) || 0,
   };

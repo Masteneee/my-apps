@@ -19,21 +19,38 @@ const RDPRM_CENTS = 1500;
 
 // --- Reading what the user typed ---
 
-// Turns "$12,500", "12 500", "12500.50" into cents. Returns null if it isn't
-// a number. People type prices many ways, so we strip spaces, $ and commas.
+// Tidies a typed number so Number() can read it. In French the comma is the
+// decimal point ("8,5"), in English it separates thousands ("12,500"). So a
+// comma with only 1 or 2 digits after it at the end becomes a point, and any
+// other comma is removed.
+function cleanNumber(text) {
+  return String(text)
+    .replace(/[\s$]/g, '')
+    .replace(/,(\d{1,2})$/, '.$1')
+    .replace(/,/g, '');
+}
+
+// Turns "$12,500", "12 500", "12500.50", "12 500,50" into cents. Returns null
+// if it isn't a number.
 function toCents(text) {
   if (text === null || text === undefined) return null;
-  const clean = String(text).replace(/[\s$]/g, '').replace(/,/g, '');
+  const clean = cleanNumber(text);
   if (clean === '') return null;
   const value = Number(clean);
   if (!Number.isFinite(value) || value < 0) return null;
   return Math.round(value * 100);
 }
 
+// Gas price per litre. Pump prices have 3 decimals ("1,659"), so here a comma
+// is always the decimal point.
+function gasPriceToCents(text) {
+  return toCents(String(text).replace(',', '.'));
+}
+
 // Reads a pasted list of comparable prices. Accepts one per line, or
 // separated by ; or by spaces between full prices. "12 500" is ambiguous
-// (one price or two?), so we only split on new lines, ; and tabs, and treat
-// commas as thousands separators like toCents does.
+// (one price or two?), so we only split on new lines, ; and tabs, and
+// let toCents read each price.
 function parsePriceList(text) {
   if (!text) return [];
   return String(text)
@@ -196,7 +213,9 @@ if (typeof module !== 'undefined') {
   module.exports = {
     DEFAULT_REGISTRATION_CENTS,
     RDPRM_CENTS,
+    cleanNumber,
     toCents,
+    gasPriceToCents,
     parsePriceList,
     median,
     percentBelowMedian,

@@ -14,7 +14,7 @@
 - `app.js`: reads the form on every keystroke, shows the result, manages the shortlist.
 - `storage.js`: saves your usual costs and the shortlist in localStorage.
 - `index.html` / `style.css`: the page (phone first, two columns on a wide screen).
-- `tests.js`: 22 tests for logic.js.
+- `tests.js`: 23 tests for logic.js.
 
 ### Decisions
 - **Verdict cut-offs are a house rule:** 15%+ under the median = steal, 5-15% = good, within ±5% = market price, 5%+ over = expensive. Under 5 comparables the verdict says "peu de comparables".
