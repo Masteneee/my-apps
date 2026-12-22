@@ -24,7 +24,8 @@ import tmdbTvSample from "../sources/samples/tmdb-search-tv.json";
 import { convertTmdbMovieResponse, convertTmdbTvResponse } from "../sources/tmdb";
 
 const sql = readFileSync(new URL("../../supabase/seed/demo-account.sql", import.meta.url), "utf8");
-const rowLines = sql.split("\n").filter((line) => line.trimStart().startsWith("('"));
+// \r? because git on Windows can check files out with \r\n line endings.
+const rowLines = sql.split(/\r?\n/).filter((line) => line.trimStart().startsWith("('"));
 
 // A SQL text literal: 'It''s' (a quote inside is doubled).
 const TEXT = String.raw`'((?:[^']|'')*)'`;

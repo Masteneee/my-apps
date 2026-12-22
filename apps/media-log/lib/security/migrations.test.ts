@@ -21,7 +21,9 @@ const files = readdirSync(DIR)
 // "--" starts a comment in SQL: drop comments so words in them don't count.
 const sqlOf = (name: string) =>
   readFileSync(new URL(name, DIR), "utf8")
-    .split("\n")
+    // \r? because Windows checkouts can end lines with \r\n, which would keep the
+    // comments below and let a commented-out rule pass.
+    .split(/\r?\n/)
     .map((line) => line.replace(/--.*$/, ""))
     .join("\n");
 
