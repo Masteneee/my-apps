@@ -22,6 +22,15 @@ test('toCents reads common price formats', () => {
   assert.strictEqual(L.toCents('12 500'), 1250000);
   assert.strictEqual(L.toCents('99.99'), 9999);
 });
+test('a French decimal comma is not a thousands separator', () => {
+  assert.strictEqual(L.toCents('1,65'), 165);
+  assert.strictEqual(L.toCents('12 500,50 $'), 1250050);
+  assert.strictEqual(L.toCents('1,234,567'), 123456700);
+  assert.strictEqual(L.cleanNumber('8,5'), '8.5');
+  assert.strictEqual(L.cleanNumber('145,000'), '145000');
+  assert.strictEqual(L.gasPriceToCents('1,659'), 166); // $1.659/L, not $1,659
+  assert.strictEqual(L.gasPriceToCents(''), null);
+});
 test('toCents refuses junk', () => {
   assert.strictEqual(L.toCents(''), null);
   assert.strictEqual(L.toCents('abc'), null);
@@ -30,6 +39,25 @@ test('toCents refuses junk', () => {
 });
 test('parsePriceList splits on lines and ; and skips junk and zeros', () => {
   assert.deepStrictEqual(L.parsePriceList('9 000\n$10,500; 11000\n\nabc\n0'), [900000, 1050000, 1100000]);
+});
+
+test('parsePriceList splits prices separated by commas on one line', () => {
+  assert.deepStrictEqual(L.parsePriceList('9000, 10500, 11000'), [900000, 1050000, 1100000]);
+  assert.deepStrictEqual(L.parsePriceList('9000,10500,11000'), [900000, 1050000, 1100000]);
+  assert.deepStrictEqual(L.parsePriceList('9 000 $, 10 500 $'), [900000, 1050000]);
+  assert.deepStrictEqual(L.parsePriceList('$9,000, $10,500'), [900000, 1050000]);
+  assert.deepStrictEqual(L.parsePriceList('$9,000,$10,500'), [900000, 1050000]);
+  assert.deepStrictEqual(L.parsePriceList('9 000 $,10 500 $'), [900000, 1050000]);
+  assert.deepStrictEqual(L.parsePriceList('9500,50'), [950050]);
+});
+
+test('units copied with a number are dropped, unreadable lines are counted', () => {
+  assert.strictEqual(L.toCents('9500 CAD'), 950000);
+  assert.deepStrictEqual(L.parsePriceList('9 000 $\n145 000 km'), [900000]); // km is not a price
+  const car = { priceCents: 900000, sellerType: 'dealer', comparablesText: '9500 CAD\nvendu\n\n10500' };
+  const r = L.analyse(car, {}, 2026, 0);
+  assert.strictEqual(r.comparableCount, 2);
+  assert.strictEqual(r.ignoredCount, 1); // "vendu"; the empty line doesn't count
 });
 
 // --- median ---

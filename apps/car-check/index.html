@@ -91,9 +91,10 @@
       </details>
     </form>
 
-    <section class="card result" aria-live="polite">
+    <section class="card result">
       <h2>Verdict</h2>
-      <p id="verdict" class="pill">Entre un prix pour commencer</p>
+      <!-- Only the verdict is read aloud, not every number at every key press. -->
+      <p id="verdict" class="pill" aria-live="polite">Entre un prix pour commencer</p>
       <p id="market" class="muted"></p>
 
       <div class="numbers">
@@ -124,11 +125,11 @@
       </details>
 
       <button id="save" type="button" class="btn">Ajouter à ma liste</button>
-      <p id="save-msg" class="hint"></p>
+      <p id="save-msg" class="hint" role="status"></p>
     </section>
 
     <section class="card shortlist">
-      <h2>Ma liste</h2>
+      <h2 id="list-title" tabindex="-1">Ma liste</h2>
       <p class="hint">Triée par coût de la première année, le moins cher en haut.</p>
       <ol id="list" class="list"></ol>
       <p id="empty" class="muted">Aucun char sauvegardé.</p>
