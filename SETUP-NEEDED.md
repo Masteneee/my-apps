@@ -56,3 +56,9 @@ Things only I (Amasten) can do: accounts, API keys, deploying, and choices the p
 - [ ] **media-log (search browse + news):** with internet, on `/search` pick Mecha with no text and press Browse: real AniList anime should join the samples. Then open any title page: **Recent news** should list headlines from Google News (no key needed). Neither was tested live (the build had no internet).
 - [ ] **media-log (albums, Supabase):** in Supabase SQL Editor, run `apps/media-log/supabase/migrations/20261201000000_albums.sql`, or logging an album fails. Optional: put an email or web page in `MUSICBRAINZ_CONTACT` (`.env.local` and Vercel) so MusicBrainz can reach you.
 - [ ] **media-log (albums, live check):** with internet, search an album (e.g. `In Rainbows`), open it: the cover and Tracklist should load. The 14 saved sample albums were written by hand without internet: only OK Computer and Abbey Road use real MusicBrainz ids (from memory). The others have placeholder ids, so their covers and tracklists won't load until their real ids are copied from musicbrainz.org into `lib/sources/samples/musicbrainz-search.json` (and `lib/demo/seed.ts` for Cowboy Bebop). Ask Claude to do it in a session with internet.
+
+## GitHub Pages (free hosting for budget-app, workout-app, car-check)
+- [ ] Merge the branch `claude/project-thread-c107ks` into main (it adds car-check and the Pages workflow).
+- [ ] On github.com, open the my-apps repo > Settings > Pages > Build and deployment > Source: pick **GitHub Actions**. Nothing else to fill in.
+- [ ] Actions tab > "pages" > Run workflow (or push anything to those apps). When it's green, the site is at `https://masteneee.github.io/my-apps/` with the three apps linked from the front page.
+- [ ] Open each app once on your phone. Data stays in that browser (localStorage), so the phone and the PC don't share entries. workout-app accounts stay off until config.js has the Supabase keys.

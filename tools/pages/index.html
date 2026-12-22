@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>my-apps</title>
+  <style>
+    :root { color-scheme: light dark; --page:#fff; --card:#f5f7fa; --line:#dde2ea; --ink:#1f2f4a; --muted:#55627a; }
+    @media (prefers-color-scheme: dark) { :root { --page:#0b0c0f; --card:#121722; --line:#222b3b; --ink:#f2f4f8; --muted:#a3adbf; } }
+    body { margin:0; background:var(--page); color:var(--ink); font:16px/1.5 system-ui, sans-serif; }
+    main { max-width:640px; margin:0 auto; padding:32px 16px; }
+    h1 { margin:0 0 4px; }
+    p { color:var(--muted); margin:0 0 20px; }
+    a.app { display:block; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 16px; margin-bottom:10px; color:var(--ink); text-decoration:none; }
+    a.app strong { display:block; }
+    a.app span { color:var(--muted); font-size:.95rem; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>my-apps</h1>
+    <p>Small apps I build while learning to code. Everything runs in your browser.</p>
+    <a class="app" href="car-check/"><strong>Car Check</strong><span>Is this used car a real deal, and what does it cost the first year in Quebec?</span></a>
+    <a class="app" href="budget-app/"><strong>Pocket Budget</strong><span>Quick, guilt-free budgeting and paper trading to learn investing.</span></a>
+    <a class="app" href="workout-app/"><strong>Workout</strong><span>Build a routine, log workouts, learn the basics.</span></a>
+  </main>
+</body>
+</html>

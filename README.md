@@ -14,5 +14,6 @@ All my app projects in one repo, built stage by stage with Claude Code.
 | Car Check | `apps/car-check` | Is this used car a steal? Market median + Quebec taxes + first-year cost |
 
 - `PROGRESS.md`: what's done and what's next
+- `tools/pages/`: builds the GitHub Pages site for the plain HTML/JS apps (turn Pages on first, see SETUP-NEEDED.md)
 - `SETUP-NEEDED.md`: accounts, keys and choices waiting on me
 - `apps/<name>/LEARNING.md`: what I learned in each stage
