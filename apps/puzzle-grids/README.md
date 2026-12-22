@@ -13,15 +13,15 @@ Your grid is saved in this browser on this device.
 - **Block** turns the box black (or back to white). **Erase** empties it.
 - Tap a colour to paint the selected box; the crossed-out circle removes the colour.
 - **Undo** and **Redo** step through your changes (Ctrl+Z and Ctrl+Y on a computer), Start over included.
-- **Share link** packs the grid (and its clues) into a link (share sheet on a phone, copied on a computer). Opening it replaces your grid; Undo brings yours back. Links only work for others once the page is online.
-- **Share link** includes your answers; **Share blank** sends the grid and clues without them, for a friend to solve.
+- **Share puzzle** and **Share with answers** pack the grid (and its clues) into a link (share sheet on a phone, copied on a computer). Opening it replaces your grid; Undo brings yours back. Links only work for others once the page is online.
+- **Share puzzle** sends the grid and clues without your letters, for a friend to solve; **Share with answers** sends the letters too.
 - Tick **Mirror blocks** and each block also places its twin on the opposite side, like a newspaper crossword.
-- **Print** prints just the grid; **Print blank** leaves the letters out (numbers stay) to hand out. Choose "Save as PDF" in the print window to keep a file.
+- **Print puzzle** prints the grid and clues with the letters left out (numbers stay), to hand out; **Print with answers** prints the letters too. Choose "Save as PDF" in the print window to keep a file.
 - **Start over** makes a new empty grid of the size you pick: rows and columns separately, from 5 to 15 each.
 - **My grids**: Save this grid keeps a copy under a name (the same name replaces it). Open brings one back, Delete removes it.
-- **Clues**: one box per word under Across and Down, numbered like the grid. They're saved, printed and included in share links.
+- **Clues**: one box per word under Across and Down, numbered like the grid. A box grows when the clue needs more than one line (up to 120 characters). They're saved, printed and included in share links. On a computer screen the clues sit beside the grid.
 - On a computer, the arrow keys move the cursor.
-- When every white box is filled in, a blue **Complete** stamp lands on the grid's corner (it checks that boxes are filled, not that answers are right).
+- When every white box is filled in, a blue **Complete** stamp lands just above the grid's top-right corner (it checks that boxes are filled, not that answers are right).
 
 ## Test it
 `node tests.js` (from inside `apps/puzzle-grids`) checks the grid logic:

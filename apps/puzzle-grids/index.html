@@ -23,8 +23,8 @@
       <!-- role="group", not "grid": a real ARIA grid needs row and cell roles,
            and each box is already a labelled button ("Row 2, column 3..."). -->
       <div id="board" class="board" role="group" aria-label="Puzzle grid"></div>
-      <!-- The rubber stamp that lands on the grid once every white box is
-           filled in. app.js shows or hides it; aria-hidden because the status
+      <!-- The rubber stamp that lands just above the grid once every white box
+           is filled in. app.js shows or hides it; aria-hidden because the status
            line below says the same thing in words for screen readers. -->
       <p id="stamp" class="stamp" aria-hidden="true" hidden>Complete</p>
     </div>
@@ -51,14 +51,16 @@
         <button type="button" id="redo" class="tool quiet" disabled>Redo ↷</button>
       </div>
 
+      <!-- "puzzle" = the grid and clues without the letters, for someone to
+           solve. It comes first: it's the one you usually want to send. -->
       <div class="tool-row">
-        <button type="button" id="share" class="tool quiet">Share link</button>
-        <button type="button" id="share-blank" class="tool quiet">Share blank</button>
+        <button type="button" id="share-blank" class="tool quiet">Share puzzle</button>
+        <button type="button" id="share" class="tool quiet">Share with answers</button>
       </div>
 
       <div class="tool-row">
-        <button type="button" id="print" class="tool quiet">Print</button>
-        <button type="button" id="print-blank" class="tool quiet">Print blank</button>
+        <button type="button" id="print-blank" class="tool quiet">Print puzzle</button>
+        <button type="button" id="print" class="tool quiet">Print with answers</button>
       </div>
 
       <div class="tool-row swatches" role="group" aria-label="Cell colour">
@@ -91,7 +93,8 @@
     </section>
 
     <!-- The clue list: one text box per word, numbered like the grid.
-         It sits under the tools so they stay right below the grid on a phone. -->
+         It sits under the tools so they stay right below the grid on a phone.
+         On a wide screen, style.css moves it beside the grid. -->
     <section class="clues" aria-labelledby="clues-title">
       <h2 id="clues-title" class="clues-title">Clues</h2>
       <div class="clue-columns">
@@ -121,7 +124,8 @@
       <summary>How it works</summary>
       <p>Tap a box, then type. Tap the same box again to switch between across and down.
          Block turns a box black; the numbers follow the newspaper rule and move by themselves.
-         Your grid stays on this device.</p>
+         "Share puzzle" and "Print puzzle" leave your letters out, for someone to solve;
+         "with answers" keeps them in. Your grid stays on this device.</p>
     </details>
   </main>
 

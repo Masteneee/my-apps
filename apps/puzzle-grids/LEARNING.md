@@ -392,3 +392,20 @@ Fuzzed: share links (thousands of random grids, every size from 3 to 25, with le
 **Files:** `logic.js` (`withoutText`), `app.js` (clue copy, the two share buttons), `index.html`, `style.css`, `tests.js` (1 test; 65 before, 66 now).
 
 **Try it yourself.** Change `sticky` to `fixed` in `.status:not(:empty)`, press Share link and scroll to the very bottom. What is different?
+
+## Design review fixes (Dec 2026)
+
+- **Clues you can read.** A clue box was a one-line `<input>`, so a long clue was cut off (after about 42 characters on a phone). It is now a `<textarea>` that grows with the clue. Enter does nothing in it and pasted line breaks become spaces (`oneLine` in app.js), so a clue is still one line of text for saving, links and the 120-character limit.
+- **Clues beside the grid on a computer.** From about 960px wide, `main` becomes a two-column grid: the grid and tools on the left, the clues on the right.
+- **The stamp no longer pushes the page.** It sat under the grid, in the page flow, and moved every button down 75px when it appeared. It is now `position: absolute`, just above the grid's top-right corner, and gets smaller on a narrow phone so it never covers the title, the tagline or a button.
+- **Button names say what they do.** "Share blank" and "Share link" are now **Share puzzle** (no letters, comes first) and **Share with answers**; same for **Print puzzle** and **Print with answers**. An empty clue box says "Clue (5 letters)" instead of "5 letters".
+
+**Concept: stacking two things in one grid cell.** A textarea can't size itself to its text. The trick: an invisible copy of the text (`.clue-print`, `visibility: hidden`) is given the same `grid-column` and `grid-row` as the textarea, with the same font, padding and wrapping. The copy is normal text, so it grows; the cell grows with it; the textarea fills the cell (`height: 100%`). No JavaScript measures anything. The same copy is what gets printed.
+
+- **Pasting keeps Ctrl+Z working.** Cleaning a pasted clue by writing to `box.value` made the browser forget its undo history: paste over a clue, press Ctrl+Z, and you got a mix of both. The clue box now has a `paste` listener that stops the browser's own paste (`preventDefault`) and inserts the cleaned text with `document.execCommand('insertText', ...)`, which the browser treats like typing. Undo, the cursor and the 120-character limit all behave as for typed text. The old `box.value = ...` line stays only as a safety net for text dragged in.
+
+**Concept: changing a box from code.** Setting `.value` replaces the whole text "behind the browser's back": the undo history is thrown away and the cursor jumps to the end. Inserting text as an edit (what `insertText` does) keeps both.
+
+**Files:** `app.js` (textarea, `oneLine`, Enter, the paste listener), `style.css` (clue rows, stamp, wide screens, print), `index.html` (button names and order, help text), `README.md`, `logic.js` (one comment only). No change to saved data or the link format, and nothing new in logic.js to test: 66 before, 66 now. The paste and undo behaviour was checked by hand in the browser.
+
+**Try it yourself.** In style.css, change `visibility: hidden` on `.clue-print` to `color: red`, then type a long clue. You will see the copy under your text, and how it sets the height of the row. Put it back afterwards. Second one: copy two lines of text, paste them over a clue, then press Ctrl+Z. Does the old clue come back whole?

@@ -178,6 +178,12 @@ function renderClues() {
   fillClueList(document.getElementById('clues-down'), words.down, 'down');
 }
 
+// Turns line breaks into spaces: a clue stays on one "line" of text, even
+// though the box shows it wrapped over several.
+function oneLine(text) {
+  return text.replace(/\s*[\r\n]+\s*/g, ' ');
+}
+
 function fillClueList(list, words, direction) {
   list.replaceChildren();
   words.forEach((word) => {
@@ -185,21 +191,41 @@ function fillClueList(list, words, direction) {
     const label = document.createElement('label');
     label.className = 'clue-number';
     label.textContent = word.number;
-    const box = document.createElement('input');
-    box.type = 'text';
+    // A <textarea>, not an <input>: an input shows one line only, so a long
+    // clue was cut off on a phone. A textarea wraps onto more lines.
+    const box = document.createElement('textarea');
+    box.rows = 1; // one line high until the clue needs more
     box.className = 'clue-text';
     box.maxLength = CLUE_LIMIT;
     box.id = 'clue-' + direction + '-' + word.index;
     label.htmlFor = box.id;
-    box.placeholder = word.length + ' letters';
-    box.value = state.clues[direction][word.index] || '';
-    // A text box shows one line only, so a long clue was cut off on paper.
-    // This copy is hidden on screen; style.css prints it instead of the box,
-    // because normal text can wrap over several lines.
+    box.placeholder = 'Clue (' + word.length + ' letters)';
+    box.value = oneLine(state.clues[direction][word.index] || '');
+    // A plain-text copy of the clue, with two jobs (see style.css):
+    // - on screen it is invisible, but it sits in the same spot as the box
+    //   and wraps the same way, so the row grows as tall as the clue;
+    // - on paper it is printed instead of the box.
     const printed = document.createElement('span');
     printed.className = 'clue-print';
     printed.textContent = box.value;
+    // A clue is one sentence: Enter must not start a new line.
+    // (isComposing: Enter is also how some keyboards confirm a word.)
+    box.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' && !event.isComposing) event.preventDefault();
+    });
+    // Pasted text can bring line breaks with it. We clean it BEFORE it goes
+    // in: stop the browser's own paste, then insert the cleaned text the way
+    // typing would (execCommand 'insertText'). That keeps Ctrl+Z, the cursor
+    // and the 120-character limit working as they do for typed text.
+    box.addEventListener('paste', (event) => {
+      if (!event.clipboardData) return; // very old browser: paste as usual
+      event.preventDefault();
+      document.execCommand('insertText', false, oneLine(event.clipboardData.getData('text/plain')));
+    });
     box.addEventListener('input', () => {
+      // A safety net for text that arrives another way (dragged in, say).
+      // Setting .value resets the browser's undo, so it's only for that case.
+      if (/[\r\n]/.test(box.value)) box.value = oneLine(box.value);
       printed.textContent = box.value;
       if (box.value.trim() === '') delete state.clues[direction][word.index];
       else state.clues[direction][word.index] = box.value;
@@ -483,10 +509,10 @@ document.getElementById('new').addEventListener('click', () => {
 
 // The browser's own print window does the work (and "Save as PDF" in it saves
 // a file). style.css has an @media print part that hides everything but the
-// grid. "Print blank" adds a class to the page first, and that CSS hides the
+// grid. "Print puzzle" adds a class to the page first, and that CSS hides the
 // letters, so you get an empty puzzle with its numbers to hand out.
 document.getElementById('print').addEventListener('click', () => {
-  // Some in-app browsers never send "afterprint", so make sure a Print blank
+  // Some in-app browsers never send "afterprint", so make sure a Print puzzle
   // from before can't leave the letters hidden.
   document.body.classList.remove('print-blank');
   window.print();
@@ -533,7 +559,7 @@ async function shareGrid(grid, copiedMessage) {
 document.getElementById('share').addEventListener('click', () => {
   shareGrid(state.grid, 'Link copied. Whoever opens it gets a copy of this grid, answers included.');
 });
-// The puzzle to solve: same grid and clues, no letters (like Print blank).
+// The puzzle to solve: same grid and clues, no letters (like Print puzzle).
 document.getElementById('share-blank').addEventListener('click', () => {
   shareGrid(withoutText(state.grid), 'Link copied. Whoever opens it gets this grid and its clues, without the answers.');
 });

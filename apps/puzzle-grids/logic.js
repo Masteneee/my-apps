@@ -358,7 +358,7 @@ function decodeGrid(text) {
 }
 
 // A copy of the grid with every letter and number taken out: blocks, colours
-// and size stay. For "Share blank", so a friend gets the puzzle to solve.
+// and size stay. For "Share puzzle", so a friend gets the puzzle to solve.
 function withoutText(grid) {
   return { ...grid, cells: grid.cells.map((cell) => ({ ...cell, text: '' })) };
 }

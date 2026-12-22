@@ -93,7 +93,7 @@ main {
 
 /* ---------- the grid ---------- */
 
-/* A frame around the grid; the "Complete" stamp sits just under it. */
+/* A frame around the grid; the "Complete" stamp is placed from its corner. */
 .board-wrap { position: relative; }
 
 .board {
@@ -169,24 +169,31 @@ main {
 }
 
 /* ---------- the "Complete" stamp ----------
-   A rubber stamp in pen blue, tilted like it was pressed by hand, sitting on
-   the grid's bottom-right corner. pointer-events: none lets taps go through
-   it to the boxes underneath. The outline drawn 5px INSIDE the border makes
-   the double frame of a real stamp. */
+   A rubber stamp in pen blue, tilted like it was pressed by hand, just above
+   the grid's top-right corner. pointer-events: none means a tap never lands
+   on it. The thin outline drawn a little INSIDE the border makes the double
+   frame of a real stamp. */
 .stamp {
-  /* In the page flow, just under the grid's bottom-right corner, not on top
-     of it: a stamp over the last row would hide letters you may still edit. */
-  display: block;
-  width: fit-content;
-  margin: 0.9rem 0.8rem 0 auto; /* auto on the left pushes it to the right */
-  padding: 0.25rem 0.8rem;
+  /* "absolute" takes the stamp out of the page flow: it used to sit under the
+     grid and push every button down 75px when it appeared. Now it hangs just
+     ABOVE the grid's top-right corner (bottom: 100% = the top edge of
+     .board-wrap), across the masthead's rule, where there is only paper:
+     not on the boxes, not on a button, not on the title. */
+  position: absolute;
+  right: 0.3rem;
+  bottom: calc(100% + 1rem);
+  margin: 0;
+  /* Sizes in em follow the font size, so the whole stamp shrinks together. */
+  padding: 0.15em 0.55em;
   border: 3px solid var(--pen);
   border-radius: 4px;
   outline: 1px solid var(--pen);
-  outline-offset: -7px;
+  outline-offset: -0.3em;
   color: var(--pen);
   font-family: var(--serif);
-  font-size: 1.5rem;
+  /* Smaller on a narrow phone so it stays clear of the title and tagline:
+     about 14px on a 320px screen, 21px at 390px, never more than 24px. */
+  font-size: clamp(0.85rem, 10vw - 1.15rem, 1.5rem);
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -314,6 +321,7 @@ main {
 button:focus-visible,
 select:focus-visible,
 input:focus-visible,
+textarea:focus-visible,
 summary:focus-visible {
   outline: 3px solid var(--pen);
   outline-offset: 2px;
@@ -397,33 +405,59 @@ html { scroll-padding-bottom: 5.5rem; }
   padding: 0;
 }
 
+/* Two columns: the number, then the clue. */
 .clue-list li {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 0.5rem;
   border-bottom: 1px solid var(--line);
 }
 
 .clue-number {
   min-width: 1.8rem;
+  padding-top: 0.65rem; /* same as the clue, so the number sits on its first line */
   font-variant-numeric: tabular-nums; /* 9 and 12 line up on the right */
   font-weight: 700;
   text-align: right;
 }
 
-.clue-text {
-  flex: 1;
-  min-height: var(--tap);
+/* A box that grows with its clue, without JavaScript measuring anything.
+   The text box (.clue-text) and an invisible copy of its text (.clue-print)
+   are put in the SAME grid cell and wrap the same way. The copy is normal
+   text, so it gets as tall as the clue needs; that makes the cell taller,
+   and the text box fills the cell (height: 100%). Everything that changes
+   where a line breaks must be the same for both, so it's written once. */
+.clue-text,
+.clue-print {
+  grid-column: 2;
+  grid-row: 1;
+  min-width: 0; /* may be narrower than its longest word */
+  margin: 0;
+  padding: 0.65rem 0;
   border: 0;
-  background: transparent;
-  color: var(--ink);
   font-family: var(--serif);
   font-size: 1rem; /* 16px, so an iPhone doesn't zoom in */
+  line-height: 1.4;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.clue-text {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: var(--tap);
+  resize: none;     /* no drag handle: it sizes itself */
+  overflow: hidden; /* no scrollbar either */
+  background: transparent;
+  color: var(--ink);
 }
 
 .clue-text::placeholder { color: var(--muted); font-style: italic; }
 
-.clue-print { display: none; } /* only for paper, see @media print */
+/* Takes up room but isn't drawn (and screen readers skip it). On paper it is
+   the one that shows: see @media print. */
+.clue-print { visibility: hidden; }
 
 /* ---------- my grids ---------- */
 
@@ -513,20 +547,16 @@ html { scroll-padding-bottom: 5.5rem; }
   .cell.in-word { background-image: none; }
   .clues { break-inside: avoid; margin-top: 0.8cm; }
   .clue-columns { grid-template-columns: 1fr 1fr; }
-  .clue-list li { border-bottom: 0; align-items: baseline; break-inside: avoid; }
-  /* The text box can't wrap, so paper gets the plain copy (and no "3 letters" hints). */
+  .clue-list li { border-bottom: 0; break-inside: avoid; }
+  /* Paper gets the plain copy instead of the text box (no "Clue (3 letters)"
+     hints), with less air around it than a finger needs. */
   .clue-text { display: none; }
-  .clue-print {
-    display: block;
-    flex: 1;
-    min-width: 0; /* lets the text be narrower than its longest word */
-    overflow-wrap: anywhere;
-    font-family: var(--serif);
-  }
+  .clue-print { visibility: visible; padding: 0.08cm 0; }
+  .clue-number { padding-top: 0.08cm; line-height: 1.4; }
   /* Both rules, because the block version on screen is more specific. */
   .cell.is-selected,
   .cell.is-block.is-selected { box-shadow: none; }
-  .print-blank .letter { visibility: hidden; } /* "Print blank": numbers stay, answers go */
+  .print-blank .letter { visibility: hidden; } /* "Print puzzle": numbers stay, answers go */
 }
 
 /* ---------- hover and motion (UI pass, Dec 2026) ---------- */
@@ -571,4 +601,27 @@ html { scroll-padding-bottom: 5.5rem; }
 @media (min-width: 700px) {
   main { padding-top: 1.5rem; }
   .masthead h1 { font-size: 2.6rem; }
+}
+
+/* A computer screen: the clues move beside the grid, so you can read them
+   while you fill it in (before, they were two screens below it).
+   60rem is about 960px. "screen" keeps this off paper: a landscape page is
+   wide enough to count, and printing has its own layout above. */
+@media screen and (min-width: 60rem) {
+  .masthead, main { max-width: 66rem; }
+  main {
+    display: grid;
+    /* Left: the grid and its tools, as wide as before. Right: the clues. */
+    grid-template-columns: 32rem minmax(0, 1fr);
+    column-gap: 2.5rem;
+    /* Five rows for the five things on the left (grid, tools, My grids, the
+       status line, How it works), then one stretchy row. If the clue list is
+       longer than the left side, the stretchy row takes the extra height, so
+       no gaps open between the things on the left. */
+    grid-template-rows: repeat(5, auto) 1fr;
+  }
+  main > * { grid-column: 1; }
+  .clues { grid-column: 2; grid-row: 1 / -1; margin-top: 0; }
+  /* Across above Down: one wide column fits a whole clue on a line. */
+  .clue-columns { grid-template-columns: 1fr; }
 }
