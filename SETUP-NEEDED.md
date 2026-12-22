@@ -63,3 +63,10 @@ Do these in this order: turning Pages on AFTER the merge gives a red X on the fi
 - [ ] Merge the branch `claude/project-thread-c107ks` into main (it adds car-check and the Pages workflow). The merge starts the "pages" workflow; when it's green, the site is at `https://masteneee.github.io/my-apps/` with the three apps linked from the front page.
 - [ ] Open each app once on your phone. Data stays in that browser (localStorage), so the phone and the PC don't share entries. workout-app accounts stay off until config.js has the Supabase keys.
 - [ ] Good to know: every Pages site on your account shares one address (`masteneee.github.io`), so they can read each other's saved data. Only put apps you wrote there, and keep budget-app's Finnhub key a free key you can replace.
+
+## Claude Code skills on the PC (shorts-script, kombar-check)
+These two skills live in the Claude Duet project files (`skills/`), not in this repo. Claude Code only loads a skill from a `.claude/skills/` folder in the folder it's started in.
+- [ ] Copy `skills/kombar-check/` into `<KOMBAR Studio working folder>\.claude\skills\` (the 1Robloks session can confirm the folder name). PowerShell, from that folder: `mkdir .claude\skills -Force` then `Copy-Item -Recurse "$HOME\Downloads\kombar-check" .claude\skills\`.
+- [ ] Copy `skills/shorts-script/` into `<content render folder>\.claude\skills\` the same way.
+- [ ] In each folder, start a new Claude Code session, type `/skills`, and paste what it lists into `skills/INSTALL-RESULT.md` in the project files.
+- [ ] In the content folder, transcribe EP.001 for the Shorts skill: `pip install openai-whisper`, then `whisper ep001_ice-float.mp4 --model small --language en --word_timestamps True`, and paste the text into section 9 of shorts-script's SKILL.md.
