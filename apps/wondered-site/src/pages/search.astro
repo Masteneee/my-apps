@@ -13,6 +13,12 @@ import Base from '../layouts/Base.astro';
   <pagefind-input autofocus></pagefind-input>
   <div class="mt-4"><pagefind-summary></pagefind-summary></div>
   <div class="mt-4"><pagefind-results></pagefind-results></div>
+  <!-- Always there, so a search with no result still leads somewhere. -->
+  <!-- py-3 on a link inside a sentence: the padding makes the area you can tap
+       44px tall without pushing the lines of the sentence apart. -->
+  <p class="mt-6 text-sm text-muted">
+    Not there? <a href="/suggest/" class="py-3 text-accent underline underline-offset-4">Suggest it</a> and it might become the next answer.
+  </p>
 
   <p id="search-missing" hidden class="mt-6 text-muted">
     The search index is made by Pagefind during <code>npm run build</code>. Run <code>npm run build</code>

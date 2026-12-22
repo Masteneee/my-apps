@@ -95,10 +95,15 @@ const navLink = 'inline-flex min-h-11 items-center px-2 text-muted underline-off
     <main id="main" tabindex="-1" class="mx-auto max-w-3xl px-4 py-10">
       <slot />
     </main>
-    <footer class="mx-auto max-w-3xl border-t border-line px-4 py-8 text-sm text-muted">
-      <!-- {' '} keeps a real space before the link: Astro squeezes out the line break here. -->
-      Short, sourced answers to everyday questions.{' '}
-      <a href="/suggest/" class="text-ink underline decoration-line underline-offset-4 hover:decoration-accent">Suggest a question</a>.
+    <footer class="mx-auto max-w-3xl px-4 pb-8 text-sm text-muted">
+      <!-- The line sits on this inner box, inside the footer's side padding, so it
+           is exactly as wide as the lines in the page above (on the footer itself
+           it stuck out 16px on each side). -->
+      <div class="border-t border-line pt-8">
+        <!-- {' '} keeps a real space before the link: Astro squeezes out the line break here. -->
+        Short, sourced answers to everyday questions.{' '}
+        <a href="/suggest/" class="text-ink underline decoration-line underline-offset-4 hover:decoration-accent">Suggest a question</a>.
+      </div>
     </footer>
   </body>
 </html>

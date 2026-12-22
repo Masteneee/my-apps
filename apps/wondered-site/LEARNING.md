@@ -649,3 +649,17 @@ On a page with the slider, turn on a screen reader and move the slider with the 
 
 ### Exercise
 Write a `> quote` in an .mdx file and look at the page. It looks like a normal paragraph: which class would you add to that same line to give `blockquote` a left border?
+
+## Design pass 3 (Dec 2026)
+
+- **Search looks like the site.** Pagefind's box had round corners, was 36px tall and wrote "No results" at 12px. Five more `--pf-...` variables in `global.css` give it square corners, a 44px box and readable sizes. A result's excerpt wraps instead of being cut to 1 line (Pagefind has no variable for that, so it is one small rule with `!important`). A line under the results ("Not there? Suggest it...") means an empty search still leads somewhere.
+- **The end of a question page.** Sources show a lighter address ("en.wikipedia.org/wiki/Ice", from `sourceLabel`) on 44px-tall lines, the date is in words ("November 4, 2026"), and a page with no related question ends with "See every question" instead of just stopping.
+- **The slider and the quiz.** The slider's bar uses printed-pigment colours (each at least 2.5:1 against the bar's track in both themes, checked by a test) and square ends, and its box is as wide as the text. The quiz answers are stacked: three answers in two columns left one alone.
+- **The footer's line** is now as wide as the other lines on the page (it stuck out 16px on each side).
+
+**Concept: a label must not say more than you know.** It is tempting to turn an address into a title ("Rayleigh scattering"). But the last part of `spaceplace.nasa.gov/blue-sky/en/` is "en": a guess can be wrong, and a wrong source label is worse than a plain one. `sourceLabel` only removes what carries no information (https://, www., the last slash).
+
+**Files:** `src/lib/sources.ts` and `sources.test.ts` (new, 6 tests), `src/lib/demos.test.ts` (1 test; 147 before, 154 now), `src/pages/questions/[slug].astro`, `src/pages/search.astro`, `src/styles/global.css`, `src/components/SliderDemo.astro`, `src/components/QuizCheck.astro`, `src/lib/demos.ts`, `src/layouts/Base.astro`.
+
+### Exercise
+In Node, run `decodeURI('%C3%A9')` and then `decodeURI('%E0%A4%A')`. One gives a letter, one throws. Find the line in `sources.ts` that keeps the second kind from stopping the build, and the test that proves it.

@@ -9,6 +9,7 @@ import QuizCheck from '../../components/QuizCheck.astro';
 import CategoryTag from '../../components/CategoryTag.astro';
 import { categoryColorVar, categoryLabel } from '../../lib/categories';
 import { relatedQuestions } from '../../lib/discovery';
+import { sourceLabel } from '../../lib/sources';
 
 // For a static site, Astro must know every URL at build time.
 // We return one entry per .mdx file, so a new file = a new page automatically.
@@ -67,12 +68,16 @@ const { Content } = await render(question);
 
     <section class="mt-14 border-t border-line pt-6">
       <h2 class="text-xs font-semibold uppercase tracking-[0.14em] text-muted">Sources</h2>
-      <ul class="mt-3 list-disc space-y-1 pl-5 text-sm">
+      <!-- Each source shows a lighter version of its address (sourceLabel) and is
+           a 44px-tall line (min-h-11), so two links are easy to tell apart under a thumb. -->
+      <ul class="mt-1 text-sm">
         {sources.map((url) => (
-          <li><a href={url} class="break-all text-accent underline-offset-4 hover:underline" rel="noopener">{url}</a></li>
+          <li><a href={url} class="inline-flex min-h-11 items-center break-all text-accent underline-offset-4 hover:underline" rel="noopener">{sourceLabel(url)}</a></li>
         ))}
       </ul>
-      <p class="tabular mt-4 text-xs text-muted">Published {date.toISOString().slice(0, 10)}</p>
+      <!-- The date in words ("November 5, 2026"). timeZone UTC: the file's date is
+           stored at midnight UTC, so any other zone could show the day before. -->
+      <p class="tabular mt-3 text-xs text-muted">Published {date.toLocaleDateString('en-CA', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}</p>
     </section>
 
     {related.length > 0 && (
@@ -80,6 +85,13 @@ const { Content } = await render(question);
         <h2 class="mb-4 font-serif text-2xl font-medium tracking-tight">More {categoryLabel(category).toLowerCase()} questions</h2>
         <QuestionList questions={related} />
       </section>
+    )}
+    <!-- With no other question in this category yet, the page used to just stop
+         after the date. One quiet link gives the reader somewhere to go next. -->
+    {related.length === 0 && (
+      <p class="mt-10">
+        <a href="/" class="inline-flex min-h-11 items-center text-accent underline underline-offset-4">See every question</a>
+      </p>
     )}
   </article>
 </Base>

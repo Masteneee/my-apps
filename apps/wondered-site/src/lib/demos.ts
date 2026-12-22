@@ -38,14 +38,21 @@ export function colourName(wavelengthNm: number): string {
   return 'red';
 }
 
-// A CSS colour that roughly matches each name, for the bar.
-const NAME_TO_CSS: Record<string, string> = {
-  violet: '#8b5cf6',
-  blue: '#3b82f6',
-  green: '#22c55e',
-  yellow: '#eab308',
-  orange: '#f97316',
-  red: '#ef4444',
+// A CSS colour that roughly matches each name, for the bar. Printed-pigment
+// versions of the colours (like the category swatches), not screen-bright
+// ones, so the bar belongs on the museum label. Each one is a middle tone on
+// purpose: the same colour has to show on the bar's pale track (light theme)
+// and on its dark track (dark theme). Measured: each one has a contrast of
+// 2.5:1 or more against both tracks (demos.test.ts checks it). That is under
+// the 3:1 the site asks of shapes that carry meaning, which is fine here: the
+// bar is a picture of the sentence under it, which says the same in words.
+export const NAME_TO_CSS: Record<string, string> = {
+  violet: '#8a69b3',
+  blue: '#4a7db8',
+  green: '#4f8a3a',
+  yellow: '#a07c10',
+  orange: '#c26a22',
+  red: '#c04f38',
 };
 
 const RAYLEIGH_MIN_NM = 380;

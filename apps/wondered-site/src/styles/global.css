@@ -168,6 +168,23 @@ html:root {
   --pf-outline-focus: var(--accent);
   --pf-skeleton: var(--line); /* grey placeholder bars while results load */
   --pf-skeleton-shine: var(--card);
+  /* Shapes and sizes, so the search page looks like the rest of the site and
+     not like Pagefind's default: square corners like every other box here, a
+     44px-tall box to tap (Pagefind's is 36px), and text big enough to read. */
+  --pf-border-radius: 0;
+  --pf-input-height: 44px;
+  --pf-summary-font-size: 14px;
+  --pf-result-title-font-size: 1.25rem;
+  --pf-result-excerpt-font-size: 15px;
+}
+
+/* A search result's excerpt: Pagefind cuts it to ONE line with "...", which on
+   a phone showed the title again and almost none of the answer. Let it wrap:
+   the excerpt is the short answer, one or two sentences, so it stays a few
+   lines. !important is needed (and rare in this file): Pagefind writes its
+   own rule in a way that beats any normal rule of ours. */
+.pf-result-excerpt {
+  white-space: normal !important;
 }
 
 /* Quiz feedback (QuizCheck.astro adds these classes after a pick). */
