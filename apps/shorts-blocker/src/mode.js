@@ -99,7 +99,9 @@
 
   // One line for the popup: what applies now.
   function modeSummary(stored, date, focusActive) {
-    if (focusActive) return 'Focus session: strict for every site.';
+    // The green note above the switches already says every site is blocked.
+    // This line sits under the keys, so it says what happens to your choice.
+    if (focusActive) return 'Your choice comes back after the focus session.';
     const setting = cleanMode(stored);
     const now = effectiveMode(setting, date, false);
     if (setting.mode === 'strict') return 'Strict: short-video pages are always blocked.';

@@ -66,7 +66,7 @@ describe('words for the popup', () => {
     const schedule = { mode: 'schedule', strictFrom: '08:00', strictTo: '21:00' };
     expect(modeSummary(schedule, at(10), false)).toBe('Strict right now, gentle after 9:00 PM.');
     expect(modeSummary(schedule, at(22), false)).toBe('Gentle right now, strict from 8:00 AM.');
-    expect(modeSummary({ mode: 'gentle' }, at(22), true)).toBe('Focus session: strict for every site.');
+    expect(modeSummary({ mode: 'gentle' }, at(22), true)).toBe('Your choice comes back after the focus session.');
   });
 });
 

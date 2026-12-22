@@ -110,6 +110,12 @@ h2 {
   margin: 0 0 4px;
 }
 
+/* "How strict" comes right after the hint under the switches. Without this
+   gap the hint looked like it belonged to the next title, not to the list. */
+.hint + h2 {
+  margin-top: 16px;
+}
+
 #site-list {
   list-style: none;
   margin: 0;
@@ -282,8 +288,11 @@ h1 {
 /* "See the last 30 days": a quiet text button under the display. */
 .stats-link {
   display: block;
-  margin: -8px 0 14px auto;
-  padding: 2px 0;
+  /* 8px of padding above and below makes the link 32px tall to click
+     instead of 20px; the smaller bottom margin keeps everything under it
+     where it was. */
+  margin: -8px 0 8px auto;
+  padding: 8px 0;
   border: 0;
   background: none;
   color: var(--accent);

@@ -632,3 +632,16 @@ In gentle mode, after the 10 seconds, **Watch anyway** closed the pause screen b
 **Files:** `src/blocker-core.js` (`redirectTo`, the button, `start`), `sites/tiktok.css`, `tests/pass.test.js`. That test runs the real scripts with a tiny pretend page (only the few functions they call) and pretend time, so 10 minutes pass at once. Tests: 154 before, 156 after.
 
 **Try it yourself.** Set gentle mode, open TikTok, press Watch anyway, then look at `<html>` in DevTools. Delete `data-shorts-blocker-pass` by hand: what happens to the page, and why does it come back by itself within 10 seconds?
+
+## Design review fixes (Dec 2026)
+
+- **Blocked page: a list, not five cards.** The five ideas were identical boxes with a coloured stripe on the left, a look every template has. They are now plain lines with a thin rule between them. The breathing circle and its words are unchanged, except that the word left on screen at the end reads "Breathe out." with a capital (CSS only, and only when the animation runs).
+- **Popup: the hint belongs to the switches.** "On is instant. Off takes a 1-minute wait." was closer to the next title ("How strict") than to the list it explains. The title now has 16px above it.
+- **Popup: "See the last 30 days" is easier to click** (32px tall instead of 20px).
+- **Popup: a focus session is said once.** The green note says every site is blocked; the line under the keys used to repeat it. It now says "Your choice comes back after the focus session."
+
+**Concept: `::first-letter` and the `+` selector.** `.breath-out::first-letter` styles only the first letter of that element, so the text in the HTML stays as it is. `.hint + h2` means "an h2 that comes right after a .hint": one rule for one spot, without adding a class to the HTML.
+
+**Files:** `blocked/blocked.css`, `popup/popup.css`, `src/mode.js` (`modeSummary`), `tests/mode.test.js` (one expected sentence changed). Tests: 156 before, 156 after.
+
+**Try it yourself.** In popup.css, change `.hint + h2` to `.hint ~ h2` and reload the popup. Nothing changes here, but look up what `~` means: when would the two give different results?

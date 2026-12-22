@@ -108,6 +108,12 @@ main {
   .breath-out {
     animation: say-out var(--breath) ease-in-out 1 both;
   }
+  /* After the breath, "breathe out." is the only word left on screen, so it
+     gets a capital letter. Only here: without motion both halves show as one
+     sentence ("Breathe in… breathe out."), which is already right. */
+  .breath-out::first-letter {
+    text-transform: uppercase;
+  }
 
   @keyframes breathe {
     0%   { transform: scale(0.75); }
@@ -132,21 +138,19 @@ h1 {
   color: var(--title);
 }
 
-/* The ideas as small cards you could pick one from. */
+/* The ideas as a plain list with a thin line between them. They used to be
+   five identical cards with a coloured stripe, which looked like a template;
+   a short list of things to do doesn't need boxes. */
 ul {
   list-style: none;
   padding: 0;
   margin: 16px 0;
-  display: grid;
-  gap: 8px;
+  border-top: 1px solid var(--line);
 }
 
 li {
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-left: 4px solid var(--accent);
-  border-radius: 8px;
-  padding: 10px 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
 }
 
 .hint {
