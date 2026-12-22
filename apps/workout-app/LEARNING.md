@@ -1222,3 +1222,15 @@ axe already passed. This pass reads every screen as a keyboard and screen-reader
 - **Routine links with no muscle work again.** `routineFromHash` turned away a whole link when a muscle wasn't text; imported routines may have none. Now, like `routineFromPost`, anything that isn't text becomes `''` (still no crash from `{"toString":1}`).
 - **Escape in the community list** only cancels "Stop sharing?" or a report form when you press it inside them, so Escape in a comment box no longer throws away a report draft.
 - **Closing the routine editor cancels the pending "N exercises found"** (`clearTimeout`), so it isn't read after the editor is gone.
+
+## Three logging fixes (Dec 2026)
+
+1. **Delete a workout from History.** Open a workout, **Delete**, then "Keep it" or "Delete" (Escape keeps it). Before, a workout logged by mistake stayed in your chart and records for good. If you're logged in, it is deleted from your account too (`diffById` already sent deletes).
+2. **The weight carries down.** Type 20 in set 1 and the next sets become 20 as well, so three ticks no longer save 20, 0, 0. A set that is ticked, or that already has its own weight, is left alone.
+3. **Your own exercises.** When the list has no exercise with exactly the name you typed, a button under the results offers **Add "leg extension"**. It works in links, backups, sync, history and the chart. It isn't on the muscle map, because the app can't know which muscles it trains.
+
+**Concept: an id made from the name.** Other ids here are random. A custom exercise's id is its name, tidied up (`custom-leg-extension`), because the id is what links this week's sets to last week's. Type the same name in another routine and the history follows. The price: "Leg ext" and "Leg extension" are two different exercises.
+
+**Files:** `logic.js` (`customExercise`, `canAddCustom`, `carryWeight`), `app.js` (`renderSearchResults`, `readSetRow`, `askDeleteWorkout`, `keepWorkout`, `deleteWorkout`), `index.html`, `style.css`, `tests.js` (4 tests: 176 before, 180 now). No database change: the tables store the whole routine or workout as JSON and don't check exercise names.
+
+**Try it yourself.** In tests.js, add a set list 60, 60, 80 to the `carryWeight` test and change set 1 to 65. Which sets do you expect to follow? Run it, then decide: should the 80 become 85?

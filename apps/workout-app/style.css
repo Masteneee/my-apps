@@ -176,6 +176,9 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   background: var(--raised);
 }
 
+/* A long name with no spaces breaks onto a new line instead of running off the screen. */
+.confirm, .exercise-results, .editor-row-name, .routine-card, #active-title, .log-exercise h3, .history-item, .form-message { overflow-wrap: anywhere; }
+
 /* ---------- Forms ---------- */
 .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; font-weight: 600; }
 .field span { font-size: 0.9rem; }
@@ -656,9 +659,10 @@ h2 { font-size: 1.35rem; }
 }
 .plate-text { margin: 0; }
 
-/* Share card button under each workout in History. */
+/* Share card and Delete buttons under each workout in History. */
 .share-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0 0 14px 6.5rem; }
 .share-row .share-message { margin: 0; }
+.history-item .confirm { margin: 0 0 14px; }
 
 /* Road to a goal lift: sits under the progress list, like a note chalked on the board. */
 .goal-box {

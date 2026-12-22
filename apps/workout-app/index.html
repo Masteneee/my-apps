@@ -93,7 +93,7 @@
         <div class="add-exercise">
           <label class="field">
             <span>Add an exercise</span>
-            <input id="exercise-search" type="search" autocomplete="off" placeholder="Try squat, chest or dumbbell">
+            <input id="exercise-search" type="search" maxlength="40" autocomplete="off" placeholder="Try squat, chest or dumbbell">
           </label>
           <ul id="exercise-results" class="exercise-results"></ul>
         </div>
@@ -203,9 +203,9 @@
         </div>
       </div>
 
-      <!-- Past workouts, newest first. Tap one to see every set. -->
+      <!-- Past workouts, newest first. Tap one to see every set, share it or delete it. -->
       <div class="card">
-        <h2>History</h2>
+        <h2 id="history-title">History</h2>
         <p id="history-empty" class="empty-note">No workouts yet. Missed days are fine: start whenever you're ready.</p>
         <ul id="history-list" class="stack history-list"></ul>
       </div>

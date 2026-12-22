@@ -425,7 +425,8 @@ function renderDraft() {
     list.append(el('li', { class: 'editor-row', 'data-index': index }, [
       el('div', { class: 'editor-row-head' }, [
         el('span', { class: 'editor-row-name' }, ex.name),
-        el('span', { class: 'chip' }, ex.muscle),
+        // Your own exercises have no muscle: no empty chip.
+        ex.muscle ? el('span', { class: 'chip' }, ex.muscle) : null,
       ]),
       el('div', { class: 'number-fields' }, [
         numberField('Sets', 'sets', sets),
@@ -516,7 +517,6 @@ function renderSearchResults() {
   const found = searchExercises(EXERCISES, query);
   if (found.length === 0) {
     results.append(el('li', { class: 'empty-note' }, 'Nothing matches "' + query.trim() + '".'));
-    return;
   }
   found.slice(0, 8).forEach((exercise) => {
     results.append(el('li', {}, el('button', { type: 'button', class: 'result', 'data-exercise': exercise.id }, [
@@ -524,6 +524,14 @@ function renderSearchResults() {
       el('span', { class: 'muted' }, exercise.muscle + ' · ' + exercise.equipment),
     ])));
   });
+  // Last, so our own exercises (which count on the muscle map) come first.
+  if (canAddCustom(EXERCISES, query)) {
+    const custom = customExercise(query);
+    results.append(el('li', {}, el('button', { type: 'button', class: 'result', 'data-exercise': custom.id }, [
+      el('span', {}, 'Add "' + custom.name + '"'),
+      el('span', { class: 'muted' }, 'Your own exercise · not on the muscle map'),
+    ])));
+  }
 }
 
 // Say how many matches there are once typing pauses (not on every letter).
@@ -547,7 +555,8 @@ $('exercise-results').addEventListener('click', (event) => {
     $('editor-message').textContent = 'That is a lot of exercises: keep it to ' + LIMITS.maxExercises + '.';
     return;
   }
-  const exercise = EXERCISES.find((e) => e.id === button.getAttribute('data-exercise'));
+  const exercise = EXERCISES.find((e) => e.id === button.getAttribute('data-exercise')) ||
+    customExercise($('exercise-search').value);
   // Default: 3 sets of 10 with 90 seconds of rest, a common starting point.
   state.draft.exercises.push(makeRoutineExercise(exercise, 3, 10, 90));
   clearTimeout(searchAnnounceTimer); // the "N found" for the old search is no longer true
@@ -627,6 +636,11 @@ function unit() {
   return state.settings.unit;
 }
 
+// What a weight box shows for a saved weight: "62.5", or empty for bodyweight.
+function weightText(kg) {
+  return kg ? String(Math.round(kgToUnit(kg, unit()) * 10) / 10) : '';
+}
+
 // Draws every exercise of the active workout as a card with one row per set:
 // "Last: 60 kg × 8" | weight box | reps box | big tick button.
 function renderActive() {
@@ -659,7 +673,7 @@ function renderActive() {
         ]),
         el('input', {
           type: 'text', inputmode: 'decimal', class: 'weight-input', 'data-field': 'weight',
-          value: set.weightKg ? String(Math.round(kgToUnit(set.weightKg, unit()) * 10) / 10) : '',
+          value: weightText(set.weightKg),
           placeholder: '0', 'aria-label': ex.name + ' set ' + (setIndex + 1) + ' weight in ' + unit(),
         }),
         el('input', {
@@ -691,7 +705,9 @@ function updateActiveProgress() {
 function readSetRow(row) {
   const exIndex = Number(row.closest('[data-ex]').getAttribute('data-ex'));
   const setIndex = Number(row.getAttribute('data-set'));
-  const set = state.active.exercises[exIndex].sets[setIndex];
+  const sets = state.active.exercises[exIndex].sets;
+  const set = sets[setIndex];
+  const oldKg = set.weightKg;
   const weightBox = row.querySelector('[data-field="weight"]');
   const repsBox = row.querySelector('[data-field="reps"]');
   const weight = parseWeight(weightBox.value);
@@ -701,6 +717,17 @@ function readSetRow(row) {
   // typedWeightToKg keeps the saved kg when the box wasn't changed (see logic.js).
   if (weight !== null) set.weightKg = typedWeightToKg(weight, set.weightKg, unit());
   if (reps !== null) set.reps = reps;
+  // New weight: the next sets follow (see logic.js). Only their boxes are
+  // rewritten, not the whole card, so the box you are in keeps its cursor.
+  if (set.weightKg !== oldKg) {
+    carryWeight(sets, setIndex, oldKg).forEach((i) => {
+      const nextRow = row.parentElement.children[i];
+      const box = nextRow.querySelector('[data-field="weight"]');
+      box.value = weightText(set.weightKg);
+      box.setAttribute('aria-invalid', 'false');
+      linkSetErrors(nextRow); // a typo there is gone, so its link to the message goes too
+    });
+  }
   if (weight === null) return 'Weight should be a number like 60 or 62.5 (leave it empty for bodyweight).';
   if (reps === null) return 'Reps should be a whole number from 0 to ' + LIMITS.maxReps + '.';
   return '';
@@ -964,7 +991,7 @@ function renderHistory() {
     const summary = workoutSummary(workout);
     const doneExercises = workout.exercises.filter((ex) => ex.sets.some((set) => set.done));
     // <details> is a built-in open/close box: no JavaScript needed to expand it.
-    list.append(el('li', {}, el('details', { class: 'history-item' }, [
+    list.append(el('li', { 'data-workout': workout.id }, el('details', { class: 'history-item' }, [
       el('summary', {}, [
         el('span', { class: 'history-date' }, friendlyDate(workout.date, today)),
         el('span', { class: 'history-name' }, workout.routineName),
@@ -980,6 +1007,61 @@ function renderHistory() {
     ])));
   });
 }
+
+// Delete a workout. Same steps as deleting a routine: the question appears
+// inside the row, "Keep it" comes first, Escape means "Keep it".
+// The list isn't redrawn for the question, because redrawing closes every <details>.
+function askDeleteWorkout(row, workout) {
+  row.querySelector('.share-row').hidden = true;
+  row.querySelector('.history-item').append(el('div', { class: 'confirm', role: 'group', 'aria-label': 'Confirm delete' }, [
+    el('p', {}, 'Delete "' + workout.routineName + '" (' + friendlyDate(workout.date, todayString()) + ')? Its sets leave your progress and records too. This can\'t be undone.'),
+    el('div', { class: 'button-row' }, [
+      el('button', { type: 'button', class: 'secondary', 'data-action': 'keep' }, 'Keep it'),
+      el('button', { type: 'button', class: 'danger', 'data-action': 'confirm-delete' }, 'Delete'),
+    ]),
+    el('p', { class: 'form-message', role: 'status' }),
+  ]));
+  row.querySelector('[data-action="keep"]').focus();
+}
+
+function keepWorkout(row) {
+  row.querySelector('.confirm').remove();
+  row.querySelector('.share-row').hidden = false;
+  row.querySelector('[data-action="delete"]').focus(); // back where you started
+}
+
+function deleteWorkout(row, workout) {
+  // Like Finish: build the new list on the side, keep it only once it's saved.
+  const workouts = state.workouts.filter((w) => w.id !== workout.id);
+  if (!saveWorkouts(workouts)) {
+    row.querySelector('.confirm .form-message').textContent = 'Could not save on this browser (storage is full or blocked). Nothing was deleted.';
+    return;
+  }
+  const ids = sortNewestFirst(state.workouts).map((w) => w.id); // the order on screen
+  state.workouts = workouts;
+  $('record-card').hidden = true; // its records may come from the workout that just left
+  renderLog(); // history, chart, muscle map and "last time" all change
+  announce('Deleted "' + workout.routineName + '".');
+  // Land on the workout that took its place, or the heading if none are left.
+  const next = $('history-list').querySelector(attributeSelector([['data-workout', neighbourAfterRemoval(ids, workout.id)]]) + ' summary');
+  if (next) next.focus();
+  else focusHeading($('history-title'));
+}
+
+$('history-list').addEventListener('click', (event) => {
+  const button = event.target.closest('button[data-action]');
+  if (!button) return;
+  const row = button.closest('[data-workout]');
+  const workout = state.workouts.find((w) => w.id === row.getAttribute('data-workout'));
+  if (!workout) return;
+  const action = button.getAttribute('data-action');
+  if (action === 'delete') askDeleteWorkout(row, workout);
+  if (action === 'keep') keepWorkout(row);
+  if (action === 'confirm-delete') deleteWorkout(row, workout);
+});
+$('history-list').addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && event.target.closest('.confirm')) keepWorkout(event.target.closest('[data-workout]'));
+});
 
 // ---------- Share card ----------
 // A picture of one workout you can send to a friend or post. Drawn on a
@@ -999,7 +1081,8 @@ function shareRow(workout) {
     }
     button.disabled = false;
   });
-  return el('div', { class: 'share-row' }, [button, message]);
+  const remove = el('button', { type: 'button', class: 'quiet', 'data-action': 'delete' }, 'Delete');
+  return el('div', { class: 'share-row' }, [button, remove, message]);
 }
 
 // Only workouts BEFORE this one count when deciding what was a record.

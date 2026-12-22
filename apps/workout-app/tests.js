@@ -1985,8 +1985,71 @@ test('attributeSelector: skips empty parts and escapes quotes', () => {
   assert.strictEqual(logic.attributeSelector([]), '');
 });
 
+test('customExercise: a tidy name, and the same id however you type it', () => {
+  assert.deepStrictEqual(logic.customExercise('  Leg   extension '), { id: 'custom-leg-extension', name: 'Leg extension', muscle: '' });
+  assert.strictEqual(logic.customExercise('LEG-EXTENSION').id, 'custom-leg-extension');
+  assert.strictEqual(logic.customExercise('Élévation').id, 'custom-elevation');
+  // Letters that aren't a to z stay in the id, so two such names never share one.
+  assert.notStrictEqual(logic.customExercise('スクワット').id, logic.customExercise('ベンチ').id);
+  // Never longer than a routine name, and never ends in half an emoji.
+  assert.strictEqual(logic.customExercise('a'.repeat(39) + '\u{1F4AA}').name, 'a'.repeat(39));
+});
+
+test('canAddCustom: any name that is not already in the list', () => {
+  assert.strictEqual(logic.canAddCustom(EXERCISES, 'Chest press'), true); // finds others, but not this one
+  assert.strictEqual(logic.canAddCustom(EXERCISES, 'leg press machine'), true);
+  assert.strictEqual(logic.canAddCustom(EXERCISES, ' LEG  press '), false);
+  assert.strictEqual(logic.canAddCustom(EXERCISES, 'push up'), false); // it is "Push-up"
+  assert.strictEqual(logic.canAddCustom(EXERCISES, '  '), false);
+});
+
+test('a custom exercise survives links, posts, backups, history and the chart', () => {
+  const custom = logic.customExercise('Leg extension');
+  const routine = { ...sampleRoutine(), exercises: [logic.makeRoutineExercise(custom, 3, 10, 90)] };
+  assert.strictEqual(logic.isValidRoutine(routine), true);
+  assert.strictEqual(logic.routineProblem(routine), '');
+
+  // Share link.
+  const link = logic.routineToLink(routine, 'https://example.com/');
+  assert.deepStrictEqual(logic.routineFromHash(link.slice(link.indexOf('#'))).routine.exercises, routine.exercises);
+
+  // Community post, even with the longest name possible.
+  const long = logic.makeRoutineExercise(logic.customExercise('각'.repeat(60)), 3, 10, 90);
+  const post = logic.cleanPost({
+    id: '11111111-1111-4111-8111-111111111111', user_id: '22222222-2222-4222-8222-222222222222',
+    title: 'Legs', author_name: 'Sam', created_at: '2026-12-01T10:00:00Z',
+    routine: logic.publicRoutine({ ...routine, exercises: [routine.exercises[0], long] }),
+  });
+  assert.deepStrictEqual(post.routine.exercises, [routine.exercises[0], long]);
+
+  // Workout, then backup.
+  const workout = logic.startWorkout(routine, [], 'w1', '2026-12-01', '2026-12-01T10:00:00.000Z');
+  Object.assign(workout.exercises[0].sets[0], { weightKg: 40, done: true });
+  assert.strictEqual(logic.isValidWorkout(workout), true);
+  const backup = logic.readBackup(JSON.stringify(logic.makeBackup({ routines: [routine], workouts: [workout], settings: {} }, '2026-12-01T10:00:00.000Z')));
+  assert.deepStrictEqual([backup.routines, backup.workouts, backup.skipped], [[routine], [workout], 0]);
+
+  // Last time, the chart, and the muscle map (which skips it calmly).
+  assert.strictEqual(logic.lastTimeFor([workout], custom.id).sets.length, 1);
+  assert.deepStrictEqual(logic.loggedExercises([workout]), [{ exerciseId: custom.id, name: 'Leg extension' }]);
+  assert.deepStrictEqual(logic.bestWeightHistory([workout], custom.id), [{ date: '2026-12-01', weightKg: 40 }]);
+  assert.deepStrictEqual(logic.weeklyMuscleSets([workout], EXERCISES, '2026-12-01'), {});
+  assert.deepStrictEqual(logic.recentMuscles([workout], EXERCISES, '2026-12-01'), {});
+});
+
+test('carryWeight: later sets follow, unless ticked or given their own weight', () => {
+  const sets = [60, 0, 0, 0, 50].map((weightKg) => ({ weightKg, reps: 10, done: false }));
+  sets[2].done = true; // a bodyweight set you already did
+  assert.deepStrictEqual(logic.carryWeight(sets, 0, 0), [1, 3]);
+  assert.deepStrictEqual(sets.map((s) => s.weightKg), [60, 60, 0, 60, 50]);
+  // Set 2 goes up: only the sets AFTER it follow, never set 1.
+  sets[1].weightKg = 62.5;
+  assert.deepStrictEqual(logic.carryWeight(sets, 1, 60), [3]);
+  assert.deepStrictEqual(sets.map((s) => s.weightKg), [60, 62.5, 0, 62.5, 50]);
+});
+
 test('searchResultsText: short counts for a screen reader', () => {
-  assert.strictEqual(logic.searchResultsText(0, 0), 'No exercise matches.');
+  assert.strictEqual(logic.searchResultsText(0, 0), 'No exercise matches. You can add it as your own.');
   assert.strictEqual(logic.searchResultsText(1, 1), '1 exercise found.');
   assert.strictEqual(logic.searchResultsText(3, 3), '3 exercises found.');
   assert.strictEqual(logic.searchResultsText(20, 8), '20 exercises found, showing the first 8.');

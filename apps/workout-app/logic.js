@@ -42,6 +42,24 @@ const LIMITS = {
   maxExercises: 20,
 };
 
+// An exercise that isn't in data/exercises.js, made from what you typed in the
+// search box. The id comes from the name, so typing "Leg extension" again next
+// month gives the same id: "Last time", records and the chart keep working.
+// "custom-" in front so it can never be mistaken for one of ours. No muscle:
+// we can't know it, so these sets don't count on the muscle map.
+function customExercise(text) {
+  const name = cutText(text.trim().replace(/\s+/g, ' '), LIMITS.nameLength).trim();
+  // normalize('NFC') puts split letters back together (simplify takes them apart).
+  return { id: 'custom-' + simplify(name).normalize('NFC').replace(/[\s-]+/g, '-'), name, muscle: '' };
+}
+
+// Offer "Add" for this text? Not when the list already has exactly that name.
+// Comparing ids ignores capitals, accents and hyphens ("push up" = "Push-up").
+function canAddCustom(exercises, text) {
+  const id = customExercise(text).id;
+  return text.trim() !== '' && !exercises.some((ex) => customExercise(ex.name).id === id);
+}
+
 // Builds one routine exercise from a library exercise. The name is copied
 // (not just the id) so the routine still reads right if the list changes.
 function makeRoutineExercise(exercise, setCount, reps, restSec) {
@@ -213,6 +231,20 @@ function unitToKg(value, unit) {
 function typedWeightToKg(value, savedKg, unit) {
   if (savedKg && roundForDisplay(kgToUnit(savedKg, unit)) === String(value)) return savedKg;
   return unitToKg(value, unit);
+}
+
+// You changed the weight of one set: the sets after it usually use that weight
+// too. So each later set that isn't ticked and still had the OLD weight follows.
+// A set you already gave its own weight (60, 60, then 50) stays as it is.
+// Changes the sets directly and returns the numbers of the ones that changed.
+function carryWeight(sets, index, oldKg) {
+  const changed = [];
+  sets.forEach((set, i) => {
+    if (i <= index || set.done || set.weightKg !== oldKg) return;
+    set.weightKg = sets[index].weightKg;
+    changed.push(i);
+  });
+  return changed;
 }
 
 // "60 kg", "132.3 lb". 0 means bodyweight (push-ups, pull-ups...).
@@ -1391,7 +1423,7 @@ function attributeSelector(pairs) {
 // What a screen reader hears after typing in the exercise search. Short on
 // purpose: it's read once the typing pauses, not on every letter.
 function searchResultsText(found, shown) {
-  if (found === 0) return 'No exercise matches.';
+  if (found === 0) return 'No exercise matches. You can add it as your own.';
   if (found === 1) return '1 exercise found.';
   if (found > shown) return found + ' exercises found, showing the first ' + shown + '.';
   return found + ' exercises found.';
@@ -1421,6 +1453,8 @@ if (typeof module !== 'undefined') {
     appName,
     searchExercises,
     LIMITS,
+    customExercise,
+    canAddCustom,
     makeRoutineExercise,
     withSetsAndReps,
     parseWholeNumber,
@@ -1439,6 +1473,7 @@ if (typeof module !== 'undefined') {
     unitToKg,
     formatWeight,
     typedWeightToKg,
+    carryWeight,
     formatSet,
     parseWeight,
     localDateString,
