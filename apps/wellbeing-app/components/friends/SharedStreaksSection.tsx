@@ -51,7 +51,8 @@ export function SharedStreaksSection({ data, friends, reload }: Props) {
             </p>
             <p className="mt-1 flex items-baseline gap-3">
               <span className="text-3xl font-semibold tabular-nums">
-                <span aria-hidden="true">🔥 </span>
+                {/* The flame only shows while the streak is alive. */}
+                {result.streak.current > 0 && <span aria-hidden="true">🔥 </span>}
                 {result.streak.current}
                 <span className="ml-1 text-base font-normal text-muted">
                   {result.streak.current === 1 ? "day" : "days"} together

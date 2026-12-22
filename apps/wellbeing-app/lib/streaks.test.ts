@@ -7,6 +7,7 @@ import {
   FREEZE_EVERY_DAYS,
   freezeReady,
   habitDoneDates,
+  hasNoHistory,
   isHabitDone,
   streakHint,
   summarizeStreaks,
@@ -330,5 +331,21 @@ describe("bug hunt (Dec 2026): more edges", () => {
     expect(todayKey(instant, "America/Toronto")).toBe("2026-11-05");
     expect(todayKey(instant, "Not/AZone")).toBe("2026-11-05");
     expect(dateKeyInTimeZone(instant, "Asia/Tokyo")).toBe("2026-11-06");
+  });
+});
+
+describe("hasNoHistory (when to show the 'start here' note)", () => {
+  const entry: HabitEntry = { habit_id: "h1", user_id: "u1", date: "2026-11-03", value: 1 };
+
+  it("is true only when there is no check-in and no habit logged", () => {
+    expect(hasNoHistory([], [])).toBe(true);
+  });
+
+  it("is false after one check-in, even an empty one", () => {
+    expect(hasNoHistory([{ date: "2026-11-03" }], [])).toBe(false);
+  });
+
+  it("is false when a habit was logged without a check-in, so its streak still shows", () => {
+    expect(hasNoHistory([], [entry])).toBe(false);
   });
 });

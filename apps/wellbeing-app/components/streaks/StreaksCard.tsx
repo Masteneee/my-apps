@@ -25,7 +25,8 @@ export function StreaksCard({ loaded }: { loaded: Loaded | null }) {
       {loaded?.data && (
         <>
           <p className="mt-1 text-sm">
-            <span aria-hidden="true">🔥 </span>
+            {/* The flame only shows while a streak is alive: at 0 there is nothing burning. */}
+            {loaded.data.summary.checkin.current > 0 && <span aria-hidden="true">🔥 </span>}
             <strong className="tabular-nums">{loaded.data.summary.checkin.current}</strong> check-in{" "}
             {loaded.data.summary.checkin.current === 1 ? "day" : "days"} in a row.{" "}
             <span className="text-muted">{streakHint(loaded.data.summary.checkin)}</span>
@@ -38,9 +39,10 @@ export function StreaksCard({ loaded }: { loaded: Loaded | null }) {
               .sort((a, b) => b.streak.current - a.streak.current)
               .slice(0, 3)
               .map(({ habit, streak }) => (
-                <li key={habit.id}>
-                  {habit.icon && <span aria-hidden="true">{habit.icon} </span>}
-                  {habit.name}: {streak.current} {streak.current === 1 ? "day" : "days"}
+                <li key={habit.id} className="flex">
+                  {/* Always the same width, with or without an emoji, so the names line up. */}
+                  <span aria-hidden="true" className="w-6 shrink-0">{habit.icon ?? ""}</span>
+                  <span>{habit.name}: {streak.current} {streak.current === 1 ? "day" : "days"}</span>
                 </li>
               ))}
           </ul>
@@ -48,16 +50,19 @@ export function StreaksCard({ loaded }: { loaded: Loaded | null }) {
         </>
       )}
 
-      <div className="mt-3 flex flex-wrap gap-x-5">
-        <Link href="/insights" className={`${link} inline-flex min-h-11 items-center text-sm`}>
-          Weekly insights
-        </Link>
-        <Link href="/streaks" className={`${link} inline-flex min-h-11 items-center text-sm`}>
-          Streaks and calendar
-        </Link>
-        <Link href="/breathe" className={`${link} inline-flex min-h-11 items-center text-sm`}>
-          Breathing exercise
-        </Link>
+      {/* These three links are how you reach the other screens, so each one
+          gets its own full-width row (44px tall) instead of a wrapped line. */}
+      <div className="mt-3 grid divide-y divide-line border-t border-line">
+        {[
+          { href: "/insights", label: "Weekly insights" },
+          { href: "/streaks", label: "Streaks and calendar" },
+          { href: "/breathe", label: "Breathing exercise" },
+        ].map((item) => (
+          <Link key={item.href} href={item.href} className={`${link} flex min-h-11 items-center justify-between text-sm`}>
+            {item.label}
+            <span aria-hidden="true">→</span>
+          </Link>
+        ))}
       </div>
     </section>
   );

@@ -72,7 +72,8 @@ export function checkinCardWords(started: boolean, answered: number): { text: st
   if (!started) return { text: "About 5 minutes. Skip anything.", button: "Start check-in" };
   const parts = `${answered} of ${STEPS.length} parts answered.`;
   if (answered === STEPS.length) return { text: `${parts} All done for today.`, button: "Change my answers" };
-  return { text: `Checked in. ${parts} Skipped parts are fine.`, button: "Add or change answers" };
+  // The card's title already says "Checked in today", so the sentence doesn't repeat it.
+  return { text: `${parts} Skipped parts are fine.`, button: "Add or change answers" };
 }
 
 /** 135 -> "2 h 15 min", 60 -> "1 h", 45 -> "45 min", null -> "Not set". */

@@ -9,8 +9,8 @@ import { useState } from "react";
 import { buildCalendarGrid, HABIT_DONE_LEVEL, habitLevels, moodLevels, shortDate } from "@/lib/calendar";
 import { addDays } from "@/lib/checkin/date";
 import { moodFor } from "@/lib/checkin/steps";
-import { FREEZE_EVERY_DAYS, streakHint, type Streak } from "@/lib/streaks";
-import { buttonSecondary, card } from "../ui";
+import { FREEZE_EVERY_DAYS, hasNoHistory, streakHint, type Streak } from "@/lib/streaks";
+import { buttonPrimary, buttonSecondary, card } from "../ui";
 import { useRequireAccount } from "../useRequireAccount";
 import { CalendarHeatmap, HeatmapLegend } from "./CalendarHeatmap";
 import { useStreakData, type StreakData } from "./useStreakData";
@@ -47,16 +47,32 @@ function Streaks({ data }: { data: StreakData }) {
 
       </header>
 
-      <section className={card} aria-labelledby="checkin-streak">
-        <h2 id="checkin-streak" className="font-semibold">
-          Check-in streak
-        </h2>
-        <StreakNumbers streak={summary.checkin} />
-        <p className="mt-2 text-sm text-muted">{streakHint(summary.checkin)}</p>
-        <FreezeNote streak={summary.checkin} today={today} />
-      </section>
+      {/* Nothing logged yet: one note and the button to start, instead of
+          "0 days" and 12 weeks of blank squares. The habit list below stays. */}
+      {hasNoHistory(data.checkinDays, data.entries) ? (
+        <section className={card} aria-labelledby="checkin-streak">
+          <h2 id="checkin-streak" className="font-semibold">
+            Check-in streak
+          </h2>
+          <EmptyNote picture="sprout">Your streak and your calendar start with your first check-in.</EmptyNote>
+          <Link href="/checkin" className={`mt-4 ${buttonPrimary}`}>
+            Start today&apos;s check-in
+          </Link>
+        </section>
+      ) : (
+        <>
+          <section className={card} aria-labelledby="checkin-streak">
+            <h2 id="checkin-streak" className="font-semibold">
+              Check-in streak
+            </h2>
+            <StreakNumbers streak={summary.checkin} />
+            <p className="mt-2 text-sm text-muted">{streakHint(summary.checkin)}</p>
+            <FreezeNote streak={summary.checkin} today={today} />
+          </section>
 
-      <CalendarSection data={data} />
+          <CalendarSection data={data} />
+        </>
+      )}
 
       <section className={card} aria-labelledby="habit-streaks">
         <h2 id="habit-streaks" className="font-semibold">
@@ -104,12 +120,12 @@ function Streaks({ data }: { data: StreakData }) {
   );
 }
 
-/** "🔥 5 days · best 12" */
+/** "🔥 5 days · best 12". The flame only shows while a streak is alive: at 0 there is nothing burning. */
 function StreakNumbers({ streak }: { streak: Streak }) {
   return (
     <p className="mt-1 flex items-baseline gap-3">
       <span className="text-3xl font-semibold tabular-nums">
-        <span aria-hidden="true">🔥 </span>
+        {streak.current > 0 && <span aria-hidden="true">🔥 </span>}
         {streak.current}
         <span className="ml-1 text-base font-normal text-muted">{streak.current === 1 ? "day" : "days"}</span>
       </span>

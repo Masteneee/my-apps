@@ -1081,3 +1081,24 @@ With VoiceOver or NVDA on, do a whole check-in with the keyboard only (Tab, Spac
 
 ### Exercise
 Let people change the icon too. Add `icon` to `HabitEdit`, save it in both stores (an empty box should become `null`, look at how `createHabit` does it), and add the box to `EditHabitForm.tsx`. Write the store test first. Which part of `habitErrorField` already helps you?
+
+## Design pass (Dec 2026)
+
+A review of the real screens (phone and laptop, light and dark) found five things worth fixing. No new feature, nothing changes in what is saved.
+
+**1. A new account saw screens full of zeros.** "This week" showed eight "no mood" bars and "0 days with a mood"; "Streaks" showed "0 days" and 12 weeks of blank squares. Both now show one note that says what will appear, and a "Start today's check-in" button (`components/insights/InsightsView.tsx`, `components/streaks/StreaksView.tsx`).
+
+**The concept: "empty" is its own state, and you must be sure of it.** A page that loads data has four states: loading, error, empty, and filled. The mistake to avoid is showing "nothing here yet" when you just don't know yet. Here the note sits inside `Insights` and `Streaks`, which only run once the data has loaded without an error, so the grey loading shapes and the "Try again" card are untouched. And "empty" means really empty: `hasNoHistory()` in `lib/streaks.ts` is true only with no check-in AND no habit logged, so someone who ticked a habit without checking in still sees its streak (tested).
+
+**2. The three links on Home.** "Weekly insights", "Streaks and calendar" and "Breathing exercise" are the only way to reach those screens, but they sat in one wrapped line. Each is now a full-width row, 44px tall, with an arrow (`components/streaks/StreaksCard.tsx`). In the same card, a habit with no emoji now lines up with the others (the emoji slot always has the same width).
+
+**3. A flame for a streak of 0.** The flame now only shows while a streak is alive, on Home, on Streaks and in shared streaks.
+
+**4. Home after checking in looked like Home before.** The card's title becomes "Checked in today" with the same seedling as the end of the check-in. The sentence under it no longer starts with "Checked in." (`checkinCardWords` in `lib/checkin/steps.ts`, test updated).
+
+**5. "Take my vitamins bef…".** In the habit list, a long name now wraps onto two lines instead of being cut (`components/HabitsView.tsx`).
+
+**Files.** `components/insights/InsightsView.tsx`, `components/streaks/StreaksView.tsx`, `StreaksCard.tsx`, `components/friends/SharedStreaksSection.tsx`, `components/TodayCheckinCard.tsx`, `components/HabitsView.tsx`, `lib/streaks.ts`, `lib/checkin/steps.ts` (both with tests). Tests: 469 before, 472 after.
+
+### Exercise
+In `lib/streaks.test.ts`, the third `hasNoHistory` test protects one kind of person. Change `&&` to `||` in `hasNoHistory`, run `npm test`, and read which test fails. Describe in one sentence what that person would have seen on the Streaks page.

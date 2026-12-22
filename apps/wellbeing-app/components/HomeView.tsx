@@ -14,6 +14,7 @@ import { useAuth } from "./AuthProvider";
 import { FriendsCard } from "./friends/FriendsCard";
 import { SkyWindow } from "./SkyWindow";
 import { FirstSteps } from "./FirstSteps";
+import { checkinDoneDates } from "@/lib/streaks";
 import { StreaksCard } from "./streaks/StreaksCard";
 import { useStreakData } from "./streaks/useStreakData";
 import { TodayCheckinCard } from "./TodayCheckinCard";
@@ -85,7 +86,14 @@ function TodayCards({ userId }: { userId: string }) {
   const data = loaded?.data;
   return (
     <>
-      {data && <FirstSteps userId={userId} checkinCount={data.checkinDays.length} habitCount={data.habits.length} />}
+      {/* new Set() keeps each day once: a check-in plus two ticked habits is still one day. */}
+      {data && (
+        <FirstSteps
+          userId={userId}
+          checkinCount={new Set(checkinDoneDates(data.checkinDays, data.entries)).size}
+          habitCount={data.habits.length}
+        />
+      )}
       <TodayCheckinCard />
       <StreaksCard loaded={loaded} />
     </>

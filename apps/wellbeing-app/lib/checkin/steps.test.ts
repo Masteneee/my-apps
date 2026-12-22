@@ -29,9 +29,9 @@ describe("checkinCardWords (Home's check-in card)", () => {
     expect(checkinCardWords(false, 0).button).toBe("Start check-in");
   });
 
-  it("says you've checked in once something is saved, even with skipped parts", () => {
+  it("counts the answered parts once something is saved, and says skipping is fine", () => {
     expect(checkinCardWords(true, 1)).toEqual({
-      text: "Checked in. 1 of 5 parts answered. Skipped parts are fine.",
+      text: "1 of 5 parts answered. Skipped parts are fine.",
       button: "Add or change answers",
     });
   });

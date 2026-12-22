@@ -52,7 +52,17 @@ export function TodayCheckinCard() {
 
   return (
     <section className={card}>
-      <h2 className="font-semibold">Today&apos;s check-in</h2>
+      {/* Once something is saved the title itself says so (with the same
+          seedling as the end of the check-in), so "done" shows at a glance. */}
+      <h2 className="font-semibold">
+        {started ? (
+          <>
+            <span aria-hidden="true">🌱 </span>Checked in today
+          </>
+        ) : (
+          "Today's check-in"
+        )}
+      </h2>
 
       {!summary && !failed && <SkeletonLines />}
       {(failed || summary) && (

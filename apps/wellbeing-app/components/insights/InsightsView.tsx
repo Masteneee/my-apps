@@ -24,8 +24,9 @@ import {
   type WeeklySummary,
 } from "@/lib/insights";
 import { bounceBack, bounceSentence, PATTERN_WEEKS, weekdayPattern, weekdaySentence } from "@/lib/patterns";
+import { hasNoHistory } from "@/lib/streaks";
 import { useStreakData, type StreakData } from "../streaks/useStreakData";
-import { buttonSecondary, card } from "../ui";
+import { buttonPrimary, buttonSecondary, card } from "../ui";
 import { useRequireAccount } from "../useRequireAccount";
 import { SkeletonPage } from "@/components/Skeleton";
 import { EmptyNote } from "@/components/EmptyNote";
@@ -52,6 +53,27 @@ export function InsightsView() {
 }
 
 function Insights({ data }: { data: StreakData }) {
+  // Nothing logged yet (this only runs once the data has loaded without an
+  // error): say what will appear and offer the way to start, instead of
+  // eight "no mood" bars and sentences full of zeros.
+  if (hasNoHistory(data.checkinDays, data.entries)) {
+    return (
+      <div className="space-y-5">
+        <header>
+          <h1 className="text-2xl font-semibold">This week</h1>
+        </header>
+        <section className={card} aria-label="Nothing to show yet">
+          <EmptyNote picture="sprout">
+            Your week shows up here after your first check-in: your mood, week by week, and how your habits go with it.
+          </EmptyNote>
+          <Link href="/checkin" className={`mt-4 ${buttonPrimary}`}>
+            Start today&apos;s check-in
+          </Link>
+        </section>
+      </div>
+    );
+  }
+
   const summary = buildWeeklySummary({ ...data, timeZone: browserTimeZone() });
   const { trend, thisWeek } = summary;
   // Moods are whole numbers 1 to 5, an average isn't (3.6), so round it to pick a face.

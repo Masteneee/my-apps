@@ -177,7 +177,8 @@ export function HabitsView() {
           ) : (
             <li key={habit.id} className="flex items-center gap-3 rounded-2xl border border-line bg-card px-4 py-3">
               <div className="min-w-0 flex-1">
-                <p className="truncate font-medium">
+                {/* wrap-break-word: a long name goes on two lines instead of being cut ("Take my vitamins bef..."). */}
+                <p className="font-medium wrap-break-word">
                   {habit.icon && <span aria-hidden="true">{habit.icon} </span>}
                   {habit.name}
                 </p>

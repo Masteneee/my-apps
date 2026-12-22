@@ -176,6 +176,16 @@ export function checkinDoneDates(checkinDays: { date: string }[], entries: Habit
 // Everything the streak screens need, in one go
 // ---------------------------------------------------------------------------
 
+/**
+ * True when there is nothing at all to show yet: no check-in and no habit
+ * logged, ever. The Streaks and Insights pages then show one friendly
+ * "start here" note instead of charts full of zeros.
+ * A habit logged without a check-in still counts as history (false).
+ */
+export function hasNoHistory(checkinDays: { date: string }[], entries: HabitEntry[]): boolean {
+  return checkinDays.length === 0 && entries.length === 0;
+}
+
 export type HabitStreak = { habit: Habit; streak: Streak };
 export type StreakSummary = { checkin: Streak; habits: HabitStreak[] };
 
