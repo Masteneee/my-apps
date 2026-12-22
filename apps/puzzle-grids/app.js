@@ -193,12 +193,19 @@ function fillClueList(list, words, direction) {
     label.htmlFor = box.id;
     box.placeholder = word.length + ' letters';
     box.value = state.clues[direction][word.index] || '';
+    // A text box shows one line only, so a long clue was cut off on paper.
+    // This copy is hidden on screen; style.css prints it instead of the box,
+    // because normal text can wrap over several lines.
+    const printed = document.createElement('span');
+    printed.className = 'clue-print';
+    printed.textContent = box.value;
     box.addEventListener('input', () => {
+      printed.textContent = box.value;
       if (box.value.trim() === '') delete state.clues[direction][word.index];
       else state.clues[direction][word.index] = box.value;
       save(state);
     });
-    item.append(label, box);
+    item.append(label, box, printed);
     list.appendChild(item);
   });
 }
@@ -493,17 +500,18 @@ window.addEventListener('afterprint', () => document.body.classList.remove('prin
 
 // ---------- share links ----------
 
-// Builds a link with the whole grid after "#g=". The part after # never
+// Builds a link with a whole grid after "#g=". The part after # never
 // leaves the phone when the page loads (browsers don't send it to the
 // server), so the grid isn't stored anywhere but in the link itself.
-function shareLink() {
+function shareLink(grid) {
   const page = location.href.split('#')[0];
   // encodeURIComponent turns É and other special letters into %C3%89 so the link stays valid.
-  return page + '#g=' + encodeURIComponent(encodeGrid(state.grid, state.clues));
+  return page + '#g=' + encodeURIComponent(encodeGrid(grid, state.clues));
 }
 
-document.getElementById('share').addEventListener('click', async () => {
-  const link = shareLink();
+// Shares one grid. copiedMessage is what the status line says after a copy.
+async function shareGrid(grid, copiedMessage) {
+  const link = shareLink(grid);
   // On a phone, open the share sheet (Messages, WhatsApp...). On a computer,
   // copy the link. If both are refused, show the link so it can be copied by hand.
   if (navigator.share) {
@@ -516,10 +524,18 @@ document.getElementById('share').addEventListener('click', async () => {
   }
   try {
     await navigator.clipboard.writeText(link);
-    setStatus('Link copied. Whoever opens it gets a copy of this grid.');
+    setStatus(copiedMessage);
   } catch (error) {
     setStatus('Copy this link: ' + link);
   }
+}
+
+document.getElementById('share').addEventListener('click', () => {
+  shareGrid(state.grid, 'Link copied. Whoever opens it gets a copy of this grid, answers included.');
+});
+// The puzzle to solve: same grid and clues, no letters (like Print blank).
+document.getElementById('share-blank').addEventListener('click', () => {
+  shareGrid(withoutText(state.grid), 'Link copied. Whoever opens it gets this grid and its clues, without the answers.');
 });
 
 // Opening a shared link: the grid in the link replaces yours, and Undo brings

@@ -727,6 +727,23 @@ test('freshMessage and neighbourAfterRemoval', () => {
   assert.strictEqual(logic.neighbourAfterRemoval(['a'], 'a'), null);
 });
 
+// ---------- critic pass ----------
+
+test('withoutText: a blank link keeps blocks, colours and clues, and leaves the answers out', () => {
+  let grid = logic.createGrid(3, 3);
+  grid = logic.setText(grid, 0, 0, 'A');
+  grid = logic.setColor(grid, 0, 0, 'sun');
+  grid = logic.toggleBlock(grid, 1, 1);
+  const clues = { across: { 0: 'First letter' }, down: {} };
+  const link = logic.encodeGrid(logic.withoutText(grid), clues);
+  const opened = logic.decodeGrid(link);
+  assert.ok(opened.cells.every((cell) => cell.text === ''));
+  assert.strictEqual(opened.cells[0].color, 'sun');
+  assert.strictEqual(opened.cells[4].block, true);
+  assert.deepStrictEqual(logic.decodeClues(link), clues);
+  assert.strictEqual(grid.cells[0].text, 'A'); // your own grid keeps its answers
+});
+
 // ---------- results ----------
 
 console.log(passed + ' passed, ' + failed + ' failed');

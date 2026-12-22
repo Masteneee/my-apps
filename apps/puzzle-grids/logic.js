@@ -357,6 +357,12 @@ function decodeGrid(text) {
   return cleanGrid({ rows: rows, cols: cols, cells: cells });
 }
 
+// A copy of the grid with every letter and number taken out: blocks, colours
+// and size stay. For "Share blank", so a friend gets the puzzle to solve.
+function withoutText(grid) {
+  return { ...grid, cells: grid.cells.map((cell) => ({ ...cell, text: '' })) };
+}
+
 // True when nothing has been put in the grid yet: no text, no block, no colour.
 function isBlankGrid(grid) {
   return grid.cells.every((cell) => cell.text === '' && !cell.block && cell.color === '');
@@ -495,7 +501,7 @@ if (typeof module !== 'undefined') {
     createGrid, indexOf, cleanText, setText, toggleBlock,
     setColor, clueNumbers, nextCell, previousCell, moveBy, cleanGrid,
     typeInto, wordCells, HISTORY_LIMIT, emptyHistory, record, undo, redo,
-    encodeGrid, decodeGrid, decodeClues, isBlankGrid, isGridComplete, mirrorOf, toggleBlockMirrored,
+    encodeGrid, decodeGrid, decodeClues, withoutText, isBlankGrid, isGridComplete, mirrorOf, toggleBlockMirrored,
     SHELF_LIMIT, cleanName, addToShelf, removeFromShelf, cleanShelf,
     wordStarts, cleanClues, CLUE_LIMIT,
     COLOR_NAMES, cellLabel, cursorNews, cellTabIndex, freshMessage, neighbourAfterRemoval,

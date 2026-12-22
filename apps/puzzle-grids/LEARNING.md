@@ -380,3 +380,15 @@ Fuzzed: share links (thousands of random grids, every size from 3 to 25, with le
 - **Enter or Space on the selected box opens typing again.** A keyboard "click" has `event.detail === 0`; only a real tap on the selected box flips across/down now (the arrow keys still switch direction).
 - **Flipping direction is announced once**, not twice (`toggleDirection` no longer announces; the click handler does).
 - **`CSS.escape(nextId)`** in the `[data-delete="..."]` selector, so an odd imported id can't make it throw.
+
+## Critic pass (Dec 2026)
+
+- **Long clues print whole.** A clue sits in a one-line text box, so on paper everything past about 45 characters was cut off. Each clue now also has a plain-text copy (`.clue-print`), hidden on screen, that replaces the box in `@media print` and wraps.
+- **Messages show where you are.** "Link copied." was written more than a screen below the Share button. The status line now sticks to the bottom of the screen (`position: sticky`).
+- **Share blank.** Share link always sent the answers too. Share blank sends the grid and its clues without the letters (`withoutText` in logic.js); the link format is the same. The Share link message now says "answers included".
+
+**Concept: position: sticky.** A sticky element keeps its normal place in the page, but when that place is off screen it stops at the edge you name (`bottom: 0`). Unlike `fixed`, it goes back to its own place once you scroll there.
+
+**Files:** `logic.js` (`withoutText`), `app.js` (clue copy, the two share buttons), `index.html`, `style.css`, `tests.js` (1 test; 65 before, 66 now).
+
+**Try it yourself.** Change `sticky` to `fixed` in `.status:not(:empty)`, press Share link and scroll to the very bottom. What is different?

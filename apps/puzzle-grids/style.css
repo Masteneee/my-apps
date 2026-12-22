@@ -329,6 +329,24 @@ summary:focus-visible {
    it was often never read out (accessibility pass 2). */
 .status:empty { margin: 0; }
 
+/* The line sits near the end of the page, far below the buttons that write in
+   it. "sticky" keeps a message at the bottom of the screen until you scroll
+   down to its real place, so "Link copied" is seen where you pressed. */
+.status:not(:empty) {
+  position: sticky;
+  bottom: 0;
+  z-index: 2; /* above the selected box, which is at 1 */
+  padding: 0.6rem 0;
+  border-top: 1px solid var(--line);
+  background: var(--paper);
+  /* "Copy this link: ..." can be very long: wrap it, and scroll inside the line. */
+  overflow-wrap: anywhere;
+  max-height: 5rem;
+  overflow-y: auto;
+}
+/* Leaves room for that line when Tab scrolls to a button or a clue box. */
+html { scroll-padding-bottom: 5.5rem; }
+
 /* Text only screen readers get (the cursor lines under the typing box). */
 .visually-hidden {
   position: absolute;
@@ -404,6 +422,8 @@ summary:focus-visible {
 }
 
 .clue-text::placeholder { color: var(--muted); font-style: italic; }
+
+.clue-print { display: none; } /* only for paper, see @media print */
 
 /* ---------- my grids ---------- */
 
@@ -493,9 +513,16 @@ summary:focus-visible {
   .cell.in-word { background-image: none; }
   .clues { break-inside: avoid; margin-top: 0.8cm; }
   .clue-columns { grid-template-columns: 1fr 1fr; }
-  .clue-list li { border-bottom: 0; }
-  .clue-text { min-height: 0; color: #000; }
-  .clue-text::placeholder { color: transparent; } /* no "3 letters" hints on paper */
+  .clue-list li { border-bottom: 0; align-items: baseline; break-inside: avoid; }
+  /* The text box can't wrap, so paper gets the plain copy (and no "3 letters" hints). */
+  .clue-text { display: none; }
+  .clue-print {
+    display: block;
+    flex: 1;
+    min-width: 0; /* lets the text be narrower than its longest word */
+    overflow-wrap: anywhere;
+    font-family: var(--serif);
+  }
   /* Both rules, because the block version on screen is more specific. */
   .cell.is-selected,
   .cell.is-block.is-selected { box-shadow: none; }
