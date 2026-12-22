@@ -68,7 +68,7 @@ Group small tasks: one subagent per phase is fine for phases 0 to 3.
 
 ## 8. car-check (plain HTML/JS, see its CLAUDE.md)
 - [x] Stage 1: Deal check (verdict vs market median, Quebec taxes, first-year cost, shortlist). Built Dec 22, 2026.
-- [ ] Stage 2: Paste an ad's text and pull out year, km and price automatically
+- [x] Stage 2: Paste an ad's text and pull out year, km and price automatically (Dec 22, plus fixes from a critique pass)
 - [x] Fixes after stage 1 (Dec 22): French decimals like 1,65 are read right, several prices can sit on one line, unreadable prices are counted in a warning,
   gas left out of the total gives a warning, a double click saves a car once, and the verdict no longer covers the list on a laptop.
   Concept worth understanding: a comma is a decimal point in French and a thousands separator in English, so the code looks at what follows it.

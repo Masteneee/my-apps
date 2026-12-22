@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <!-- Only our own files may run. Nothing is sent anywhere: no connect-src. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
-  <title>Car Check : est-ce un vol?</title>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Car Check : est-ce une aubaine?</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -17,6 +17,15 @@
   <main class="layout">
     <form id="form" class="card" autocomplete="off">
       <h2>L'annonce</h2>
+      <details class="paste">
+        <summary>Coller le texte de l'annonce</summary>
+        <label class="field">Texte de l'annonce
+          <textarea id="adText" rows="4" placeholder="2013 Acura TL SH-AWD&#10;CA$11,500&#10;Driven 142,000 km"></textarea>
+          <span class="hint">Copie le texte de l'annonce (Marketplace, Kijiji, AutoTrader). L'app remplit l'année, le km, le prix et le titre. Vérifie-les ensuite.</span>
+        </label>
+        <button id="fillFromAd" type="button" class="btn secondary">Remplir</button>
+        <p id="adMsg" class="hint" aria-live="polite"></p>
+      </details>
       <label class="field">Titre
         <input id="title" placeholder="2013 Acura TL SH-AWD">
       </label>
@@ -39,9 +48,9 @@
           </select>
         </label>
       </div>
-      <label class="field" id="ref-wrap">Valeur de référence (optionnel)
-        <input id="refValue" inputmode="decimal" placeholder="si tu la connais">
-        <span class="hint">Pour un achat entre particuliers, la TVQ se paie à la SAAQ sur le plus haut entre le prix et cette valeur.</span>
+      <label class="field" id="ref-wrap">Valeur estimative (optionnel)
+        <input id="refValue" inputmode="decimal" placeholder="si la SAAQ te l'a donnée">
+        <span class="hint">Entre particuliers, la TVQ se paie à la SAAQ sur le plus haut entre le prix et la valeur estimative de Revenu Québec. Exceptions : vente entre proches, ou char endommagé avec un rapport d'évaluateur.</span>
       </label>
       <label class="field">Lien de l'annonce (optionnel)
         <input id="link" inputmode="url" placeholder="https://...">
@@ -50,7 +59,7 @@
       <h2>Le marché</h2>
       <label class="field">Prix d'annonces semblables
         <textarea id="comps" rows="5" placeholder="10500&#10;9900&#10;11200&#10;10800&#10;9700"></textarea>
-        <span class="hint">Même modèle, ± 1 an, km semblable. Un prix par ligne, pris sur AutoTrader, Cardog ou Marketplace. 5 prix ou plus pour un verdict fiable.</span>
+        <span class="hint">Même modèle, ± 1 an, km semblable. Un prix par ligne (pas de virgules entre les prix), pris sur AutoTrader, Cardog ou Marketplace. 5 prix ou plus pour un verdict fiable.</span>
       </label>
 
       <details class="costs" open>

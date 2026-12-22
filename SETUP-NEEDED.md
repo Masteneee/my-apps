@@ -58,7 +58,8 @@ Things only I (Amasten) can do: accounts, API keys, deploying, and choices the p
 - [ ] **media-log (albums, live check):** with internet, search an album (e.g. `In Rainbows`), open it: the cover and Tracklist should load. The 14 saved sample albums were written by hand without internet: only OK Computer and Abbey Road use real MusicBrainz ids (from memory). The others have placeholder ids, so their covers and tracklists won't load until their real ids are copied from musicbrainz.org into `lib/sources/samples/musicbrainz-search.json` (and `lib/demo/seed.ts` for Cowboy Bebop). Ask Claude to do it in a session with internet.
 
 ## GitHub Pages (free hosting for budget-app, workout-app, car-check)
-- [ ] Merge the branch `claude/project-thread-c107ks` into main (it adds car-check and the Pages workflow).
+Do these in this order: turning Pages on AFTER the merge gives a red X on the first run.
 - [ ] On github.com, open the my-apps repo > Settings > Pages > Build and deployment > Source: pick **GitHub Actions**. Nothing else to fill in.
-- [ ] Actions tab > "pages" > Run workflow (or push anything to those apps). When it's green, the site is at `https://masteneee.github.io/my-apps/` with the three apps linked from the front page.
+- [ ] Merge the branch `claude/project-thread-c107ks` into main (it adds car-check and the Pages workflow). The merge starts the "pages" workflow; when it's green, the site is at `https://masteneee.github.io/my-apps/` with the three apps linked from the front page.
 - [ ] Open each app once on your phone. Data stays in that browser (localStorage), so the phone and the PC don't share entries. workout-app accounts stay off until config.js has the Supabase keys.
+- [ ] Good to know: every Pages site on your account shares one address (`masteneee.github.io`), so they can read each other's saved data. Only put apps you wrote there, and keep budget-app's Finnhub key a free key you can replace.

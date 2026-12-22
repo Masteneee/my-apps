@@ -17,10 +17,14 @@ const COST_FIELDS = {
   maxKm: '180000',
 };
 
-// Plain number (km, years, litres). Returns 0 when empty or not a number.
+// Whole numbers (km, years): "145 000 kms" is fine. 0 when unreadable.
 function num(id) {
-  const text = $(id).value.replace(/km\s*$/i, ''); // "145 000 km" is fine here
-  const value = Number(cleanNumber(text));
+  return toWholeNumber($(id).value);
+}
+
+// Numbers with decimals (litres per 100 km: "8,5"). 0 when unreadable.
+function decimal(id) {
+  const value = Number(cleanNumber($(id).value));
   return Number.isFinite(value) && value > 0 ? value : 0;
 }
 
@@ -42,7 +46,7 @@ function readCosts() {
     insuranceCents: toCents($('insurance').value) || 0,
     registrationCents: toCents($('registration').value) || 0,
     kmPerYear: num('kmPerYear'),
-    litresPer100: num('consumption'),
+    litresPer100: decimal('consumption'),
     gasPriceCents: gasPriceToCents($('gasPrice').value) || 0,
     maintenanceCents: toCents($('maintenance').value) || 0,
     inspectionCents: toCents($('inspection').value) || 0,
@@ -68,7 +72,9 @@ function render() {
   $('ref-wrap').hidden = car.sellerType !== 'private';
 
   if (!car.priceCents) {
-    $('verdict').textContent = 'Entre un prix pour commencer';
+    // Typed something we couldn't read ("10k", "12.500")? Say so, don't act empty.
+    const typed = $('price').value.trim() !== '';
+    $('verdict').textContent = typed ? 'Prix illisible : écris-le comme 12500 ou 12 500' : 'Entre un prix pour commencer';
     $('verdict').className = 'pill';
     ['market', 'dayOne', 'monthly', 'firstYear'].forEach((id) => ($(id).textContent = id === 'market' ? '' : '—'));
     $('detail').replaceChildren();
@@ -86,7 +92,7 @@ function render() {
   $('verdict').className = 'pill ' + r.verdict.key;
   $('market').textContent = r.medianCents
     ? 'Médiane de ' + r.comparableCount + (r.comparableCount > 1 ? ' annonces : ' : ' annonce : ') + formatMoney(r.medianCents) + '. Ce prix est ' +
-      Math.abs(r.percentBelow).toFixed(0) + ' % ' + (r.percentBelow >= 0 ? 'sous' : 'au-dessus de') + ' la médiane.'
+      Math.abs(r.percentBelow).toFixed(1).replace('.', ',') + ' % ' + (r.percentBelow >= 0 ? 'sous' : 'au-dessus de') + ' la médiane.'
     : '';
 
   $('dayOne').textContent = formatMoney(r.dayOneCents);
@@ -108,6 +114,7 @@ function render() {
   $('detail').replaceChildren(...detail.map((t) => li(t)));
 
   const warnings = [...r.flags];
+  if ($('km').value.trim() && !car.km) warnings.push('Kilométrage illisible : écris-le comme 145000 ou 145 000.');
   if (!costs.insuranceCents) warnings.push("Assurance pas entrée : le coût mensuel est trop bas.");
   if (r.ignoredCount) warnings.push('Prix semblables illisibles, pas comptés : ' + r.ignoredCount + '.');
   if (!gas) warnings.push("Essence pas comptée : entre tes km, ta consommation et le prix du litre.");
@@ -122,7 +129,8 @@ function safeLink(text) {
 }
 
 function renderList() {
-  const list = sortShortlist(loadList());
+  const costs = readCosts();
+  const list = sortShortlist(loadList().map((item) => refreshSaved(item, costs, CURRENT_YEAR, num('maxKm'))));
   $('empty').hidden = list.length > 0;
   $('list').replaceChildren(
     ...list.map((item) => {
@@ -131,10 +139,11 @@ function renderList() {
 
       const head = document.createElement('div');
       head.className = 'list-head';
-      const name = document.createElement(item.link ? 'a' : 'strong');
+      const link = safeLink(item.link || ''); // checked again: storage can be edited
+      const name = document.createElement(link ? 'a' : 'strong');
       name.textContent = item.title;
-      if (item.link) {
-        name.href = item.link;
+      if (link) {
+        name.href = link;
         name.target = '_blank';
         name.rel = 'noopener noreferrer';
       }
@@ -187,11 +196,38 @@ $('save').addEventListener('click', () => {
     verdictLabel: r.verdict.label,
     firstYearCents: r.firstYearCents,
     monthlyCents: r.monthlyCents,
+    // What was typed, so the costs can be worked out again later.
+    input: {
+      priceCents: car.priceCents,
+      sellerType: car.sellerType,
+      referenceValueCents: car.referenceValueCents,
+      year: car.year,
+      km: car.km,
+      comparablesText: car.comparablesText,
+    },
     savedAt: new Date().toISOString(),
   };
   const ok = saveList([...loadList(), item]);
   $('save-msg').textContent = ok ? SAVED_MESSAGE : SAVE_ERROR;
   renderList();
+});
+
+// --- Stage 2: fill the form from a pasted ad ---
+
+$('fillFromAd').addEventListener('click', () => {
+  const found = parseAd($('adText').value, CURRENT_YEAR);
+  const filled = [];
+  // Only fields the ad actually had are changed; the rest stay as typed.
+  if (found.title) { $('title').value = found.title; filled.push('titre'); }
+  if (found.year) { $('year').value = String(found.year); filled.push('année'); }
+  if (found.km) { $('km').value = String(found.km); filled.push('km'); }
+  if (found.priceCents) { $('price').value = String(found.priceCents / 100); filled.push('prix'); }
+  const missing = ['année', 'km', 'prix'].filter((f) => !filled.includes(f));
+  $('adMsg').textContent = filled.length
+    ? 'Rempli : ' + filled.join(', ') + '.' + (missing.length ? ' Pas trouvé : ' + missing.join(', ') + '.' : '') + ' Vérifie avant de te fier au verdict.'
+    : "Rien trouvé dans ce texte. Entre les infos à la main.";
+  $('save-msg').textContent = '';
+  render();
 });
 
 // --- Start up ---
@@ -206,6 +242,7 @@ $('form').addEventListener('input', (event) => {
     const costs = {};
     Object.keys(COST_FIELDS).forEach((id) => (costs[id] = $(id).value));
     saveCosts(costs);
+    renderList(); // saved cars use your costs too
   }
   $('save-msg').textContent = ''; // "Ajouté" was about the car before this change
   render();

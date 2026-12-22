@@ -19,34 +19,58 @@ const RDPRM_CENTS = 1500;
 
 // --- Reading what the user typed ---
 
-// Tidies a typed number so Number() can read it. In French the comma is the
-// decimal point ("8,5"), in English it separates thousands ("12,500"). So a
-// comma with only 1 or 2 digits after it at the end becomes a point, and any
-// other comma is removed. A "CAD" copied with the price is dropped.
-// "km" is not: in a pasted ad, "145 000 km" must never count as a price.
+// A typed amount must look like one of these, after spaces and $ are removed:
+//   12500   12500.50   12500,50        (plain, with 1 or 2 decimals)
+//   12,500  1,250,000  12,500.50       (commas every 3 digits)
+// Anything else ("90,10500", "12.500", "1e5", "0x10") is refused instead of
+// guessed: a wrong guess could turn 5 prices into one huge one.
+const AMOUNT_PATTERN = /^(\d+|\d{1,3}(?:,\d{3})+)(?:[.,](\d{1,2}))?$/;
+
+// Biggest amount we accept: $1,000,000. Anything bigger is surely a typo.
+const MAX_CENTS = 100000000;
+
+// Tidies a typed number so Number() can read it, or returns '' if it doesn't
+// look like an amount. In French the comma is the decimal point ("8,5"), in
+// English it separates thousands ("12,500"). A "CAD" copied with the price is
+// dropped. "km" is not: in a pasted ad, "145 000 km" must never be a price.
 function cleanNumber(text) {
-  return String(text)
-    .replace(/[\s$]/g, '')
-    .replace(/cad$/i, '')
-    .replace(/,(\d{1,2})$/, '.$1')
-    .replace(/,/g, '');
+  const compact = String(text).replace(/[\s$]/g, '').replace(/cad$/i, '');
+  const match = compact.match(AMOUNT_PATTERN);
+  if (!match) return '';
+  const whole = match[1].replace(/,/g, '');
+  return match[2] ? whole + '.' + match[2] : whole;
 }
 
 // Turns "$12,500", "12 500", "12500.50", "12 500,50" into cents. Returns null
-// if it isn't a number.
+// if it isn't a number we can read with confidence.
 function toCents(text) {
   if (text === null || text === undefined) return null;
   const clean = cleanNumber(text);
   if (clean === '') return null;
   const value = Number(clean);
   if (!Number.isFinite(value) || value < 0) return null;
-  return Math.round(value * 100);
+  const cents = Math.round(value * 100);
+  return cents > MAX_CENTS ? null : cents;
+}
+
+// Whole numbers like km or a year: "145 000", "145,000", "145000 kms",
+// "145 000 km". Returns 0 when it can't be read, so callers can tell.
+function toWholeNumber(text) {
+  const compact = String(text || '')
+    .replace(/\s/g, '')
+    .replace(/(km|kms|kilom[eè]tres?)$/i, '');
+  if (!/^(\d+|\d{1,3}(?:[,.]\d{3})+)$/.test(compact)) return 0;
+  return Number(compact.replace(/[,.]/g, ''));
 }
 
 // Gas price per litre. Pump prices have 3 decimals ("1,659"), so here a comma
-// is always the decimal point.
+// is always the decimal point. Pump signs also show cents ("165,9"): any
+// value over $20 a litre is read as cents.
 function gasPriceToCents(text) {
-  return toCents(String(text).replace(',', '.'));
+  const value = Number(String(text).replace(/[\s$]/g, '').replace(',', '.'));
+  if (!Number.isFinite(value) || value <= 0) return null;
+  const dollars = value > 20 ? value / 100 : value;
+  return Math.round(dollars * 1000) / 10; // tenths of a cent, kept for 1.659
 }
 
 // Cuts a pasted list of comparable prices into pieces: one per line, or
@@ -64,6 +88,66 @@ function parsePriceList(text) {
   return splitPriceList(text)
     .map(toCents)
     .filter((cents) => cents !== null && cents > 0);
+}
+
+// --- Reading a pasted ad (stage 2) ---
+
+// A number as ads write it: 11500, 11 500, 11,500, 11.500 (thousands), with
+// optional cents (11 500,00 or 11,500.00). \u00a0 and \u202f are the
+// no-break spaces that French sites put inside numbers.
+const AD_NUMBER = '(\\d{1,3}(?:[ ,.\\u00a0\\u202f]\\d{3})+|\\d+)(?:[.,]\\d{2})?(?!\\d)';
+
+// Turns the whole-number part of a match ("11 500", "11,500") into a number.
+function adNumber(text) {
+  return Number(String(text).replace(/[ ,.\u00a0\u202f]/g, ''));
+}
+
+// Pulls the year, km and price out of an ad's text (Marketplace, Kijiji,
+// AutoTrader, French or English). Each one is null when not found: we'd
+// rather leave a field empty than fill it with a wrong guess.
+function parseAd(text, currentYear) {
+  const ad = String(text || '');
+  const result = { title: null, year: null, km: null, priceCents: null };
+
+  // Price: a number with a $ before ("$11,500", "CA$11,500") or after
+  // ("11 500 $"), or right after the word Prix / Price.
+  const pricePatterns = [
+    new RegExp('\\$\\s*' + AD_NUMBER, 'g'),
+    new RegExp(AD_NUMBER + '\\s*\\$', 'g'),
+    new RegExp('(?:prix|price|asking)\\s*:?\\s*' + AD_NUMBER, 'gi'),
+  ];
+  // Every match of every pattern is tried, in order, until one is a real
+  // price: $1 and $1,234 are placeholder prices on Marketplace.
+  for (const pattern of pricePatterns) {
+    for (const m of ad.matchAll(pattern)) {
+      const dollars = adNumber(m[1]);
+      if (dollars >= 500 && dollars <= 1000000 && dollars !== 1234) {
+        result.priceCents = dollars * 100;
+        break;
+      }
+    }
+    if (result.priceCents) break;
+  }
+
+  // Km: a number followed by km / kms / kilomètres, "145k km" included.
+  const km = ad.match(new RegExp(AD_NUMBER + '\\s*(k)?\\s*(?:km|kms|kilom[eè]tres?|kilometers?)\\b', 'i'));
+  if (km) result.km = adNumber(km[1]) * (km[2] ? 1000 : 1);
+  else {
+    const label = ad.match(new RegExp('(?:kilom[ée]trage|mileage|odometer)\\s*:?\\s*' + AD_NUMBER, 'i'));
+    if (label) result.km = adNumber(label[1]);
+  }
+
+  // Year: the first 4-digit number from 1980 to next year that isn't part
+  // of a price or km (a year never has a space or comma inside it).
+  const years = ad.match(/(?<![\d$,.])(19[89]\d|20\d\d)(?![\d,.]|\s*(?:\$|km))/g) || [];
+  const year = years.map(Number).find((y) => y >= 1980 && y <= currentYear + 1);
+  if (year) result.year = year;
+
+  // Title: the first line that mentions the year, else the first line.
+  const lines = ad.split(/\n/).map((l) => l.trim()).filter(Boolean);
+  const titleLine = (year && lines.find((l) => l.includes(String(year)))) || lines[0];
+  if (titleLine) result.title = titleLine.slice(0, 60);
+  return result;
 }
 
 // --- Market comparison ---
@@ -91,7 +175,7 @@ function percentBelowMedian(priceCents, medianCents) {
 function verdict(percentBelow, comparableCount) {
   if (percentBelow === null) return { key: 'none', label: 'Ajoute des prix comparables' };
   let result;
-  if (percentBelow >= 15) result = { key: 'steal', label: 'Vol (très bon prix)' };
+  if (percentBelow >= 15) result = { key: 'steal', label: 'Aubaine' };
   else if (percentBelow >= 5) result = { key: 'good', label: 'Bon prix' };
   else if (percentBelow > -5) result = { key: 'fair', label: 'Prix du marché' };
   else result = { key: 'high', label: 'Cher pour le marché' };
@@ -103,7 +187,8 @@ function verdict(percentBelow, comparableCount) {
 // --- Taxes when you buy in Quebec ---
 
 // Private seller: no GST. The buyer pays QST to the SAAQ at the transfer, on
-// the HIGHER of the price paid and the car's reference value (Revenu Québec).
+// the HIGHER of the price paid and the car's "valeur estimative" (Revenu
+// Québec: average wholesale value minus $500).
 // Dealer: GST + QST on the price.
 function purchaseTax(priceCents, sellerType, referenceValueCents) {
   if (sellerType === 'dealer') {
@@ -157,14 +242,28 @@ function flags(car, currentYear, maxKm) {
   const perYear = kmPerYearOfCar(car.km, car.year, currentYear);
   if (perYear !== null && perYear > 25000) list.push('Beaucoup de km par année (' + formatKm(perYear) + '/an)');
   if (perYear !== null && perYear < 5000 && currentYear - car.year >= 3) list.push('Très peu de km : demande pourquoi (garage, accident, compteur?)');
-  if (car.sellerType === 'private' && !car.referenceValueCents) list.push('Taxe estimée sur le prix : la SAAQ peut la calculer sur une valeur plus haute');
   return list;
+}
+
+// The valeur estimative is close to wholesale, so it only beats the asking
+// price when the car is priced under the market. That's when to warn.
+function taxFlag(car, percentBelow) {
+  if (car.sellerType !== 'private' || car.referenceValueCents) return [];
+  if (percentBelow === null || percentBelow < 5) return [];
+  return ['Prix sous le marché : la SAAQ peut calculer la TVQ sur la valeur estimative, plus haute que le prix'];
 }
 
 // --- Putting it together ---
 
+// Comparable prices more than 3 times higher or lower than the asking price
+// are almost surely typos or a different car, so they don't count.
+function keepNearPrice(comps, priceCents) {
+  if (!priceCents) return comps;
+  return comps.filter((c) => c <= priceCents * 3 && c >= priceCents / 3);
+}
+
 function analyse(car, costs, currentYear, maxKm) {
-  const comps = parsePriceList(car.comparablesText);
+  const comps = keepNearPrice(parsePriceList(car.comparablesText), car.priceCents);
   const med = median(comps);
   const below = med ? percentBelowMedian(car.priceCents, med) : null;
   const tax = purchaseTax(car.priceCents, car.sellerType, car.referenceValueCents);
@@ -184,7 +283,7 @@ function analyse(car, costs, currentYear, maxKm) {
     yearlyCents: yearly,
     monthlyCents: Math.round(yearly / 12),
     firstYearCents: dayOne + yearly,
-    flags: flags(car, currentYear, maxKm),
+    flags: taxFlag(car, below).concat(flags(car, currentYear, maxKm)),
   };
 }
 
@@ -212,6 +311,22 @@ function isValidSavedCar(item) {
   );
 }
 
+// A saved car keeps what was typed (item.input), so its costs are worked out
+// again with today's costs: a car saved before you entered insurance would
+// otherwise look cheaper than the others. Older saves without input stay as
+// they were.
+function refreshSaved(item, costs, currentYear, maxKm) {
+  if (!item.input || !Number.isInteger(item.input.priceCents)) return item;
+  const r = analyse(item.input, costs, currentYear, maxKm);
+  return {
+    ...item,
+    verdictKey: r.verdict.key,
+    verdictLabel: r.verdict.label,
+    firstYearCents: r.firstYearCents,
+    monthlyCents: r.monthlyCents,
+  };
+}
+
 // Shortlist order: cheapest first year at the top.
 function sortShortlist(items) {
   return [...items].sort((a, b) => a.firstYearCents - b.firstYearCents);
@@ -223,6 +338,9 @@ if (typeof module !== 'undefined') {
     RDPRM_CENTS,
     cleanNumber,
     toCents,
+    toWholeNumber,
+    keepNearPrice,
+    MAX_CENTS,
     gasPriceToCents,
     splitPriceList,
     parsePriceList,
@@ -235,10 +353,13 @@ if (typeof module !== 'undefined') {
     dayOneCents,
     kmPerYearOfCar,
     flags,
+    taxFlag,
     analyse,
     formatMoney,
     formatKm,
     isValidSavedCar,
     sortShortlist,
+    refreshSaved,
+    parseAd,
   };
 }

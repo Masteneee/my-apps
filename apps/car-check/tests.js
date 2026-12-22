@@ -25,10 +25,12 @@ test('toCents reads common price formats', () => {
 test('a French decimal comma is not a thousands separator', () => {
   assert.strictEqual(L.toCents('1,65'), 165);
   assert.strictEqual(L.toCents('12 500,50 $'), 1250050);
-  assert.strictEqual(L.toCents('1,234,567'), 123456700);
+  assert.strictEqual(L.toCents('123,456'), 12345600);
+  assert.strictEqual(L.toCents('1,234,567'), null); // over the $1,000,000 cap
   assert.strictEqual(L.cleanNumber('8,5'), '8.5');
   assert.strictEqual(L.cleanNumber('145,000'), '145000');
-  assert.strictEqual(L.gasPriceToCents('1,659'), 166); // $1.659/L, not $1,659
+  assert.strictEqual(L.gasPriceToCents('1,659'), 165.9); // $1.659/L, not $1,659
+  assert.strictEqual(L.gasPriceToCents('165,9'), 165.9); // pump sign in cents
   assert.strictEqual(L.gasPriceToCents(''), null);
 });
 test('toCents refuses junk', () => {
@@ -144,9 +146,11 @@ test('flags: suspiciously low km on an older car', () => {
   const list = L.flags({ km: 20000, year: 2015, sellerType: 'dealer' }, 2026, 180000);
   assert.ok(list[0].includes('peu de km'));
 });
-test('flags: private sale without reference value warns about tax', () => {
-  const list = L.flags({ km: 100000, year: 2016, sellerType: 'private' }, 2026, 180000);
-  assert.ok(list.some((f) => f.includes('SAAQ')));
+test('tax warning only for a private car priced under the market', () => {
+  assert.strictEqual(L.taxFlag({ sellerType: 'private' }, 10).length, 1);
+  assert.strictEqual(L.taxFlag({ sellerType: 'private' }, 0).length, 0);
+  assert.strictEqual(L.taxFlag({ sellerType: 'dealer' }, 20).length, 0);
+  assert.strictEqual(L.taxFlag({ sellerType: 'private', referenceValueCents: 500000 }, 20).length, 0);
 });
 
 // --- analyse (everything together) ---
@@ -173,6 +177,65 @@ test('isValidSavedCar rejects broken items', () => {
 test('sortShortlist puts the cheapest first year first', () => {
   const sorted = L.sortShortlist([{ firstYearCents: 3 }, { firstYearCents: 1 }, { firstYearCents: 2 }]);
   assert.deepStrictEqual(sorted.map((c) => c.firstYearCents), [1, 2, 3]);
+});
+
+// --- Critique pass, Dec 22: inputs that used to be misread ---
+test('French prices on one line are refused, never merged into one price', () => {
+  assert.strictEqual(L.toCents('9000,10500'), null);
+  assert.strictEqual(L.parsePriceList('9 000,10 500,11 200').length, 0);
+  // One per line still works.
+  assert.deepStrictEqual(L.parsePriceList('9 000\n10 500'), [900000, 1050000]);
+});
+test('odd number formats are refused instead of guessed', () => {
+  assert.strictEqual(L.toCents('0x10'), null);
+  assert.strictEqual(L.toCents('1e5'), null);
+  assert.strictEqual(L.toCents('12.500'), null); // $12.50 or $12,500? we don't guess
+  assert.strictEqual(L.toCents('10k'), null);
+});
+test('comparables far from the asking price are dropped', () => {
+  assert.deepStrictEqual(L.keepNearPrice([1000000, 99000000, 100000], 1000000), [1000000]);
+});
+test('km with spaces, commas or "kms" is read', () => {
+  assert.strictEqual(L.toWholeNumber('145 000 kms'), 145000);
+  assert.strictEqual(L.toWholeNumber('145,000 km'), 145000);
+  assert.strictEqual(L.toWholeNumber('145000'), 145000);
+  assert.strictEqual(L.toWholeNumber('beaucoup'), 0);
+});
+
+test('saved cars are worked out again with today\'s costs', () => {
+  const item = { id: 'a', title: 'x', priceCents: 800000, firstYearCents: 1, monthlyCents: 1,
+    input: { priceCents: 800000, sellerType: 'private', comparablesText: '10000\n10000\n10000\n10000\n10000' } };
+  const costs = { insuranceCents: 240000, registrationCents: 34642 };
+  const r = L.refreshSaved(item, costs, 2026, 180000);
+  assert.ok(r.firstYearCents > 800000 + 240000);
+  assert.strictEqual(r.verdictLabel, 'Aubaine');
+  const old = { id: 'b', title: 'y', priceCents: 5, firstYearCents: 7 };
+  assert.strictEqual(L.refreshSaved(old, costs, 2026, 180000).firstYearCents, 7);
+});
+
+// --- Stage 2: reading a pasted ad ---
+test('parseAd reads a Marketplace ad', () => {
+  const r = L.parseAd('2013 Acura TL SH-AWD\nCA$11,500\nListed in Laval, QC\nDriven 142,000 km', 2026);
+  assert.deepStrictEqual([r.year, r.km, r.priceCents, r.title], [2013, 142000, 1150000, '2013 Acura TL SH-AWD']);
+});
+test('parseAd reads a French Kijiji ad with cents and no-break spaces', () => {
+  const r = L.parseAd('Acura TL 2013 SH-AWD\nPrix : 11\u00a0500,00 $\nKilométrage 142\u202f000 km', 2026);
+  assert.deepStrictEqual([r.year, r.km, r.priceCents], [2013, 142000, 1150000]);
+});
+test('parseAd reads "155k km" and a $ after the number', () => {
+  const r = L.parseAd('2011 Civic Si coupe 155k km 7500$ ferme', 2026);
+  assert.deepStrictEqual([r.year, r.km, r.priceCents], [2011, 155000, 750000]);
+});
+test('parseAd skips $1 and $1,234 placeholder prices', () => {
+  assert.strictEqual(L.parseAd('2012 G37x\n$1\n$9,800', 2026).priceCents, 980000);
+  assert.strictEqual(L.parseAd('2012 G37x\n$1,234\n120 000 km', 2026).priceCents, null);
+});
+test('parseAd leaves fields empty when it finds nothing', () => {
+  const r = L.parseAd('Belle auto, appelez-moi', 2026);
+  assert.deepStrictEqual([r.year, r.km, r.priceCents], [null, null, null]);
+});
+test('parseAd does not take a km or price number as the year', () => {
+  assert.strictEqual(L.parseAd('Honda 2,015 km $2015', 2026).year, null);
 });
 
 console.log(passed + ' passed, ' + failed + ' failed');
