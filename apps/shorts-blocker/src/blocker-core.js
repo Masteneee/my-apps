@@ -21,6 +21,10 @@
   // Put on single elements that a site script decided to hide.
   const HIDDEN_ATTR = 'data-shorts-blocker-hidden';
 
+  // Put on <html> while a "Watch anyway" pass is running. sites/tiktok.css
+  // hides the whole page, so it needs to know when you are allowed to see it.
+  const PASS_ATTR = 'data-shorts-blocker-pass';
+
   // The friendly "go do something else" page, packaged inside the extension.
   function blockedPageUrl() {
     return chrome.runtime.getURL('blocked/blocked.html');
@@ -105,12 +109,18 @@
   // strict: leave right away. gentle: show the pause screen instead.
   function redirectTo(url) {
     pageBlockAsked = true;
-    if (effectiveMode(modeSetting, new Date(), focusIsOn) === 'strict') {
+    const strict = effectiveMode(modeSetting, new Date(), focusIsOn) === 'strict';
+    const allowed = !strict && hasPass();
+    // toggleAttribute(name, true) adds it, (name, false) takes it away. Done on
+    // every check (at least every 10 seconds), so the page hides again soon
+    // after the pass runs out.
+    document.documentElement.toggleAttribute(PASS_ATTR, allowed);
+    if (allowed) return;
+    if (strict) {
       hidePause();
       leaveTo(url);
       return;
     }
-    if (hasPass()) return;
     showPause(url);
   }
 
@@ -205,6 +215,8 @@
     stay.disabled = true;
     stay.addEventListener('click', () => {
       givePass();
+      // Show the page now: the next check comes when the page changes, or up to 10 seconds later.
+      document.documentElement.setAttribute(PASS_ATTR, '');
       hidePause();
     });
     row.append(leave, stay);
@@ -345,6 +357,11 @@
       attributeFilter: ['href'],
     });
     window.addEventListener('popstate', scheduleCheck);
+    // Some things change with TIME, not with the page: a "Watch anyway" pass runs
+    // out, or the schedule turns strict. On a page that stays still, nothing
+    // above would notice, so also look every 10 seconds (a check is quick, and
+    // it does nothing if the pause screen is already up).
+    setInterval(scheduleCheck, 10000);
 
     // Returned so a site can trigger a check from its own events.
     return { scheduleCheck };

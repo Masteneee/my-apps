@@ -2,7 +2,9 @@
   Injected into tiktok.com. While the TikTok switch is on, hide the page
   right away so no video flashes on screen during the split second before
   sites/tiktok.js sends you to the "go do something else" page.
+  :not(...) = except after "Watch anyway" (gentle mode): src/blocker-core.js
+  puts data-shorts-blocker-pass on <html> while your minutes last.
 */
-html[data-shorts-blocker="on"] body {
+html[data-shorts-blocker="on"]:not([data-shorts-blocker-pass]) body {
   visibility: hidden !important;
 }

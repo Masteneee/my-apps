@@ -622,3 +622,13 @@ In the DevTools console, type `({}).toString` and then `Object.create(null).toSt
 **Concept: say changes, not ticks.** A countdown that updates every second is great to look at and awful to listen to. Show the clock; announce the moments that matter (start, end, a refused action).
 
 **Try it yourself.** In tests/cooldown.test.js, add a case: what should `cooldownAnnouncement('waiting', { state: 'locked', secondsLeft: 0 })` say (can that even happen)? Decide, write the test, then make `cooldownAnnouncement` agree.
+
+## "Watch anyway" on TikTok showed an empty page (Dec 2026)
+
+In gentle mode, after the 10 seconds, **Watch anyway** closed the pause screen but TikTok stayed blank. `sites/tiktok.css` hides the whole `<body>` while the switch is on, and nothing told the CSS that you now had a pass.
+
+**Concept: an attribute as a message from JavaScript to CSS.** CSS can't read `sessionStorage`, but it can read attributes. So `blocker-core.js` puts `data-shorts-blocker-pass` on `<html>` while the pass lasts, and takes it away at the first check after it ends. Checks used to run only when the page changed, so a still page stayed visible after the 10 minutes; now there is also one every 10 seconds. The rule says `:not([data-shorts-blocker-pass])`. We don't remove the main `data-shorts-blocker="on"`, because YouTube and Instagram need it to keep hiding their Shorts shelves during a pass.
+
+**Files:** `src/blocker-core.js` (`redirectTo`, the button, `start`), `sites/tiktok.css`, `tests/pass.test.js`. That test runs the real scripts with a tiny pretend page (only the few functions they call) and pretend time, so 10 minutes pass at once. Tests: 154 before, 156 after.
+
+**Try it yourself.** Set gentle mode, open TikTok, press Watch anyway, then look at `<html>` in DevTools. Delete `data-shorts-blocker-pass` by hand: what happens to the page, and why does it come back by itself within 10 seconds?
