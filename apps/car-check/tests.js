@@ -1,0 +1,151 @@
+// tests.js: checks the pure functions in logic.js. Run: node tests.js
+const assert = require('assert');
+const L = require('./logic.js');
+
+let passed = 0;
+let failed = 0;
+function test(name, fn) {
+  try {
+    fn();
+    passed += 1;
+  } catch (error) {
+    failed += 1;
+    console.log('FAIL: ' + name);
+    console.log('   ' + error.message.split('\n').join('\n   '));
+  }
+}
+
+// --- toCents / parsePriceList ---
+test('toCents reads common price formats', () => {
+  assert.strictEqual(L.toCents('12500'), 1250000);
+  assert.strictEqual(L.toCents('$12,500'), 1250000);
+  assert.strictEqual(L.toCents('12 500'), 1250000);
+  assert.strictEqual(L.toCents('99.99'), 9999);
+});
+test('toCents refuses junk', () => {
+  assert.strictEqual(L.toCents(''), null);
+  assert.strictEqual(L.toCents('abc'), null);
+  assert.strictEqual(L.toCents('-5'), null);
+  assert.strictEqual(L.toCents(undefined), null);
+});
+test('parsePriceList splits on lines and ; and skips junk and zeros', () => {
+  assert.deepStrictEqual(L.parsePriceList('9 000\n$10,500; 11000\n\nabc\n0'), [900000, 1050000, 1100000]);
+});
+
+// --- median ---
+test('median of odd and even lists', () => {
+  assert.strictEqual(L.median([3, 1, 2]), 2);
+  assert.strictEqual(L.median([4, 1, 3, 2]), 3); // (2 + 3) / 2 = 2.5 rounds to 3
+  assert.strictEqual(L.median([]), null);
+});
+test('median ignores one crazy listing', () => {
+  assert.strictEqual(L.median([1000000, 1100000, 1200000, 99999900]), 1150000);
+});
+
+// --- verdict ---
+test('percentBelowMedian sign: cheaper is positive', () => {
+  assert.strictEqual(L.percentBelowMedian(800000, 1000000), 20);
+  assert.strictEqual(L.percentBelowMedian(1100000, 1000000), -10);
+});
+test('verdict thresholds', () => {
+  assert.strictEqual(L.verdict(15, 6).key, 'steal');
+  assert.strictEqual(L.verdict(14.9, 6).key, 'good');
+  assert.strictEqual(L.verdict(5, 6).key, 'good');
+  assert.strictEqual(L.verdict(0, 6).key, 'fair');
+  assert.strictEqual(L.verdict(-5, 6).key, 'high');
+  assert.strictEqual(L.verdict(null, 0).key, 'none');
+});
+test('verdict is marked weak with fewer than 5 comparables', () => {
+  assert.strictEqual(L.verdict(20, 4).weak, true);
+  assert.strictEqual(L.verdict(20, 5).weak, false);
+});
+
+// --- taxes ---
+test('private sale: QST only, on the price when no reference value', () => {
+  const t = L.purchaseTax(1000000, 'private', null);
+  assert.strictEqual(t.gst, 0);
+  assert.strictEqual(t.qst, 99750); // 9.975% of $10,000 = $997.50
+  assert.strictEqual(t.base, 1000000);
+});
+test('private sale: QST on the reference value when it is higher', () => {
+  const t = L.purchaseTax(800000, 'private', 1000000);
+  assert.strictEqual(t.base, 1000000);
+  assert.strictEqual(t.qst, 99750);
+});
+test('private sale: reference value lower than price is ignored', () => {
+  assert.strictEqual(L.purchaseTax(1000000, 'private', 500000).base, 1000000);
+});
+test('dealer sale: GST + QST on the price', () => {
+  const t = L.purchaseTax(1000000, 'dealer', 2000000);
+  assert.strictEqual(t.gst, 50000);
+  assert.strictEqual(t.qst, 99750);
+  assert.strictEqual(t.total, 149750);
+});
+
+// --- running costs ---
+test('yearly gas: 15,000 km at 8 L/100 km and $1.50/L = $1,800', () => {
+  assert.strictEqual(L.yearlyGasCents(15000, 8, 150), 180000);
+  assert.strictEqual(L.yearlyGasCents(0, 8, 150), 0);
+});
+test('yearly running cost adds insurance, plates, gas, upkeep', () => {
+  const cents = L.yearlyRunningCents({
+    insuranceCents: 200000,
+    registrationCents: 34642,
+    kmPerYear: 15000,
+    litresPer100: 8,
+    gasPriceCents: 150,
+    maintenanceCents: 100000,
+  });
+  assert.strictEqual(cents, 200000 + 34642 + 180000 + 100000);
+});
+test('day one adds price, tax and extras', () => {
+  const tax = L.purchaseTax(1000000, 'private', null);
+  assert.strictEqual(L.dayOneCents(1000000, tax, { rdprmCents: 1500, inspectionCents: 15000 }), 1000000 + 99750 + 1500 + 15000);
+});
+
+// --- flags ---
+test('kmPerYearOfCar never divides by zero', () => {
+  assert.strictEqual(L.kmPerYearOfCar(20000, 2026, 2026), 20000);
+  assert.strictEqual(L.kmPerYearOfCar(150000, 2016, 2026), 15000);
+});
+test('flags: over his km limit and heavy use', () => {
+  const list = L.flags({ km: 200000, year: 2020, sellerType: 'dealer' }, 2026, 180000);
+  assert.strictEqual(list.length, 2);
+});
+test('flags: suspiciously low km on an older car', () => {
+  const list = L.flags({ km: 20000, year: 2015, sellerType: 'dealer' }, 2026, 180000);
+  assert.ok(list[0].includes('peu de km'));
+});
+test('flags: private sale without reference value warns about tax', () => {
+  const list = L.flags({ km: 100000, year: 2016, sellerType: 'private' }, 2026, 180000);
+  assert.ok(list.some((f) => f.includes('SAAQ')));
+});
+
+// --- analyse (everything together) ---
+test('analyse: a private $8,000 car in a $10,000 market is a steal', () => {
+  const r = L.analyse(
+    { priceCents: 800000, sellerType: 'private', km: 150000, year: 2014, comparablesText: '9500\n10000\n10500\n11000\n9000' },
+    { insuranceCents: 0, registrationCents: 34642, kmPerYear: 15000, litresPer100: 9, gasPriceCents: 150, maintenanceCents: 100000, inspectionCents: 0 },
+    2026,
+    180000,
+  );
+  assert.strictEqual(r.medianCents, 1000000);
+  assert.strictEqual(r.verdict.key, 'steal');
+  assert.strictEqual(r.tax.qst, 79800);
+  assert.strictEqual(r.dayOneCents, 800000 + 79800 + L.RDPRM_CENTS);
+  assert.strictEqual(r.firstYearCents, r.dayOneCents + r.yearlyCents);
+});
+
+// --- shortlist ---
+test('isValidSavedCar rejects broken items', () => {
+  assert.strictEqual(L.isValidSavedCar({ id: 'a', title: 'x', priceCents: 100 }), true);
+  assert.strictEqual(L.isValidSavedCar({ id: 'a', title: 'x', priceCents: 1.5 }), false);
+  assert.strictEqual(L.isValidSavedCar(null), false);
+});
+test('sortShortlist puts the cheapest first year first', () => {
+  const sorted = L.sortShortlist([{ firstYearCents: 3 }, { firstYearCents: 1 }, { firstYearCents: 2 }]);
+  assert.deepStrictEqual(sorted.map((c) => c.firstYearCents), [1, 2, 3]);
+});
+
+console.log(passed + ' passed, ' + failed + ' failed');
+if (failed > 0) process.exit(1);

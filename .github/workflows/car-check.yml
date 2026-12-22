@@ -1,0 +1,26 @@
+# Checks car-check on every push and pull request that touches it.
+name: car-check
+
+on:
+  push:
+    paths:
+      - 'apps/car-check/**'
+      - '.github/workflows/car-check.yml'
+  pull_request:
+    paths:
+      - 'apps/car-check/**'
+      - '.github/workflows/car-check.yml'
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/car-check
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # No packages: tests.js only uses Node's built-in "assert".
+      - run: node tests.js

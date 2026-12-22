@@ -11,6 +11,7 @@ All my app projects in one repo, built stage by stage with Claude Code.
 | Budget | `apps/budget-app` | Quick, guilt-free budgeting + paper trading to learn investing |
 | Workout | `apps/workout-app` | Routine builder, workout log, Reddit-style split sharing |
 | Study tools | `apps/study-tools` | Spaced-repetition flashcards, focus timer, practice generators |
+| Car Check | `apps/car-check` | Is this used car a steal? Market median + Quebec taxes + first-year cost |
 
 - `PROGRESS.md`: what's done and what's next
 - `SETUP-NEEDED.md`: accounts, keys and choices waiting on me

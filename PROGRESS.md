@@ -65,3 +65,9 @@ Group small tasks: one subagent per phase is fine for phases 0 to 3.
 - [x] Stage 3: Focus timer + anti-procrastination (with the Shorts blocker link)
 - [x] Stage 4: Practice generators (with the explanation levels; going online waits for the owner)
 - [x] Stage 5: Must-haves + explanation levels (5.1 to 5.7, done 2026-12-10)
+
+## 8. car-check (plain HTML/JS, see its CLAUDE.md)
+- [x] Stage 1: Deal check (verdict vs market median, Quebec taxes, first-year cost, shortlist). Built Dec 22, 2026.
+- [ ] Stage 2: Paste an ad's text and pull out year, km and price automatically
+- [ ] Stage 3: Compare 2 or 3 saved cars side by side, plus a 3-year cost view
+

@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="fr-CA">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Only our own files may run. Nothing is sent anywhere: no connect-src. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Car Check : est-ce un vol?</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <h1>Car Check</h1>
+    <p class="muted">Est-ce que ce char est vraiment un bon deal, et combien il va te coûter la première année au Québec?</p>
+  </header>
+
+  <main class="layout">
+    <form id="form" class="card" autocomplete="off">
+      <h2>L'annonce</h2>
+      <label class="field">Titre
+        <input id="title" placeholder="2013 Acura TL SH-AWD">
+      </label>
+      <div class="row">
+        <label class="field">Année
+          <input id="year" inputmode="numeric" placeholder="2013">
+        </label>
+        <label class="field">Kilométrage
+          <input id="km" inputmode="numeric" placeholder="145000">
+        </label>
+      </div>
+      <div class="row">
+        <label class="field">Prix demandé ($)
+          <input id="price" inputmode="decimal" placeholder="9500">
+        </label>
+        <label class="field">Vendeur
+          <select id="seller">
+            <option value="private">Particulier</option>
+            <option value="dealer">Commerçant</option>
+          </select>
+        </label>
+      </div>
+      <label class="field" id="ref-wrap">Valeur de référence (optionnel)
+        <input id="refValue" inputmode="decimal" placeholder="si tu la connais">
+        <span class="hint">Pour un achat entre particuliers, la TVQ se paie à la SAAQ sur le plus haut entre le prix et cette valeur.</span>
+      </label>
+      <label class="field">Lien de l'annonce (optionnel)
+        <input id="link" inputmode="url" placeholder="https://...">
+      </label>
+
+      <h2>Le marché</h2>
+      <label class="field">Prix d'annonces semblables
+        <textarea id="comps" rows="5" placeholder="10500&#10;9900&#10;11200&#10;10800&#10;9700"></textarea>
+        <span class="hint">Même modèle, ± 1 an, km semblable. Un prix par ligne, pris sur AutoTrader, Cardog ou Marketplace. 5 prix ou plus pour un verdict fiable.</span>
+      </label>
+
+      <details class="costs" open>
+        <summary><h2>Tes coûts</h2></summary>
+        <p class="hint">Ces chiffres restent sauvegardés pour la prochaine fois.</p>
+        <div class="row">
+          <label class="field">Assurance par année ($)
+            <input id="insurance" inputmode="decimal" placeholder="ta soumission">
+          </label>
+          <label class="field">Immatriculation par année ($)
+            <input id="registration" inputmode="decimal">
+          </label>
+        </div>
+        <div class="row">
+          <label class="field">Km que tu fais par année
+            <input id="kmPerYear" inputmode="numeric">
+          </label>
+          <label class="field">Consommation (L/100 km)
+            <input id="consumption" inputmode="decimal" placeholder="9">
+          </label>
+        </div>
+        <div class="row">
+          <label class="field">Essence ($/L)
+            <input id="gasPrice" inputmode="decimal" placeholder="prix du jour">
+          </label>
+          <label class="field">Entretien et réparations par année ($)
+            <input id="maintenance" inputmode="decimal">
+          </label>
+        </div>
+        <div class="row">
+          <label class="field">Inspection avant achat ($)
+            <input id="inspection" inputmode="decimal" placeholder="0">
+          </label>
+          <label class="field">Ta limite de km
+            <input id="maxKm" inputmode="numeric">
+          </label>
+        </div>
+      </details>
+    </form>
+
+    <section class="card result" aria-live="polite">
+      <h2>Verdict</h2>
+      <p id="verdict" class="pill">Entre un prix pour commencer</p>
+      <p id="market" class="muted"></p>
+
+      <div class="numbers">
+        <div><span class="label">Le jour de l'achat</span><strong id="dayOne">—</strong></div>
+        <div><span class="label">Chaque mois ensuite</span><strong id="monthly">—</strong></div>
+        <div><span class="label">Première année au complet</span><strong id="firstYear">—</strong></div>
+      </div>
+
+      <details>
+        <summary>Détail des taxes et des coûts</summary>
+        <ul id="detail" class="plain"></ul>
+      </details>
+
+      <ul id="flags" class="flags"></ul>
+
+      <details>
+        <summary>À vérifier avant de payer</summary>
+        <ul class="checklist">
+          <li>Recherche au RDPRM (dette sur le char?), par numéro de série et par propriétaire.</li>
+          <li>Le vendeur est propriétaire depuis au moins 15 jours.</li>
+          <li>Le numéro de série (NIV) est le même sur le char et sur le certificat d'immatriculation.</li>
+          <li>Rapport d'historique (CarProof / Carfax) et estimation de valeur de CAA-Québec.</li>
+          <li>Inspection par un garage que tu choisis, pas celui du vendeur.</li>
+          <li>Rouille : bas de caisse, ailes arrière, sous le châssis.</li>
+          <li>Démarrage à froid, puis essai sur l'autoroute.</li>
+          <li>Transfert fait ensemble à la SAAQ, paiement seulement à ce moment.</li>
+        </ul>
+      </details>
+
+      <button id="save" type="button" class="btn">Ajouter à ma liste</button>
+      <p id="save-msg" class="hint"></p>
+    </section>
+
+    <section class="card shortlist">
+      <h2>Ma liste</h2>
+      <p class="hint">Triée par coût de la première année, le moins cher en haut.</p>
+      <ol id="list" class="list"></ol>
+      <p id="empty" class="muted">Aucun char sauvegardé.</p>
+    </section>
+  </main>
+
+  <footer class="muted foot">
+    Calculs faits sur ton appareil. Rien n'est envoyé. Taux du Québec vérifiés le 22 décembre 2026 : TVQ 9,975 %, TPS 5 %.
+    Les seuils du verdict (15 % sous le marché = vol) sont une règle maison, pas une norme officielle.
+  </footer>
+
+  <!-- Plain scripts in order, no modules, so it works by opening the file. -->
+  <script src="logic.js"></script>
+  <script src="storage.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
