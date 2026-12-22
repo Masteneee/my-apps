@@ -72,6 +72,9 @@ Group small tasks: one subagent per phase is fine for phases 0 to 3.
 - [x] Fixes after stage 1 (Dec 22): French decimals like 1,65 are read right, several prices can sit on one line, unreadable prices are counted in a warning,
   gas left out of the total gives a warning, a double click saves a car once, and the verdict no longer covers the list on a laptop.
   Concept worth understanding: a comma is a decimal point in French and a thousands separator in English, so the code looks at what follows it.
+- [x] Design pass (Dec 22, on branch claude/car-check-look): its own look, a windshield "À VENDRE" sign (grey page, paper cards, one yellow block for the verdict),
+  light and dark. The verdict now comes right after the prices on a phone, "Tes coûts" is its own card after it, and the "Valeur estimative" field
+  really hides for a dealer. The stage 2 parts (paste box, "Remplir", "À vérifier", "Prix illisible") wear the same look. 37 tests. Concept worth understanding: design tokens, colours named by their job in one list at the top of style.css.
 - [ ] Stage 3: Compare 2 or 3 saved cars side by side, plus a 3-year cost view
 
 ## 9. sim-kit (plain HTML/JS, see its CLAUDE.md)

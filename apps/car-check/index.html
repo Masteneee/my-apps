@@ -20,26 +20,26 @@
       <details class="paste">
         <summary>Coller le texte de l'annonce</summary>
         <label class="field">Texte de l'annonce
-          <textarea id="adText" rows="4" placeholder="2013 Acura TL SH-AWD&#10;CA$11,500&#10;Driven 142,000 km"></textarea>
+          <textarea id="adText" rows="4" placeholder="ex. 2013 Acura TL SH-AWD&#10;CA$11,500&#10;Driven 142,000 km"></textarea>
           <span class="hint">Copie le texte de l'annonce (Marketplace, Kijiji, AutoTrader). L'app remplit l'année, le km, le prix et le titre. Vérifie-les ensuite.</span>
         </label>
         <button id="fillFromAd" type="button" class="btn secondary">Remplir</button>
         <p id="adMsg" class="hint" aria-live="polite"></p>
       </details>
       <label class="field">Titre
-        <input id="title" placeholder="2013 Acura TL SH-AWD">
+        <input id="title" placeholder="ex. 2013 Acura TL SH-AWD">
       </label>
       <div class="row">
         <label class="field">Année
-          <input id="year" inputmode="numeric" placeholder="2013">
+          <input id="year" inputmode="numeric" placeholder="ex. 2013">
         </label>
         <label class="field">Kilométrage
-          <input id="km" inputmode="numeric" placeholder="145000">
+          <input id="km" inputmode="numeric" placeholder="ex. 145000">
         </label>
       </div>
       <div class="row">
         <label class="field">Prix demandé ($)
-          <input id="price" inputmode="decimal" placeholder="9500">
+          <input id="price" inputmode="decimal" placeholder="ex. 9500">
         </label>
         <label class="field">Vendeur
           <select id="seller">
@@ -58,53 +58,20 @@
 
       <h2>Le marché</h2>
       <label class="field">Prix d'annonces semblables
-        <textarea id="comps" rows="5" placeholder="10500&#10;9900&#10;11200&#10;10800&#10;9700"></textarea>
+        <textarea id="comps" rows="5" placeholder="ex. 10500&#10;9900&#10;11200&#10;10800&#10;9700"></textarea>
         <span class="hint">Même modèle, ± 1 an, km semblable. Un prix par ligne (pas de virgules entre les prix), pris sur AutoTrader, Cardog ou Marketplace. 5 prix ou plus pour un verdict fiable.</span>
       </label>
-
-      <details class="costs" open>
-        <summary><h2>Tes coûts</h2></summary>
-        <p class="hint">Ces chiffres restent sauvegardés pour la prochaine fois.</p>
-        <div class="row">
-          <label class="field">Assurance par année ($)
-            <input id="insurance" inputmode="decimal" placeholder="ta soumission">
-          </label>
-          <label class="field">Immatriculation par année ($)
-            <input id="registration" inputmode="decimal">
-          </label>
-        </div>
-        <div class="row">
-          <label class="field">Km que tu fais par année
-            <input id="kmPerYear" inputmode="numeric">
-          </label>
-          <label class="field">Consommation (L/100 km)
-            <input id="consumption" inputmode="decimal" placeholder="9">
-          </label>
-        </div>
-        <div class="row">
-          <label class="field">Essence ($/L)
-            <input id="gasPrice" inputmode="decimal" placeholder="prix du jour">
-          </label>
-          <label class="field">Entretien et réparations par année ($)
-            <input id="maintenance" inputmode="decimal">
-          </label>
-        </div>
-        <div class="row">
-          <label class="field">Inspection avant achat ($)
-            <input id="inspection" inputmode="decimal" placeholder="0">
-          </label>
-          <label class="field">Ta limite de km
-            <input id="maxKm" inputmode="numeric">
-          </label>
-        </div>
-      </details>
     </form>
 
-    <section class="card result">
-      <h2>Verdict</h2>
-      <!-- Only the verdict is read aloud, not every number at every key press. -->
-      <p id="verdict" class="pill" aria-live="polite">Entre un prix pour commencer</p>
-      <p id="market" class="muted"></p>
+    <section class="card result" aria-labelledby="verdict-title">
+      <h2 id="verdict-title">Verdict</h2>
+      <!-- The sign: yellow like an "À VENDRE" sign in a windshield once there
+           is a verdict, a dashed outline while it waits for numbers.
+           Only the verdict is read aloud, not every number at every key press. -->
+      <div id="sign" class="sign empty">
+        <p id="verdict" class="verdict" aria-live="polite">Entre un prix pour commencer</p>
+        <p id="market" class="market"></p>
+      </div>
 
       <div class="numbers">
         <div><span class="label">Le jour de l'achat</span><strong id="dayOne">—</strong></div>
@@ -137,17 +104,59 @@
       <p id="save-msg" class="hint" role="status"></p>
     </section>
 
-    <section class="card shortlist">
+    <!-- Your usual costs: their own card AFTER the verdict, so on a phone the
+         answer sits right under the prices you just typed. A second <form>
+         only to group the fields; nothing is ever submitted. -->
+    <form id="costs-form" class="card" autocomplete="off" aria-labelledby="costs-title">
+      <details id="costs" class="costs">
+        <summary><h2 id="costs-title">Tes coûts</h2></summary>
+        <p class="hint">Ces chiffres restent sauvegardés pour la prochaine fois.</p>
+        <div class="row">
+          <label class="field">Assurance par année ($)
+            <input id="insurance" inputmode="decimal" placeholder="ta soumission">
+          </label>
+          <label class="field">Immatriculation par année ($)
+            <input id="registration" inputmode="decimal">
+          </label>
+        </div>
+        <div class="row">
+          <label class="field">Km que tu fais par année
+            <input id="kmPerYear" inputmode="numeric">
+          </label>
+          <label class="field">Consommation (L/100 km)
+            <input id="consumption" inputmode="decimal" placeholder="ex. 9">
+          </label>
+        </div>
+        <div class="row">
+          <label class="field">Essence ($/L)
+            <input id="gasPrice" inputmode="decimal" placeholder="prix du jour">
+          </label>
+          <label class="field">Entretien et réparations par année ($)
+            <input id="maintenance" inputmode="decimal">
+          </label>
+        </div>
+        <div class="row">
+          <label class="field">Inspection avant achat ($)
+            <input id="inspection" inputmode="decimal" placeholder="0">
+          </label>
+          <label class="field">Ta limite de km
+            <input id="maxKm" inputmode="numeric">
+          </label>
+        </div>
+      </details>
+    </form>
+
+    <section class="card shortlist" aria-labelledby="list-title">
       <h2 id="list-title" tabindex="-1">Ma liste</h2>
       <p class="hint">Triée par coût de la première année, le moins cher en haut.</p>
       <ol id="list" class="list"></ol>
-      <p id="empty" class="muted">Aucun char sauvegardé.</p>
+      <p id="empty" class="muted">Aucun char encore. Remplis une annonce, puis « Ajouter à ma liste ».</p>
     </section>
   </main>
 
   <footer class="muted foot">
     Calculs faits sur ton appareil. Rien n'est envoyé. Taux du Québec vérifiés le 22 décembre 2026 : TVQ 9,975 %, TPS 5 %.
-    Les seuils du verdict (15 % sous le marché = vol) sont une règle maison, pas une norme officielle.
+    Les seuils du verdict (15 % sous le marché = aubaine) sont une règle maison, pas une norme officielle.
   </footer>
 
   <!-- Plain scripts in order, no modules, so it works by opening the file. -->

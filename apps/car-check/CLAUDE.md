@@ -9,7 +9,7 @@ Learning project: plain JavaScript, money math in cents, tests.
 - Plain HTML, CSS and JavaScript. No frameworks, no build step, no npm packages.
 - Files:
   - `index.html` page structure
-  - `style.css` all styling (colours copied from design/theme.css)
+  - `style.css` all styling (its own look: a windshield "À VENDRE" sign; every colour is a token at the top)
   - `app.js` UI: reads the form, shows results, the shortlist
   - `logic.js` pure functions only (median, taxes, costs, flags). No DOM, no localStorage.
   - `storage.js` the ONLY file that touches localStorage

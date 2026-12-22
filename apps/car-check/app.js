@@ -75,7 +75,9 @@ function render() {
     // Typed something we couldn't read ("10k", "12.500")? Say so, don't act empty.
     const typed = $('price').value.trim() !== '';
     $('verdict').textContent = typed ? 'Prix illisible : écris-le comme 12500 ou 12 500' : 'Entre un prix pour commencer';
-    $('verdict').className = 'pill';
+    // A dashed, blank sign: there is no verdict yet. "unreadable" adds a
+    // warning-coloured outline so the "Prix illisible" message gets noticed.
+    $('sign').className = 'sign empty' + (typed ? ' unreadable' : '');
     ['market', 'dayOne', 'monthly', 'firstYear'].forEach((id) => ($(id).textContent = id === 'market' ? '' : '—'));
     $('detail').replaceChildren();
     $('flags').replaceChildren();
@@ -89,7 +91,9 @@ function render() {
   // Only write the verdict when it changes, so a screen reader doesn't repeat it.
   const verdictText = r.verdict.label + (r.verdict.weak && r.verdict.key !== 'none' ? ' (peu de comparables)' : '');
   if ($('verdict').textContent !== verdictText) $('verdict').textContent = verdictText;
-  $('verdict').className = 'pill ' + r.verdict.key;
+  // The class picks the look of the sign in style.css: yellow once there is
+  // a verdict, and a line under the words (green, black, dashed or red).
+  $('sign').className = 'sign ' + r.verdict.key;
   $('market').textContent = r.medianCents
     ? 'Médiane de ' + r.comparableCount + (r.comparableCount > 1 ? ' annonces : ' : ' annonce : ') + formatMoney(r.medianCents) + '. Ce prix est ' +
       Math.abs(r.percentBelow).toFixed(1).replace('.', ',') + ' % ' + (r.percentBelow >= 0 ? 'sous' : 'au-dessus de') + ' la médiane.'
@@ -149,7 +153,7 @@ function renderList() {
         name.rel = 'noopener noreferrer';
       }
       const pill = document.createElement('span');
-      pill.className = 'pill small ' + item.verdictKey;
+      pill.className = 'tag ' + item.verdictKey;
       pill.textContent = item.verdictLabel;
       head.append(name, pill);
 
@@ -237,8 +241,13 @@ const savedCosts = loadCosts();
 Object.keys(COST_FIELDS).forEach((id) => {
   $(id).value = savedCosts[id] !== undefined ? savedCosts[id] : COST_FIELDS[id];
 });
+// "Tes coûts" starts open until an insurance quote is saved. After that you
+// rarely change these numbers, so the box starts closed and out of the way.
+$('costs').open = !savedCosts.insurance;
 
-$('form').addEventListener('input', (event) => {
+// One listener on <main> hears typing in BOTH forms (the ad and your costs):
+// an "input" event bubbles up from the field to every element around it.
+document.querySelector('main').addEventListener('input', (event) => {
   if (event.target.id in COST_FIELDS) {
     const costs = {};
     Object.keys(COST_FIELDS).forEach((id) => (costs[id] = $(id).value));

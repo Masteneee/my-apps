@@ -295,12 +295,13 @@ function analyse(car, costs, currentYear, maxKm) {
 function formatMoney(cents) {
   if (cents === null || cents === undefined) return '—';
   const dollars = Math.round(cents / 100);
-  // fr-CA writes "12 500 $". The space is a narrow no-break space.
-  return dollars.toLocaleString('fr-CA') + ' $';
+  // fr-CA writes "12 500 $". Both spaces are no-break spaces (\u00a0 before
+  // the $), so a line never ends with the number and starts with a lonely "$".
+  return dollars.toLocaleString('fr-CA') + '\u00a0$';
 }
 
 function formatKm(km) {
-  return Math.round(km).toLocaleString('fr-CA') + ' km';
+  return Math.round(km).toLocaleString('fr-CA') + '\u00a0km'; // same: "km" stays with its number
 }
 
 // A saved car must have these fields, or we ignore it when loading.

@@ -1,92 +1,224 @@
-/* Colours copied from design/theme.css (navy ink palette). */
+/* style.css: the whole look of Car Check.
+
+   The look is a "pancarte À VENDRE": the yellow for-sale sign people tape
+   inside a windshield, read in a parking lot. So: a concrete-grey page, plain
+   paper cards with square corners, black marker ink, road-sign lettering for
+   titles and prices, and ONE sign-yellow block on the page: the verdict.
+   Yellow is kept for the answer on purpose. If everything were yellow, the
+   answer would stop jumping out.
+
+   Every colour lives in the list just below, named by its JOB (page, ink,
+   sign...), never by its hue. Change a value there and it changes everywhere.
+   Contrast was checked for each pair that is used together: words are at
+   least 4.5:1 on what they sit on, borders and lines that mean something at
+   least 3:1, in light and in dark (rules in design/README.md). */
 :root {
-  color-scheme: light dark;
-  --page: #ffffff; --card: #f5f7fa; --raised: #ebeff5; --line: #dde2ea; --line-strong: #c3cbd8; --field-border: #7a879e;
-  --ink: #1f2f4a; --muted: #55627a; --faint: #7a859a;
-  --accent: #1f2f4a; --accent-hover: #2b4470; --accent-ink: #ffffff; --accent-soft: #e8edf5;
-  --danger: #b42318; --warn: #8a5a00; --ok: #1e7a46;
+  color-scheme: light dark; /* the browser draws dropdowns and scrollbars to match */
+  --page: #e6e4de;          /* the parking lot: warm concrete grey */
+  --card: #f8f7f3;          /* paper */
+  --field: #fffefb;         /* inside of text boxes */
+  --line: #d3d0c7;          /* thin dividers (decoration only) */
+  --line-strong: #8a867b;   /* borders of text boxes: 3.4:1 on paper */
+  --ink: #1d1c1a;           /* black marker */
+  --muted: #57544c;         /* hints and small labels: 7:1 on paper */
+  --sign: #ffd21f;          /* sign yellow: the verdict block */
+  --sign-ink: #1d1c1a;      /* words and border ON the sign: 11.7:1 */
+  --sign-ok: #14603a;       /* green line on the sign: 5.2:1 on yellow */
+  --sign-danger: #a3241a;   /* red line on the sign: 5.1:1 on yellow */
+  --accent: #1d1c1a;        /* buttons and focus rings */
+  --accent-hover: #3a3833;
+  --accent-ink: #ffd21f;    /* words ON a button */
+  --ok: #17663a;            /* good price */
+  --danger: #a3241a;        /* expensive */
+  --warn: #7a5200;          /* warnings */
+  --state-ink: #fffefb;     /* words ON a green or red tag */
+  --radius: 3px;            /* almost square, like cut cardboard */
+  /* Road-sign lettering that is already on the device (no download, works
+     offline). The browser takes the first one it has: Bahnschrift on Windows,
+     DIN on Apple, Roboto Condensed on Android. */
+  --sign-font: Bahnschrift, "DIN Alternate", "DIN Condensed", "Roboto Condensed", "Arial Narrow", system-ui, sans-serif;
+  --dur-fast: 120ms;        /* how long a button press takes */
+  --ease: cubic-bezier(0.2, 0, 0, 1);
 }
+/* Dark mode: the same sign at night. The sign stays yellow; buttons flip to
+   yellow with black words because black buttons would vanish on a dark page. */
 @media (prefers-color-scheme: dark) {
   :root {
-    --page: #0b0c0f; --card: #121722; --raised: #1a2232; --line: #222b3b; --line-strong: #34405a; --field-border: #5f6e8a;
-    --ink: #f2f4f8; --muted: #a3adbf; --faint: #6e788c;
-    --accent: #a9bee0; --accent-hover: #c3d2ec; --accent-ink: #1f2f4a; --accent-soft: #1a2540;
-    --danger: #ff8a80; --warn: #f2c04e; --ok: #6fd39a;
+    --page: #151412; --card: #1f1e1b; --field: #2a2824;
+    --line: #38352f; --line-strong: #7d786c;
+    --ink: #f1eee6; --muted: #b5b0a4;
+    --accent: #ffd21f; --accent-hover: #ffe066; --accent-ink: #1d1c1a;
+    --ok: #6fd39a; --danger: #ff8a80; --warn: #f2c04e;
+    --state-ink: #151412;
   }
 }
 
 * { box-sizing: border-box; }
+/* The "hidden" attribute must always win. Without this line, a rule like
+   ".field { display: block }" keeps a hidden field on screen. */
+[hidden] { display: none !important; }
+
 body {
   margin: 0; background: var(--page); color: var(--ink);
   font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 .top { max-width: 1100px; margin: 0 auto; padding: 24px 16px 8px; }
-h1 { margin: 0; font-size: 1.7rem; letter-spacing: -0.02em; }
-h2 { font-size: 1.05rem; margin: 18px 0 8px; }
+.top p { margin: 6px 0 0; }
+h1, h2, .verdict, .numbers strong, .btn { font-family: var(--sign-font); }
+h1 { margin: 0; font-size: 1.9rem; line-height: 1.1; text-transform: uppercase; letter-spacing: 0.02em; }
+h2 { font-size: 1rem; margin: 20px 0 10px; text-transform: uppercase; letter-spacing: 0.06em; }
 h2:first-child { margin-top: 0; }
 .muted { color: var(--muted); }
-.hint { display: block; color: var(--muted); font-size: 0.85rem; margin-top: 4px; }
+/* font-weight: a hint sits inside a bold <label>, and would be bold too. */
+.hint { display: block; color: var(--muted); font-size: 0.85rem; font-weight: 400; margin-top: 4px; }
 
-/* Phone: one column. Wide screen: form left, result and list right. */
+/* A clear ring on whatever the keyboard is on (not after a mouse click). */
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Phone: one column, in reading order: the ad, the verdict, your costs, your
+   list. Wide screen: the ad on the left; verdict, costs and list stacked on
+   the right. The last row is "1fr" so the extra height of the tall left card
+   goes there, and the three right cards stay tight together. */
 .layout { max-width: 1100px; margin: 0 auto; padding: 8px 16px 24px; display: grid; gap: 16px; }
 @media (min-width: 860px) {
-  .layout { grid-template-columns: 1.1fr 1fr; align-items: start; }
-  #form { grid-row: span 2; }
+  .layout { grid-template-columns: 1.1fr 1fr; grid-template-rows: auto auto 1fr; align-items: start; }
+  #form { grid-row: 1 / span 3; }
 }
-.card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
 
+/* ---------- Fields ---------- */
 .field { display: block; font-size: 0.9rem; font-weight: 600; margin-bottom: 12px; }
-.row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: end; }
 input, select, textarea {
-  display: block; width: 100%; margin-top: 4px; padding: 10px 11px;
-  font: inherit; font-weight: 400; color: var(--ink);
-  background: var(--page); border: 1px solid var(--field-border); border-radius: 9px;
+  display: block; width: 100%; min-height: 44px; margin-top: 4px; padding: 10px 11px;
+  /* 1rem (16px) on purpose: under 16px, an iPhone zooms in when you tap a field. */
+  font: inherit; font-size: 1rem; font-weight: 400; color: var(--ink);
+  background: var(--field); border: 1px solid var(--line-strong); border-radius: var(--radius);
 }
-input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* Example text is grey, so it can't be mistaken for something you typed. */
+::placeholder { color: var(--muted); opacity: 1; }
 textarea { resize: vertical; }
 
-details summary { cursor: pointer; color: var(--muted); margin: 10px 0 6px; }
-details.costs summary h2 { display: inline; color: var(--ink); }
-
-.pill {
-  display: inline-block; margin: 0 0 6px; padding: 6px 12px; border-radius: 999px;
-  background: var(--raised); font-weight: 700;
+/* ---------- Open/close boxes ----------
+   44px tall so a thumb can hit them. We draw our own small triangle because
+   "display: flex" removes the browser's one. */
+summary {
+  display: flex; align-items: center; gap: 10px; min-height: 44px;
+  cursor: pointer; color: var(--muted); list-style: none;
 }
-.pill.small { font-size: 0.8rem; padding: 3px 9px; margin: 0; }
-.pill.steal { background: var(--ok); color: var(--page); }
-.pill.good { background: var(--accent-soft); color: var(--ok); }
-.pill.fair { background: var(--raised); }
-.pill.check { background: var(--warn); color: var(--page); }
-.pill.high { background: var(--danger); color: var(--page); }
+summary::-webkit-details-marker { display: none; } /* Safari's triangle */
+summary::before {
+  content: ""; flex: none;
+  border-left: 7px solid currentColor; border-top: 5px solid transparent; border-bottom: 5px solid transparent;
+}
+details[open] > summary::before { transform: rotate(90deg); }
+/* "Tes coûts" is the card's title. The negative margin tucks the tall tap
+   area into the card's padding, so the title lines up with the other cards. */
+.costs summary { color: var(--ink); margin: -12px 0; }
+.costs[open] summary { margin-bottom: 0; }
+.costs summary h2 { margin: 0; }
+.costs .hint { margin: 0 0 12px; }
+.costs .row:last-child .field { margin-bottom: 0; }
+/* "Coller le texte de l'annonce": a shortcut at the top of the ad card. When
+   open, a dashed line separates it from the fields it fills in. */
+.paste summary { color: var(--ink); font-weight: 600; }
+.paste[open] { margin-bottom: 16px; padding-bottom: 4px; border-bottom: 1px dashed var(--line-strong); }
 
-.numbers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 14px 0; }
-.numbers div { background: var(--page); border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
-.numbers .label { display: block; font-size: 0.75rem; color: var(--muted); }
-.numbers strong { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
-@media (max-width: 420px) { .numbers { grid-template-columns: 1fr; } }
+/* ---------- The sign (the verdict) ---------- */
+.sign {
+  background: var(--sign); color: var(--sign-ink);
+  border: 2px solid var(--sign-ink); border-radius: var(--radius); padding: 14px 16px;
+}
+.verdict {
+  display: inline-block; margin: 0; padding-bottom: 3px;
+  font-size: 1.7rem; font-weight: 700; line-height: 1.1; text-transform: uppercase;
+  /* A marker line under the words. Its colour repeats what the words say. */
+  border-bottom: 4px solid var(--sign-ink);
+}
+.sign.steal .verdict, .sign.good .verdict { border-bottom-color: var(--sign-ok); }
+.sign.high .verdict { border-bottom-color: var(--sign-danger); }
+/* "À vérifier (trop bas)": a dashed line, because the price is not confirmed. */
+.sign.check .verdict { border-bottom-style: dashed; }
+.market { margin: 10px 0 0; font-size: 0.95rem; }
+.market:empty { display: none; }
+/* Nothing to judge yet (no price, or no prices to compare with): a blank
+   sign, just a dashed outline. */
+.sign.empty, .sign.none { background: none; color: var(--ink); border: 2px dashed var(--line-strong); }
+.sign.empty .verdict, .sign.none .verdict { font-size: 1.15rem; text-transform: none; border-bottom: 0; padding-bottom: 0; }
+/* "Prix illisible": same blank sign, in the warning colour with the same ⚠
+   as the warnings below, so it reads as "fix this", not as "start here". */
+.sign.unreadable { color: var(--warn); border-color: var(--warn); }
+.sign.unreadable .verdict::before { content: "⚠ "; }
+
+/* ---------- The three numbers: label left, amount right ---------- */
+.numbers { margin: 14px 0 6px; border-top: 1px solid var(--line); }
+.numbers div {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
+  padding: 9px 0; border-bottom: 1px solid var(--line);
+}
+.numbers .label { font-size: 0.9rem; color: var(--muted); }
+/* tabular-nums: every digit the same width, so amounts don't wobble as you type. */
+.numbers strong { font-size: 1.25rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.numbers div:last-child strong { font-size: 1.6rem; } /* the full first year is the big one */
 
 ul.plain, ul.flags, ol.list { list-style: none; padding: 0; margin: 6px 0; }
-ul.plain li { padding: 3px 0; border-bottom: 1px dashed var(--line); }
+ul.plain li { padding: 4px 0; border-bottom: 1px dashed var(--line); font-variant-numeric: tabular-nums; }
 .flag { color: var(--warn); padding: 4px 0; }
 .flag::before { content: "⚠ "; }
 .checklist { padding-left: 20px; margin: 6px 0; }
 .checklist li { margin: 4px 0; }
 
+/* ---------- Buttons ---------- */
 .btn {
-  margin-top: 12px; padding: 11px 16px; border: 0; border-radius: 10px; cursor: pointer;
-  background: var(--accent); color: var(--accent-ink); font: inherit; font-weight: 700;
+  min-height: 44px; margin-top: 12px; padding: 10px 18px; cursor: pointer;
+  border: 2px solid var(--accent); border-radius: var(--radius);
+  background: var(--accent); color: var(--accent-ink);
+  font-size: 1rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em;
 }
-.btn:hover { background: var(--accent-hover); }
-/* 44px tall: easy to hit with a thumb. */
-.link-btn { min-height: 44px; background: none; border: 0; padding: 0; color: var(--muted); text-decoration: underline; cursor: pointer; font: inherit; font-size: 0.85rem; }
+.btn:active { transform: scale(0.97); } /* shrinks a little while pressed */
+/* Hover only where there is a mouse: on a phone, "hover" sticks after a tap. */
+@media (hover: hover) {
+  .btn:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+}
+/* A quieter button ("Remplir"): outline only, so "Ajouter à ma liste" stays
+   the one filled button on the page. */
+.btn.secondary { margin-top: 0; background: none; color: var(--ink); border-color: var(--ink); }
+@media (hover: hover) {
+  .btn.secondary:hover { background: var(--line); border-color: var(--ink); }
+}
+/* The press is only animated if the device allows motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .btn { transition: transform var(--dur-fast) var(--ease); }
+}
+/* 44px tall and wide: easy to hit with a thumb. */
+.link-btn {
+  min-height: 44px; min-width: 44px; background: none; border: 0; padding: 0 4px;
+  color: var(--muted); text-decoration: underline; cursor: pointer; font: inherit; font-size: 0.85rem;
+}
 
-.list-item { padding: 10px 0; border-bottom: 1px solid var(--line); }
-.list-item p { margin: 4px 0; font-size: 0.9rem; }
-.list-head { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
-.list-head a { color: var(--ink); font-weight: 700; }
+/* ---------- The shortlist ----------
+   Each row: name, tag and numbers on the left, "Retirer" on the right. */
+.list-item {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; align-items: center;
+  padding: 8px 0; border-bottom: 1px solid var(--line);
+}
+.list-head, .list-item p { grid-column: 1; }
+.list-item .link-btn { grid-column: 2; grid-row: 1 / span 2; }
+.list-item p { margin: 0 0 4px; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+.list-head { display: flex; flex-wrap: wrap; column-gap: 10px; align-items: center; font-weight: 700; }
+/* The name (a link when the ad has one) is 44px tall, so every row has the
+   same shape and the link is easy to tap. */
+.list-head > :first-child { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink);
+  min-width: 0; overflow-wrap: anywhere; /* a title without spaces, like a pasted link, still wraps */
+}
+/* A small price sticker. The word says the verdict; the colour only repeats it. */
+.tag {
+  padding: 1px 8px; font-size: 0.8rem; font-weight: 700; white-space: nowrap;
+  border: 2px solid var(--line-strong); border-radius: var(--radius); color: var(--ink);
+}
+.tag.steal { background: var(--ok); border-color: var(--ok); color: var(--state-ink); }
+.tag.good { border-color: var(--ok); color: var(--ok); }
+.tag.high { background: var(--danger); border-color: var(--danger); color: var(--state-ink); }
+.tag.check { border-style: dashed; border-color: var(--warn); color: var(--warn); }
 
 .foot { max-width: 1100px; margin: 0 auto; padding: 0 16px 32px; font-size: 0.8rem; }
-
-.paste { margin-bottom: 12px; }
-.btn.secondary { margin-top: 0; background: var(--raised); color: var(--ink); border: 1px solid var(--field-border); }
-.btn.secondary:hover { background: var(--accent-soft); }

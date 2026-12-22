@@ -170,6 +170,15 @@ test('analyse: a private $8,000 car in a $10,000 market is a steal', () => {
   assert.strictEqual(r.firstYearCents, r.dayOneCents + r.yearlyCents);
 });
 
+// --- display ---
+test('formatMoney and formatKm never let a line break before the unit', () => {
+  // \s matches every kind of space, so the test doesn't care which no-break
+  // space the browser or Node uses between the thousands.
+  assert.match(L.formatMoney(1250000), /^12\s500\u00a0\$$/);
+  assert.match(L.formatKm(145000), /^145\s000\u00a0km$/);
+  assert.strictEqual(L.formatMoney(null), '—');
+});
+
 // --- shortlist ---
 test('isValidSavedCar rejects broken items', () => {
   assert.strictEqual(L.isValidSavedCar({ id: 'a', title: 'x', priceCents: 100 }), true);
