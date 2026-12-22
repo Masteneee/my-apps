@@ -176,6 +176,16 @@ describe("feedAction (what the feed line says)", () => {
     expect(action("anime", "dropped")).toBe("dropped");
     expect(action("game", "paused")).toBe("paused");
   });
+
+  it("adds 'to' for albums, so the line reads 'listened to OK Computer'", () => {
+    expect(action("album", "completed")).toBe("listened to");
+    expect(action("album", "completed", true)).toBe("relistened to");
+    expect(action("album", "in_progress")).toBe("is listening to");
+    expect(action("album", "planned")).toBe("wants to listen to");
+    // No "to" after these two: "dropped OK Computer" already reads right.
+    expect(action("album", "dropped")).toBe("dropped");
+    expect(action("album", "paused")).toBe("paused");
+  });
 });
 
 describe("displayName", () => {

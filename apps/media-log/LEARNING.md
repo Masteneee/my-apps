@@ -2161,3 +2161,26 @@ The duplicate-challenge message now shows on screen, "Add to list" stays focusab
 
 ### Exercise
 The tracker can't change "I've seen it before (rewatch)" yet. Add `rewatch?: boolean` to `LogUpdateInput`, and in `planLogUpdate` use `change.rewatch ?? log.rewatch`. Why is `??` right here, and what would `||` do when you untick the box? Write that test first, then add the checkbox to `ProgressTracker.tsx` (copy it from `LogMediaForm.tsx`).
+
+## Design pass (Dec 2026)
+
+A review of the real screens (phone and laptop, light and dark) found five things worth fixing. No new feature, nothing changes in what is saved.
+
+**1. The home page scrolled sideways.** Every "+ Log it" button holds a hidden label for screen readers (`sr-only`: "Log it: Interstellar"). Those labels were making the page 2000px wide. The row of posters now has the class `relative` (`Strip` in `components/HomeDashboard.tsx`).
+
+**The concept: who clips an absolute element?** `sr-only` uses `position: absolute`. An absolute element is placed relative to its nearest *positioned* ancestor (one with `position: relative`, `absolute`...). A box with `overflow-x: auto` only clips an absolute child if that box is positioned too. The row wasn't, so the hidden labels of the off-screen cards escaped it and stretched the whole page. One word, `relative`, puts them back inside the row. Nothing else changes: the focus ring and scrolling the row with the keyboard work as before.
+
+**2. "My log" said the review twice.** The card printed your review, then showed it again in the "Review" box right under it. The printed copy is gone (`components/MediaItemView.tsx`): the box is always there, and other people still read the review under "Reviews". "Save" is now the filled red button, because it is that card's main action (`components/ProgressTracker.tsx`).
+
+**3. Year in review cut a long title on a phone.** The little poster next to "Opening night" was written `<Poster className="w-16" />`, but `Poster` already has `w-full`. When two classes set the same thing, the order you type them in does not matter: the one that comes later in the CSS file wins, and that was `w-full`. The poster took all the room and pushed the title off the card. The poster now sits in its own `<div className="w-16 shrink-0">` (`Bookend` in `components/YearReviewView.tsx`).
+
+**4. "listened Cowboy Bebop".** You listen *to* an album. `feedAction` in `lib/media/feed.ts` adds "to" for albums: "listened to", "relistened to", "is listening to", "wants to listen to". "dropped" and "paused" need nothing. A poster with no picture also keeps its title inside the little frame now (a word that is too long breaks onto the next line) instead of cutting it (`components/Poster.tsx`).
+
+**5. Seven boxes of "0" on a profile.** The profile now shows one line, "5 Movies  2 Series  1 Book", with only the media types you have logged (`components/ProfileView.tsx`). A new profile goes straight to "Your shelf is empty".
+
+**Finger-sized targets.** The links in the top bar and "+ Log it" are 44px tall (`min-h-11`). Only the touch area grew: the text is the same size, and the bar's own padding shrank so the header is as tall as before.
+
+**Files.** `components/HomeDashboard.tsx`, `MediaItemView.tsx`, `ProgressTracker.tsx`, `YearReviewView.tsx`, `Poster.tsx`, `ProfileView.tsx`, `NavBar.tsx`, `lib/media/feed.ts` (+ test). Tests: 792 before, 793 after.
+
+### Exercise
+Open the home page, press F12, and in the Console type `document.documentElement.scrollWidth`. It should equal the window's width. Now remove `relative` from `Strip` and look again. Then find another way to fix it: what happens if you put `relative` on the "+ Log it" button instead, and why does that work too?

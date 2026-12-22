@@ -46,7 +46,13 @@ function Credit({ value, words }: { value: string | number; words: string }) {
 function Bookend({ log }: { log: LogWithMedia }) {
   return (
     <Link href={mediaItemPath(log.media)} className="mx-auto flex max-w-xs items-center gap-4 text-left">
-      <Poster src={log.media.cover_url} title={log.media.title} className="w-16 shrink-0" sizes="64px" />
+      {/* The poster sits in its own 64px box. Giving "w-16" to <Poster> itself
+          did nothing: Poster already has "w-full", and when two classes set the
+          same thing, the one written later in the CSS file wins (w-full). The
+          poster then took all the room and pushed the title off the card. */}
+      <div className="w-16 shrink-0">
+        <Poster src={log.media.cover_url} title={log.media.title} sizes="64px" />
+      </div>
       <span>
         <span className="block font-display text-2xl font-bold leading-tight">{log.media.title}</span>
         <span className="text-sm text-[var(--credits-muted)]">{formatShortDate(diaryDate(log))}</span>

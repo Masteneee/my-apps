@@ -289,7 +289,8 @@ export function ProgressTracker({ log, onUpdated }: Props) {
       <button
         type="submit"
         aria-disabled={busy}
-        className="min-h-11 rounded-md border border-line-strong px-4 py-2 text-sm font-medium hover:bg-raised aria-disabled:opacity-60"
+        // Save is this card's main action, so it gets the filled (accent) look.
+        className="min-h-11 rounded-md bg-accent px-4 py-2 text-sm font-medium text-accent-ink hover:bg-accent-hover aria-disabled:opacity-60"
       >
         {busy ? "Saving..." : "Save"}
       </button>

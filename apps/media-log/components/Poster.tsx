@@ -64,9 +64,15 @@ export function Poster({ src, title, className = "", sizes = GRID_SIZES, eager =
   // `relative` because <Image fill> stretches to fill the nearest positioned box.
   const box = `relative aspect-2/3 w-full overflow-hidden rounded-md bg-raised ${className}`;
 
+  // No picture: show the title instead. wrap-anywhere lets a long word break
+  // so it stays inside the smallest thumbnails. @container + @min-[80px] =
+  // "when THIS box is at least 80px wide" (not the screen): tiny posters get
+  // smaller letters, so fewer words have to break.
   if (showFallback) {
     return (
-      <div className={`${box} flex items-center justify-center p-2 text-center text-xs text-muted`}>{title}</div>
+      <div className={`${box} @container flex items-center justify-center text-center leading-tight text-muted`}>
+        <span className="p-0.5 text-[10px] wrap-anywhere hyphens-auto @min-[80px]:p-1 @min-[80px]:text-xs">{title}</span>
+      </div>
     );
   }
 

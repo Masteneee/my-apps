@@ -137,15 +137,19 @@ export function ProfileView({ username }: { username: string }) {
 
       {!hidden && (
         <>
-          {/* One counter per media type. grid-cols-3 on phones, 6 in a row on wider screens. */}
-          <section className="mt-10 grid grid-cols-3 gap-3 sm:grid-cols-6">
-            {MEDIA_TYPES.map((type) => (
-              <div key={type} className="rounded-lg border border-line bg-card p-3 text-center">
-                <div className="text-2xl font-bold tabular-nums">{counts[type]}</div>
-                <div className="text-xs text-muted">{TYPE_LABELS[type].many}</div>
-              </div>
-            ))}
-          </section>
+          {/* One counter per media type you have logged, as one line that wraps
+              like a sentence ("5 Movies  2 Series  1 Book"). Types at 0 are left
+              out: seven boxes of "0" said nothing and pushed the posters down. */}
+          {MEDIA_TYPES.some((type) => counts[type] > 0) && (
+            <ul aria-label="Logged, by type" className="mt-8 flex flex-wrap justify-center gap-x-6 gap-y-1 sm:justify-start">
+              {MEDIA_TYPES.filter((type) => counts[type] > 0).map((type) => (
+                <li key={type} className="flex items-baseline gap-1.5">
+                  <span className="text-2xl font-bold tabular-nums">{counts[type]}</span>
+                  <span className="text-sm text-muted">{counts[type] === 1 ? TYPE_LABELS[type].one : TYPE_LABELS[type].many}</span>
+                </li>
+              ))}
+            </ul>
+          )}
 
           {/* Taste match: only on someone else's profile, when you're logged in. */}
           {!isMe && user && lookup.logs.length > 0 && (

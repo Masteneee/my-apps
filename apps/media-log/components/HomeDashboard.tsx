@@ -154,7 +154,8 @@ function PickCard({ pick, onLog }: { pick: HomePick; onLog: (media: MediaResult,
         // A stable key (not a position), so focus comes back to THIS title's button.
         data-return-focus={mediaResultKey(media)}
         onClick={(event) => onLog(media, event.currentTarget)}
-        className="mt-auto self-start pt-2 text-xs font-medium text-accent hover:underline"
+        // min-h-11 = 44px, a finger-sized target; the text itself stays small.
+        className="mt-auto inline-flex min-h-11 min-w-11 items-center self-start text-xs font-medium text-accent hover:underline"
       >
         {/* The title is read too: a page of "Log it" buttons is useless to a screen reader. */}
         + Log it<span className="sr-only">: {media.title}</span>
@@ -229,9 +230,13 @@ function Explore({ rows, onLog }: { rows: ExploreRow[]; onLog: (media: MediaResu
 // A row you can swipe sideways (overflow-x-auto) without the whole page scrolling sideways.
 // No CSS "scroll snap" on purpose: when the row reloads with a new first card,
 // the browser would jump to keep the OLD first card in view and hide the new one.
+// "relative" matters: each "+ Log it" button holds a hidden label for screen
+// readers (sr-only), which is position: absolute. An absolute element is only
+// clipped by a scrolling box that is ALSO positioned; without "relative" the
+// hidden labels of the off-screen cards made the whole page 2000px wide.
 function Strip({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <ul aria-label={label} className="-mx-4 mt-4 flex gap-4 overflow-x-auto px-4 pb-2">
+    <ul aria-label={label} className="relative -mx-4 mt-4 flex gap-4 overflow-x-auto px-4 pb-2">
       {children}
     </ul>
   );

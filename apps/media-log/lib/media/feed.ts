@@ -85,19 +85,21 @@ export function likeProblem(log: { user_id: string; review_text: string | null }
 /**
  * What a feed line says after the name: "@aiko watched Interstellar",
  * "is reading Berserk", "wants to play Hades", "rewatched Spirited Away".
+ * Albums need one more word: you listen TO an album ("listened to OK Computer").
  */
 export function feedAction(log: LogWithMedia): string {
   const words = wordsFor(log.media.type);
   // "Watched" -> "watched", "Reading" -> "reading"...
   const status = words.statuses[log.status].toLowerCase();
+  const to = log.media.type === "album" ? " to" : "";
   switch (log.status) {
     case "completed":
       // A rewatch/reread/replay: "re" + "watched" reads naturally for all three verbs.
-      return log.rewatch ? `re${status}` : status;
+      return (log.rewatch ? `re${status}` : status) + to;
     case "in_progress":
-      return `is ${status}`; // "is watching", "is reading", "is playing"
+      return `is ${status}${to}`; // "is watching", "is reading", "is playing", "is listening to"
     case "planned":
-      return status.replace(/^want to/, "wants to"); // "wants to watch"
+      return status.replace(/^want to/, "wants to") + to; // "wants to watch", "wants to listen to"
     case "dropped":
       return "dropped";
     case "paused":

@@ -428,7 +428,8 @@ export function MediaItemView({ itemRef }: { itemRef: MediaItemRef }) {
                   {current.rating !== null && <> <StarRating rating={current.rating} /></>}
                   {current.rewatch && " · again"} · {formatShortDate(diaryDate(current))}
                 </p>
-                {current.review_text && <p className="mt-2 whitespace-pre-line text-ink">{current.review_text}</p>}
+                {/* The review itself isn't repeated here: it is in the tracker's
+                    "Review" box just below (always shown), and under "Reviews". */}
                 <div className="mt-4">
                   {/* key: a different log (e.g. you just logged it again) gets a fresh tracker. */}
                   <ProgressTracker key={current.id} log={current} onUpdated={handleUpdated} />
@@ -437,7 +438,7 @@ export function MediaItemView({ itemRef }: { itemRef: MediaItemRef }) {
                   <button
                     type="button"
                     onClick={() => deleteMyLog(current.id)}
-                    className="rounded-md px-2 py-1 text-sm text-muted hover:text-danger"
+                    className="min-h-11 rounded-md px-2 py-1 text-sm text-muted hover:text-danger"
                   >
                     Delete this log
                   </button>
