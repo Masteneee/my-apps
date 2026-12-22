@@ -95,6 +95,28 @@ test('real data: Centre Eaton to Place Bonaventure stays inside', () => {
   ]);
 });
 
+test('real data: on a tie, walking wins over a métro ride (no ticket, no wait)', () => {
+  const walkOnly = logic.buildGraph(PLACES, WALK_LINKS, []);
+  const steps = logic.chooseRoute(real, walkOnly, 'gare-windsor', 'lucien-lallier');
+  assert.deepStrictEqual(steps.map((s) => s.to), ['centre-bell', 'lucien-lallier']);
+  // A ride that saves steps is still used, and no route ever gets longer.
+  assert.ok(logic.chooseRoute(real, walkOnly, 'atwater', 'peel').every((s) => s.how === 'green line'));
+  for (const from of PLACES) {
+    for (const to of PLACES) {
+      const chosen = logic.chooseRoute(real, walkOnly, from.id, to.id);
+      assert.strictEqual(chosen.length, logic.findRoute(real, from.id, to.id).length);
+      const walk = logic.findRoute(walkOnly, from.id, to.id);
+      if (walk !== null && walk.length === chosen.length) assert.ok(chosen.every((s) => s.how === 'walk'), from.id + ' to ' + to.id);
+    }
+  }
+});
+
+test('chooseRoute: no route at all is null, same place is []', () => {
+  const tinyWalk = logic.buildGraph(TINY_PLACES, TINY_WALKS, []);
+  assert.strictEqual(logic.chooseRoute(tiny, tinyWalk, 'a', 'e'), null);
+  assert.deepStrictEqual(logic.chooseRoute(tiny, tinyWalk, 'b', 'b'), []);
+});
+
 // --- Weather ---
 function forecast(feels, rain, snow) {
   return {

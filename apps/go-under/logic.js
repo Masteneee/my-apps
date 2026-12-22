@@ -78,6 +78,16 @@ function findRoute(graph, fromId, toId) {
   return null;
 }
 
+// A métro stop and a walk both count as one step, so findRoute can pick a ride
+// when walking takes just as many steps. A ride costs a ticket and a wait, so
+// on a tie we walk. walkGraph is the same map without the métro lines.
+function chooseRoute(graph, walkGraph, fromId, toId) {
+  const route = findRoute(graph, fromId, toId);
+  const walkRoute = findRoute(walkGraph, fromId, toId);
+  if (walkRoute !== null && walkRoute.length <= route.length) return walkRoute;
+  return route;
+}
+
 // --- 3. Turning steps into sentences ------------------------------------------
 // Back-to-back rides on the same line become one sentence ("3 stops").
 // Returns [{ how: 'walk' or the line's name, text: 'Walk inside from ...' }].
@@ -209,5 +219,5 @@ function routeSummary(lines) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { buildGraph, findRoute, describeRoute, currentHourKey, weatherVerdict, freshMessage, routeSummary };
+  module.exports = { buildGraph, findRoute, chooseRoute, describeRoute, currentHourKey, weatherVerdict, freshMessage, routeSummary };
 }

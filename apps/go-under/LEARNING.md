@@ -125,3 +125,14 @@ Also added: a route fuzz test with odd ids (`constructor`, `toString`, `''`, emo
 **Concept: polite live regions.** `role="status"` (same as `aria-live="polite"`) waits until the screen reader is done talking, then reads the new text. Keep them small: everything inside is read each time it changes.
 
 **Try it yourself.** Make `routeSummary` also say how many métro rides the route has ("3 steps, 1 métro ride, all inside."). Write the test first in tests.js, using `describeRoute`'s `how` field to count them.
+
+## Critic pass (Dec 2026)
+
+- **Walking wins a tie.** Gare Windsor to Lucien-L'Allier said "take the orange line, 1 stop", although walking through Centre Bell is also 2 steps, with no ticket and no wait. 14 From/To pairs had this. `chooseRoute` (logic.js) searches twice, on the full map and on a map without the métro, and keeps the walk when it isn't longer.
+- **A failed forecast is retried when you come back to the tab, or when the signal returns.** Before, a failed load counted as "loaded", so "Weather unknown" stayed for 30 minutes, even with signal again. Now a failure sets `weatherLoadedAt` back to 0 (app.js). If you come back while a load is still running, `retryWhenDone` remembers it, so a failure that arrives a second later still gets one new try.
+
+**Concept: a tie-break.** Breadth-first search finds *a* shortest route, not *the* shortest: with two equally short ones, it keeps whichever it met first. If you prefer one, the code must say so.
+
+**Files:** `logic.js` (`chooseRoute`), `app.js` (uses it, and the retry), `tests.js` (2 tests; 29 before, 31 now).
+
+**Try it yourself.** Change `<=` to `<` in `chooseRoute` and run the tests. Which one fails, and why?

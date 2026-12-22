@@ -2,6 +2,7 @@
 // loads the weather. All the thinking happens in logic.js.
 
 const graph = buildGraph(PLACES, WALK_LINKS, METRO_LINES);
+const walkGraph = buildGraph(PLACES, WALK_LINKS, []);   // the same map without the métro (see chooseRoute)
 const fromSelect = document.getElementById('from');
 const toSelect = document.getElementById('to');
 
@@ -56,7 +57,7 @@ function showRoute() {
   const list = document.getElementById('route');
   list.replaceChildren();   // empty the old route
 
-  const steps = findRoute(graph, fromSelect.value, toSelect.value);
+  const steps = chooseRoute(graph, walkGraph, fromSelect.value, toSelect.value);
   if (steps === null) {
     setSummary(summary, 'No indoor route found between these two. Dress warm.');
     return;
@@ -90,9 +91,12 @@ function timeoutSignal(ms) {
 // When the forecast was last loaded. The verdict covers "the next 3 hours", so
 // a tab left open since the morning would show an old answer.
 let weatherLoadedAt = 0;
+let weatherLoading = false;    // true while we wait for the forecast
+let retryWhenDone = false;     // you came back during that wait
 
 async function showWeather() {
   weatherLoadedAt = Date.now();
+  weatherLoading = true;
   const box = document.getElementById('weather');
   const title = document.createElement('p');
   title.className = 'weather-title';
@@ -105,6 +109,9 @@ async function showWeather() {
     verdict = weatherVerdict(data.hourly, currentHourKey(new Date()));
   } catch (error) {
     verdict = { goUnder: null, reasons: ["Couldn't load the forecast. The routes still work."] };
+    // 0 means "never loaded", so coming back to the tab tries again right away
+    // instead of after 30 minutes (you may have had no signal in the métro).
+    weatherLoadedAt = 0;
   }
 
   // Three states, three classes: true -> 'under', false -> 'outside', null
@@ -123,18 +130,31 @@ async function showWeather() {
     p.textContent = reason;
     box.appendChild(p);
   }
+
+  weatherLoading = false;
+  const retry = retryWhenDone && weatherLoadedAt === 0;   // 0 = this load failed
+  retryWhenDone = false;
+  if (retry) showWeather();
+}
+
+// Loads the forecast again if it is over 30 minutes old or the last load failed.
+// If a load is still running, we don't start a second one: we note that you
+// came back, and showWeather tries once more if that load ends up failing.
+function refreshWeather() {
+  if (weatherLoading) retryWhenDone = true;
+  else if (Date.now() - weatherLoadedAt > 30 * 60 * 1000) showWeather();
 }
 
 fillSelects();
 showRoute();
 showWeather();
 
-// Coming back to the tab after more than 30 minutes: load the forecast again.
 // 'visibilitychange' fires when you switch tabs or lock the phone. We only
-// reload on coming BACK, and only if the forecast is old, to save requests.
+// refresh on coming BACK. 'online' fires when the signal returns.
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && Date.now() - weatherLoadedAt > 30 * 60 * 1000) showWeather();
+  if (document.visibilityState === 'visible') refreshWeather();
 });
+window.addEventListener('online', refreshWeather);
 
 fromSelect.addEventListener('change', () => { savePicks(); showRoute(); });
 toSelect.addEventListener('change', () => { savePicks(); showRoute(); });
