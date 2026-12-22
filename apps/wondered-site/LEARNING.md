@@ -638,3 +638,14 @@ Tests: 143 before, 147 after.
 
 ### Exercise
 On a page with the slider, turn on a screen reader and move the slider with the arrow keys, fast. Count how many sentences you hear. Then, in `SliderDemo.astro`, change `SPEAK_AFTER_MS` to `0` and try again. Which one would you rather use, and why?
+
+## Critic pass (Dec 2026)
+
+**Numbered lists have their numbers back.** "The chain reaction" on the onion page is a `1. 2. 3.` list in the .mdx file, but the page showed three lines with no numbers. Tailwind removes the style of every list; the template gave it back to bullet lists (`ul`) and forgot numbered ones (`ol`).
+
+**Concept: a CSS reset.** Tailwind starts by removing the browser's own styles (heading sizes, bullets, numbers), so you only see what you ask for. Text written in Markdown has no classes, so its parent must style it: `[&_ol]:list-decimal` means "every `ol` inside me gets numbers".
+
+**File:** `src/pages/questions/[slug].astro` (two classes on the long answer's box). No new test: it's layout only, checked in the browser.
+
+### Exercise
+Write a `> quote` in an .mdx file and look at the page. It looks like a normal paragraph: which class would you add to that same line to give `blockquote` a left border?

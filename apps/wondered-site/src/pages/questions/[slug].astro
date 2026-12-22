@@ -57,7 +57,7 @@ const { Content } = await render(question);
          lines make your eyes lose their place), and generous line spacing.
          Tailwind removes default heading/list styles, so we restyle MDX output here:
          [&_h2] means "every h2 inside this div". -->
-    <div class="mt-10 max-w-[65ch] space-y-5 text-lg leading-[1.7] [&_a]:text-accent [&_a]:underline [&_a]:underline-offset-4 [&_h2]:mt-12 [&_h2]:font-serif [&_h2]:text-3xl [&_h2]:leading-tight [&_h2]:font-medium [&_h2]:tracking-tight [&_strong]:font-semibold [&_ul]:list-disc [&_ul]:pl-6">
+    <div class="mt-10 max-w-[65ch] space-y-5 text-lg leading-[1.7] [&_a]:text-accent [&_a]:underline [&_a]:underline-offset-4 [&_h2]:mt-12 [&_h2]:font-serif [&_h2]:text-3xl [&_h2]:leading-tight [&_h2]:font-medium [&_h2]:tracking-tight [&_strong]:font-semibold [&_ol]:list-decimal [&_ol]:pl-6 [&_ul]:list-disc [&_ul]:pl-6">
       <!-- components={...} makes these usable in any .mdx file without an import line. -->
       <Content components={{ SliderDemo }} />
     </div>
