@@ -13,7 +13,7 @@ import { courseErrorField } from "@/lib/study/validation";
 import type { Review } from "@/lib/study";
 import { ExamReadiness } from "./ExamReadiness";
 import { MasteryLegend, MasteryStrip } from "./MasteryMap";
-import { buttonPrimary, buttonSecondaryInline, card, input, label, link } from "./ui";
+import { buttonPrimary, buttonSecondaryInline, card, input, label, link, tapLink } from "./ui";
 import { useStudy } from "./useStudy";
 import { SkeletonPage } from "./Skeleton";
 import { EmptyPage } from "./EmptyPage";
@@ -169,39 +169,9 @@ export function CourseView({ courseId }: { courseId: string }) {
         />
       </div>
 
-      <ExamDates
-        dates={course.examDates}
-        value={examDate}
-        onChange={setExamDate}
-        onAdd={() => examDate && saveExamDates([...course.examDates, examDate], `Examen du ${longDate(examDate)} ajouté.`)}
-        onRemove={(d) => {
-          // The "Retirer" button disappears with its date: the focus goes to the date box.
-          focusSoon("exam-date");
-          return saveExamDates(course.examDates.filter((x) => x !== d), `Examen du ${longDate(d)} retiré.`);
-        }}
-        error={examError}
-      />
-
-      <ExamReadiness
-        counts={sumCounts([...mastery.values()].map((m) => m.counts))}
-        reviews={reviews}
-        today={localDate(new Date().toISOString())}
-        exam={nextExam(course.examDates, localDate(new Date().toISOString()))}
-      />
-
-      <section className={`${card} flex items-center justify-between gap-3`} aria-label="Concentration">
-        <p className="text-sm">
-          {focusMinutes ? (
-            <><span className="font-semibold">{formatDuration(focusMinutes)}</span> de concentration cette semaine</>
-          ) : (
-            <span className="text-muted">Pas encore de session cette semaine.</span>
-          )}
-        </p>
-        <Link href={`/concentration?cours=${course.id}`} className={`${buttonSecondaryInline} px-4 text-sm`}>
-          Juste 5 minutes
-        </Link>
-      </section>
-
+      {/* The decks come first: "Réviser" is what you open this page for. The
+          exam dates and the stats follow. (Moved in the page itself, not with
+          CSS, so the Tab key follows the same order as the eyes.) */}
       {decks.length === 0 ? (
         <EmptyPage picture="cards" title="Pas encore de paquet" className={card}>
           Un paquet = un chapitre ou un thème, par exemple « Intégration par parties ». Crée le premier plus bas.
@@ -238,6 +208,39 @@ export function CourseView({ courseId }: { courseId: string }) {
         </ul>
         </section>
       )}
+
+      <ExamDates
+        dates={course.examDates}
+        value={examDate}
+        onChange={setExamDate}
+        onAdd={() => examDate && saveExamDates([...course.examDates, examDate], `Examen du ${longDate(examDate)} ajouté.`)}
+        onRemove={(d) => {
+          // The "Retirer" button disappears with its date: the focus goes to the date box.
+          focusSoon("exam-date");
+          return saveExamDates(course.examDates.filter((x) => x !== d), `Examen du ${longDate(d)} retiré.`);
+        }}
+        error={examError}
+      />
+
+      <ExamReadiness
+        counts={sumCounts([...mastery.values()].map((m) => m.counts))}
+        reviews={reviews}
+        today={localDate(new Date().toISOString())}
+        exam={nextExam(course.examDates, localDate(new Date().toISOString()))}
+      />
+
+      <section className={`${card} flex items-center justify-between gap-3`} aria-label="Concentration">
+        <p className="text-sm">
+          {focusMinutes ? (
+            <><span className="font-semibold">{formatDuration(focusMinutes)}</span> de concentration cette semaine</>
+          ) : (
+            <span className="text-muted">Pas encore de session cette semaine.</span>
+          )}
+        </p>
+        <Link href={`/concentration?cours=${course.id}`} className={`${buttonSecondaryInline} px-4 text-sm`}>
+          Juste 5 minutes
+        </Link>
+      </section>
 
       <MixedReview courseId={course.id} decks={decks.filter((d) => d.cardCount > 0)} />
 
@@ -304,7 +307,7 @@ function ExamDates(props: {
           {props.dates.map((d) => (
             <li key={d} className="flex items-center justify-between gap-3">
               <span className={d < today ? "text-muted line-through" : ""}>{longDate(d)}</span>
-              <button type="button" className={`${link} text-muted`} onClick={() => props.onRemove(d)} aria-label={`Retirer l'examen du ${longDate(d)}`}>Retirer</button>
+              <button type="button" className={`${tapLink} text-muted`} onClick={() => props.onRemove(d)} aria-label={`Retirer l'examen du ${longDate(d)}`}>Retirer</button>
             </li>
           ))}
         </ul>

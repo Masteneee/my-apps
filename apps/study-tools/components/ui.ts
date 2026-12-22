@@ -22,6 +22,11 @@ export const label = "block text-sm font-medium text-ink";
 
 export const link = "font-medium text-accent underline-offset-4 hover:underline";
 
+// The same link, but 44px tall (min-h-11) so a finger can hit it. Only the
+// touch area grows: the words keep their size. Use it for a small action that
+// sits alone in a row ("Retirer", "Modifier", "Voir la réponse").
+export const tapLink = `${link} inline-flex min-h-11 items-center`;
+
 // The same button for a row (next to a text box): only as wide as its text.
 // Adding "w-auto" after buttonSecondary doesn't work: both classes are in the
 // list and Tailwind's own order decides which wins (w-full did, and the

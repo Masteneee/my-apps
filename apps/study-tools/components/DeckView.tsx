@@ -11,7 +11,7 @@ import { decodeImportFile, MAX_IMPORT_BYTES, parseCardsCsv } from "@/lib/study/c
 import { localDate, newStartedToday, nextExam, planDeck } from "@/lib/study/sm2";
 import { deckErrorField } from "@/lib/study/validation";
 import { RichText } from "./RichText";
-import { buttonPrimary, buttonSecondary, card, input, label, link } from "./ui";
+import { buttonPrimary, buttonSecondary, card, input, label, link, tapLink } from "./ui";
 import { useStudy } from "./useStudy";
 import { SkeletonPage } from "./Skeleton";
 import { EmptyPage } from "./EmptyPage";
@@ -307,9 +307,11 @@ export function DeckView({ deckId }: { deckId: string }) {
                 reader says WHICH card "Modifier" is for, not "Modifier" ten times. */}
             <div id={`front-${c.id}`} className="text-ink"><RichText text={c.front} /></div>
             <div className="mt-2 border-t border-line pt-2 text-muted"><RichText text={c.back} /></div>
-            <div className="mt-3 flex gap-4 text-sm">
-              <button id={`edit-${c.id}`} type="button" className={link} aria-describedby={`front-${c.id}`} onClick={() => startEdit(c)}>Modifier</button>
-              <button type="button" className={`${link} text-muted`} aria-describedby={`front-${c.id}`} onClick={() => remove(c)}>Supprimer</button>
+            {/* 44px tall links with more room between them, so a thumb doesn't
+                hit "Supprimer" by mistake. -mb-3 gives back the extra height. */}
+            <div className="-mb-3 mt-1 flex gap-6 text-sm">
+              <button id={`edit-${c.id}`} type="button" className={tapLink} aria-describedby={`front-${c.id}`} onClick={() => startEdit(c)}>Modifier</button>
+              <button type="button" className={`${tapLink} text-muted`} aria-describedby={`front-${c.id}`} onClick={() => remove(c)}>Supprimer</button>
             </div>
           </li>
         ))}
@@ -360,7 +362,9 @@ function TodayPlan({ deckId, cards, reviews, examDates }: { deckId: string; card
       <p className="text-sm text-muted">
         {plan.learned} apprise{plan.learned === 1 ? "" : "s"}
         {plan.newLeft > 0 && ` · ${plan.newLeft} nouvelle${plan.newLeft === 1 ? "" : "s"} pour les prochains jours`}
-        {exam && " · mode examen"}
+        {/* Says what an exam date changes (dueDate in lib/study/sm2.ts: a card
+            never waits more than half the days left before the exam). */}
+        {exam && " · examen prévu : les cartes reviennent plus souvent quand il approche"}
       </p>
       <div className="flex flex-col gap-2 sm:flex-row">
         {toDo > 0 && (

@@ -246,7 +246,10 @@ export function ReviewView({ source, all = false, max = null }: { source: Review
         // order): "Comment ça s'est passé ?" is read, then Tab goes to the buttons.
         <div id="grades" role="group" aria-label="Comment ça s'est passé ? (touches 1 à 4)" tabIndex={-1} className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {GRADES.map((g) => (
-            <button key={g} type="button" onClick={() => grade(g)} className="min-h-12 rounded-xl border border-line px-3 font-medium motion-safe:transition hover:bg-accent-soft">
+            // A hint of colour on two of the four: red for "À revoir" (the card
+            // comes back soon) and blue for "Bien" (the usual answer). The word
+            // is still there, so colour is never the only clue.
+            <button key={g} type="button" onClick={() => grade(g)} className={`min-h-12 rounded-xl border px-3 font-medium motion-safe:transition hover:bg-accent-soft ${g === 1 ? "border-danger text-danger" : g === 3 ? "border-accent bg-accent-soft" : "border-line"}`}>
               {GRADE_LABELS[g]} <span className="text-xs text-muted">({g})</span>
             </button>
           ))}

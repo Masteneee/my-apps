@@ -7,7 +7,7 @@
 // - closing it ("Garder") puts the focus back on the link that opened it.
 
 import { useId, useState } from "react";
-import { buttonSecondary, card, link } from "./ui";
+import { buttonSecondary, card, tapLink } from "./ui";
 import { focusSoon } from "./useAnnounce";
 
 export function ConfirmRow(props: {
@@ -30,7 +30,7 @@ export function ConfirmRow(props: {
 
   if (!open) {
     return (
-      <button id={openerId} type="button" className={`${link} text-sm text-muted`} onClick={() => setOpen(true)}>
+      <button id={openerId} type="button" className={`${tapLink} text-sm text-muted`} onClick={() => setOpen(true)}>
         {props.openLabel}
       </button>
     );

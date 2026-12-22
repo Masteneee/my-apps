@@ -8,7 +8,7 @@ import type { Course, StudySlot, StudyStore } from "@/lib/study";
 import { slotsToIcs } from "@/lib/study/ics";
 import { localDate } from "@/lib/study/sm2";
 import { describeSlot, WEEKDAYS } from "@/lib/study/slots";
-import { buttonPrimary, buttonSecondary, card, input, label, link } from "./ui";
+import { buttonPrimary, buttonSecondary, card, input, label, tapLink } from "./ui";
 import { focusSoon, useAnnounce } from "./useAnnounce";
 import { neighbourAfterRemoval } from "@/lib/a11y";
 
@@ -104,7 +104,7 @@ export function SlotPlanner({ store, courses, footer }: { store: StudyStore; cou
                 <span className="block first-letter:uppercase">{describeSlot(s)}</span>
                 {s.courseId && <span className="text-sm text-muted">{courseName(s.courseId)}</span>}
               </span>
-              <button id={`remove-slot-${s.id}`} type="button" className={`${link} shrink-0 text-sm text-muted`} onClick={() => remove(s.id)} aria-label={`Retirer ${describeSlot(s)}`}>
+              <button id={`remove-slot-${s.id}`} type="button" className={`${tapLink} shrink-0 text-sm text-muted`} onClick={() => remove(s.id)} aria-label={`Retirer ${describeSlot(s)}`}>
                 Retirer
               </button>
             </li>

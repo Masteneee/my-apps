@@ -55,10 +55,13 @@ export function TodayPlan({ store, courses, decks, today }: { store: StudyStore;
               <li key={item.deckId}>
                 <Link href={`/paquet/${item.deckId}/reviser?max=${item.take}`} className="flex items-center justify-between gap-3 py-3 hover:text-accent">
                   <span className="min-w-0">
-                    <span className="block truncate font-medium">{item.courseName} · {item.deckName}</span>
-                    {days !== null && (
-                      <span className="text-sm text-muted">{days === 0 ? "Examen aujourd'hui" : `Examen dans ${days} jour${days === 1 ? "" : "s"}`}</span>
-                    )}
+                    {/* The deck name first and whole (it wraps instead of being cut):
+                        it is what tells two rows of the same course apart. */}
+                    <span className="block font-medium">{item.deckName}</span>
+                    <span className="block text-sm text-muted">
+                      {item.courseName}
+                      {days !== null && (days === 0 ? " · Examen aujourd'hui" : ` · Examen dans ${days} jour${days === 1 ? "" : "s"}`)}
+                    </span>
                   </span>
                   <span className="shrink-0 tabular-nums">{item.take} →</span>
                 </Link>

@@ -857,3 +857,24 @@ Turn on VoiceOver (Mac: Cmd+F5) or NVDA (Windows, free). On a deck page, delete 
 
 ### Exercise
 You may want the eve of the exam free of NEW cards, just for reviewing. In `newLimit`, spread the cards over one day less (`daysBetween(today, exam) - 1`), but never divide by 0: what should happen on the eve itself? Predict what the four « every card is seen before the exam » tests will say, then run them.
+
+## Design pass (Dec 2026)
+
+A review of the real screens (phone and laptop, light and dark) found five things worth fixing. No new feature, nothing changes in what is saved.
+
+**1. Home cut the deck name.** A row read « Calcul intégral · Intégration par par… »: the course name whole, and the part that tells two rows apart cut off. The deck name is now on its own line and wraps; the course and the exam are on the small line under it (`components/TodayPlan.tsx`).
+
+**2. Four grade buttons that looked the same.** « À revoir » now has a red border and red text, « Bien » (the usual answer) a blue border on a light blue background. « Difficile » and « Facile » stay plain (`components/ReviewView.tsx`). The word is still on each button, so colour is never the only clue, and each colour pair was checked: at least 5.3:1 for text in both themes (the rule is 4.5:1).
+
+**3. The decks come first on the course page.** You open a course to press « Réviser », but on a phone the decks started two screens down, under the exam dates and the stats. The block was moved up in `components/CourseView.tsx`.
+
+**The concept: order in the code = order for the keyboard.** CSS can show things in another order (`order-first`, `flex-col-reverse`), but the Tab key and screen readers follow the order in the code. So when the reading order should change, move the block itself. Then eyes, keyboard and screen reader all agree.
+
+**4. « Modifier » and « Supprimer » were 20px tall and close together.** A thumb needs about 44px. `tapLink` in `components/ui.ts` is the usual link, 44px tall: only the touch area grows, the words keep their size. It is also used for « Retirer » (exam dates, study slots), « Voir la réponse » and « Supprimer ce cours / ce paquet ». Negative margins (`-mb-3`) give most of the extra height back, so a flashcard grows by only 4px. The exam dates and study slots do get taller.
+
+**5. « mode examen » explained nothing.** The deck page now says « examen prévu : les cartes reviennent plus souvent quand il approche ». That is what `dueDate()` in `lib/study/sm2.ts` does: with an exam ahead, a card never waits more than half the days left before the eve.
+
+**Files.** `components/TodayPlan.tsx`, `ReviewView.tsx`, `CourseView.tsx`, `DeckView.tsx`, `MistakesView.tsx`, `SlotPlanner.tsx`, `ConfirmRow.tsx`, `ui.ts`, `README.md`. Tests: 262 before, 262 after (no logic changed).
+
+### Exercise
+On the course page, press Tab from the top and say out loud what gets the focus. Then, only as an experiment, add `flex flex-col-reverse` to the page's outer `<div>`: the screen is upside down, but what does Tab do? Undo it afterwards.

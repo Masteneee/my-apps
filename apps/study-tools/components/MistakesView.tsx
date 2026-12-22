@@ -10,7 +10,7 @@ import { useEffect, useState } from "react";
 import type { Course, DeckWithCount } from "@/lib/study";
 import { mistakeNotebook, type Mistake } from "@/lib/study/mastery";
 import { RichText } from "./RichText";
-import { buttonPrimary, card, link } from "./ui";
+import { buttonPrimary, card, link, tapLink } from "./ui";
 import { useStudy } from "./useStudy";
 import { SkeletonPage } from "./Skeleton";
 import { EmptyPage } from "./EmptyPage";
@@ -102,7 +102,7 @@ export function MistakesView({ courseId }: { courseId: string }) {
                       <RichText text={m.card.back} />
                     </div>
                   ) : null}
-                  <button type="button" className={`${link} mt-2 text-sm`} onClick={() => toggle(m.card.id)} aria-expanded={shown.has(m.card.id)}>
+                  <button type="button" className={`${tapLink} -mb-2 text-sm`} onClick={() => toggle(m.card.id)} aria-expanded={shown.has(m.card.id)}>
                     {shown.has(m.card.id) ? "Cacher la réponse" : "Voir la réponse"}
                   </button>
                 </div>
