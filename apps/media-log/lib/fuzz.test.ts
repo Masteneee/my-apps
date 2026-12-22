@@ -135,7 +135,7 @@ describe("fuzz: pasted names and addresses", () => {
 
   it("the progress box gives null, NaN or a real number, and the checks never throw", () => {
     for (let i = 0; i < RUNS * 2; i++) {
-      const value = parseProgressText(randomText(6));
+      const value = parseProgressText(randomText(6), pick(["hour", "page", null] as const));
       expect(value === null || Number.isNaN(value) || Number.isFinite(value)).toBe(true);
       expect(() => validateProgress(pick(["book", "game", "anime", "movie"] as const), value, null, pick([null, 12]))).not.toThrow();
     }

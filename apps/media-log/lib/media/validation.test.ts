@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { LogWithMedia, MediaResult, NewLogInput } from "./types";
+import type { LogUpdateInput, LogWithMedia, MediaResult, NewLogInput } from "./types";
 import {
+  changedParts,
   isValidDate,
   localToday,
   mediaItemFields,
@@ -307,6 +308,51 @@ describe("planLogUpdate (the progress tracker)", () => {
     expect(planLogUpdate(animeLog(), { status: "binged", progress: 1, progressUnit: "episode" }, TODAY).ok).toBe(false);
   });
 
+  // Rating, review and date (Dec 2026): before, they were fixed once the log was saved.
+  const DONE = { status: "completed", progress: 25, progressUnit: "episode" } as const;
+  const doneLog = () => animeLog({ ...DONE, rating: 3, review_text: "Fine", finished_at: "2026-10-01" });
+
+  it("changes the rating, the review and the date of a saved log", () => {
+    const result = planLogUpdate(doneLog(), { ...DONE, rating: 4.5, reviewText: " Better now ", finishedAt: "2026-09-30" }, TODAY);
+    expect(result.ok && result.value).toMatchObject({ rating: 4.5, review_text: "Better now", finished_at: "2026-09-30" });
+  });
+
+  it("clears them with null and an empty review", () => {
+    const result = planLogUpdate(doneLog(), { ...DONE, rating: null, reviewText: "  ", finishedAt: null }, TODAY);
+    expect(result.ok && result.value).toMatchObject({ rating: null, review_text: null, finished_at: null });
+  });
+
+  it("leaves the rating and review out of the save when the change doesn't mention them (+1 ep)", () => {
+    const result = planLogUpdate(doneLog(), DONE, TODAY);
+    expect(result.ok && Object.keys(result.value)).not.toContain("rating");
+    expect(result.ok && Object.keys(result.value)).not.toContain("review_text");
+  });
+
+  it("refuses a bad rating, a future or impossible date and a review that's too long, and says which box", () => {
+    const log = doneLog();
+    const fieldOf = (extra: Partial<LogUpdateInput>) => {
+      const result = planLogUpdate(log, { ...DONE, ...extra }, TODAY);
+      return result.ok ? "saved" : result.field;
+    };
+    expect(fieldOf({ rating: 3.3 })).toBe("rating");
+    expect(fieldOf({ finishedAt: "2026-11-06" })).toBe("finished-at");
+    expect(fieldOf({ finishedAt: "2026-02-30" })).toBe("finished-at");
+    expect(fieldOf({ reviewText: "x".repeat(5001) })).toBe("review");
+  });
+
+  it("lets a rated log go back to 'Want to watch' once the rating is removed", () => {
+    const planned = { status: "planned", progress: null, progressUnit: null } as const;
+    expect(planLogUpdate(doneLog(), { ...planned, rating: 3 }, TODAY)).toMatchObject({ ok: false, field: "rating" });
+    const result = planLogUpdate(doneLog(), { ...planned, rating: null }, TODAY);
+    expect(result.ok && result.value).toMatchObject({ status: "planned", rating: null, finished_at: null });
+  });
+
+  it("drops the finished date when the log isn't finished anymore", () => {
+    const change = { status: "in_progress", progress: 25, progressUnit: "episode", finishedAt: "2026-10-01" } as const;
+    const result = planLogUpdate(doneLog(), change, TODAY);
+    expect(result.ok && result.value.finished_at).toBeNull();
+  });
+
   it("tracks game hours and never auto-finishes on hours", () => {
     const game = animeLog({
       progress: null,
@@ -315,5 +361,40 @@ describe("planLogUpdate (the progress tracker)", () => {
     });
     const result = planLogUpdate(game, { status: "in_progress", progress: 120, progressUnit: "hour" }, TODAY);
     expect(result.ok && result.value).toMatchObject({ status: "in_progress", progress: 120, progress_unit: "hour" });
+  });
+});
+
+describe("changedParts (what the tracker's Save button sends)", () => {
+  const log = { status: "completed", progress: 100, progress_unit: "page", rating: 4, review_text: "Good", finished_at: "2026-11-01" } as const;
+  const form = { status: "completed", progress: 100, unit: "page", rating: 4, review: "Good", finishedAt: "2026-11-01" } as const;
+  // toEqual treats "undefined" and "not there" as the same.
+  const nothing = {};
+
+  it("sends nothing you didn't change", () => {
+    expect(changedParts(log, form)).toEqual(nothing);
+    expect(changedParts({ ...log, rating: null, review_text: null, finished_at: null }, { ...form, rating: null, review: "", finishedAt: "" })).toEqual(nothing);
+  });
+
+  it("sends what you changed, and null or empty text when you cleared it", () => {
+    expect(changedParts(log, { ...form, rating: 5 })).toEqual({ ...nothing, rating: 5 });
+    expect(changedParts(log, { ...form, rating: null, review: "", finishedAt: "" })).toEqual({ rating: null, reviewText: "", finishedAt: null });
+  });
+
+  it("sends the progress and its unit together, when either changed", () => {
+    expect(changedParts(log, { ...form, progress: 120 })).toEqual({ progress: 120, progressUnit: "page" });
+    expect(changedParts(log, { ...form, unit: "percent" })).toEqual({ progress: 100, progressUnit: "percent" });
+    expect(changedParts(log, { ...form, progress: null })).toEqual({ progress: null, progressUnit: "page" });
+    // No progress saved, box still empty: the unit shown in the form isn't a change.
+    expect(changedParts({ ...log, progress: null, progress_unit: null }, { ...form, progress: null })).toEqual(nothing);
+  });
+
+  it("sends the status only when you picked another one", () => {
+    expect(changedParts(log, { ...form, status: "dropped" })).toEqual({ status: "dropped" });
+  });
+
+  it("always sends the date when it's only finished now, so a cleared date stays empty", () => {
+    const watching = { ...log, status: "in_progress", finished_at: null } as const;
+    expect(changedParts(watching, { ...form, finishedAt: "" }).finishedAt).toBeNull();
+    expect(changedParts(watching, { ...form, status: "in_progress", finishedAt: "2026-11-01" }).finishedAt).toBeUndefined();
   });
 });

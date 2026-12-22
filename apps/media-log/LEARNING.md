@@ -2141,3 +2141,23 @@ On a list with at least three titles, use only the keyboard: Tab to the second t
 ### Review fixes
 A review of this pass found focus and announcements that still went wrong. Focus now only moves after something slow (a save, an import, an Undo) if you're still where you were (`focusStillIdle` in `lib/ui/a11y.ts`), and "Log it" remembers WHICH title (`data-return-focus={mediaResultKey(media)}`), not its position, because the lists change while the form is open. A status line is only read when its text changes and only if it was already on the page, so the search count is now one always-present line, repeated messages name their title or search, and nothing that gets focus sits inside a live region too (it was read twice).
 The duplicate-challenge message now shows on screen, "Add to list" stays focusable once the title is in every list (`aria-disabled`), and the import's progress line takes focus once instead of on every title.
+
+## Edit a saved log, and "12,5" hours (Dec 2026)
+**What you see.** On a title's page, "My log" now also has your rating, your review and (once it's finished) the date. Before, only the status and the progress could change after saving, so an anime you tracked to its last episode could never get its stars. When "+1 ep" reaches the end, the line now adds "You can rate it above."
+
+**"Missing" is not the same as "empty".** The "+1 ep" button and the Save button both call `updateLog`, but "+1" knows nothing about your rating. So in `LogUpdateInput` every part is optional, with three meanings: `rating: 4` = change it, `rating: null` = clear it, no `rating` at all (`undefined`) = don't touch it. That's why `planLogUpdate` compares with `=== undefined` and not with `if (!change.rating)`: the short version can't tell "clear it" from "leave it". `reviewText` ("" clears it) and `finishedAt` work the same way.
+
+**An old tab must not win.** Save used to send every box each time. With the same title open in two tabs, pressing Save in the old one put the old rating back, and a book you had just finished went back to "Reading, page 100" without its date. The status and progress follow the same rule as the rating now. `changedParts` (`lib/media/validation.ts`) compares the boxes with the log the form started from and sends only what you changed (the number and its unit always go together: 50 can be a page or a percentage). One exception: when the log is only finished now, the date is always sent, because leaving it out means "use today" and you may have cleared it on purpose.
+
+**You can keep typing while it saves.** After a save, the boxes show what was really saved, but only if they still hold what you sent: `setReview((now) => (now === review ? saved : now))`. `now` is the text at this moment; `review` is the text from when you pressed Save. Every box does this, except that "+1" always shows its new number.
+
+**Nothing else had to change.** The year recap, tier list, taste match and averages aren't stored: each page works them out from the logs, so they follow an edit by themselves. The tests in `mock.test.ts` check that. Only "Reviews", lower on the same page, had its own copy, so `handleUpdated` asks for it again.
+
+**Two rules worth knowing.** If you cleared the rating of a rewatch, the tier list, average and taste match use your last rated log of that title (they always skipped logs with no rating). And a row you chose yourself on your tier list stays, even if the stars change.
+
+**A number box can lie.** With `type="number"`, Chrome in English throws the comma away before our code sees it: "12,5" hours arrived as "125" and was saved. The progress box is now `type="text"` with `inputMode="decimal"` (phones still show the number keypad), so `parseProgressText` gets what you typed and turns "12,5" into 12.5. Only for hours: "1,000" pages would have become page 1, so for any other unit a comma or a dot gets "Use a whole number of pages."
+
+**Files.** `lib/media/types.ts` (`LogUpdateInput`), `lib/media/progress.ts` (`parseProgressText`), `lib/media/validation.ts` (`changedParts`, `planLogUpdate`; the review and date checks are now two small functions shared with the log form), `components/ProgressTracker.tsx`, `components/ProgressField.tsx`, `components/MediaItemView.tsx`. No database change: the columns and the "only your own logs" rule were already there.
+
+### Exercise
+The tracker can't change "I've seen it before (rewatch)" yet. Add `rewatch?: boolean` to `LogUpdateInput`, and in `planLogUpdate` use `change.rewatch ?? log.rewatch`. Why is `??` right here, and what would `||` do when you untick the box? Write that test first, then add the checkbox to `ProgressTracker.tsx` (copy it from `LogMediaForm.tsx`).

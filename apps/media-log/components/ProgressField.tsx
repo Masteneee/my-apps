@@ -38,17 +38,18 @@ export function ProgressField({ id, label, type, totalUnits, value, unit, onValu
       <div className="mt-1 flex flex-wrap items-center gap-2">
         <input
           id={id}
-          type="number"
-          // Hours can be 12.5, so phones need the keypad with a dot; the rest are whole numbers.
+          // "text", not "number": Chrome in English silently drops the comma from a
+          // number box, so "12,5" hours became 125. As text, parseProgressText() gets
+          // what you really typed, and validateProgress() checks it (0 or more, not past the end).
+          type="text"
+          autoComplete="off"
+          // Hours can be 12.5, so phones need the keypad with a decimal key; the rest are whole numbers.
           inputMode={unit === "hour" ? "decimal" : "numeric"}
-          min={0}
-          max={unit === "percent" ? 100 : (totalUnits ?? undefined)}
-          step={unit === "hour" ? 0.1 : 1}
           value={value}
           onChange={(e) => onValueChange(e.target.value)}
           aria-invalid={invalid || undefined}
           aria-describedby={describedBy || undefined}
-          className="w-24 rounded-md border border-line-strong bg-page px-3 py-2 outline-none focus:border-accent"
+          className="min-h-11 w-24 rounded-md border border-line-strong bg-page px-3 py-2 outline-none focus:border-accent"
         />
         {units.length > 1 ? (
           // Books: pick pages or percent. The <select> has its own (hidden) label for screen readers.
@@ -60,7 +61,7 @@ export function ProgressField({ id, label, type, totalUnits, value, unit, onValu
               id={`${id}-unit`}
               value={unit}
               onChange={(e) => onUnitChange(e.target.value as ProgressUnit)}
-              className="rounded-md border border-line-strong bg-page px-2 py-2 text-sm outline-none focus:border-accent"
+              className="min-h-11 rounded-md border border-line-strong bg-page px-2 py-2 text-sm outline-none focus:border-accent"
             >
               {units.map((option) => (
                 <option key={option} value={option}>

@@ -1,12 +1,13 @@
 "use client";
 // The progress tracker on an item page: change the status, type how far you
 // are, or press the quick "+1 ep" button (saved right away, like on AniList).
+// It's also where you rate, review, or correct the date of a log you already saved.
 // The rules (24/24 = finished, "Want to watch" + progress = "Watching"...) are in
 // planLogUpdate() in lib/media/validation.ts; the store applies them and saves.
 
 import { useEffect, useRef, useState } from "react";
 import { getMediaStore, type LogWithMedia } from "@/lib/media";
-import { statusLabel, wordsFor } from "@/lib/media/display";
+import { ratingToStars, statusLabel, wordsFor } from "@/lib/media/display";
 import {
   defaultProgressUnit,
   formatProgress,
@@ -17,7 +18,7 @@ import {
   stepLabel,
 } from "@/lib/media/progress";
 import { LOG_STATUSES, type LogStatus, type LogUpdateInput, type ProgressUnit } from "@/lib/media/types";
-import { localToday, planLogUpdate, type LogField } from "@/lib/media/validation";
+import { changedParts, localToday, planLogUpdate, RATING_OPTIONS, REVIEW_MAX, type LogField } from "@/lib/media/validation";
 import { ProgressBar } from "./ProgressBar";
 import { ProgressField } from "./ProgressField";
 
@@ -33,6 +34,9 @@ export function ProgressTracker({ log, onUpdated }: Props) {
   const [status, setStatus] = useState<LogStatus>(log.status);
   const [progressText, setProgressText] = useState(log.progress === null ? "" : String(log.progress));
   const [unit, setUnit] = useState<ProgressUnit | null>(log.progress_unit ?? defaultProgressUnit(media.type));
+  const [rating, setRating] = useState<number | null>(log.rating);
+  const [review, setReview] = useState(log.review_text ?? "");
+  const [finishedAt, setFinishedAt] = useState(log.finished_at ?? ""); // "" = no date
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -60,21 +64,49 @@ export function ProgressTracker({ log, onUpdated }: Props) {
     if (document.activeElement === document.body) summary.current?.focus();
   });
 
-  async function save(change: LogUpdateInput) {
+  // Marks the box the error is about, and ties it to the error's sentence (same as the log form).
+  const invalid = (field: LogField, hint?: string) => {
+    const bad = errorField === field;
+    const describedBy = [hint, bad ? "tracker-error" : null].filter(Boolean).join(" ");
+    return { "aria-invalid": bad || undefined, "aria-describedby": describedBy || undefined };
+  };
+
+  function changeStatus(next: LogStatus) {
+    setStatus(next);
+    // Just finished it? Suggest today. A log that was already finished keeps its date (or no date).
+    if (next === "completed" && log.status !== "completed" && finishedAt === "") setFinishedAt(localToday());
+  }
+
+  async function save(change: LogUpdateInput, isStep = false) {
     if (busy) return; // buttons stay focusable while saving (aria-disabled), so check here
     setBusy(true);
     setError(null);
     setErrorField(null);
     setNote(null);
+    // Changed but not part of this save (the quick "+1" sends neither): keep them in their boxes.
+    const keepRating = change.rating === undefined && rating !== log.rating;
+    const keepReview = change.reviewText === undefined && review !== (log.review_text ?? "");
     try {
       const updated = await getMediaStore().updateLog(log.id, change);
       // Show what was really saved (the rules may have changed the status).
-      setStatus(updated.status);
-      setProgressText(updated.progress === null ? "" : String(updated.progress));
-      if (updated.status === "completed" && log.status !== "completed") {
-        // Reaching the end deserves more than a grey line.
-        setNote(`${statusLabel("completed", media.type)}! It's in your diary now.`);
-      } else if (updated.status !== change.status) {
+      // Each box only if it still holds what it held when you pressed Save
+      // (`status`, `rating`... are the values from that moment): what you changed
+      // while it was saving stays. The "+1" always shows its new number.
+      const savedProgress = updated.progress === null ? "" : String(updated.progress);
+      setStatus((now) => (now === status ? updated.status : now));
+      setProgressText((now) => (isStep || now === progressText ? savedProgress : now));
+      setUnit((now) => (isStep || now === unit ? (updated.progress_unit ?? now) : now));
+      setFinishedAt((now) => (now === finishedAt ? (updated.finished_at ?? "") : now));
+      if (!keepRating) setRating((now) => (now === rating ? updated.rating : now));
+      if (!keepReview) setReview((now) => (now === review ? (updated.review_text ?? "") : now));
+      // A save without a status or progress can still bring back a new status,
+      // saved in another tab. This save didn't do that, so it only says "Saved".
+      const moved = change.status !== undefined || change.progress !== undefined;
+      if (moved && updated.status === "completed" && log.status !== "completed") {
+        // Reaching the end deserves more than a grey line. It's also the moment you want to rate it.
+        const rateIt = updated.rating === null ? " You can rate it above." : "";
+        setNote(`${statusLabel("completed", media.type)}! It's in your diary now.${rateIt}`);
+      } else if (moved && updated.status !== (change.status ?? log.status)) {
         setNote(`Marked as “${statusLabel(updated.status, media.type)}”.`);
       } else {
         // Say it was saved too: the bar moving is only seen, not heard.
@@ -91,14 +123,15 @@ export function ProgressTracker({ log, onUpdated }: Props) {
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const change = { status, progress: unit ? parseProgressText(progressText) : null, progressUnit: unit };
+    const progress = unit ? parseProgressText(progressText, unit) : null;
+    const change = changedParts(log, { status, progress, unit, rating, review, finishedAt });
     // Same rules as the store, checked first so the wrong box gets marked and focused.
     const check = planLogUpdate(log, change, localToday());
     if (!check.ok) {
       setError(check.error);
       setErrorField(check.field ?? null);
-      if (check.field === "progress") document.getElementById("tracker-progress")?.focus();
-      if (check.field === "status") document.getElementById("tracker-status")?.focus();
+      // Every box's id is "tracker-" + its field name, e.g. "tracker-rating".
+      if (check.field) document.getElementById(`tracker-${check.field}`)?.focus();
       return;
     }
     save(change);
@@ -108,11 +141,8 @@ export function ProgressTracker({ log, onUpdated }: Props) {
     if (!savedUnit) return;
     stepPressed.current = true;
     // Starts from the SAVED progress, not from whatever is typed in the box.
-    save({
-      status: log.status,
-      progress: incrementProgress(log.progress, savedUnit, media.total_units),
-      progressUnit: savedUnit,
-    });
+    const progress = incrementProgress(log.progress, savedUnit, media.total_units);
+    save({ progress, progressUnit: savedUnit }, true);
   }
 
   return (
@@ -160,10 +190,9 @@ export function ProgressTracker({ log, onUpdated }: Props) {
           <select
             id="tracker-status"
             value={status}
-            onChange={(e) => setStatus(e.target.value as LogStatus)}
-            aria-invalid={errorField === "status" || undefined}
-            aria-describedby={errorField === "status" ? "tracker-error" : undefined}
-            className="mt-1 w-full rounded-md border border-line-strong bg-page px-3 py-2 outline-none focus:border-accent"
+            onChange={(e) => changeStatus(e.target.value as LogStatus)}
+            {...invalid("status")}
+            className="mt-1 min-h-11 w-full rounded-md border border-line-strong bg-page px-3 py-2 outline-none focus:border-accent"
           >
             {LOG_STATUSES.map((value) => (
               <option key={value} value={value}>
@@ -186,6 +215,61 @@ export function ProgressTracker({ log, onUpdated }: Props) {
             errorId="tracker-error"
           />
         )}
+        <div>
+          <label htmlFor="tracker-rating" className="block text-sm font-medium text-ink">
+            Rating
+          </label>
+          <select
+            id="tracker-rating"
+            value={rating ?? ""}
+            // A <select> always gives text: "" means no rating, "3.5" becomes 3.5.
+            onChange={(e) => setRating(e.target.value === "" ? null : Number(e.target.value))}
+            {...invalid("rating")}
+            className="mt-1 min-h-11 w-full rounded-md border border-line-strong bg-page px-3 py-2 outline-none focus:border-accent"
+          >
+            <option value="">No rating</option>
+            {RATING_OPTIONS.map((value) => (
+              <option key={value} value={value}>
+                {ratingToStars(value)} ({value})
+              </option>
+            ))}
+          </select>
+        </div>
+        {status === "completed" && (
+          <div>
+            <label htmlFor="tracker-finished-at" className="block text-sm font-medium text-ink">
+              {words.finishedOn} <span className="text-muted">(optional)</span>
+            </label>
+            <input
+              id="tracker-finished-at"
+              type="date"
+              value={finishedAt}
+              max={localToday()} // the date picker won't offer future days
+              onChange={(e) => setFinishedAt(e.target.value)}
+              {...invalid("finished-at")}
+              className="mt-1 min-h-11 w-full rounded-md border border-line-strong bg-page px-3 py-2 outline-none focus:border-accent"
+            />
+          </div>
+        )}
+      </div>
+
+      <div>
+        <label htmlFor="tracker-review" className="block text-sm font-medium text-ink">
+          Review <span className="text-muted">(optional)</span>
+        </label>
+        <textarea
+          id="tracker-review"
+          rows={3}
+          maxLength={REVIEW_MAX}
+          value={review}
+          onChange={(e) => setReview(e.target.value)}
+          placeholder="What did you think?"
+          {...invalid("review", "tracker-review-count")}
+          className="mt-1 w-full rounded-md border border-line-strong bg-page px-3 py-2 outline-none placeholder:text-muted focus:border-accent"
+        />
+        <p id="tracker-review-count" className="mt-1 text-right text-xs text-muted">
+          {review.length}/{REVIEW_MAX}
+        </p>
       </div>
 
       {error && (
@@ -205,7 +289,7 @@ export function ProgressTracker({ log, onUpdated }: Props) {
       <button
         type="submit"
         aria-disabled={busy}
-        className="rounded-md border border-line-strong px-4 py-2 text-sm font-medium hover:bg-raised aria-disabled:opacity-60"
+        className="min-h-11 rounded-md border border-line-strong px-4 py-2 text-sm font-medium hover:bg-raised aria-disabled:opacity-60"
       >
         {busy ? "Saving..." : "Save"}
       </button>

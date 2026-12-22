@@ -77,8 +77,11 @@ export function progressFieldLabel(type: MediaType): string {
  * What the user typed in the progress box -> a number for validateProgress().
  * "" (empty box) -> null = no progress. "7" -> 7. "12,5" -> 12.5 (French-style comma).
  * Anything else ("abc") becomes NaN, which validateProgress() refuses with a clear message.
+ * Only hours can have a decimal. For pages, "1,000" means a thousand to some
+ * people and 1 to others, so it's refused (NaN) instead of guessed.
  */
-export function parseProgressText(value: string): number | null {
+export function parseProgressText(value: string, unit: ProgressUnit | null): number | null {
+  if (unit !== "hour" && /[.,]/.test(value)) return NaN;
   const trimmed = value.trim().replace(",", ".");
   if (trimmed === "") return null;
   // Number() also reads programmer formats: "0x10" is 16, "1e3" is 1000, "Infinity"...
@@ -123,6 +126,10 @@ export function validateProgress(
     return { ok: false, error: "That kind of progress doesn't fit this item." };
   }
 
+  // NaN = the box had something that isn't a plain number ("1,000", "abc").
+  if (Number.isNaN(progress) && chosen !== "hour") {
+    return { ok: false, error: `Use a whole number of ${UNIT_LABELS[chosen].many}.` };
+  }
   if (typeof progress !== "number" || !Number.isFinite(progress)) {
     return { ok: false, error: "The progress must be a number." };
   }

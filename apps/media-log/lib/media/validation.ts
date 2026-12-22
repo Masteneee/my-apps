@@ -86,6 +86,26 @@ export type CleanLogFields = {
   progress_unit: ProgressUnit | null;
 };
 
+/** A review: spaces around it are removed, and an empty one becomes null, like display names. */
+function validateReview(text: string): Result<string | null> {
+  const review = text.trim();
+  if (review.length > REVIEW_MAX) {
+    return { ok: false, error: `Your review is too long (${review.length}/${REVIEW_MAX} characters).`, field: "review" };
+  }
+  return { ok: true, value: review || null };
+}
+
+/** The day you finished something: a real date, not in the future. Empty = null (the diary then uses the day you logged it). */
+function validateFinishedAt(date: string | null, today: string): Result<string | null> {
+  if (!date) return { ok: true, value: null };
+  if (!isValidDate(date)) {
+    return { ok: false, error: "That date doesn't look right. Use the date picker.", field: "finished-at" };
+  }
+  // "YYYY-MM-DD" strings sort like dates, so plain > works here.
+  if (date > today) return { ok: false, error: "The finished date can't be in the future.", field: "finished-at" };
+  return { ok: true, value: date };
+}
+
 const PLANNED_RATING_ERROR =
   "You can't rate something you haven't watched, read or played yet. Remove the rating or change the status.";
 
@@ -118,40 +138,68 @@ export function validateLogInput(input: NewLogInput, today: string): Result<Clea
   const progress = validateProgress(input.media.type, input.progress, input.progressUnit, input.media.totalUnits);
   if (!progress.ok) return { ...progress, field: "progress" };
 
-  const review = (input.reviewText ?? "").trim();
-  if (review.length > REVIEW_MAX) {
-    return { ok: false, error: `Your review is too long (${review.length}/${REVIEW_MAX} characters).`, field: "review" };
-  }
+  const review = validateReview(input.reviewText ?? "");
+  if (!review.ok) return review;
 
   // A "finished on" date and the rewatch flag only make sense once it's finished.
   const finished = input.status === "completed";
-  let finishedAt: string | null = null;
-  if (finished && input.finishedAt) {
-    if (!isValidDate(input.finishedAt)) {
-      return { ok: false, error: "That date doesn't look right. Use the date picker.", field: "finished-at" };
-    }
-    // "YYYY-MM-DD" strings sort like dates, so plain > works here.
-    if (input.finishedAt > today) {
-      return { ok: false, error: "The finished date can't be in the future.", field: "finished-at" };
-    }
-    finishedAt = input.finishedAt;
-  }
+  const finishedAt = validateFinishedAt(finished ? input.finishedAt : null, today);
+  if (!finishedAt.ok) return finishedAt;
 
   return {
     ok: true,
     value: {
       status: input.status,
       rating: rating.value,
-      review_text: review || null, // "" becomes null, like display names
-      finished_at: finishedAt,
+      review_text: review.value,
+      finished_at: finishedAt.value,
       rewatch: finished && input.rewatch === true,
       ...progress.value,
     },
   };
 }
 
-/** The columns the progress tracker changes on an existing log. */
-export type LogUpdateFields = Pick<CleanLogFields, "status" | "progress" | "progress_unit" | "finished_at" | "rewatch">;
+/**
+ * The columns the progress tracker changes on an existing log. The rating and
+ * the review are only there when the change included them (Partial = "maybe missing").
+ */
+export type LogUpdateFields = Pick<CleanLogFields, "status" | "progress" | "progress_unit" | "finished_at" | "rewatch"> &
+  Partial<Pick<CleanLogFields, "rating" | "review_text">>;
+
+/**
+ * What to send when you press Save in the tracker: only the parts you changed.
+ * undefined = "leave it alone". Without this, an old tab would write its old
+ * rating or page over what you just saved in another tab.
+ * `log` is the log the form started from.
+ */
+export function changedParts(
+  log: Pick<LogWithMedia, "status" | "progress" | "progress_unit" | "rating" | "review_text" | "finished_at">,
+  form: {
+    status: LogStatus;
+    progress: number | null;
+    unit: ProgressUnit | null;
+    rating: number | null;
+    review: string;
+    finishedAt: string;
+  },
+): LogUpdateInput {
+  // "50" can be a page or a percentage, so the number and its unit go together.
+  // An empty box has no unit to compare: the form just shows the usual one.
+  const sendProgress =
+    form.progress !== log.progress || (form.progress !== null && form.unit !== log.progress_unit);
+  // The date box only shows for a finished log. If it's only finished NOW, the
+  // date is always sent, even empty: left out, planLogUpdate would fill in today.
+  const sendDate =
+    form.status === "completed" && (log.status !== "completed" || form.finishedAt !== (log.finished_at ?? ""));
+  return {
+    status: form.status !== log.status ? form.status : undefined,
+    progress: sendProgress ? form.progress : undefined,
+    progressUnit: sendProgress ? form.unit : undefined,
+    rating: form.rating !== log.rating ? form.rating : undefined,
+    reviewText: form.review !== (log.review_text ?? "") ? form.review : undefined,
+    finishedAt: sendDate ? form.finishedAt || null : undefined,
+  };
+}
 
 /**
  * Works out what to save when the progress tracker changes a log, so both
@@ -164,9 +212,13 @@ export type LogUpdateFields = Pick<CleanLogFields, "status" | "progress" | "prog
  * Dropped and Paused are left alone: that's a choice you made on purpose.
  */
 export function planLogUpdate(log: LogWithMedia, change: LogUpdateInput, today: string): Result<LogUpdateFields> {
-  if (!isLogStatus(change.status)) return { ok: false, error: "Pick a status.", field: "status" };
+  // undefined = "not part of this change": use what's saved. (null is different: it clears the progress.)
+  let status = change.status === undefined ? log.status : change.status;
+  const newProgress = change.progress === undefined ? log.progress : change.progress;
+  const newUnit = change.progressUnit === undefined ? log.progress_unit : change.progressUnit;
+  if (!isLogStatus(status)) return { ok: false, error: "Pick a status.", field: "status" };
 
-  const checked = validateProgress(log.media.type, change.progress, change.progressUnit, log.media.total_units);
+  const checked = validateProgress(log.media.type, newProgress, newUnit, log.media.total_units);
   if (!checked.ok) return { ...checked, field: "progress" };
   const { progress, progress_unit } = checked.value;
 
@@ -175,15 +227,33 @@ export function planLogUpdate(log: LogWithMedia, change: LogUpdateInput, today: 
   // progress" doesn't mean "you just added it": switching a finished 25/25
   // anime back to "Watching" (a rewatch) must not finish it again right away.
   const progressChanged = progress !== log.progress || progress_unit !== log.progress_unit;
-  let status: LogStatus = change.status;
   if (progressChanged && status === "planned" && progress !== null && progress > 0) status = "in_progress";
   if (progressChanged && status === "in_progress" && reachedEnd(progress, progress_unit, log.media.total_units)) {
     status = "completed";
   }
 
-  if (status === "planned" && log.rating !== null) return { ok: false, error: PLANNED_RATING_ERROR, field: "status" };
+  // Not part of this change? The saved rating still counts for the rule below.
+  const rating = validateRating(change.rating === undefined ? log.rating : change.rating);
+  if (!rating.ok) return { ...rating, field: "rating" };
+  if (status === "planned" && rating.value !== null) {
+    // Point at the rating box when you just changed the rating, else at the status.
+    return { ok: false, error: PLANNED_RATING_ERROR, field: change.rating === undefined ? "status" : "rating" };
+  }
+
+  const review = validateReview(change.reviewText ?? "");
+  if (!review.ok) return review;
 
   const completed = status === "completed";
+  let finishedAt: string | null = null; // an unfinished log has no finished date
+  if (completed && change.finishedAt === undefined) {
+    // Keep the date you entered if it was already finished; otherwise it's finished today.
+    finishedAt = log.status === "completed" ? log.finished_at : today;
+  } else if (completed) {
+    const date = validateFinishedAt(change.finishedAt ?? null, today);
+    if (!date.ok) return date;
+    finishedAt = date.value;
+  }
+
   return {
     ok: true,
     value: {
@@ -191,10 +261,12 @@ export function planLogUpdate(log: LogWithMedia, change: LogUpdateInput, today: 
       // "Want to watch" never keeps a progress (0 episodes = not started).
       progress: status === "planned" ? null : progress,
       progress_unit: status === "planned" ? null : progress_unit,
-      // Keep the date you entered if it was already finished; otherwise it's finished today.
-      finished_at: completed ? (log.status === "completed" ? log.finished_at : today) : null,
+      finished_at: finishedAt,
       // Same rule as the form: "rewatch" only makes sense on a finished log.
       rewatch: completed && log.rewatch,
+      // Only save what was in the change. "...(false && x)" adds nothing to the object.
+      ...(change.rating !== undefined && { rating: rating.value }),
+      ...(change.reviewText !== undefined && { review_text: review.value }),
     },
   };
 }

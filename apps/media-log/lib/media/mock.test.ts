@@ -1,6 +1,11 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { createMemoryStorage, type KeyValueStorage } from "../auth/mock";
 import { createMockMediaStore, MOCK_MEDIA_STORAGE_KEY } from "./mock";
+import { averageRating } from "./display";
+import { changedParts } from "./validation";
+import { yearlyRecap } from "./stats";
+import { tasteMatch } from "./taste";
+import { buildTierList } from "./tiers";
 import type { MediaResult, MediaStore, NewLogInput } from "./types";
 
 function result(sourceId: string, title: string): MediaResult {
@@ -242,6 +247,80 @@ describe("demo media store: updating progress", () => {
       "doesn't exist",
     );
     expect((await store.getLogsForUser("user-1"))[0].progress).toBe(1);
+  });
+});
+
+// Editing a saved log (Dec 2026). Every page works its numbers out from the
+// logs, so after an edit they must all agree, and the older logs must not move.
+describe("demo media store: editing the rating, review and date", () => {
+  const same = { status: "completed", progress: null, progressUnit: null } as const;
+
+  it("saves the new values, keeps them after a reload, and really clears them", async () => {
+    const log = await store.addLog(logOf(interstellar, { rating: 2, reviewText: "Meh", finishedAt: "2026-11-01" }));
+    await store.updateLog(log.id, { ...same, rating: 4.5, reviewText: "Wow", finishedAt: "2026-10-30" });
+    expect((await makeStore().getLogsForUser("user-1"))[0]).toMatchObject({ rating: 4.5, review_text: "Wow", finished_at: "2026-10-30" });
+
+    await store.updateLog(log.id, { ...same, rating: null, reviewText: "", finishedAt: null });
+    expect((await makeStore().getLogsForUser("user-1"))[0]).toMatchObject({ rating: null, review_text: null, finished_at: null });
+  });
+
+  it("moves the year recap, tier list, taste match and average along with the edit", async () => {
+    const log = await store.addLog(logOf(interstellar, { rating: 5, finishedAt: "2026-01-01" }));
+    await store.updateLog(log.id, { ...same, rating: 1, finishedAt: "2025-12-31" }); // it was New Year's Eve
+
+    const logs = await store.getLogsForUser("user-1");
+    expect(yearlyRecap(logs, 2026)).toMatchObject({ entries: 0, rated: 0 });
+    expect(yearlyRecap(logs, 2025)).toMatchObject({ entries: 1, finished: 1, averageRating: 1 });
+    expect(buildTierList(logs, "all").find((row) => row.tier === "D")?.items).toHaveLength(1);
+
+    await store.updateLog(log.id, { ...same, rating: null });
+    const cleared = await store.getLogsForUser("user-1");
+    expect(averageRating(cleared)).toEqual({ average: null, count: 0 });
+    expect(yearlyRecap(cleared, 2025)).toMatchObject({ entries: 1, rated: 0, averageRating: null });
+    expect(buildTierList(cleared, "all").every((row) => row.items.length === 0)).toBe(true);
+    expect(tasteMatch(cleared, cleared)).toEqual({ status: "not-enough", shared: 0 });
+    expect(await store.listRatings()).toEqual([]);
+  });
+
+  it("changes only that log, not the earlier one of the same title", async () => {
+    const earlier = await store.addLog(logOf(interstellar, { rating: 3, reviewText: "First time", finishedAt: "2026-02-01" }));
+    const newest = await store.addLog(logOf(interstellar, { rating: 4, rewatch: true }));
+    await store.updateLog(newest.id, { ...same, rating: 5, reviewText: "Second time", finishedAt: "2026-11-04" });
+    const [first, second] = await store.getLogsForItem(newest.media_item_id);
+    expect(first).toMatchObject({ id: newest.id, rating: 5, rewatch: true });
+    expect(second).toEqual(earlier);
+  });
+
+  it("an old tab doesn't undo a rating, review and date saved in a newer one", async () => {
+    const old = await store.addLog(logOf(interstellar, { rating: 2, reviewText: "Meh", finishedAt: "2026-11-01" }));
+    await store.updateLog(old.id, { ...same, rating: 5, reviewText: "Wow", finishedAt: "2026-10-30" });
+    // The old tab still shows the first version. You press Save there without touching these boxes.
+    const untouched = { status: old.status, progress: null, unit: null, rating: old.rating, review: "Meh", finishedAt: "2026-11-01" };
+    const saved = await store.updateLog(old.id, changedParts(old, untouched));
+    expect(saved).toMatchObject({ rating: 5, review_text: "Wow", finished_at: "2026-10-30" });
+  });
+
+  it("a review written in an old tab doesn't undo a finish saved in a newer one", async () => {
+    const book: MediaResult = { ...interstellar, type: "book", totalUnits: 300 };
+    const old = await store.addLog(logOf(book, { status: "in_progress", rating: null, finishedAt: null, progress: 100, progressUnit: "page" }));
+    const finished = await store.updateLog(old.id, { progress: 300, progressUnit: "page" });
+    expect(finished).toMatchObject({ status: "completed", progress: 300 });
+    expect(finished.finished_at).not.toBeNull();
+
+    // The old tab still shows page 100, "Reading", no date. You only write a review there.
+    const onlyReview = { status: old.status, progress: 100, unit: "page", rating: null, review: "Loved it", finishedAt: "" } as const;
+    const saved = await store.updateLog(old.id, changedParts(old, onlyReview));
+    expect(saved).toEqual({ ...finished, review_text: "Loved it" });
+
+    // null still clears the progress; it's not the same as leaving it out.
+    expect(await store.updateLog(old.id, { progress: null })).toMatchObject({ status: "completed", progress: null, progress_unit: null });
+  });
+
+  it("refuses to edit someone else's log", async () => {
+    const log = await store.addLog(logOf(interstellar, { rating: 4 }));
+    currentUser = "user-2";
+    await expect(store.updateLog(log.id, { ...same, rating: 1 })).rejects.toThrow("your own logs");
+    expect((await store.getLogsForUser("user-1"))[0].rating).toBe(4);
   });
 });
 

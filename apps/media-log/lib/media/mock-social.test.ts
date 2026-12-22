@@ -62,6 +62,20 @@ async function logAs(user: string, input: NewLogInput) {
   return log;
 }
 
+describe("demo store: editing a review", () => {
+  it("shows the new text to everyone, and a cleared review is gone from the page", async () => {
+    const same = { status: "completed", progress: null, progressUnit: null } as const;
+    const log = await store.addLog(logOf(interstellar, { reviewText: "Meh" }));
+    await store.updateLog(log.id, { ...same, rating: 5, reviewText: "Wow" });
+    currentUser = "ben";
+    expect(await store.getReviewsForItem(log.media_item_id)).toMatchObject([{ review_text: "Wow", rating: 5 }]);
+
+    currentUser = "me";
+    await store.updateLog(log.id, { ...same, reviewText: "" });
+    expect(await store.getReviewsForItem(log.media_item_id)).toEqual([]);
+  });
+});
+
 describe("demo store: follows", () => {
   it("follows and unfollows", async () => {
     await store.follow("ana");

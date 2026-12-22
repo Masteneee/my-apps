@@ -100,9 +100,14 @@ export type NewLogInput = {
  * Checked (and sometimes adjusted, e.g. 24/24 episodes = "completed") by planLogUpdate().
  */
 export type LogUpdateInput = {
-  status: LogStatus;
-  progress: number | null;
-  progressUnit: ProgressUnit | null;
+  // Every part is optional: leave one out and the saved value stays as it is
+  // (the quick "+1 ep" button only sends the progress). null or "" means "clear it".
+  status?: LogStatus;
+  progress?: number | null;
+  progressUnit?: ProgressUnit | null;
+  rating?: number | null;
+  reviewText?: string;
+  finishedAt?: string | null; // "YYYY-MM-DD", only kept when the status is "completed"
 };
 
 /** How the item page URL names an item: /media/anime/anilist-16498 = { type, source, sourceId }. */
@@ -190,7 +195,7 @@ export interface MediaStore {
   getLogsForItem(mediaItemId: string): Promise<LogWithMedia[]>;
 
   /**
-   * Changes the status and progress of one of YOUR logs (the progress tracker).
+   * Changes one of YOUR logs: status, progress, rating, review and finished date (the progress tracker).
    * Throws a friendly Error if it's not yours or the values are wrong.
    */
   updateLog(logId: string, change: LogUpdateInput): Promise<LogWithMedia>;

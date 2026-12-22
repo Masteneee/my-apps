@@ -257,6 +257,15 @@ export function MediaItemView({ itemRef }: { itemRef: MediaItemRef }) {
     setLoaded((previous) =>
       previous ? { ...previous, logs: previous.logs.map((log) => (log.id === updated.id ? updated : log)) } : previous,
     );
+    // "Reviews" further down shows your stars and text too, so ask for the
+    // fresh list when this log has a review now, or had one before.
+    if (updated.review_text === null && !reviews.some((review) => review.id === updated.id)) return;
+    getMediaStore()
+      .getReviewsForItem(updated.media_item_id)
+      // The key check: if you moved to another title meanwhile, this answer isn't for it.
+      .then((fresh) => setLoaded((previous) => (previous?.key === key ? { ...previous, reviews: fresh } : previous)))
+      // The save itself worked, so a failed refresh only means the old text until the next visit.
+      .catch(() => {});
   }
 
   if (logging) {

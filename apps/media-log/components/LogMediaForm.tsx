@@ -82,7 +82,7 @@ export function LogMediaForm({ media, onSaved, onCancel, cancelLabel = "Back to 
       finishedAt: finished && finishedAt ? finishedAt : null,
       rewatch,
       // A hidden progress box is not sent, even if something was typed before.
-      progress: showProgress ? parseProgressText(progressText) : null,
+      progress: showProgress ? parseProgressText(progressText, progressUnit) : null,
       progressUnit,
     };
     // Check here first (same rules as the store), so we know WHICH box is wrong:

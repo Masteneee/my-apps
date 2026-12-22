@@ -191,12 +191,21 @@ describe("reachedEnd", () => {
 
 describe("the progress box", () => {
   it("turns the typed text into a number, or null when empty", () => {
-    expect(parseProgressText("")).toBeNull();
-    expect(parseProgressText("   ")).toBeNull();
-    expect(parseProgressText("7")).toBe(7);
-    expect(parseProgressText(" 12.5 ")).toBe(12.5);
-    expect(parseProgressText("12,5")).toBe(12.5); // comma like in French
-    expect(parseProgressText("abc")).toBeNaN();
+    expect(parseProgressText("", "hour")).toBeNull();
+    expect(parseProgressText("   ", "hour")).toBeNull();
+    expect(parseProgressText("7", "hour")).toBe(7);
+    expect(parseProgressText(" 12.5 ", "hour")).toBe(12.5);
+    expect(parseProgressText("12,5", "hour")).toBe(12.5); // comma like in French
+    expect(parseProgressText("abc", "hour")).toBeNaN();
+  });
+
+  it("refuses '1,000' pages instead of saving page 1", () => {
+    for (const text of ["1,000", "1.000", "12,5", "5."]) {
+      expect(validateProgress("book", parseProgressText(text, "page"), "page", null)).toEqual({ ok: false, error: "Use a whole number of pages." });
+    }
+    expect(parseProgressText(" 1000 ", "page")).toBe(1000);
+    // Hours keep their decimal, with a comma or a dot.
+    expect(validateProgress("game", parseProgressText("12,5", "hour"), "hour", null)).toMatchObject({ value: { progress: 12.5 } });
   });
 
   it("has a label per type", () => {
@@ -268,17 +277,17 @@ describe("progress edge cases", () => {
 // formats, so "0x10" became 16 and "1e3" became 1000 instead of an error.
 describe("parseProgressText: only plain numbers", () => {
   it("refuses hex, binary and exponent forms (NaN, so the form says 'must be a number')", () => {
-    expect(parseProgressText("0x10")).toBeNaN();
-    expect(parseProgressText("0b11")).toBeNaN();
-    expect(parseProgressText("1e3")).toBeNaN();
-    expect(parseProgressText("Infinity")).toBeNaN();
+    expect(parseProgressText("0x10", "hour")).toBeNaN();
+    expect(parseProgressText("0b11", "hour")).toBeNaN();
+    expect(parseProgressText("1e3", "hour")).toBeNaN();
+    expect(parseProgressText("Infinity", "hour")).toBeNaN();
   });
 
   it("still reads the forms people type", () => {
-    expect(parseProgressText("+5")).toBe(5);
-    expect(parseProgressText("-3")).toBe(-3); // validateProgress then says "can't be negative"
-    expect(parseProgressText(".5")).toBe(0.5);
-    expect(parseProgressText("5.")).toBe(5);
-    expect(parseProgressText("007")).toBe(7);
+    expect(parseProgressText("+5", "hour")).toBe(5);
+    expect(parseProgressText("-3", "hour")).toBe(-3); // validateProgress then says "can't be negative"
+    expect(parseProgressText(".5", "hour")).toBe(0.5);
+    expect(parseProgressText("5.", "hour")).toBe(5);
+    expect(parseProgressText("007", "hour")).toBe(7);
   });
 });
