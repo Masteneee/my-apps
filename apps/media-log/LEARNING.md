@@ -2017,7 +2017,7 @@ In a scratch copy of a migration (don't commit it), add an UPDATE policy on `pub
 15. `lib/media/stats.ts` and `components/StatsView.tsx`: the stats page and diary heatmap. Read `diaryHeatmap()`.
 16. `lib/media/supabase.ts`: the real database version of the store. Read `readAllPages()` (why Supabase needs paging), then `findOrCreateMediaItem()`.
 17. `supabase/migrations/20261105010000_media_logs_lists_follows.sql`: the tables and their Row Level Security rules. Read the `logs` policies first, then `can_see_user` in `20261211000000_private_profiles_and_delete.sql`.
-18. The rest, once the above makes sense: `lib/import/` (Letterboxd, Goodreads, AniList, Steam; start with `matchInBatches()` in `match.ts`), `lib/export/log-csv.ts` (`csvCell()`), `lib/rate-limit.ts` (`rateLimitOrNull()`), `lib/sources/details.ts` (title pages, `getMediaDetails()`) and `lib/ui/toast-queue.ts` (the Undo messages).
+18. The rest, once the above makes sense: `lib/import/` (Letterboxd, Goodreads, AniList, Steam, your own backup; start with `matchInBatches()` in `match.ts`), `lib/export/log-csv.ts` (`csvCell()`), `lib/rate-limit.ts` (`rateLimitOrNull()`), `lib/sources/details.ts` (title pages, `getMediaDetails()`) and `lib/ui/toast-queue.ts` (the Undo messages).
 
 Each `lib/` file has a `.test.ts` next to it: reading the tests is often the quickest way to see what a function is for.
 
@@ -2184,3 +2184,21 @@ A review of the real screens (phone and laptop, light and dark) found five thing
 
 ### Exercise
 Open the home page, press F12, and in the Console type `document.documentElement.scrollWidth`. It should equal the window's width. Now remove `relative` from `Strip` and look again. Then find another way to fix it: what happens if you put `relative` on the "+ Log it" button instead, and why does that work too?
+
+## Put your log back, and "Keep going" (Jan 2027)
+**What you see.** Import has a fifth panel, "Your Media Log backup", that reads the file from Settings > Download my log. The home screen now starts with "Keep going": what you're in the middle of, with a "+1 ep" button on each card and an Undo.
+
+**A backup you can't put back isn't a backup.** The download existed, but nothing could read it. That mattered most for demo mode: your log lives in one browser, and once the Supabase keys are set the app looks at the real database instead. Now you download before, and import after. Most of the code was already there: `parseBackupCsv` turns each row into the same `ImportEntry` the other imports make, so the same checks and the same preview apply.
+
+**Round trip: the concept worth understanding.** When one function writes and another reads, the best test does both and compares: log -> CSV -> log must give back the same log (`roundTrip` in `backup.test.ts`). It catches what a test of each half misses. Example: a review starting with "-" gets a `'` in front in the file, so Excel doesn't run it as a formula. Reading it back has to take that `'` off again.
+
+**Which row is which?** The other imports skip a title you already have. Here the same film can be in the file three times on purpose (rewatches). The first version just counted ("3 in the file, 1 in the diary, add 2"), and the review found how it breaks: if the OLD log was the missing one, it added the new one twice. Now a finished row only matches a log of the same title on the same day (`planRestore`).
+
+**Waiting when told to.** Our server saves at most 30 new titles a minute for each visitor, and answers 429 ("too many requests") after that. An import of 300 titles would have failed from the 31st on. `fetchWithRetry` (`lib/retry.ts`) reads how long to wait from the `Retry-After` header, waits, and tries again. It takes the wait as a parameter, so its tests don't really wait.
+
+**Files.** `lib/import/backup.ts`, `lib/retry.ts`, `components/KeepGoing.tsx` (new, tests next to the two in `lib/`), `lib/media/home.ts` (`keepGoing`), `lib/export/log-csv.ts` (three more columns: total units, genres, cover), `components/ImportView.tsx`, `components/HomeDashboard.tsx`, `lib/media/supabase.ts`. No database change, no new library.
+
+**Not in the file:** lists, likes and follows. An unfinished log gets today as its logging day, and "Episode 0/24" comes back with no progress.
+
+### Exercise
+"Keep going" shows the last thing you logged first. Change `keepGoing` in `lib/media/home.ts` so the title closest to its end comes first (hint: `progressPercent` in `progress.ts`, and decide where a `null` goes). Write the test before the code.

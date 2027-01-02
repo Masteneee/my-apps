@@ -8,16 +8,17 @@
 
 import { parseCacheRequest } from "../media/cache-item";
 import { isOptimizableCover } from "../media/covers";
+import { diaryDate } from "../media/diary";
 import { isProgressUnit } from "../media/progress";
 import { mediaItemKey, mediaResultKey } from "../media/recommend";
 import type { LogWithMedia } from "../media/types";
 import { isLogStatus, localToday } from "../media/validation";
 import { parseCsv } from "./csv";
-import { toStars, type ImportEntry, type ImportPlan } from "./plan";
+import { cleanEntry, toStars, type ImportEntry, type ImportPlan } from "./plan";
 
 /** Undoes the ' that csvCell() puts in front of a text that looks like a formula. */
 function plainText(cell: string): string {
-  return /^'[=+\-@\t\r]/.test(cell) ? cell.slice(1) : cell;
+  return /^'+[=+\-@\t\r]/.test(cell) ? cell.slice(1) : cell;
 }
 
 /** "Denis Villeneuve; Someone Else" -> two names. Empty -> []. */
@@ -89,30 +90,54 @@ export function parseBackupCsv(text: string): { entries: ImportEntry[]; unmatche
   return { entries, unmatched };
 }
 
+/** Takes one away from a counter. False when there was none left. */
+function takeOne(counts: Map<string, number>, key: string): boolean {
+  const left = counts.get(key) ?? 0;
+  if (left === 0) return false;
+  counts.set(key, left - 1);
+  return true;
+}
+
 /**
  * What to add back. Unlike the other imports, the same title may be in the file
- * several times on purpose (each rewatch is its own log), so we COUNT: with 3 logs
- * of Dune in the file and 1 already in your diary, the 2 newest are added.
+ * several times on purpose (each rewatch is its own log), so "you have this title"
+ * isn't enough: each row is paired with one log in your diary.
+ * - A finished row needs a log of the same title finished the SAME DAY.
+ * - Any other row ("Reading", "Want to play"...) pairs with any log left over: you've
+ *   probably finished it since the backup, and the old "Reading" shouldn't come back.
  * Restoring the same file twice adds nothing.
  */
-export function planRestore(entries: readonly ImportEntry[], myLogs: readonly LogWithMedia[]): ImportPlan {
-  const have = new Map<string, number>(); // title -> logs in your diary not yet paired with a row
+export function planRestore(entries: readonly ImportEntry[], myLogs: readonly LogWithMedia[], today: string = localToday()): ImportPlan {
+  const finished = new Map<string, number>(); // "title|day" -> finished logs not paired yet
+  const all = new Map<string, number>(); // title -> logs of any kind not paired yet
+  const addOne = (counts: Map<string, number>, key: string) => counts.set(key, (counts.get(key) ?? 0) + 1);
   for (const log of myLogs) {
     const key = mediaItemKey(log.media);
-    have.set(key, (have.get(key) ?? 0) + 1);
+    addOne(all, key);
+    if (log.status === "completed") addOne(finished, `${key}|${diaryDate(log)}`);
   }
-  const toAdd: ImportEntry[] = [];
-  const alreadyLogged: ImportEntry[] = [];
-  // The file is newest first. Oldest first here, so the last log saved is the
-  // newest one ("your latest log" of a title is what its page shows), and an
-  // import that stopped half-way picks up where it left off.
-  for (const entry of [...entries].reverse()) {
+
+  const paired = new Set<ImportEntry>();
+  // Finished rows choose first, because they are the picky ones.
+  for (const entry of entries) {
+    if (entry.status !== "completed") continue;
     const key = mediaResultKey(entry.media);
-    const left = have.get(key) ?? 0;
-    if (left > 0) {
-      have.set(key, left - 1);
-      alreadyLogged.push(entry);
-    } else toAdd.push(entry);
+    // cleanEntry drops a date that can't be right; the save then counts as today.
+    const day = cleanEntry(entry, today).finishedAt ?? today;
+    if (takeOne(finished, `${key}|${day}`)) {
+      takeOne(all, key);
+      paired.add(entry);
+    }
   }
-  return { toAdd, alreadyLogged };
+  for (const entry of entries) {
+    if (entry.status !== "completed" && takeOne(all, mediaResultKey(entry.media))) paired.add(entry);
+  }
+
+  // The file is newest first. Oldest first here, so the last log saved is the
+  // newest one ("your latest log" of a title is what its page shows).
+  const oldestFirst = [...entries].reverse();
+  return {
+    toAdd: oldestFirst.filter((entry) => !paired.has(entry)),
+    alreadyLogged: oldestFirst.filter((entry) => paired.has(entry)),
+  };
 }

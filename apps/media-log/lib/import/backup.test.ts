@@ -51,8 +51,9 @@ function roundTrip(logs: LogWithMedia[]) {
 
 describe("parseBackupCsv", () => {
   it("brings back what was downloaded", () => {
-    const { saved, unmatched } = roundTrip([log("a", { review_text: '- slow, but "wow"\nAgain!', rewatch: true })]);
+    const { saved, unmatched } = roundTrip([log("a", { review_text: '- slow, but "wow"\nAgain!', rewatch: true }), log("b", { review_text: "'-ish" })]);
     expect(unmatched).toEqual([]);
+    expect(saved[1].review_text).toBe("'-ish");
     expect(saved[0]).toMatchObject({
       status: "completed",
       rating: 4.5,
@@ -113,6 +114,16 @@ describe("planRestore", () => {
 
   it("adds only what is missing, and nothing the second time", () => {
     expect(planRestore(entries, [first]).toAdd.map((e) => e.finishedAt)).toEqual(["2025-01-01"]);
+    // The older one is missing (its save failed, or you deleted it): that one comes back.
+    expect(planRestore(entries, [second]).toAdd.map((e) => e.finishedAt)).toEqual(["2024-01-01"]);
+    // A different, newer log of the same film doesn't hide the two old ones.
+    expect(planRestore(entries, [log("new", { finished_at: "2026-01-01" })]).toAdd).toHaveLength(2);
     expect(planRestore(entries, [second, first])).toMatchObject({ toAdd: [], alreadyLogged: [{}, {}] });
+  });
+
+  it("doesn't bring back an old 'Watching' once you've finished it", () => {
+    const watching = parseBackupCsv(logsToCsv([log("w", { status: "in_progress", finished_at: null })]))!.entries;
+    expect(planRestore(watching, [first]).toAdd).toEqual([]);
+    expect(planRestore(watching, []).toAdd).toHaveLength(1);
   });
 });

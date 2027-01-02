@@ -50,7 +50,8 @@ export function csvCell(value: string | number | boolean | null): string {
   if (value === null) return "";
   // Numbers and true/false can't hold commas or formulas: write them as they are.
   if (typeof value !== "string") return String(value);
-  const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+  // "'*": a text that already starts with ' and then = gets one more ', so reading it back gives the same text.
+  const safe = /^'*[=+\-@\t\r]/.test(value) ? `'${value}` : value;
   if (/[",\r\n]/.test(safe)) return `"${safe.replace(/"/g, '""')}"`;
   return safe;
 }

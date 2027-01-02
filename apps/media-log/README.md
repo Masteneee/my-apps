@@ -1,7 +1,7 @@
 # Media Log
 
-One place to log, rate and review everything you watch, read and play: movies, series, anime, manga,
-books and games. Think Letterboxd, but for every kind of media, with one profile. See `PLAN.md` for
+One place to log, rate and review everything you watch, read, play and hear: movies, series, anime, manga,
+books, games and albums. Think Letterboxd, but for every kind of media, with one profile. See `PLAN.md` for
 the full plan, `ARCHITECTURE.md` for how the code fits together, and `LEARNING.md` for what each stage taught.
 
 **Status:** all 7 stages done. Runs fully in **demo mode** (no keys, data in your browser) and is ready to deploy on
@@ -16,7 +16,8 @@ mostly log movies, series and books, so niche media reaches people who only use 
 
 ## Features
 
-- **One search for 6 media types:** TMDB (movies, series), AniList (anime, manga), Open Library (books) and IGDB (games),
+- **One search for 7 media types:** TMDB (movies, series), AniList (anime, manga), Open Library (books), IGDB (games) and
+  MusicBrainz (albums),
   asked in parallel, merged into one list without duplicates (*Spirited Away* shows once, as an anime).
 - **Logs:** status, half-star rating, review, "watched on" date, rewatch, and **progress** in the right unit (episode
   7/24, chapter 120/?, 45% of a book, 12.5 hours in a game).
@@ -24,9 +25,13 @@ mostly log movies, series and books, so niche media reaches people who only use 
   item page with everyone's average rating and reviews.
 - **Social:** follow people, a feed of what they logged, likes on reviews, public or private **lists** with
   drag-to-reorder (and keyboard buttons).
-- **Stats:** count per type, rating distribution, top genres, a yearly recap.
+- **Stats:** count per type, rating distribution, top genres, a film strip of your last 6 months, goals ("52 movies this
+  year") and a year in review you can share as a picture.
+- **Tier list:** everything you rated in S, A, B, C and D rows; on your own, tap a poster then a row to move it.
+- **Taste match:** on someone's profile, how close your ratings are and where you disagree most.
 - **Download my log:** Settings saves everything you logged as one CSV file (titles, ratings, dates, progress,
-  reviews) for a spreadsheet or a backup.
+  reviews) for a spreadsheet or a backup, and **Import** puts that file back.
+- **Keep going:** the home screen starts with what you're in the middle of, each with a one-tap "+1 ep" (and Undo).
 - **Home screen:** once you're logged in, "/" becomes your own page: **New from friends** (posters of what the people
   you follow watched, read and played lately, with their stars) and **Picked for you**, one row per type (movies,
   series, anime, manga, books, games), each pick saying why ("Aiko rated it 5★", "Like Interstellar: Sci-Fi",
@@ -42,7 +47,8 @@ mostly log movies, series and books, so niche media reaches people who only use 
   their movie, anime or game under "In other formats".
 - **Recent news on every title page:** the latest headlines naming that title (Google News RSS, no key), newest
   first, from the last year.
-- **Import:** your AniList lists (anime, manga, and Mihon through AniList tracking) and your Steam games with hours.
+- **Import:** AniList (anime, manga, and Mihon through AniList tracking), Steam games with hours, Letterboxd and
+  Goodreads files, and your own Media Log backup.
 - **Bridge picks:** rule-based, explainable cross-media recommendations ("Because you rated Arrival 4.5★: shares
   Sci-Fi, Mystery"). No AI model.
 - **Fast and cheap to run:** covers resized by `next/image`, source answers cached for an hour, search answers cached
@@ -50,14 +56,14 @@ mostly log movies, series and books, so niche media reaches people who only use 
 
 ## Screenshots
 
-Taken in demo mode, logged in as the demo person Leo. Covers come from the sources' websites, which weren't
+Taken in demo mode (Jan 2027) with made-up logs. Covers come from the sources' websites, which weren't
 reachable when these were taken, so each cover shows its title instead (online, real posters appear).
 
-| Bridge picks on the home page | One search, every media type |
+| Home: keep going, then new from friends | One search, every media type |
 |---|---|
-| ![Bridge picks: Cowboy Bebop, Outer Wilds and Planetes, each with the reason](docs/screenshots/1-bridge-picks.png) | ![Searching "dune" finds the movie, the book and the game](docs/screenshots/2-search.png) |
+| ![Home screen: six titles in progress, each with its progress and a +1 button](docs/screenshots/1-home.png) | ![Searching "dune" finds the movie and the book first](docs/screenshots/2-search.png) |
 | **Stats page** | **Feed** |
-| ![Stats: count per type, ratings, top genres, 2026 recap](docs/screenshots/3-stats.png) | ![Feed with reviews, progress and likes](docs/screenshots/4-feed.png) |
+| ![Stats: last 6 months as a film strip, count per type, ratings](docs/screenshots/3-stats.png) | ![Feed with reviews, stars and likes](docs/screenshots/4-feed.png) |
 
 ## Architecture
 
@@ -209,6 +215,15 @@ skipped. Your AniList lists must be public (the default).
 
 Tachiyomi and Mihon have no online account to connect to. Instead, in Mihon open a manga > **Tracking** >
 AniList (log in once). Mihon then keeps your chapters in sync on AniList, and the AniList import brings them here.
+
+## Put your own backup back (and move out of demo mode)
+
+Settings > **Download CSV** saves your log as a file; **Import** > "Your Media Log backup" reads it back. Ratings,
+reviews, finished dates, progress and rewatches return. Lists, likes and follows aren't in the file, and a log
+that isn't finished gets today as its logging day. Importing the same file twice adds nothing.
+
+Demo mode keeps your log in one browser, and it's hidden once the Supabase keys are set. So **download it before adding
+the keys**, then import it into your real account. Pick the file as it was downloaded: Excel can rewrite the dates.
 
 ## Import from Steam
 
@@ -432,6 +447,11 @@ profile (that's how the screenshots were taken).
     Open the *Interstellar* movie page: its soundtrack album is under **In other formats** too.
 58. **Music tags.** Search > Tags and filters > Music > **Jazz**, Browse: Kind of Blue and the Cowboy Bebop
     soundtrack.
+
+59. **Keep going.** Log an anime as **Watching** at one episode before its end, go home: it's the first row. Press
+    **+1 ep**: the card says "Rate it" and a message offers **Undo**. Undo brings the old number back.
+60. **Backup.** Settings > **Download CSV**. Delete one log from its page, then Import > **Your Media Log backup** >
+    pick the file > Preview: "1 new". Import it, then preview the same file again: "0 new".
 
 To reset demo data: DevTools > Application > Local Storage > delete `media-log:mock-db` (accounts, including
 the demo people) and `media-log:mock-media` (logs, follows, likes, lists).
