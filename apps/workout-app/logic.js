@@ -337,6 +337,22 @@ function startWorkout(routine, pastWorkouts, id, dateString, nowIso) {
   };
 }
 
+// Changing the plan halfway (the machine is taken, or you feel like one more
+// set) only changes this workout, never the routine.
+// One more set: same weight and target as the one before it, not ticked.
+function extraSet(sets) {
+  const last = sets[sets.length - 1];
+  return { targetReps: last.targetReps, weightKg: last.weightKg, reps: last.targetReps, done: false };
+}
+
+// One more exercise: 3 sets of 10 with 90 s of rest, weights from last time.
+// startWorkout already knows how to do that for a whole routine, so we hand it
+// a routine with a single exercise and take that exercise out.
+function extraExercise(exercise, pastWorkouts) {
+  const routine = { id: '', name: '', exercises: [makeRoutineExercise(exercise, 3, 10, 90)] };
+  return startWorkout(routine, pastWorkouts, '', '', '').exercises[0];
+}
+
 // The weight for set number `index` last time. If last time had fewer sets,
 // use its last set (you probably want the same weight for the extra one).
 function lastWeightForSet(last, index) {
@@ -1708,6 +1724,8 @@ if (typeof module !== 'undefined') {
     localDateString,
     friendlyDate,
     startWorkout,
+    extraSet,
+    extraExercise,
     workoutSummary,
     workoutProblem,
     isValidWorkout,

@@ -1372,3 +1372,19 @@ cleanSettings({ ...state.settings, unit: radio.value })
 **Exercise.** Right now a set you skipped can't be added back. Which line in `openWorkoutForm` leaves those sets out?
 
 **Quiz.** Why does `fixWorkout` get today's date as an input instead of asking the computer? **Answer.** So a test can pick any "today" and always get the same answer.
+
+## Extra: change the plan during a workout (2027-01-02)
+
+**What we built.** **+ Set** under each exercise, and **Add an exercise** at the bottom of a workout in progress, for the day the machine is taken. Both only change today's workout: the routine stays as you wrote it.
+
+**Concept: a function that receives a function.** Adding a set and adding an exercise need the same three steps around them: read the boxes you typed in, save, redraw. So `changeActive` does those, and you hand it the one step that differs:
+
+```js
+changeActive((exercises) => exercises.push(extraExercise(exercise, state.workouts)));
+```
+
+`(exercises) => ...` is a small function without a name. `changeActive` calls it at the right moment, like `addEventListener` calls yours when a click happens.
+
+**Files:** `logic.js` (`extraSet`, `extraExercise`), `app.js` (the exercise search is now shared with the routine editor: `drawExerciseResults`), `index.html`, `tests.js` (2 new tests).
+
+**Quiz.** Why read the boxes before redrawing? **Answer.** A redraw builds new boxes from `state.active`. Anything typed but not read yet would vanish.

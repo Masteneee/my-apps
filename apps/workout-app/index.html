@@ -147,6 +147,17 @@
         </div>
         <ol id="active-exercises" class="stack"></ol>
 
+        <!-- Something that isn't in the routine, for this workout only. -->
+        <details id="extra-exercise" class="card plate-calc">
+          <summary>Add an exercise</summary>
+          <label class="field">
+            <span>Just for this workout</span>
+            <input id="extra-search" type="search" maxlength="40" autocomplete="off" placeholder="Try squat, chest or dumbbell">
+          </label>
+          <p id="extra-message" class="form-message" role="status"></p>
+          <ul id="extra-results" class="exercise-results"></ul>
+        </details>
+
         <!-- Plate math. Tapping a weight box fills it in. -->
         <details id="plate-calc" class="card plate-calc">
           <summary>Plate math</summary>

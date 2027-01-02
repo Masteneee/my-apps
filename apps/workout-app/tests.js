@@ -2154,6 +2154,20 @@ test('fixWorkout refuses typos, a future date and an empty workout', () => {
   assert.match(fix([{ ...good, reps: ' ' }, { ...good, set: 2, reps: '' }]).message, /at least one set/);
 });
 
+test('extraSet copies the last weight and target, not ticked', () => {
+  const sets = [{ targetReps: 8, weightKg: 60, reps: 8, done: true }, { targetReps: 8, weightKg: 62.5, reps: 5, done: true }];
+  assert.deepStrictEqual(logic.extraSet(sets), { targetReps: 8, weightKg: 62.5, reps: 8, done: false });
+});
+
+test('extraExercise starts from last time', () => {
+  const done = loggedWorkout();
+  const extra = logic.extraExercise({ id: 'bench', name: 'Bench', muscle: 'Chest' }, [done]);
+  assert.strictEqual(extra.exerciseId, 'bench');
+  assert.strictEqual(extra.sets.length, 3);
+  assert.ok(extra.sets.every((set) => set.reps === 10 && !set.done && set.weightKg > 0));
+  assert.ok(logic.isValidWorkout({ ...done, exercises: [extra] }));
+});
+
 // ---------- Food diary ----------
 
 const YOGURT = { id: 'f1', name: 'Yogourt grec', portion: '3/4 cup', favourite: false, nutrients: { kcal: 120, protein: 18, calcium: 200 } };

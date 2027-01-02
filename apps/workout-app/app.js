@@ -509,11 +509,14 @@ $('editor-exercises').addEventListener('click', (event) => {
   }
 });
 
-// Search results. Shows at most 8 so the list stays short on a phone.
 function renderSearchResults() {
-  const results = $('exercise-results');
+  drawExerciseResults($('exercise-results'), $('exercise-search').value);
+}
+
+// Search results. Shows at most 8 so the list stays short on a phone.
+// Used by the routine editor and by "Add an exercise" during a workout.
+function drawExerciseResults(results, query) {
   results.replaceChildren();
-  const query = $('exercise-search').value;
   if (query.trim() === '') return;
   const found = searchExercises(EXERCISES, query);
   if (found.length === 0) {
@@ -537,16 +540,23 @@ function renderSearchResults() {
 
 // Say how many matches there are once typing pauses (not on every letter).
 let searchAnnounceTimer = null;
-$('exercise-search').addEventListener('input', () => {
-  renderSearchResults();
+function announceMatches(query) {
   clearTimeout(searchAnnounceTimer);
-  const query = $('exercise-search').value;
   if (query.trim() === '') return;
   searchAnnounceTimer = setTimeout(() => {
     const found = searchExercises(EXERCISES, query).length;
     announce(searchResultsText(found, Math.min(found, 8)));
   }, 700);
+}
+$('exercise-search').addEventListener('input', () => {
+  renderSearchResults();
+  announceMatches($('exercise-search').value);
 });
+
+// The exercise behind a search result: from our list, or the one you typed.
+function pickedExercise(button, query) {
+  return EXERCISES.find((e) => e.id === button.getAttribute('data-exercise')) || customExercise(query);
+}
 
 $('exercise-results').addEventListener('click', (event) => {
   const button = event.target.closest('[data-exercise]');
@@ -556,8 +566,7 @@ $('exercise-results').addEventListener('click', (event) => {
     $('editor-message').textContent = 'That is a lot of exercises: keep it to ' + LIMITS.maxExercises + '.';
     return;
   }
-  const exercise = EXERCISES.find((e) => e.id === button.getAttribute('data-exercise')) ||
-    customExercise($('exercise-search').value);
+  const exercise = pickedExercise(button, $('exercise-search').value);
   // Default: 3 sets of 10 with 90 seconds of rest, a common starting point.
   state.draft.exercises.push(makeRoutineExercise(exercise, 3, 10, 90));
   clearTimeout(searchAnnounceTimer); // the "N found" for the old search is no longer true
@@ -694,6 +703,8 @@ function renderActive() {
           'aria-label': 'Set ' + (setIndex + 1) + ' done',
         }, '✓'),
       ]))),
+      ex.sets.length < LIMITS.maxSets
+        ? el('button', { type: 'button', class: 'quiet', 'data-add-set': 'yes', 'aria-label': 'Add a set to ' + ex.name }, '+ Set') : null,
     ]));
   });
   renderHints();
@@ -784,6 +795,58 @@ $('active-exercises').addEventListener('click', (event) => {
   updateActiveProgress();
   // Ticking a set starts the rest timer with that exercise's rest.
   if (set.done && exercise.restSec > 0) startRestTimer(exercise.restSec, tick);
+});
+
+// ---------- Change the plan during a workout ----------
+
+// Redrawing the workout rebuilds its boxes from state.active, so first read
+// what is typed in them, then change, save and redraw.
+function changeActive(change) {
+  document.querySelectorAll('#active-exercises .set-row').forEach(readSetRow);
+  change(state.active.exercises);
+  saveActiveWorkout(state.active);
+  renderActive();
+}
+
+$('active-exercises').addEventListener('click', (event) => {
+  const button = event.target.closest('[data-add-set]');
+  if (!button) return;
+  const exIndex = Number(button.closest('[data-ex]').getAttribute('data-ex'));
+  const sets = state.active.exercises[exIndex].sets;
+  changeActive(() => sets.push(extraSet(sets)));
+  announce('Set ' + sets.length + ' added.');
+  // Onto the new set's tick: that's the next thing you'll press.
+  $('active-exercises').children[exIndex].querySelector('.set-row:last-child .tick').focus();
+});
+
+$('extra-search').addEventListener('input', () => {
+  drawExerciseResults($('extra-results'), $('extra-search').value);
+  $('extra-message').textContent = ''; // it was about the last one you tapped
+  announceMatches($('extra-search').value);
+});
+
+$('extra-results').addEventListener('click', (event) => {
+  const button = event.target.closest('[data-exercise]');
+  if (!button) return;
+  const message = $('extra-message');
+  const exercise = pickedExercise(button, $('extra-search').value);
+  if (state.active.exercises.length >= LIMITS.maxExercises) {
+    message.textContent = 'That is a lot of exercises: keep it to ' + LIMITS.maxExercises + '.';
+    return;
+  }
+  // Twice in one workout would split its sets: point at "+ Set" instead.
+  if (state.active.exercises.some((ex) => ex.exerciseId === exercise.id)) {
+    message.textContent = exercise.name + ' is already in this workout. Use + Set there.';
+    return;
+  }
+  clearTimeout(searchAnnounceTimer);
+  changeActive((exercises) => exercises.push(extraExercise(exercise, state.workouts)));
+  $('extra-search').value = '';
+  $('extra-results').replaceChildren();
+  message.textContent = '';
+  $('extra-exercise').open = false;
+  announce(exercise.name + ' added.');
+  $('active-exercises').lastElementChild.querySelector('.weight-input').focus();
 });
 
 $('finish-workout').addEventListener('click', () => {
