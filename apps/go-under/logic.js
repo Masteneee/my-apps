@@ -39,8 +39,8 @@ function buildGraph(places, walkLinks, metroLines) {
 // --- 2. Finding a route: breadth-first search ---------------------------------
 // Explore every place 1 step away, then every place 2 steps away, and so on.
 // The first time we reach the goal, no shorter route exists (we would have
-// found it in an earlier round). "cameFrom" remembers how we got to each place,
-// so we can walk backwards from the goal to rebuild the route.
+// found it in an earlier round). When several routes are equally short, take
+// the one with the fewest trains: less waiting, fewer changes.
 // Returns a list of steps [{ from, to, how }], [] if from === to,
 // or null if there's no indoor route.
 function findRoute(graph, fromId, toId) {
@@ -49,38 +49,45 @@ function findRoute(graph, fromId, toId) {
   if (!Object.hasOwn(graph, fromId) || !Object.hasOwn(graph, toId)) return null;
   if (fromId === toId) return [];
 
-  const cameFrom = Object.create(null); // place id -> the step that reached it (no hidden parent, see buildGraph)
-  cameFrom[fromId] = null;
-  const queue = [fromId];       // places to explore, oldest first
+  const reached = new Set([fromId]);   // places an earlier round got to
+  // The routes of this round: where each one is, how it got there, its steps,
+  // and how many trains it took.
+  let routes = [{ at: fromId, how: 'walk', steps: [], trains: 0 }];
 
-  while (queue.length > 0) {
-    // shift() takes from the FRONT of the list and push() adds to the BACK, so
-    // places are explored in the order they were found. That "first in, first
-    // out" order is what makes this breadth-first.
-    const current = queue.shift();
-    for (const edge of graph[current]) {
-      if (Object.hasOwn(cameFrom, edge.to)) continue;   // already reached, by a route as short or shorter
-      cameFrom[edge.to] = { from: current, to: edge.to, how: edge.how };
-      if (edge.to === toId) {
-        // Walk backwards from the goal, then flip the list.
-        const steps = [];
-        let step = cameFrom[toId];
-        // The start place was stored as null, so the loop stops there.
-        while (step) {
-          steps.push(step);
-          step = cameFrom[step.from];
-        }
-        return steps.reverse();
+  while (routes.length > 0) {
+    // Make every route one step longer. For each place we keep the best route
+    // per way of arriving: coming in on the green line and coming in on foot
+    // are kept apart, because staying on the same train adds no new train.
+    const next = new Map();
+    for (const route of routes) {
+      for (const edge of graph[route.at]) {
+        if (reached.has(edge.to)) continue;   // an earlier round was shorter
+        const boards = edge.how !== 'walk' && edge.how !== route.how;   // gets on a new train
+        const trains = route.trains + (boards ? 1 : 0);
+        // JSON.stringify turns the pair into one text, to use as the Map's key.
+        const key = JSON.stringify([edge.to, edge.how]);
+        if (next.has(key) && next.get(key).trains <= trains) continue;
+        // [...list, item] is a copy of the list with one more item at the end.
+        const steps = [...route.steps, { from: route.at, to: edge.to, how: edge.how }];
+        next.set(key, { at: edge.to, how: edge.how, steps: steps, trains: trains });
       }
-      queue.push(edge.to);
     }
+    routes = [...next.values()];
+
+    const arrived = routes.filter((route) => route.at === toId);
+    if (arrived.length > 0) {
+      // sort() puts the fewest trains first.
+      return arrived.sort((a, b) => a.trains - b.trains)[0].steps;
+    }
+    for (const route of routes) reached.add(route.at);
   }
   return null;
 }
 
 // A métro stop and a walk both count as one step, so the shortest route often
 // takes a ride. But a ride costs a ticket and a wait, and walking is free. So a
-// route that is all on foot goes first when it's at most this many steps longer:
+// route that is all on foot goes first when it's at most this many steps longer
+// (here each stop of a ride is a step too):
 const WALK_EXTRA_STEPS = 2;
 
 // Returns { first, other }: the route to suggest, and the other way to go (or
@@ -336,11 +343,6 @@ function freshMessage(previous, next) {
   return previous === next ? next + '\u00a0' : next;
 }
 
-// "1 step" or "3 steps".
-function stepCount(lines) {
-  return lines.length + (lines.length === 1 ? ' step' : ' steps');
-}
-
 // Is the whole route on foot? every() is true when all the lines pass the test.
 function isWalk(lines) {
   return lines.every((line) => line.how === 'walk');
@@ -350,12 +352,25 @@ function isWalk(lines) {
 // screen and is NOT read out each time (before, every step was read on every
 // change of From or To); a screen reader can walk the list when it wants to.
 function routeSummary(lines) {
-  return stepCount(lines) + ', all inside' + (isWalk(lines) ? ', on foot.' : '.');
+  if (isWalk(lines)) return 'All inside, on foot. No ticket.';
+  return 'All inside, with ' + trainCount(lines) + '.';
 }
 
-// The button that opens the other route, e.g. "Or ride: 1 step".
+// "1 train" or "2 trains". Each ride is one line, however many stops it has.
+function trainCount(lines) {
+  const trains = lines.filter((line) => line.how !== 'walk').length;
+  return trains + (trains === 1 ? ' train' : ' trains');
+}
+
+// The button that opens the other way to go: "Or take the REM, 1 stop",
+// "Or take 2 trains", "Or walk it all, past 12 places" (so you know it's long).
 function otherLabel(lines) {
-  return (isWalk(lines) ? 'Or walk it all: ' : 'Or ride: ') + stepCount(lines);
+  if (isWalk(lines)) {
+    const between = lines.length - 1;   // the places between the start and the end
+    return 'Or walk it all, past ' + between + (between === 1 ? ' place' : ' places');
+  }
+  const rides = lines.filter((line) => line.how !== 'walk');
+  return rides.length === 1 ? 'Or take the ' + rides[0].label : 'Or take ' + trainCount(lines);
 }
 
 if (typeof module !== 'undefined') {

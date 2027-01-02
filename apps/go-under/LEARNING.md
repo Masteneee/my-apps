@@ -7,10 +7,9 @@ métro ride) and a sign says "Go under." when the next 3 hours are very cold, ra
 
 **The one concept: breadth-first search (BFS).** The map is a graph: places are nodes,
 indoor links and métro stops are edges. BFS explores every place 1 step away, then 2
-steps away, and so on, using a queue (first in, first out). The first time it reaches
+steps away, and so on, one round at a time. The first time it reaches
 the goal, no shorter route can exist, because every shorter route was checked in an
-earlier round. `cameFrom` remembers how each place was reached, so the route is
-rebuilt by walking backwards from the goal. See `findRoute` in logic.js.
+earlier round. Each route carries its own list of steps. See `findRoute` in logic.js.
 
 **A trap worth knowing.** Open-Meteo stores the rain that falls from 18:00 to 19:00 at
 19:00 (the hour *before* the time). Reading it at 18:00 would show rain that already
@@ -137,7 +136,7 @@ Also added: a route fuzz test with odd ids (`constructor`, `toString`, `''`, emo
 
 (Since Jan 2 this function is `chooseRoutes`, see step 2a below.)
 
-**Try it yourself.** In `chooseRoutes`, change `extraSteps === 0` to `extraSteps === 1` and run the tests. Which one fails, and why?
+**Try it yourself.** In `chooseRoutes`, change `extraSteps === 0` to `extraSteps === 1` and run the tests. Which ones fail, and why?
 
 ## Design pass 3 (Dec 2026)
 
@@ -160,10 +159,12 @@ Also added: a route fuzz test with odd ids (`constructor`, `toString`, `''`, emo
 
 **Concept: data-driven code.** The search doesn't know what a métro is. It only reads lists of places and links, so adding a train line is one line in `METRO_LINES`. When new facts only need new data, and no new `if`, the code and the data are well separated.
 
-**Fewest steps isn't always best.** Every step counts as 1, so adding the REM turned McGill to Gare Centrale into a ride (1 step, needs a ticket) instead of the free walk through Centre Eaton and Place Ville Marie (3 steps). `chooseRoutes` now searches twice, with and without trains, and returns both: the walk goes first when it's at most 2 steps longer (`WALK_EXTRA_STEPS`), and the other way is folded under the route ("Or ride: 1 step"). Without that limit, McGill to Place-des-Arts would suggest 13 steps on foot instead of 1 stop.
+**Fewest steps isn't always best.** Every step counts as 1, so adding the REM turned McGill to Gare Centrale into a ride (1 step, needs a ticket) instead of the free walk through Centre Eaton and Place Ville Marie (3 steps). `chooseRoutes` now searches twice, with and without trains, and returns both: the walk goes first when it's at most 2 steps longer (`WALK_EXTRA_STEPS`), and the other way is folded under the route ("Or take the REM, 1 stop"). Without that limit, McGill to Place-des-Arts would suggest 13 steps on foot instead of 1 stop.
+
+**Breaking ties on purpose.** When two routes are equally short, a plain search returns whichever it met first, so the order of the data decided. Place Ville Marie to Atwater took the REM for one stop, and the way back didn't. `findRoute` now counts trains too, and the fewest wins a tie. To count them right it has to remember *how* each route arrived, because staying on the green line costs nothing and getting on it costs one train.
 
 **A browser freebie: `<details>`.** The folded part is a plain HTML `<details>` box. The browser opens and closes it, and keyboards and screen readers already know it, so it needs no click code.
 
-**Files:** `data/reso.js` (places and links), `logic.js` (`chooseRoutes`, `otherLabel`), `app.js` (`drawRoute`, used for both routes), `index.html` and `style.css` (the folded box, the REM's line), `tests.js` (39 in all). Complexe Les Ailes left the list: it has been part of Centre Eaton since 2018.
+**Files:** `data/reso.js` (places and links), `logic.js` (`chooseRoutes`, `otherLabel`), `app.js` (`drawRoute`, used for both routes), `index.html` and `style.css` (the folded box, the REM's line), `tests.js` (40 in all). Complexe Les Ailes left the list: it has been part of Centre Eaton since 2018.
 
 **Try it yourself.** Set `WALK_EXTRA_STEPS` to 20, reload the page and ask for McGill to Place-des-Arts. Then remove the REM from `METRO_LINES`, run `node tests.js`, and read which test fails and why. Then put it back.

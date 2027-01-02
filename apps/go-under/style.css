@@ -141,7 +141,7 @@ button { width: 48px; height: 48px; cursor: pointer; font-size: 1.3rem; }
 
 /* Keyboard focus ring. :focus-visible only shows it when you use the keyboard
    (Tab), not on every mouse click. The offset leaves a gap so it's easy to see. */
-select:focus-visible, button:focus-visible, a:focus-visible {
+select:focus-visible, button:focus-visible, a:focus-visible, summary:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }

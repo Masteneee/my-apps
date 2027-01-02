@@ -250,6 +250,19 @@ test('the last hours of the forecast: no "rain after" reading, still a verdict',
   assert.strictEqual(logic.weatherVerdict(short, '2026-12-11T18:00').goUnder, null);
 });
 
+test('on equal length, the route with fewer trains wins, in both directions', () => {
+  const hows = (from, to) => logic.findRoute(real, from, to).map((s) => s.how);
+  // It said: walk to Gare Centrale, REM to McGill, then the green line.
+  const out = ['walk', 'walk', 'green line', 'green line', 'green line'];
+  assert.deepStrictEqual(hows('place-ville-marie', 'atwater'), out);
+  assert.deepStrictEqual(hows('atwater', 'place-ville-marie'), out.slice().reverse());
+  // Here two trains (REM, green line) tie with one (orange line).
+  assert.deepStrictEqual(hows('bonaventure', 'complexe-desjardins'), ['orange line', 'orange line', 'walk', 'walk']);
+  // Both directions of every trip take the same number of trains.
+  const trains = (from, to) => logic.describeRoute(logic.findRoute(real, from, to), PLACES).filter((l) => l.how !== 'walk').length;
+  for (const from of PLACES) for (const to of PLACES) assert.strictEqual(trains(from.id, to.id), trains(to.id, from.id), from.id + ' / ' + to.id);
+});
+
 test('real data: the REM joins McGill and Gare Centrale in one stop', () => {
   const steps = logic.findRoute(real, 'place-des-arts', 'gare-centrale');
   assert.deepStrictEqual(logic.describeRoute(steps, PLACES).map((l) => l.label), ['green line, 1 stop', 'REM, 1 stop']);
@@ -411,11 +424,13 @@ test('accessibility pass 2: freshMessage and routeSummary', () => {
   assert.strictEqual(logic.freshMessage('3 steps, all inside.', '3 steps, all inside.'), '3 steps, all inside.\u00a0');
   assert.strictEqual(logic.freshMessage('a', 'b'), 'b');
   assert.strictEqual(logic.freshMessage('a', ''), '');
-  const walk = { how: 'walk' }, ride = { how: 'REM' };
-  assert.strictEqual(logic.routeSummary([ride]), '1 step, all inside.');
-  assert.strictEqual(logic.routeSummary([walk, walk, walk]), '3 steps, all inside, on foot.');
-  assert.strictEqual(logic.otherLabel([ride]), 'Or ride: 1 step');
-  assert.strictEqual(logic.otherLabel([walk, walk]), 'Or walk it all: 2 steps');
+  const walk = { how: 'walk' }, ride = { how: 'REM', label: 'REM, 1 stop' };
+  assert.strictEqual(logic.routeSummary([walk, ride]), 'All inside, with 1 train.');
+  assert.strictEqual(logic.routeSummary([ride, walk, ride]), 'All inside, with 2 trains.');
+  assert.strictEqual(logic.routeSummary([walk, walk, walk]), 'All inside, on foot. No ticket.');
+  assert.strictEqual(logic.otherLabel([walk, ride]), 'Or take the REM, 1 stop');
+  assert.strictEqual(logic.otherLabel([ride, walk, ride]), 'Or take 2 trains');
+  assert.strictEqual(logic.otherLabel([walk, walk, walk]), 'Or walk it all, past 2 places');
 });
 
 // --- Design pass 3: one line per cause on the sign, not one per hour ---
