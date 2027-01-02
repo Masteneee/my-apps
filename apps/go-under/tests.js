@@ -105,7 +105,9 @@ test('real data: every place can reach every other place indoors', () => {
 });
 
 test('real data: Centre Eaton to Place Bonaventure stays inside', () => {
-  const lines = logic.describeRoute(logic.findRoute(real, 'centre-eaton', 'place-bonaventure'), PLACES).map((l) => l.text);
+  // chooseRoute is what the page uses: the REM takes 4 steps too, so the free walk wins.
+  const walkOnly = logic.buildGraph(PLACES, WALK_LINKS, []);
+  const lines = logic.describeRoute(logic.chooseRoute(real, walkOnly, 'centre-eaton', 'place-bonaventure'), PLACES).map((l) => l.text);
   assert.deepStrictEqual(lines, [
     'Walk inside from Centre Eaton to Place Ville Marie.',
     'Walk inside from Place Ville Marie to Gare Centrale.',
@@ -230,6 +232,15 @@ test('the last hours of the forecast: no "rain after" reading, still a verdict',
   assert.strictEqual(logic.weatherVerdict(short, '2026-12-11T18:00').goUnder, null);
 });
 
+test('real data: the REM joins McGill and Gare Centrale in one stop', () => {
+  const steps = logic.findRoute(real, 'place-des-arts', 'gare-centrale');
+  assert.deepStrictEqual(logic.describeRoute(steps, PLACES).map((l) => l.label), ['green line, 1 stop', 'REM, 1 stop']);
+  // Without rides, the same trip still works on foot from McGill.
+  const walkOnly = logic.buildGraph(PLACES, WALK_LINKS, []);
+  assert.deepStrictEqual(logic.findRoute(walkOnly, 'mcgill', 'gare-centrale').map((s) => s.to),
+    ['centre-eaton', 'place-ville-marie', 'gare-centrale']);
+});
+
 test('real data: no link is listed twice, and métro lines only use known stations', () => {
   const seen = new Set();
   for (const link of WALK_LINKS) {
@@ -237,9 +248,10 @@ test('real data: no link is listed twice, and métro lines only use known statio
     assert.ok(!seen.has(key), 'listed twice: ' + key);
     seen.add(key);
   }
-  const metroIds = new Set(PLACES.filter((p) => p.kind === 'metro').map((p) => p.id));
+  // The REM also stops at a train station (Gare Centrale), so 'train' counts too.
+  const stationIds = new Set(PLACES.filter((p) => p.kind !== 'building').map((p) => p.id));
   for (const line of METRO_LINES) {
-    for (const station of line.stations) assert.ok(metroIds.has(station), line.name + ' has ' + station);
+    for (const station of line.stations) assert.ok(stationIds.has(station), line.name + ' has ' + station);
   }
 });
 

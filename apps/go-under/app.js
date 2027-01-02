@@ -75,7 +75,7 @@ function showRoute() {
   // then how you get to the next one.
   for (const line of lines) {
     // "green line" -> class "green-line", so style.css can colour it.
-    // replace() with a string only changes the FIRST space; line names have one.
+    // replace() with a string only changes the FIRST space; line names have one at most ("REM" has none).
     list.appendChild(routeItem(line.how.replace(' ', '-'), line.from, line.label));
   }
   // One last item for where you arrive, in words too ("Gare Centrale, you

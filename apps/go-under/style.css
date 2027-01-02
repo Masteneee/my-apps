@@ -166,7 +166,8 @@ select:focus-visible, button:focus-visible, a:focus-visible {
 /* --- The route, drawn like a line map ---
    Each stop is a station dot with the place's name beside it, and under the
    name how you leave it. The thick line on the left runs down to the next stop.
-   Dashed grey = walking inside. Solid green/orange = riding that métro line. */
+   Dashed grey = walking inside. Solid green/orange = riding that métro line.
+   Solid black (white in dark mode) = riding the REM. */
 .route { list-style: none; margin: 0; padding: 0; }
 .route li {
   position: relative;
@@ -200,6 +201,8 @@ select:focus-visible, button:focus-visible, a:focus-visible {
 }
 .route li.green-line::after { background: var(--green-line); }
 .route li.orange-line::after { background: var(--orange-line); }
+/* The REM isn't a métro line, so no line colour: a solid line in the text colour. */
+.route li.REM::after { background: var(--ink); }
 /* The last stop, where you arrive: a filled dot, and no line going further. */
 .route li.arrive { padding-bottom: 0; }
 .route li.arrive::after { content: none; }

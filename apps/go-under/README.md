@@ -1,7 +1,7 @@
 # Go under
 
 Pick two places in downtown Montreal and see the indoor route between them
-(walking inside or riding the métro), plus whether the next 3 hours are cold,
+(walking inside, riding the métro or the REM), plus whether the next 3 hours are cold,
 rainy or snowy enough to stay underground.
 
 ## Run it

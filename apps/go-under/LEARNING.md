@@ -151,3 +151,15 @@ Also added: a route fuzz test with odd ids (`constructor`, `toString`, `''`, emo
 **Files:** `logic.js` (`weatherVerdict`, `describeRoute`), `app.js` (`showRoute`, `routeItem`, the "Fine outside." line), `style.css` (the route and the sign), `data/reso.js` (one name), `tests.js` (7 tests; 31 before, 38 now).
 
 **Try it yourself.** Add `0.3 + 0.3 + 0.3` in Node and look at the answer. Then, in `weatherVerdict`, change `Math.round(sum * 100) / 100` to just `sum` and run `node tests.js`: which test fails, and what does its message show?
+
+## Step 2a: four more links (Jan 2)
+
+**What was built.** The map now knows the REM (McGill to Gare Centrale is one stop since November 2025), Gare Lucien-L'Allier, Place de la Cité internationale and Promenades Cathédrale. `findRoute` didn't change at all.
+
+**Concept: data-driven code.** The search doesn't know what a métro is. It only reads lists of places and links, so adding a train line is one line in `METRO_LINES`. When new facts only need new data, and no new `if`, the code and the data are well separated.
+
+**A side effect to notice.** Every step counts as 1, so McGill to Gare Centrale is now a REM ride (1 step) instead of a walk through Centre Eaton and Place Ville Marie (3 steps). Fewer steps isn't always what you'd pick: the ride needs a ticket, the walk is free.
+
+**Files:** `data/reso.js` (places and links), `style.css` (the REM's line in a route), `tests.js` (1 new test, 39 in all).
+
+**Try it yourself.** Remove the REM from `METRO_LINES`, run `node tests.js`, and read which test fails and why. Then put it back.

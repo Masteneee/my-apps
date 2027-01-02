@@ -8,9 +8,12 @@ feature: which indoor route links two downtown points, and whether the next
   places and 36 indoor links, each with the Wikipedia page that states it, plus the
   green and orange line order. logic.js finds the shortest indoor route
   (breadth-first search) and reads the Open-Meteo forecast. 17 tests.
-- [ ] **2. Check the map against the city's RÉSO plan.** Needs the PDF from
+- [x] **2a. Links found without the city's plan (Jan 2).** The REM between McGill and Gare
+  Centrale, Gare Lucien-L'Allier, Place de la Cité internationale and Promenades Cathédrale,
+  from Wikipedia. Now 42 places and 40 indoor links.
+- [ ] **2b. Check the map against the city's RÉSO plan.** Needs the PDF from
   https://montreal.ca/articles/reso-le-reseau-souterrain-de-montreal-13713 attached in a
-  chat (runs can't download it). Add missing links (Lucien-L'Allier train station,
-  Square-Victoria to Place de la Cité internationale, McGill's other towers), drop closed ones.
+  chat (runs can't download it). Add missing links (McGill's other towers, Le 2000 Peel), drop closed ones.
+  Check McGill to Promenades Cathédrale first: no source says whether that corridor is open today.
 - [ ] **3. Your own tweak after a real walk.** Change the thresholds at the top of the
   weather part of logic.js (-15 °C feels-like, 0.5 mm rain, 0.2 cm snow) if they're off for you.
