@@ -11,12 +11,20 @@ type RenderMath = (tex: string, display: boolean) => string;
 
 /** `renderMath` is null while KaTeX is still downloading: math shows as its LaTeX source until then. */
 export function RichTextView({ text, renderMath }: { text: string; renderMath: RenderMath | null }) {
+  const tokens = tokenize(text);
+  // A ")", "." or " ?" right after short math is drawn WITH the math and may not
+  // wrap, or it ends up alone on the next line. Long math must stay free to wrap.
+  const tail = (i: number): string => {
+    const [math, next] = [tokens[i], tokens[i + 1]];
+    if (!renderMath || math?.kind !== "math" || math.display || math.tex.length > 30 || next?.kind !== "text") return "";
+    return next.value.match(/^[ \u00a0]?[).,;:?!]+/)?.[0] ?? "";
+  };
   return (
     <span className="break-words">
-      {tokenize(text).map((token, i) => {
+      {tokens.map((token, i) => {
         switch (token.kind) {
           case "text":
-            return <span key={i}>{token.value}</span>;
+            return <span key={i}>{token.value.slice(tail(i - 1).length)}</span>;
           case "bold":
             return <strong key={i}>{token.value}</strong>;
           case "italic":
@@ -40,7 +48,10 @@ export function RichTextView({ text, renderMath }: { text: string; renderMath: R
             return token.display ? (
               <span key={i} className="my-2 block overflow-x-auto" dangerouslySetInnerHTML={{ __html: renderMath(token.tex, true) }} />
             ) : (
-              <span key={i} dangerouslySetInnerHTML={{ __html: renderMath(token.tex, false) }} />
+              <span key={i} className={tail(i) ? "whitespace-nowrap" : undefined}>
+                <span dangerouslySetInnerHTML={{ __html: renderMath(token.tex, false) }} />
+                {tail(i)}
+              </span>
             );
         }
       })}

@@ -133,6 +133,10 @@ main {
   box-decoration-break: clone; /* if it wraps, each line gets its own band */
 }
 
+/* A highlight INSIDE a word (the é of the logo): the band is exactly as wide as
+   the letter and takes no extra room, or the name reads "R é vise". */
+.mark-in-word { padding: 0 0.15em; margin: 0 -0.15em; }
+
 /* Buttons sink a little while pressed: feedback that the tap landed.
    motion-safe only, so it's off when the phone asks for less motion. */
 @media (prefers-reduced-motion: no-preference) {

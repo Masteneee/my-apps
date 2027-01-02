@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createMemoryStorage } from "../auth/mock";
+import { cardMastery } from "./mastery";
 import { createMockStudyStore } from "./mock";
 import { loadOverview } from "./overview";
 import { addProgress, describeProgress, deckProgress, learnedShare, NO_PROGRESS } from "./progress";
@@ -22,6 +23,12 @@ describe("deckProgress", () => {
   it("a forgotten card leaves the learned count, but stays seen", () => {
     const reviews = [review("a", 3, 1), review("a", 3, 2), review("a", 1, 8)];
     expect(deckProgress(["a"], reviews)).toEqual({ learned: 0, seen: 1, total: 1 });
+  });
+
+  it("a card whose last answer was Difficile isn't learned, same as on the mastery map", () => {
+    const reviews = [review("a", 3, 1), review("a", 3, 2), review("a", 2, 8)];
+    expect(deckProgress(["a"], reviews).learned).toBe(0);
+    expect(cardMastery(reviews)).toBe("fragile");
   });
 
   it("ignores reviews of cards that are no longer in the deck", () => {

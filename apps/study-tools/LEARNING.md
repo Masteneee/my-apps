@@ -878,3 +878,16 @@ A review of the real screens (phone and laptop, light and dark) found five thing
 
 ### Exercise
 On the course page, press Tab from the top and say out loud what gets the focus. Then, only as an experiment, add `flex flex-col-reverse` to the page's outer `<div>`: the screen is upside down, but what does Tab do? Undo it afterwards.
+
+## Screenshot pass (Jan 2)
+**1. Two screens, two counts.** The home ring said 6 cards « acquises » and the course page said 4. Each had its own rule. The ring (`lib/study/progress.ts`) now calls `cardMastery()` from `mastery.ts`, and a test keeps the two equal.
+
+**The concept: one rule, one place.** When two files each decide what « acquise » means, they drift apart without any error. Write the rule once and call it everywhere.
+
+**2. Sideways scroll on small phones.** At 360px the menu was wider than the screen, so the whole page slid. The links in `NavBar.tsx` are a bit smaller and closer together.
+
+**3. « R é vise ».** The highlighter adds space around a word, which split the logo. `.mark-in-word` in `globals.css` cancels it inside a word.
+
+**4. Lonely punctuation.** A « . » or « ) » after a formula could fall alone on the next line. `RichTextView.tsx` keeps it with a short formula.
+
+**Exercise.** In DevTools, set the width to 360px and make the menu text bigger until the page slides sideways. What is the biggest size that still fits?

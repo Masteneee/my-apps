@@ -7,13 +7,11 @@
 // One "À revoir" sets repetitions back to 0, so a forgotten card leaves the
 // ring again. That's honest: the ring shows what you know now.
 
-import { stateFromReviews } from "./sm2";
+import { cardMastery } from "./mastery";
 import type { Review } from "./types";
 
-export const LEARNED_AFTER = 2; // good answers in a row
-
 export type Progress = {
-  learned: number; // answered well LEARNED_AFTER times in a row
+  learned: number; // "acquise" on the mastery map
   seen: number; // answered at least once (learned ones included)
   total: number; // every card
 };
@@ -30,7 +28,8 @@ export function deckProgress(cardIds: string[], reviews: Review[]): Progress {
     const mine = byCard.get(id) ?? [];
     if (mine.length === 0) continue;
     seen += 1;
-    if (stateFromReviews(mine).repetitions >= LEARNED_AFTER) learned += 1;
+    // The map's own rule, so the ring and the course page always give the same number.
+    if (cardMastery(mine) === "acquise") learned += 1;
   }
   return { learned, seen, total: cardIds.length };
 }

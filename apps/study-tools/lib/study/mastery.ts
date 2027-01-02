@@ -7,9 +7,10 @@
 // - "en-cours": your last answer was good, but not twice in a row yet.
 // - "acquise": answered well twice in a row (same rule as the progress ring).
 
-import { LEARNED_AFTER } from "./progress";
 import { stateFromReviews } from "./sm2";
 import type { Card, Review } from "./types";
+
+export const LEARNED_AFTER = 2; // good answers in a row
 
 export type Mastery = "nouvelle" | "fragile" | "en-cours" | "acquise";
 export const MASTERY_ORDER: Mastery[] = ["fragile", "en-cours", "acquise", "nouvelle"];
