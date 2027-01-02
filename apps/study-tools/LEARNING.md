@@ -891,3 +891,23 @@ On the course page, press Tab from the top and say out loud what gets the focus.
 **4. Lonely punctuation.** A « . » or « ) » after a formula could fall alone on the next line. `RichTextView.tsx` keeps it with a short formula.
 
 **Exercise.** In DevTools, set the width to 360px and make the menu text bigger until the page slides sideways. What is the biggest size that still fits?
+
+## Exercices d'anatomie (Jan 2)
+The plan's goal named three subjects (Calcul 2, chimie, anatomie), and the third one was missing. Now `/exercices` has « Termes de position » (proximal, latéral, profond...) and « Mouvements » (flexion, abduction, supination...). You tap one of four answers, and the solution has the same three levels as the others.
+
+**The concept: put the facts in a table, and let the code ask the questions.** `AXES` in `lib/practice/anatomy.ts` lists body parts in order: épaule, coude, poignet, doigts. That one line gives 12 questions, because the code picks two parts and compares their places in the list. To add questions, you add a word to a list, not a question.
+
+**Wrong choices have to be wrong for sure.** The elbow is « distal » to the shoulder, but it's also lower. If « inférieure » were one of the choices, there would be two right answers. Each table has an `other` line with terms that can't apply, and a test guards it.
+
+**Files.** `lib/practice/anatomy.ts` (the tables and the two generators), `anatomy.test.ts` (answers compared with facts written by hand), `types.ts` (an exercise can now have `choices`), `components/PracticeView.tsx` (the four buttons).
+
+**Exercise.** Add « le tibia » and its neighbours as a new axis, from the surface to the inside: la peau, le mollet, le tibia. Before you run it, write down the answers you expect.
+
+## La semaine passée (Jan 2)
+From Monday to Wednesday, the home page shows last week: time studied, cards that became « acquises », and the share you remembered. It stays hidden if last week was empty. Nothing new is saved: it only reads your answers and focus sessions.
+
+**The concept: decide what a number means before you count it.** « Retenu » could be every good answer, but a card you miss and get right two minutes later would push it up. So it only counts the first answer of a day, on a card you already saw on an earlier day. « À revoir » is the only answer that counts as forgotten.
+
+**Files.** `lib/study/recap.ts` (the rules), `recap.test.ts`, `components/WeekRecap.tsx` (the card), `lib/study/overview.ts` (now also hands over the reviews it had already loaded).
+
+**Exercise.** In `recap.ts`, set `RECAP_DAYS` to 7 to see the card all week. Which test fails, and why is it right to fail?

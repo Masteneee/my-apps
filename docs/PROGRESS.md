@@ -135,6 +135,14 @@ Group small tasks: one subagent per phase is fine for phases 0 to 3.
   Rounds ± to 1 significant figure (or 2) and the value to the same decimal place. No account needed; nothing is saved.
   Logic in lib/lab/uncertainty.ts with 8 tests; the page is components/LabView.tsx; a "Labo" link is in the top bar.
   Concept worth understanding: sums add absolute uncertainties, products add relative ones (times the power). Check it matches your teacher's rule.
+- [x] Extra (Jan 2, side branch): Anatomie exercises, the third subject from the plan's goal.
+  Two new kinds on /exercices: position terms (proximal, latéral, profond) and movements (flexion, abduction, supination).
+  You tap one of four answers; the solution has the same three levels as Calcul 2 and Chimie.
+  Concept worth understanding: put the facts in a table and let the code build the questions from it.
+- [x] Extra (Jan 2, side branch): "La semaine passée" on the home page, Monday to Wednesday.
+  Time studied per course, cards that became "acquises", and the share remembered. Nothing new is stored.
+  Logic in lib/study/recap.ts; the card is components/WeekRecap.tsx.
+  Concept worth understanding: decide exactly what a number means before you count it.
 
 ## Review pass (marathon, Dec 11, 05:35 run)
 Every app's tests pass (media-log 583, study-tools 144, wellbeing-app 381, wondered-site 55, budget-app 166, workout-app 136, shorts-blocker 85) and lint is clean. The three Next.js builds stop at next/font here because Google Fonts is blocked in the cloud; `tsc --noEmit` is clean, so run `npm run build` once on your PC.

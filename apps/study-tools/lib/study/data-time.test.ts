@@ -158,7 +158,7 @@ describe("bug hunt 3: time passing", () => {
   it("first run: an empty account gives zeros, never NaN", async () => {
     const store = createMockStudyStore(createMemoryStorage(), "u");
     const overview = await loadOverview(store, [], "2026-12-19");
-    expect(overview).toEqual({ decks: [], progress: {} });
+    expect(overview).toEqual({ decks: [], progress: {}, reviews: [] });
     expect(planToday([])).toEqual({ items: [], total: 0, waiting: 0 });
     expect(focusStreak([], "2026-12-19")).toEqual({ current: 0, best: 0, today: false });
     expect(examReadiness({ nouvelle: 0, fragile: 0, "en-cours": 0, acquise: 0 }, "2026-12-19", "2026-12-20").percent).toBe(0);

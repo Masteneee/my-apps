@@ -2,7 +2,7 @@
 
 Flashcards for cégep courses, in French. Make a course (Calcul 2, Chimie générale...), put decks of cards in it, and review them with the keyboard. Cards understand a little Markdown (`**gras**`, `*italique*`, `` `code` ``) and LaTeX math (`$\int x\,dx$` or `$$...$$` on its own line).
 
-Stages 1 to 4 are done (see `PLAN.md`), except putting it online: flashcards, spaced repetition (SM-2), exam mode, CSV/Anki import, a focus timer ("Juste 5 minutes" and pomodoro) with weekly stats and a streak, and practice exercises (Calcul 2 integrals, chemistry) with solutions in three levels of detail. Stage 5 (the must-haves: answer before you flip, exam-aware spacing, today's plan, mixed review, study slots and their .ics file, explanation levels) is done too. Extras: a mastery map, a mistake notebook ("Carnet d'erreurs"), "Prêt pour l'examen ?" and a lab uncertainty calculator ("Labo"). Not online yet.
+Stages 1 to 4 are done (see `PLAN.md`), except putting it online: flashcards, spaced repetition (SM-2), exam mode, CSV/Anki import, a focus timer ("Juste 5 minutes" and pomodoro) with weekly stats and a streak, and practice exercises (Calcul 2 integrals, chemistry, anatomy) with solutions in three levels of detail. Stage 5 (the must-haves: answer before you flip, exam-aware spacing, today's plan, mixed review, study slots and their .ics file, explanation levels) is done too. Extras: a mastery map, a recap of last week on the home page, a mistake notebook ("Carnet d'erreurs"), "Prêt pour l'examen ?" and a lab uncertainty calculator ("Labo"). Not online yet.
 
 ## Run it
 
@@ -41,14 +41,17 @@ With keys: copy `.env.example` to `.env.local`, use the **same Supabase project 
 18. Open a deck, write a card, open "Explication (facultatif)" and fill Rapide and Pas à pas (leave Standard empty). In review, flip the card: "Voir l'explication" shows Pas à pas first (the closest more detailed version). Pick Rapide, then "Je n'ai pas compris" goes back to Pas à pas. Your last choice is remembered for that course.
 19. Click "Exercices", then "Intégration par parties": an integral with random numbers. "Voir la solution" shows the Standard version; "Je n'ai pas compris" switches to "Pas à pas". Press "Nouvel exercice" and open the solution: it remembers "Pas à pas".
 20. In "Stœchiométrie", type a wrong number, then the answer from the solution (with a comma): the first says "Pas tout à fait", the second "Bonne réponse".
+21. In "Termes de position" (Anatomie), tap a wrong answer, then the right one: "Pas tout à fait", then "Bonne réponse". "Voir la solution" has the three levels.
+22. Study one week, then open the home page the next Monday, Tuesday or Wednesday: "La semaine passée" shows your time, the cards you learned and the share you remembered.
 
 ## How it's built
 
 - `lib/auth/`: login, with a Supabase version and a demo version behind one interface (same idea as media-log).
 - `lib/study/`: the data (courses, decks, cards, reviews), the card text renderer, the review session, SM-2 spaced repetition (`sm2.ts`) and the CSV import (`csv.ts`). Pure functions, tested in `study.test.ts` and `sm2.test.ts` (and with random inputs in `fuzz.test.ts`).
 - `lib/lab/uncertainty.ts`: the "Labo" calculator (sums add absolute uncertainties, products add relative ones), tested in `uncertainty.test.ts`.
-- `lib/practice/`: the exercise generators (Calcul 2, Chimie), their three explanation levels, and the tests that check every answer. Adding a subject = one file + one line in `index.ts`.
+- `lib/practice/`: the exercise generators (Calcul 2, Chimie, Anatomie), their three explanation levels, and the tests that check every answer. Adding a subject = one file + one line in `index.ts`.
 - `lib/study/clock.ts` with `components/useToday.ts`: "today" that changes at midnight while a page stays open. A year of data, a full browser storage and time passing are tested in `data-time.test.ts`.
 - `lib/study/focus.ts`: the focus timer and its stats (week per course, streak), tested in `focus.test.ts`. `focus-signal.ts` tells the Shorts blocker extension a session is running.
+- `lib/study/recap.ts`: last week's numbers for the home page, tested in `recap.test.ts`.
 - `components/`: the screens. `app/`: the URLs (`/cours/[id]`, `/paquet/[id]`, `/paquet/[id]/reviser`, `/concentration`, `/exercices`).
 - `supabase/migrations/`: the `study_` tables with Row Level Security (each person sees only their own data). `supabase/tests/` checks those rules on a throwaway database: `tools/supabase-test/run.sh apps/study-tools` from the repo root.

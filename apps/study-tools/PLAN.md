@@ -55,6 +55,11 @@ See the research report for reasons and sources: https://claude.ai/artifact/TAAd
   - The app remembers your last choice per course, privately, and never shows or counts how often you asked for more detail.
   - Tone: honest and calm. Needing more steps is normal; the detailed version is the same content with more of the path shown.
 
+### After Stage 5 (2027-01-02)
+- **Anatomie exercises.** *(Done.)* The third subject from the Goal: position terms and joint movements, multiple choice.
+- **Weekly recap.** *(Done.)* A nice-to-have from the research report: last week's hours, cards learned and share remembered, Monday to Wednesday.
+- **Needs Mastene first:** putting it online, a "Why did I miss it?" note on cards (a new database column), FSRS instead of SM-2 (a new library), phone push reminders (needs a server).
+
 ## Kickoff prompt
 ```
 Read CLAUDE.md and PLAN.md. Do Stage 1 only. Start with a short plan,

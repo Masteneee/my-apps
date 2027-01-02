@@ -13,6 +13,7 @@ import { FirstSteps } from "./FirstSteps";
 import { ProgressRing } from "./ProgressRing";
 import { SkeletonPage } from "./Skeleton";
 import { TodayPlan } from "./TodayPlan";
+import { WeekRecap } from "./WeekRecap";
 import { buttonPrimary, card, input, label } from "./ui";
 import { useStudy } from "./useStudy";
 import { useToday } from "./useToday";
@@ -56,7 +57,7 @@ export function CoursesView() {
     let cancelled = false;
     loadOverview(store, courses, today)
       .then((o) => !cancelled && setOverview(o))
-      .catch(() => !cancelled && setOverview({ decks: [], progress: {} })); // the list still shows, without rings
+      .catch(() => !cancelled && setOverview({ decks: [], progress: {}, reviews: null })); // the list still shows, without rings
     return () => {
       cancelled = true;
     };
@@ -94,6 +95,7 @@ export function CoursesView() {
       {/* Waits for the overview, so the ticks are right from the first frame. */}
       {overview && <FirstSteps userId={user?.id ?? "invite"} courses={courses} overview={overview} />}
       {store && overview && <TodayPlan store={store} courses={courses} decks={overview.decks} today={today} />}
+      {store && overview?.reviews && <WeekRecap store={store} courses={courses} reviews={overview.reviews} today={today} />}
       {/* tabIndex -1: "Masquer" on the first steps sends the focus here (it can't be tabbed to). */}
       <h1 id="mes-cours" tabIndex={-1} className="text-3xl font-bold">Mes cours</h1>
       {courses.length === 0 ? (
