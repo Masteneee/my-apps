@@ -2120,6 +2120,61 @@ test('credentialsProblemField points at the box the message is about', () => {
   assert.strictEqual(cloudModule.credentialsProblem('a@b.co', 'x'.repeat(80), false), 'That password is too long (72 characters max).');
 });
 
+// ---------- Food diary ----------
+
+const YOGURT = { id: 'f1', name: 'Yogourt grec', portion: '3/4 cup', favourite: false, nutrients: { kcal: 120, protein: 18, calcium: 200 } };
+const OATS = { id: 'f2', name: 'Oats', portion: '30 g', favourite: false, nutrients: { kcal: 110, fibre: 3, protein: 4, iron: 1.25 } };
+const emptyFoodForm = { name: '', portion: '', kcal: '', fibre: '', protein: '', potassium: '', calcium: '', iron: '' };
+
+test('readFoodForm: an empty box is left out, not saved as 0', () => {
+  const result = logic.readFoodForm({ ...emptyFoodForm, name: ' Oats ', kcal: '110', iron: '1,25', fibre: '0' });
+  assert.deepStrictEqual(result.food, { name: 'Oats', portion: '1 portion', nutrients: { kcal: 110, fibre: 0, iron: 1.25 } });
+});
+
+test('readFoodForm says which box is wrong', () => {
+  assert.strictEqual(logic.readFoodForm({ ...emptyFoodForm, kcal: '10' }).field, 'name');
+  assert.strictEqual(logic.readFoodForm({ ...emptyFoodForm, name: 'X' }).field, 'kcal');
+  for (const bad of ['abc', '-3', '1e9', '99999', '.']) {
+    assert.strictEqual(logic.readFoodForm({ ...emptyFoodForm, name: 'X', iron: bad }).field, 'iron', bad);
+  }
+});
+
+test('nutrientTotals multiplies by portions and counts foods that do not say', () => {
+  const entries = [logic.makeEntry(YOGURT, 2, '2027-01-02', 'breakfast', 'e1'), logic.makeEntry(OATS, 0.5, '2027-01-02', 'breakfast', 'e2')];
+  const totals = logic.nutrientTotals(entries);
+  assert.deepStrictEqual(totals.kcal, { amount: 295, missing: 0 });
+  assert.deepStrictEqual(totals.calcium, { amount: 400, missing: 1 });
+  assert.deepStrictEqual(totals.potassium, { amount: 0, missing: 2 });
+  assert.strictEqual(logic.nutrientText(totals.kcal, 'kcal'), '295 kcal');
+  assert.strictEqual(logic.nutrientText(totals.calcium, 'mg'), '400+ mg');
+  assert.strictEqual(logic.nutrientText(totals.iron, 'mg'), '0.6+ mg');
+});
+
+test('a diary line keeps its own numbers when the food changes later', () => {
+  const food = { ...OATS, nutrients: { ...OATS.nutrients } };
+  const entry = logic.makeEntry(food, 1, '2027-01-02', 'lunch', 'e1');
+  food.nutrients.kcal = 999;
+  assert.strictEqual(entry.nutrients.kcal, 110);
+});
+
+test('searchFoods: favourites, then latest used, then by name; accents ignored', () => {
+  const foods = [{ ...OATS, id: 'z', name: 'Zucchini' }, { ...OATS, id: 'a', name: 'Apple' }, OATS, YOGURT, { ...OATS, id: 's', name: 'Soy milk', favourite: true }];
+  const entries = [logic.makeEntry(YOGURT, 1, '2027-01-02', 'lunch', 'e1'), logic.makeEntry(OATS, 1, '2027-01-02', 'lunch', 'e2')];
+  assert.deepStrictEqual(logic.searchFoods(foods, entries, '').map((f) => f.id), ['s', 'f2', 'f1', 'a', 'z']);
+  assert.deepStrictEqual(logic.searchFoods(foods, entries, 'GRÉC yog').map((f) => f.id), ['f1']);
+});
+
+test('food survives a backup round trip; broken items are left out and counted', () => {
+  const entry = logic.makeEntry(OATS, 1.5, '2027-01-02', 'snack', 'e1');
+  const food = { foods: [OATS, null, { ...OATS, nutrients: { kcal: 'lots' } }], entries: [entry, { ...entry, servings: 0 }, { ...entry, meal: 'brunch' }, { ...entry, date: 5 }] };
+  const back = logic.readBackup(JSON.stringify(logic.makeBackup({ routines: [], workouts: [], settings: {}, food }, 'x')));
+  assert.deepStrictEqual(back.food.foods, [OATS]);
+  assert.deepStrictEqual(back.food.entries, [entry]);
+  assert.strictEqual(back.skipped, 5);
+  // A backup from before the diary still loads.
+  assert.deepStrictEqual(logic.readBackup('{"app":"rep-book","version":1}').food.foods, []);
+});
+
 // Runs the async tests in order, then prints the total.
 (async () => {
   for (const { name, fn } of asyncTests) {

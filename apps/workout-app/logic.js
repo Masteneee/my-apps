@@ -488,6 +488,7 @@ function makeBackup(data, nowIso) {
     routines: data.routines,
     workouts: data.workouts,
     settings: data.settings,
+    food: data.food,
   };
 }
 
@@ -511,12 +512,14 @@ function readBackup(text) {
   const workouts = Array.isArray(data.workouts) ? data.workouts : [];
   const goodRoutines = routines.filter(isValidRoutine);
   const goodWorkouts = workouts.filter(isValidWorkout);
+  const food = cleanFoodData(data.food); // empty lists for a backup made before the food diary
   return {
     ok: true,
     routines: goodRoutines,
     workouts: goodWorkouts,
     settings: cleanSettings(data.settings),
-    skipped: routines.length - goodRoutines.length + workouts.length - goodWorkouts.length,
+    food,
+    skipped: routines.length - goodRoutines.length + workouts.length - goodWorkouts.length + food.skipped,
   };
 }
 
@@ -1402,6 +1405,128 @@ function cardForDay(cards, todayString) {
   return cards[((n % cards.length) + cards.length) % cards.length];
 }
 
+// ---------- Food diary ----------
+// A food is what you copy from a Nutrition Facts label, for ONE portion:
+// { id, name, portion: '3/4 cup', favourite, nutrients: { kcal: 120, protein: 9 } }
+// A box left empty on the label form is simply missing from nutrients: "we
+// don't know" is not the same as 0, and the totals must not mix them up.
+// An entry is one line of the diary. It keeps its own copy of the numbers, so
+// editing or deleting a food later never rewrites what you ate last week:
+// { id, date, meal, foodId, name, portion, servings, nutrients }
+
+const MEALS = [
+  { id: 'breakfast', name: 'Breakfast' },
+  { id: 'lunch', name: 'Lunch' },
+  { id: 'supper', name: 'Supper' },
+  { id: 'snack', name: 'Snacks' },
+];
+
+// Same order as a Canadian label, so you can type straight down the list.
+const NUTRIENTS = [
+  { id: 'kcal', name: 'Calories', unit: 'kcal' },
+  { id: 'fibre', name: 'Fibre', unit: 'g' },
+  { id: 'protein', name: 'Protein', unit: 'g' },
+  { id: 'potassium', name: 'Potassium', unit: 'mg' },
+  { id: 'calcium', name: 'Calcium', unit: 'mg' },
+  { id: 'iron', name: 'Iron', unit: 'mg' },
+];
+
+const FOOD_LIMITS = { nameLength: 60, portionLength: 40, maxNutrient: 10000, maxServings: 50 };
+
+// "1,5" or "1.5" -> 1.5, an empty box -> null, anything else -> NaN.
+function parseAmount(text) {
+  const trimmed = String(text).trim().replace(',', '.');
+  if (trimmed === '') return null;
+  return /^(\d+\.?\d*|\.\d+)$/.test(trimmed) ? Number(trimmed) : NaN;
+}
+
+function isServings(value) {
+  return Number.isFinite(value) && value > 0 && value <= FOOD_LIMITS.maxServings;
+}
+
+// form: every value is the text of a box: { name, portion, kcal: '120', iron: '' ... }
+// Gives { food } or { field, message }, like routineCheck.
+function readFoodForm(form) {
+  const name = cutText(form.name.trim(), FOOD_LIMITS.nameLength);
+  if (!name) return { field: 'name', message: 'Give the food a name.' };
+  const nutrients = {};
+  for (const nutrient of NUTRIENTS) {
+    const value = parseAmount(form[nutrient.id]);
+    if (value === null) continue; // not on the label: leave it out
+    if (!(value <= FOOD_LIMITS.maxNutrient)) { // NaN fails this test too
+      return { field: nutrient.id, message: nutrient.name + ' should be a number, or empty if the label doesn\'t say.' };
+    }
+    nutrients[nutrient.id] = value;
+  }
+  if (Object.keys(nutrients).length === 0) return { field: 'kcal', message: 'Copy at least one number from the label.' };
+  return { food: { name, portion: cutText(form.portion.trim(), FOOD_LIMITS.portionLength) || '1 portion', nutrients } };
+}
+
+function isValidNutrients(nutrients) {
+  return Boolean(nutrients) && typeof nutrients === 'object' && !Array.isArray(nutrients) &&
+    Object.values(nutrients).every((v) => Number.isFinite(v) && v >= 0 && v <= FOOD_LIMITS.maxNutrient);
+}
+
+// The parts a food and a diary line have in common.
+function hasFoodShape(item) {
+  return Boolean(item) && typeof item.id === 'string' && item.id !== '' &&
+    typeof item.name === 'string' && item.name !== '' && item.name.length <= FOOD_LIMITS.nameLength &&
+    typeof item.portion === 'string' && item.portion.length <= FOOD_LIMITS.portionLength &&
+    isValidNutrients(item.nutrients);
+}
+
+function isValidEntry(entry) {
+  return hasFoodShape(entry) && typeof entry.foodId === 'string' && isServings(entry.servings) &&
+    /^\d{4}-\d{2}-\d{2}$/.test(entry.date) && MEALS.some((meal) => meal.id === entry.meal);
+}
+
+// Whatever was saved (or sits in a backup file) -> lists we can trust, plus
+// how many broken items were left out.
+function cleanFoodData(data) {
+  const list = (name) => (data && Array.isArray(data[name]) ? data[name] : []);
+  const foods = list('foods').filter(hasFoodShape);
+  const entries = list('entries').filter(isValidEntry);
+  return { foods, entries, skipped: list('foods').length - foods.length + list('entries').length - entries.length };
+}
+
+function makeEntry(food, servings, date, meal, id) {
+  return { id, date, meal, foodId: food.id, name: food.name, portion: food.portion, servings, nutrients: { ...food.nutrients } };
+}
+
+// Adds up some diary lines: { kcal: { amount: 540, missing: 1 }, ... }.
+// missing = how many lines don't give that number.
+function nutrientTotals(entries) {
+  const totals = {};
+  NUTRIENTS.forEach(({ id }) => {
+    const known = entries.filter((entry) => id in entry.nutrients);
+    totals[id] = {
+      amount: known.reduce((sum, entry) => sum + entry.nutrients[id] * entry.servings, 0),
+      missing: entries.length - known.length,
+    };
+  });
+  return totals;
+}
+
+// "540 kcal", or "540+ kcal" when a food didn't say (the real total is at
+// least that). Small numbers keep one decimal: 2.4 mg of iron isn't 2.
+function nutrientText(total, unit) {
+  const amount = total.amount < 10 ? Math.round(total.amount * 10) / 10 : Math.round(total.amount);
+  return amount + (total.missing > 0 ? '+' : '') + ' ' + unit;
+}
+
+// Foods matching every word typed: favourites first, then the ones you logged
+// most recently, then the rest by name.
+function searchFoods(foods, entries, query) {
+  const words = simplify(query).split(/\s+/).filter(Boolean);
+  const lastUse = new Map(); // food id -> position of its latest diary line
+  entries.forEach((entry, index) => lastUse.set(entry.foodId, index));
+  const used = (food) => (lastUse.has(food.id) ? lastUse.get(food.id) : -1);
+  return foods
+    .filter((food) => words.every((word) => simplify(food.name).includes(word)))
+    .sort((a, b) => Number(b.favourite === true) - Number(a.favourite === true) ||
+      used(b) - used(a) || a.name.localeCompare(b.name));
+}
+
 // Lets tests.js (which runs in Node, not a browser) use these functions.
 // In the browser, "module" doesn't exist, so this part is skipped.
 
@@ -1451,6 +1576,8 @@ if (typeof module !== 'undefined') {
     routineCheck, publishCheck, commentCheck,
     neighbourAfterRemoval, freshMessage, attributeSelector, searchResultsText,
     cardForDay,
+    MEALS, NUTRIENTS, FOOD_LIMITS, parseAmount, readFoodForm, cleanFoodData, makeEntry,
+    nutrientTotals, nutrientText, searchFoods,
     cutText,
     addDaysTo,
     strengthHistory,

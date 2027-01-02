@@ -143,6 +143,22 @@ function saveGoals(goals) {
   return saveValue(GOALS_KEY, goals);
 }
 
+// The food diary: { foods, entries }. On this device only, even when you're
+// logged in: syncing it would need a new database table.
+const FOOD_KEY = 'workout-app.v1.food';
+
+function loadFood() {
+  try {
+    return cleanFoodData(JSON.parse(localStorage.getItem(FOOD_KEY)));
+  } catch (error) {
+    return cleanFoodData(null);
+  }
+}
+
+function saveFood(food) {
+  return saveValue(FOOD_KEY, { foods: food.foods, entries: food.entries });
+}
+
 // ---------- Account ----------
 // The login is saved in localStorage too, so a reload keeps you logged in.
 // cloud.js does the talking; this file decides what gets remembered.

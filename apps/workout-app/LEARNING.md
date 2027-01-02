@@ -1254,3 +1254,33 @@ axe already passed. This pass reads every screen as a keyboard and screen-reader
 **Files:** `logic.js` (`isTimed`, `formatSet`, `lastSetText`, `recordText`, `shareCardData`, `workoutSummary`, `progressionText`), `app.js` (`renderProgress` and `progressChoice`, `renderDraft`, `renderActive`, `renderHints`, the Go to Routines button, `loadAndShowCommunity`, two `formatSet` calls), `index.html`, `style.css`, `data/reading-cards.js`, `tests.js` (3 tests: 180 before, 183 now). No change to saved data.
 
 **Try it yourself.** Make your own exercise called "Wall sit (seconds)", log a set, and look at History. Why does it show seconds without any other change? Then write a test for `isTimed('Wall sit (Seconds)')` (capital S): what should it answer?
+
+## Task 6.3, first half: food diary (2027-01-02)
+
+**What we built.** A Food tab. Each day has four meals. "Add food" opens a picker: favourites first, then what you logged most recently, then the rest. "New food" is a form in the same order as a Canadian Nutrition Facts label: you copy the numbers once, then it's one tap forever. The arrows at the top go back to other days. Portions can be 0.5 or 1,5.
+
+**What's missing.** The plan wants a search in the Canadian Nutrient File (Health Canada's table of thousands of foods). That file couldn't be downloaded from here, and made-up numbers would be worse than none. When the file is added, its foods only need the same shape as yours to show up in the same picker.
+
+**Concept: "unknown" is not zero.** If a label doesn't mention iron, the food has no `iron` at all in its data, instead of `iron: 0`. The day's total then shows `1.3+ mg`, which means "at least 1.3". Saving 0 would look exact and be wrong.
+
+```js
+if (value === null) continue; // not on the label: leave it out
+```
+
+**Concept: a snapshot.** A diary line copies the food's numbers instead of pointing at the food:
+
+```js
+nutrients: { ...food.nutrients }
+```
+
+`{ ...x }` makes a new object with the same contents. So if you fix a typo in the food next month, or delete it, last week's diary doesn't change. The downside: a typo you fix is not fixed in the past lines.
+
+**Files:** `food.js` (new: the whole Food tab), `logic.js` ("Food diary": reading the form, totals, search), `storage.js` (`loadFood`, `saveFood`), `app.js` (backup file, new day), `index.html`, `style.css` (also: smaller tab words so five tabs fit), `tests.js` (6 new tests).
+
+**Decisions.** The diary stays on the device, even when you're logged in, because syncing it needs a new database table. It is in the backup file.
+
+**Exercise.** Add `sodium` to `NUTRIENTS` in logic.js. How many other lines do you have to change for it to show up in the form and in the totals?
+
+**Quiz.** 1. You log a yogurt, then change its calories from 120 to 130. What does yesterday's total say? 2. Why does `parseAmount` give `null` for an empty box and `NaN` for "abc"?
+
+**Answers.** 1. Still 120: the line has its own copy. 2. They need different reactions: empty is fine (skip it), "abc" is a mistake to point out.

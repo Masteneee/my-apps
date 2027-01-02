@@ -23,6 +23,7 @@ tools/supabase-test/run.sh apps/workout-app
 | `storage.js` | the only file that saves or loads data |
 | `config.js` | your Supabase project URL and anon key (empty = accounts off) |
 | `cloud.js` | the requests to Supabase, only called by `storage.js` |
+| `food.js` | the Food tab: diary, food picker, label form |
 | `data/exercises.js` | the exercise list (32 exercises) |
 | `data/splits.js` | starter routines |
 | `data/muscles.js` | the muscles on the body map and how to draw them |

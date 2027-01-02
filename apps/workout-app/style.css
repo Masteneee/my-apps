@@ -851,3 +851,21 @@ a:focus-visible {
   from { opacity: 0; transform: translate(-50%, 12px); }
   to { opacity: 1; transform: translate(-50%, 0); }
 }
+
+/* ---------- Food diary ---------- */
+/* A name on the left that takes the free space, its buttons on the right. */
+.food-row { display: flex; align-items: center; gap: 4px; overflow-wrap: anywhere; }
+.food-row > :first-child { flex: 1; min-width: 0; }
+.food-row p { margin: 0; }
+.food-row .quiet { padding: 0 12px; }
+.food-row .result { margin-bottom: 0; }
+#food-results { display: grid; gap: 8px; margin-bottom: 12px; }
+#food-meals .food-row { border-top: 1px solid var(--line); padding: 4px 0; }
+#food-form-nutrients { align-items: end; margin-bottom: 12px; }
+/* Five tabs have to fit on a 320px phone: the words shrink with the screen,
+   and "auto" gives a long word (Community) more room than a short one (Log). */
+.tabs button {
+  flex: 1 1 auto;
+  padding: 0 2px;
+  font-size: clamp(0.8rem, 3.9vw, 1.05rem);
+}

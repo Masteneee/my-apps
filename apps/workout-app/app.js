@@ -1482,7 +1482,7 @@ document.querySelectorAll('input[name="unit"]').forEach((radio) => {
 // Downloading a file from a web page: put the text in a "Blob" (a file in
 // memory), make a temporary link to it, click the link, then clean up.
 $('export-button').addEventListener('click', () => {
-  const backup = makeBackup({ routines: state.routines, workouts: state.workouts, settings: state.settings }, new Date().toISOString());
+  const backup = makeBackup({ routines: state.routines, workouts: state.workouts, settings: state.settings, food: loadFood() }, new Date().toISOString());
   const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const link = el('a', { href: url, download: 'rep-book-backup-' + todayString() + '.json' });
@@ -1512,12 +1512,13 @@ $('import-file').addEventListener('change', async (event) => {
   state.workouts = workouts.list;
   saveRoutines(state.routines);
   saveWorkouts(state.workouts);
+  const foodAdded = importFood(result.food); // food.js
   renderRoutines();
   renderLog();
   $('backup-message').textContent = 'Loaded ' + plural(routines.added, 'new routine') + ' and ' +
-    plural(workouts.added, 'new workout') + '.' +
+    plural(workouts.added, 'new workout') + (foodAdded ? ', plus ' + plural(foodAdded, 'food diary item') : '') + '.' +
     (result.skipped ? ' ' + plural(result.skipped, 'broken item') + ' left out.' : '') +
-    (routines.added + workouts.added === 0 ? ' (Everything in it was already here.)' : '');
+    (routines.added + workouts.added + foodAdded === 0 ? ' (Everything in it was already here.)' : '');
 });
 
 // ---------- Starter splits ----------
@@ -2420,6 +2421,7 @@ $('tab-learn').addEventListener('click', renderDailyCard);
 let drawnDay = todayString();
 function redrawIfNewDay() {
   if (todayString() === drawnDay) return;
+  foodNewDay(drawnDay); // food.js
   drawnDay = todayString();
   renderHistory();
   renderMuscleMap();

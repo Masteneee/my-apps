@@ -31,6 +31,7 @@
     <div role="tablist" aria-label="Sections">
     <button type="button" role="tab" id="tab-routines" aria-controls="panel-routines" aria-selected="true">Routines</button>
     <button type="button" role="tab" id="tab-log" aria-controls="panel-log" aria-selected="false">Log</button>
+    <button type="button" role="tab" id="tab-food" aria-controls="panel-food" aria-selected="false">Food</button>
     <button type="button" role="tab" id="tab-learn" aria-controls="panel-learn" aria-selected="false">Learn</button>
     <button type="button" role="tab" id="tab-community" aria-controls="panel-community" aria-selected="false">Community</button>
     </div>
@@ -282,6 +283,66 @@
         <p id="backup-message" class="form-message" role="status"></p>
       </div>
     </section>
+    <!-- The food diary. food.js fills it. Three views, one at a time:
+         the day, the picker ("Add food"), and the label form ("New food"). -->
+    <section id="panel-food" role="tabpanel" aria-labelledby="tab-food" hidden>
+      <div id="food-day-view">
+        <div class="section-head">
+          <button type="button" id="food-previous" class="secondary" aria-label="Previous day">‹</button>
+          <h2 id="food-date">Today</h2>
+          <button type="button" id="food-next" class="secondary" aria-label="Next day">›</button>
+        </div>
+        <p id="food-message" class="form-message" role="status"></p>
+        <div class="card">
+          <ul id="food-totals" class="progress-list"></ul>
+          <p id="food-missing" class="muted small" hidden>+ means at least: a food had no number for it.</p>
+        </div>
+        <div id="food-meals"></div>
+        <p class="muted small">Food stays on this device. It is in your backup file.</p>
+      </div>
+
+      <div id="food-picker" class="card" hidden>
+        <div class="section-head">
+          <h2 id="food-picker-title">Breakfast</h2>
+          <button type="button" id="food-done" class="secondary">Done</button>
+        </div>
+        <label class="field">
+          <span>Portions</span>
+          <input id="food-servings" type="text" inputmode="decimal" autocomplete="off" value="1">
+        </label>
+        <label class="field">
+          <span>Find a food</span>
+          <input id="food-search" type="search" maxlength="60" autocomplete="off">
+        </label>
+        <p id="food-picker-message" class="form-message" role="status"></p>
+        <p id="food-none" class="empty-note"></p>
+        <ul id="food-results" class="exercise-results"></ul>
+        <button type="button" id="food-new" class="primary wide">New food</button>
+      </div>
+
+      <form id="food-form" class="card" novalidate hidden>
+        <h2 id="food-form-title">New food</h2>
+        <p class="muted small">Copy the label. Leave a box empty if it isn't there.</p>
+        <label class="field"><span>Name</span>
+          <input name="name" type="text" maxlength="60" autocomplete="off" aria-required="true" placeholder="Greek yogurt"></label>
+        <label class="field"><span>One portion</span>
+          <input name="portion" type="text" maxlength="40" autocomplete="off" placeholder="3/4 cup (175 g)"></label>
+        <div id="food-form-nutrients" class="number-fields"></div>
+        <p id="food-form-message" class="form-message" role="status"></p>
+        <div class="button-row">
+          <button type="submit" class="primary">Save food</button>
+          <button type="button" id="food-form-cancel" class="secondary">Cancel</button>
+          <button type="button" id="food-form-delete" class="quiet">Delete</button>
+        </div>
+        <div id="food-form-confirm" class="confirm" hidden>
+          <p>Delete this food? Your diary keeps what you already logged.</p>
+          <div class="button-row">
+            <button type="button" id="food-delete-keep" class="secondary">Keep it</button>
+            <button type="button" id="food-delete-yes" class="danger">Delete</button>
+          </div>
+        </div>
+      </form>
+    </section>
     <!-- Six short cards. Plain HTML: they never change, so they don't need
          JavaScript. -->
     <section id="panel-learn" role="tabpanel" aria-labelledby="tab-learn" hidden>
@@ -433,5 +494,6 @@
   <script src="cloud.js"></script>
   <script src="storage.js"></script>
   <script src="app.js"></script>
+  <script src="food.js"></script>
 </body>
 </html>
