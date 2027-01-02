@@ -1434,7 +1434,7 @@ const NUTRIENTS = [
   { id: 'iron', name: 'Iron', unit: 'mg', guide: 18 },
 ];
 
-const FOOD_LIMITS = { nameLength: 60, portionLength: 40, maxNutrient: 10000, maxServings: 50 };
+const FOOD_LIMITS = { nameLength: 60, portionLength: 40, maxNutrient: 10000, minServings: 0.01, maxServings: 50 };
 
 // "1,5" or "1.5" -> 1.5, an empty box -> null, anything else -> NaN.
 function parseAmount(text) {
@@ -1444,7 +1444,7 @@ function parseAmount(text) {
 }
 
 function isServings(value) {
-  return Number.isFinite(value) && value > 0 && value <= FOOD_LIMITS.maxServings;
+  return Number.isFinite(value) && value >= FOOD_LIMITS.minServings && value <= FOOD_LIMITS.maxServings;
 }
 
 // form: every value is the text of a box: { name, portion, kcal: '120', iron: '' ... }
@@ -1457,7 +1457,7 @@ function readFoodForm(form) {
     const value = parseAmount(form[nutrient.id]);
     if (value === null) continue; // not on the label: leave it out
     if (!(value <= FOOD_LIMITS.maxNutrient)) { // NaN fails this test too
-      return { field: nutrient.id, message: nutrient.name + ' should be a number, or empty if the label doesn\'t say.' };
+      return { field: nutrient.id, message: nutrient.name + ' should be a number up to ' + FOOD_LIMITS.maxNutrient + ', or empty if the label doesn\'t say.' };
     }
     nutrients[nutrient.id] = value;
   }
@@ -1527,7 +1527,7 @@ function recipeItems(entries) {
 // end up with a number of portions we don't accept, so nothing odd is saved.
 function copyToMeal(items, times, date, meal, makeNewId) {
   const lines = recipeItems(items).map((item) => ({
-    ...item, id: makeNewId(), date, meal, servings: Math.round(item.servings * times * 100) / 100,
+    ...item, id: makeNewId(), date, meal, servings: Math.round(item.servings * times * 10000) / 10000,
   }));
   return lines.every((line) => isServings(line.servings)) ? lines : null;
 }

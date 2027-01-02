@@ -74,7 +74,7 @@ document.addEventListener('input', (event) => {
 // button that had focus. These two remember "which button was it" as a
 // selector (its card's id plus its own data-action...) and find its twin in
 // the new list. attributeSelector is in logic.js.
-const FOCUS_CARD_ATTRIBUTES = ['data-post', 'data-comment', 'data-report', 'data-id', 'data-index'];
+const FOCUS_CARD_ATTRIBUTES = ['data-meal', 'data-post', 'data-comment', 'data-report', 'data-id', 'data-index'];
 const FOCUS_OWN_ATTRIBUTES = ['data-action', 'data-kind', 'data-id', 'name', 'data-move', 'data-remove'];
 function rememberFocus(list) {
   const active = document.activeElement;
@@ -1482,7 +1482,7 @@ document.querySelectorAll('input[name="unit"]').forEach((radio) => {
 // Downloading a file from a web page: put the text in a "Blob" (a file in
 // memory), make a temporary link to it, click the link, then clean up.
 $('export-button').addEventListener('click', () => {
-  const backup = makeBackup({ routines: state.routines, workouts: state.workouts, settings: state.settings, food: loadFood() }, new Date().toISOString());
+  const backup = makeBackup({ routines: state.routines, workouts: state.workouts, settings: state.settings, food }, new Date().toISOString());
   const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const link = el('a', { href: url, download: 'rep-book-backup-' + todayString() + '.json' });

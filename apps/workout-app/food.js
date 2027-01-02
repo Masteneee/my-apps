@@ -63,6 +63,10 @@ function renderFoodDay() {
   $('food-date').textContent = friendlyDate(foodDay, today);
   $('food-next').disabled = foodDay >= today; // no diary for tomorrow
   renderFoodTotals();
+  // A redraw throws the old buttons and boxes away: remember what had the
+  // keyboard focus and the recipe name being typed, and put both back after.
+  const focus = rememberFocus($('food-meals'));
+  const typedName = $('recipe-name') ? $('recipe-name').value : '';
   $('food-meals').replaceChildren(...MEALS.map((meal) => {
     const entries = entriesOn(foodDay, meal.id);
     const previous = previousMeal(food.entries, foodDay, meal.id);
@@ -78,6 +82,8 @@ function renderFoodDay() {
       ]),
     ]);
   }));
+  if ($('recipe-name')) $('recipe-name').value = typedName;
+  restoreFocus($('food-meals'), focus);
 }
 
 // "Same as yesterday", but "Same as Dec 30": only the words lose their capital.
@@ -90,7 +96,7 @@ function recipeForm() {
   return el('form', { class: 'confirm', novalidate: true }, [
     el('label', { class: 'field' }, [
       el('span', {}, 'Recipe name'),
-      el('input', { id: 'recipe-name', type: 'text', maxlength: FOOD_LIMITS.nameLength, autocomplete: 'off', 'aria-required': 'true' }),
+      el('input', { id: 'recipe-name', name: 'recipe-name', type: 'text', maxlength: FOOD_LIMITS.nameLength, autocomplete: 'off', 'aria-required': 'true' }),
     ]),
     el('p', { id: 'recipe-message', class: 'form-message', role: 'status' }),
     el('div', { class: 'button-row' }, [
@@ -122,9 +128,11 @@ $('food-next').addEventListener('click', () => {
 // app.js calls this when the date changes while the page is open. If you were
 // looking at "today", follow it; an older day stays where it is.
 function foodNewDay(oldToday) {
-  if (namingRecipe) return; // redrawing would wipe the name you're typing
-  if (foodDay === oldToday && !$('food-day-view').hidden) foodDay = todayString();
+  // Also with the picker open (a page left open overnight), or breakfast would
+  // land on yesterday. Not while you name a recipe: its foods are on that day.
+  if (foodDay === oldToday && !namingRecipe) foodDay = todayString();
   renderFoodDay();
+  renderPickerTitle();
 }
 
 $('food-meals').addEventListener('click', (event) => {
@@ -137,9 +145,9 @@ $('food-meals').addEventListener('click', (event) => {
     const lines = copyToMeal(previousMeal(food.entries, foodDay, mealId), 1, foodDay, mealId, () => makeId('e'));
     food.entries.push(...lines);
     $('food-message').textContent = '';
-    keepFood();
+    const saved = keepFood();
     renderFoodDay();
-    announce('Copied ' + plural(lines.length, 'food') + '.');
+    if (saved) announce('Copied ' + plural(lines.length, 'food') + '.');
     focusMealButton(mealId, 'add');
   }
   if (action === 'name-recipe') {
@@ -170,13 +178,15 @@ function closeRecipeForm() {
 
 $('food-meals').addEventListener('submit', (event) => {
   event.preventDefault();
+  const items = recipeItems(entriesOn(foodDay, namingRecipe));
+  if (items.length === 0) return closeRecipeForm(); // emptied from another tab
   const name = cutText($('recipe-name').value.trim(), FOOD_LIMITS.nameLength);
   if (!name) {
     $('recipe-message').textContent = 'Give the recipe a name.';
     markInvalid($('recipe-name'), $('recipe-message'));
     return;
   }
-  food.recipes.push({ id: makeId('m'), name, items: recipeItems(entriesOn(foodDay, namingRecipe)) });
+  food.recipes.push({ id: makeId('m'), name, items });
   closeRecipeForm();
   $('food-message').textContent = '"' + name + '" saved. Find it under Add food.';
   keepFood();
@@ -188,13 +198,19 @@ function openPicker(mealId) {
   foodMeal = mealId;
   namingRecipe = null;
   deletingRecipe = null;
-  $('food-picker-title').textContent = MEALS.find((meal) => meal.id === mealId).name;
+  renderPickerTitle();
   $('food-servings').value = '1';
   $('food-search').value = '';
   $('food-picker-message').textContent = '';
   renderPicker();
   showFoodView('food-picker');
   $(food.foods.length + food.recipes.length ? 'food-search' : 'food-new').focus();
+}
+
+// "Lunch", or "Lunch · Yesterday" so you always see which day you're filling in.
+function renderPickerTitle() {
+  const day = friendlyDate(foodDay, todayString());
+  $('food-picker-title').textContent = MEALS.find((meal) => meal.id === foodMeal).name + (day === 'Today' ? '' : ' · ' + day);
 }
 
 // "3/4 cup · 120 kcal · 9 g protein": enough to recognise a food.
@@ -363,7 +379,9 @@ $('food-form').addEventListener('submit', (event) => {
     markInvalid(event.target.elements[result.field], $('food-form-message'));
     return;
   }
-  if (editedFood) Object.assign(editedFood, result.food); // keeps its id and its star
+  // Look it up again by id: another tab may have reloaded the list since.
+  const saved = editedFood && food.foods.find((item) => item.id === editedFood.id);
+  if (saved) Object.assign(saved, result.food); // keeps its id and its star
   else food.foods.push({ id: makeId('f'), favourite: false, ...result.food });
   $('food-search').value = result.food.name; // so it's right there to tap
   closeFoodForm('Saved. Tap it to add it.');
@@ -379,7 +397,7 @@ $('food-delete-keep').addEventListener('click', () => {
   $('food-form-delete').focus();
 });
 $('food-delete-yes').addEventListener('click', () => {
-  food.foods = food.foods.filter((item) => item !== editedFood);
+  food.foods = food.foods.filter((item) => item.id !== editedFood.id);
   $('food-search').value = '';
   closeFoodForm(editedFood.name + ' deleted.');
   keepFood();
@@ -398,7 +416,14 @@ function importFood(incoming) {
   food.recipes = recipes.list;
   keepFood();
   renderFoodDay();
+  renderPicker();
   return foods.added + entries.added + recipes.added;
 }
+
+onFoodChange(() => {
+  Object.assign(food, loadFood());
+  renderFoodDay();
+  renderPicker();
+});
 
 renderFoodDay();

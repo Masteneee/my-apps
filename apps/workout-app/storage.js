@@ -155,6 +155,15 @@ function loadFood() {
   }
 }
 
+// Calls listener when ANOTHER tab of the app saved the diary. Browsers send
+// "storage" events only to the other tabs, never to the one that saved.
+// Without this, each tab keeps its old copy and the last one to save wins.
+function onFoodChange(listener) {
+  window.addEventListener('storage', (event) => {
+    if (event.key === FOOD_KEY) listener();
+  });
+}
+
 function saveFood(food) {
   return saveValue(FOOD_KEY, { foods: food.foods, entries: food.entries, recipes: food.recipes });
 }

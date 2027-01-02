@@ -2163,7 +2163,9 @@ test('copyToMeal: new ids, right day, portions multiplied, odd results refused',
   const [line] = logic.copyToMeal(items, 0.5, '2027-01-02', 'snack', () => 'new');
   assert.deepStrictEqual(line, { ...logic.makeEntry(OATS, 0.75, '2027-01-02', 'snack', 'new') });
   assert.strictEqual(logic.copyToMeal(items, 50, '2027-01-02', 'snack', () => 'x'), null); // 75 portions
-  assert.strictEqual(logic.copyToMeal(items, 0.001, '2027-01-02', 'snack', () => 'x'), null); // rounds to 0
+  assert.strictEqual(logic.copyToMeal(items, 0.001, '2027-01-02', 'snack', () => 'x'), null); // too small
+  const eighth = logic.recipeItems([logic.makeEntry(OATS, 0.125, '2027-01-01', 'lunch', 'old')]);
+  assert.strictEqual(logic.copyToMeal(eighth, 1, '2027-01-02', 'lunch', () => 'x')[0].servings, 0.125); // a copy stays exact
 });
 
 test('recipes are checked when loaded', () => {

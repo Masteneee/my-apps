@@ -1331,3 +1331,16 @@ copyToMeal(recipe.items, servings, foodDay, foodMeal, ...)                      
 **Quiz.** 1. You save a recipe, then delete one of its foods from your food list. Does the recipe still work? 2. Why does `copyToMeal` need new ids?
 
 **Answers.** 1. Yes: it keeps its own copy of the numbers, like a diary line. 2. Remove looks up a line by its id. With the same id on two days, it would remove both.
+
+### Review fixes (2027-01-02)
+
+Someone else read the food diary and tried to break it. Fixed:
+
+- **Left open overnight**, the picker logged breakfast on yesterday. It now follows the new day, and its title says the day when it isn't today ("Lunch · Yesterday").
+- **Two tabs open:** the last one to save erased the other's food. Now a tab reloads the diary when another tab saves.
+- "Oats added." was off the screen in a long list; it now sticks to the top.
+- Copying 0.125 portion gave 0.13. Copies stay exact now.
+- Removing a food from one meal wiped a recipe name being typed in another.
+- A backup now takes what's on screen, even if the browser couldn't save it.
+
+**Concept: the `storage` event.** Each tab loads the diary once and keeps it in memory, so two tabs are like two people editing their own photocopy. When one tab writes to localStorage, the browser sends a `storage` event to all the others (never to itself), and they fetch a fresh copy.

@@ -884,3 +884,18 @@ a:focus-visible {
 .food-guides summary::after { content: '+'; content: '+' / ''; margin-left: auto; font-size: 1.2rem; }
 .food-guides[open] summary::after { content: '−'; content: '−' / ''; }
 .food-guides a { color: var(--ink); }
+/* Sticks to the top while you scroll a long food list, so you see "added". */
+/* It keeps its line even when empty: otherwise the list would jump down as the
+   message appears, and a second tap would hit the wrong food. */
+#food-picker-message, #food-picker-message:empty {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  width: auto;
+  height: auto;
+  min-height: 40px;
+  margin: 0;
+  padding: 8px 0;
+  clip: auto;
+  background: var(--card);
+}
