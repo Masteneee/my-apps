@@ -348,7 +348,7 @@ select { appearance: auto; }
 .history-list > li { border-top: 1px solid var(--line); }
 .history-item summary {
   display: grid;
-  grid-template-columns: 5.5rem 1fr;
+  grid-template-columns: 7rem 1fr; /* wide enough for "Dec 26, 2026" on one line */
   gap: 0 8px;
   padding: 10px 0;
   min-height: var(--tap);
@@ -356,9 +356,9 @@ select { appearance: auto; }
   list-style: none;
 }
 .history-item summary::-webkit-details-marker { display: none; }
-.history-date { font-weight: 700; grid-row: span 2; }
+.history-date { font-weight: 700; grid-row: span 3; } /* name, sets, and the records stamp sit beside it */
 .history-name { font-weight: 600; }
-.history-sets { margin: 0 0 12px; padding-left: 6.5rem; font-size: 0.9rem; color: var(--muted); }
+.history-sets { margin: 0 0 12px; padding-left: 7.5rem; font-size: 0.9rem; color: var(--muted); }
 .history-sets strong { color: var(--ink); font-weight: 600; }
 
 .chart-box { position: relative; height: 220px; margin-bottom: 12px; }
@@ -608,8 +608,8 @@ h2 { font-size: 1.35rem; }
 .record-list { margin: 0 0 .5rem; padding-left: 1.1rem; }
 .record-list li { margin: .2rem 0; }
 .pr-chip {
-  display: inline-block;
-  margin-left: .4rem;
+  justify-self: start; /* as wide as its words, not the whole column */
+  margin-top: 4px;
   padding: 1px 8px;
   border-radius: 4px;
   background: var(--plate);
@@ -674,6 +674,8 @@ h2 { font-size: 1.35rem; }
   gap: 0.5rem;
   align-items: end;
 }
+/* The app gives every label space below it, which pushed "Set goal" lower than its box. */
+.goal-box .field { margin-bottom: 0; }
 .goal-text {
   grid-column: 1 / -1;
   margin: 0;
@@ -812,6 +814,10 @@ a:focus-visible {
 
 /* "Nothing matches" and the Add button under it were touching. */
 .exercise-results .empty-note { margin-bottom: 8px; }
+/* A little less side padding, so all five buttons fit on one line on a computer. */
+.routine-card .button-row > button { padding: 0 14px; }
+#muscle-note { margin-top: 12px; } /* it was touching the last muscle */
+
 /* Log tab with no routine: room between the note and "Go to Routines". */
 #start-empty .empty-note { margin: 0 0 12px; }
 
