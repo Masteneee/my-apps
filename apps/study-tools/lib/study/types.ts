@@ -6,6 +6,7 @@
 // remembers how a card went (sm2.ts uses those reviews for spaced repetition).
 
 import type { Level } from "../practice/types";
+import type { Backup } from "./backup";
 
 export type Course = {
   id: string;
@@ -87,7 +88,10 @@ export interface StudyStore {
   updateCard(id: string, input: CardInput): Promise<Card>;
   deleteCard(id: string): Promise<void>;
 
-  recordReview(cardId: string, grade: Grade, schedule?: { intervalDays: number; ease: number }): Promise<void>;
+  /** Saves one answer and returns its id, so it can be taken back (deleteReview). */
+  recordReview(cardId: string, grade: Grade, schedule?: { intervalDays: number; ease: number }): Promise<string>;
+  /** "Annuler" in a review: forgets one answer. */
+  deleteReview(id: string): Promise<void>;
   /** Every answer ever given to the cards of this deck (for scheduling). */
   listReviews(deckId: string): Promise<Review[]>;
 
@@ -100,4 +104,7 @@ export interface StudyStore {
   recordFocusSession(input: FocusSessionInput): Promise<void>;
   /** Sessions that started on or after `sinceIso`, newest first. */
   listFocusSessions(sinceIso: string): Promise<FocusSession[]>;
+
+  /** Adds everything from a backup file, next to what you already have (see backup.ts). All of it, or nothing. */
+  restoreBackup(backup: Backup): Promise<void>;
 }

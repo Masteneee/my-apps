@@ -10,6 +10,7 @@ import { useState } from "react";
 import { browserStorage, getAuthService } from "@/lib/auth";
 import { dataKey } from "@/lib/study/mock";
 import { useAuth } from "./AuthProvider";
+import { BackupCard } from "./BackupCard";
 import { SkeletonPage } from "./Skeleton";
 import { buttonSecondary, card, input, label, link } from "./ui";
 
@@ -65,6 +66,8 @@ export function AccountView() {
           Déconnexion
         </button>
       </section>
+
+      <BackupCard userId={user.id} />
 
       <form onSubmit={deleteAccount} className={`${card} space-y-3`}>
         <h2 className="font-semibold text-danger">Supprimer mon compte</h2>

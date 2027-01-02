@@ -14,8 +14,9 @@ import { answer, currentCard, GRADE_LABELS, isFinished, keyAction, mixedQueue, s
 import { localDate, NEW_CARD, newStartedToday, nextExam, nextState, planDeck, stateFromReviews, type CardState } from "@/lib/study/sm2";
 import { availableLevels } from "@/lib/practice/levels";
 import { CardExplanation } from "./CardExplanation";
+import { CardNote } from "./CardNote";
 import { RichText } from "./RichText";
-import { buttonPrimary, buttonSecondary, card, input, link } from "./ui";
+import { buttonPrimary, buttonSecondary, card, input, link, tapLink } from "./ui";
 import { useStudy } from "./useStudy";
 import { SkeletonPage } from "./Skeleton";
 import { focusSoon } from "./useAnnounce";
@@ -48,6 +49,9 @@ export function ReviewView({ source, all = false, max = null }: { source: Review
   // Each card's SM-2 state, updated as you answer (a card answered twice in
   // one session builds on its first answer).
   const [states, setStates] = useState<Map<string, CardState>>(new Map());
+  // How things were before your last answer, for "Annuler" (one step back).
+  // `saved` is the answer's id once the store has it, or null if saving failed.
+  const [before, setBefore] = useState<{ session: Session; states: Map<string, CardState>; saved: Promise<string | null> } | null>(null);
 
   // The source as text, so the effect below only re-runs when it really changes
   // (a new array of deck ids on every render would otherwise restart it).
@@ -84,7 +88,11 @@ export function ReviewView({ source, all = false, max = null }: { source: Review
     // the value is a different object.
     setStates(new Map(states).set(id, next));
     // Saved in the background: the next card shows right away.
-    store.recordReview(id, g, { intervalDays: next.intervalDays, ease: next.ease }).catch((e: Error) => setError(e.message));
+    const saved = store.recordReview(id, g, { intervalDays: next.intervalDays, ease: next.ease }).catch((e: Error) => {
+      setError(e.message);
+      return null;
+    });
+    setBefore({ session, states, saved });
     const after = answer(session, g);
     setSession(after);
     setFlipped(false);
@@ -97,6 +105,20 @@ export function ReviewView({ source, all = false, max = null }: { source: Review
     // Review fix: after the LAST card there's no "J'ai ma réponse" any more
     // (the finished screen replaces it), so the focus goes to its title.
     focusSoon(isFinished(after) ? "review-done" : "flip-button");
+  }
+
+  /** A wrong tap: back to the card you just graded, and forget that answer. */
+  function undo() {
+    if (!before || !store) return;
+    setSession(before.session);
+    setStates(before.states);
+    setBefore(null);
+    setAttempt("");
+    setShowExplain(false);
+    setFlipped(true); // you've already seen the answer: only the grade was wrong
+    focusSoon("grades");
+    // The answer may still be on its way to the store: wait for its id, then delete it.
+    before.saved.then((id) => (id ? store.deleteReview(id) : undefined)).catch((e: Error) => setError(e.message));
   }
 
   function flip() {
@@ -131,6 +153,9 @@ export function ReviewView({ source, all = false, max = null }: { source: Review
   if (!ready || target === undefined || (target && !session)) return <SkeletonPage label="Chargement des cartes" />;
   if (target === null || !session) return <p className={card}>Ces cartes n&apos;existent pas (ou ne sont pas à toi). <Link href="/" className={link}>Retour</Link></p>;
 
+  const undoButton = before && (
+    <button type="button" className={`${tapLink} text-sm`} onClick={undo}>Annuler ma dernière réponse</button>
+  );
   const back = <Link href={target.backHref} className={`${link} text-sm`}>← {target.name}</Link>;
 
   if (isFinished(session)) {
@@ -159,10 +184,15 @@ export function ReviewView({ source, all = false, max = null }: { source: Review
           )}
         </div>
         {all ? (
-          <button type="button" className={buttonPrimary} onClick={() => setSession(startSession([...cards.keys()]))}>Recommencer</button>
+          <button type="button" className={buttonPrimary} onClick={() => {
+            setBefore(null);
+            setSession(startSession([...cards.keys()]));
+          }}>Recommencer</button>
         ) : (
           <Link href={target.againHref} className={buttonPrimary}>{target.againLabel ?? "Tout revoir quand même"}</Link>
         )}
+        {undoButton}
+        {error && <p role="alert" className="text-sm text-danger">{error}</p>}
       </div>
     );
   }
@@ -255,6 +285,17 @@ export function ReviewView({ source, all = false, max = null }: { source: Review
           ))}
         </div>
       )}
+      {flipped && shown ? (
+        <CardNote
+          key={shown.id}
+          store={store!}
+          shown={shown}
+          onSaved={(updated) => {
+            setCards(new Map(cards).set(updated.id, updated));
+            setShowExplain(false); // closed, so the explanation re-opens with the new text
+          }}
+        />
+      ) : undoButton}
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
     </div>
   );

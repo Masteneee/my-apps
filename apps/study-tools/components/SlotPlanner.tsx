@@ -9,6 +9,7 @@ import { slotsToIcs } from "@/lib/study/ics";
 import { localDate } from "@/lib/study/sm2";
 import { describeSlot, WEEKDAYS } from "@/lib/study/slots";
 import { buttonPrimary, buttonSecondary, card, input, label, tapLink } from "./ui";
+import { downloadText } from "./download";
 import { focusSoon, useAnnounce } from "./useAnnounce";
 import { neighbourAfterRemoval } from "@/lib/a11y";
 
@@ -76,16 +77,7 @@ export function SlotPlanner({ store, courses, footer }: { store: StudyStore; cou
     const today = localDate(new Date().toISOString());
     const exams = courses.flatMap((c) => c.examDates).filter((d) => d >= today).sort();
     const text = slotsToIcs(slots, (id) => courseName(id) || null, today, exams.at(-1) ?? null, Date.now());
-    const url = URL.createObjectURL(new Blob([text], { type: "text/calendar;charset=utf-8" }));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "plages-etude.ics";
-    document.body.appendChild(a); // Firefox only clicks links that are on the page
-    a.click();
-    a.remove();
-    // Free the memory a moment later: revoking right away can cancel the
-    // download in Safari before it has read the file.
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    downloadText("plages-etude.ics", text, "text/calendar");
   }
 
   return (

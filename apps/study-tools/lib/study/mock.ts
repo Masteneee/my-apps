@@ -4,6 +4,7 @@
 // what's inside it.
 
 import type { KeyValueStorage } from "../auth/mock";
+import { planRestore } from "./backup";
 import { NO_EXPLANATIONS } from "./types";
 import type { Card, Course, Deck, Review, StudyStore } from "./types";
 import type { FocusSession } from "./focus";
@@ -201,8 +202,14 @@ export function createMockStudyStore(
     async recordReview(cardId, grade, schedule) {
       const data = load();
       mustFind(data.cards, cardId, "Carte");
-      data.reviews.push({ id: makeId(), cardId, grade, reviewedAt: now(), intervalDays: schedule?.intervalDays ?? null, ease: schedule?.ease ?? null });
+      const id = makeId();
+      data.reviews.push({ id, cardId, grade, reviewedAt: now(), intervalDays: schedule?.intervalDays ?? null, ease: schedule?.ease ?? null });
       save(data);
+      return id;
+    },
+    async deleteReview(id) {
+      const data = load();
+      save({ ...data, reviews: data.reviews.filter((r) => r.id !== id) });
     },
     async listReviews(deckId) {
       const data = load();
@@ -242,6 +249,13 @@ export function createMockStudyStore(
       return load()
         .focus.filter((f) => f.startedAt >= sinceIso)
         .sort((a, b) => b.startedAt.localeCompare(a.startedAt));
+    },
+
+    async restoreBackup(backup) {
+      const data = load();
+      const rows = planRestore(backup, data, makeId, Date.parse(now()));
+      for (const key of Object.keys(rows) as (keyof Data)[]) (data[key] as unknown[]) = [...data[key], ...rows[key]];
+      save(data); // one write: if the storage is full, nothing was added
     },
   };
 }
