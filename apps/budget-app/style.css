@@ -920,7 +920,7 @@ h2 { font-size: 1.05rem; font-weight: 650; margin-bottom: 14px; }
   text-align: center;
 }
 .safe-value { font-size: 3rem; letter-spacing: -0.03em; color: var(--text); }
-.safe-detail { font-size: 0.85rem; }
+.safe-detail { font-size: 0.85rem; text-wrap: balance; } /* balance: no single word alone on line 2 */
 
 .summary { grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .summary-item {
@@ -994,13 +994,15 @@ h2 { font-size: 1.05rem; font-weight: 650; margin-bottom: 14px; }
 /* Darker copper = more spent. Mixing the accent with the card colour gives
    four steps of the same ink. */
 .heat-1 { background: color-mix(in srgb, var(--accent) 18%, var(--card)); }
-.heat-2 { background: color-mix(in srgb, var(--accent) 38%, var(--card)); }
-.heat-3 { background: color-mix(in srgb, var(--accent) 62%, var(--card)); color: var(--accent-ink); }
+/* Steps 2 and 3 use the normal text colour: grey or white numbers were too faint there (under 4.5:1). */
+.heat-2 { background: color-mix(in srgb, var(--accent) 34%, var(--card)); color: var(--text); }
+.heat-3 { background: color-mix(in srgb, var(--accent) 52%, var(--card)); color: var(--text); }
 .heat-4 { background: var(--accent); color: var(--accent-ink); }
 .heat-cell.is-today { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 /* Compare list: name on the left, "▲ $12" on the right. */
-.compare-row { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; }
+/* padding-block = top and bottom only, so the tinted "All spending" row keeps its side padding. */
+.compare-row { display: flex; justify-content: space-between; gap: 12px; padding-block: 10px; }
 .compare-diff { font-variant-numeric: tabular-nums; color: var(--muted); }
 .compare-total .compare-diff { color: var(--text); }
 
@@ -1262,7 +1264,7 @@ h2 { font-size: 0.85rem; font-weight: 700; }
    and each habit you earn gets a real hole punched through, so you see the
    counter colour (--background) through it. Copper ring for "punched". */
 .punch-grid { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
-.punch { display: grid; grid-template-columns: 34px 1fr; column-gap: 10px; align-items: center; }
+.punch { display: grid; grid-template-columns: 34px 1fr; column-gap: 10px; align-items: center; align-content: center; }
 .punch-hole {
   grid-row: span 2;
   width: 30px;
@@ -1291,7 +1293,7 @@ h2 { font-size: 0.85rem; font-weight: 700; }
 }
 @media (min-width: 560px) {
   .punch-grid { grid-template-columns: repeat(4, 1fr); }
-  .punch { grid-template-columns: 1fr; justify-items: center; text-align: center; row-gap: 4px; }
+  .punch { grid-template-columns: 1fr; justify-items: center; align-content: start; text-align: center; row-gap: 4px; }
   .punch-hole { grid-row: auto; }
 }
 

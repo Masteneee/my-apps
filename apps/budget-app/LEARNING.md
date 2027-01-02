@@ -1972,3 +1972,12 @@ No. The grid only decides where the two boxes are drawn. The Tab key follows the
 
 No. An entry saves the category's name ("Food"). The colour is looked up in `CATEGORY_COLORS` each time the chart is drawn, so old backups show the new colours.
 </details>
+
+## Screenshot pass (Jan 2)
+**The + button changed the Plan card.** Out / In and Simple / 50/30/20 share the class `.type-button` because they look the same. Opening the + sheet ran `querySelectorAll('.type-button')`, so it also switched off both Plan buttons. Now it asks for `.type-button[data-type]`: only the buttons that really have a type.
+
+**The concept: pick elements by what they mean, not how they look.** A class shared for styling can land on a new button any day. A `data-` attribute that the code reads anyway is a safer handle.
+
+**Files.** `app.js` (the selector), `style.css` (calendar numbers readable on the middle colours, side padding on "All spending", punch card lined up).
+
+**Try it yourself.** In the browser console, compare `document.querySelectorAll('.type-button').length` with `document.querySelectorAll('.type-button[data-type]').length`. Which buttons make the difference?

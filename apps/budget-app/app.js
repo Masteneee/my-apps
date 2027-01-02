@@ -7,7 +7,9 @@
 // document.getElementById looks up an element by its id="..." in index.html.
 const form = document.getElementById('entry-form');
 const formTitle = document.getElementById('form-title');
-const typeButtons = document.querySelectorAll('.type-button');
+// [data-type] = only Out and In. The Simple / 50/30/20 buttons share the same
+// look (class), and without this opening the + sheet switched them both off.
+const typeButtons = document.querySelectorAll('.type-button[data-type]');
 const amountInput = document.getElementById('amount');
 const categoryButtonsBox = document.getElementById('category-buttons');
 const noteInput = document.getElementById('note');
