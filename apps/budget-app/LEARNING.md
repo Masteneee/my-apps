@@ -2005,3 +2005,23 @@ const counted = months.filter((month) => month.finished && month.key >= firstKey
 **Answers.** 1. November and December: January isn't over, and earlier months have no data. 2. The newest matching deposit is the one you just added.
 
 **Try it yourself.** In `charts.js`, change `0.45` in `drawMiniBars` to `1`. Can you still tell which month isn't over?
+
+## On your phone, offline (Jan 2)
+
+**What we built.** Almost nothing, on purpose: `tools/pages-site/build.mjs` already makes the published copy installable and offline. We tested that copy in a real browser with the internet off: it opens, adds an entry and keeps it. The one missing piece was an icon for iPhones, which don't use SVG icons on the home screen.
+
+**The concept: a service worker.** It's a small script the browser keeps beside the page. It sits between the app and the internet: online it fetches the newest file and keeps a copy, offline it hands back the copy. It only works on a real web address, not on a double-clicked `index.html`.
+
+```html
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+```
+
+**Files.** `apple-touch-icon.png` (a PNG copy of `icon.svg`, with square corners because the phone rounds them), `index.html` (the line above).
+
+**Decisions.** No second service worker inside this folder: two of them would fight over the same files. Your entries belong to one address in one browser, so they don't follow you to the phone: Export here, then Import there.
+
+**Quiz.**
+1. Why doesn't the offline copy work when you double-click `index.html`?
+2. You add an entry on the phone. Does it show on your computer?
+
+**Answers.** 1. Browsers only allow service workers on https (or localhost). 2. No, each browser keeps its own data until you export and import.

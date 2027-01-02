@@ -84,6 +84,7 @@ See the research report for reasons and sources: https://claude.ai/artifact/TAAd
 - [x] **5.4 Bank CSV import (L).** *(Done 2026-12-10.)* Import a CSV downloaded from your bank: choose which column is the date, the amount and the description, preview, and skip lines already imported. No paid bank sync.
 - [x] **5.5 Quick add from recent (S).** *(Done 2026-12-10.)* Tap one of your recent expenses to log it again (same name and category, new date), so a coffee takes 2 seconds.
 - [x] **Extra (Jan 2): small fixes and two tools.** No false price alert when two bills share a word, a message when a backup's bill is left out, Undo after adding money to a goal, six months per category (a nice-to-have from the same report).
+- [x] **Extra (Jan 2): on your phone, offline.** The Pages build (`tools/pages-site`) already did it; tested for this app with the internet off, and added the missing iPhone icon.
 
 ## Later (not now)
 
