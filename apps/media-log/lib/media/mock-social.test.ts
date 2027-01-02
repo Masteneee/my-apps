@@ -29,7 +29,7 @@ function logOf(media: MediaResult, extra: Partial<NewLogInput> = {}): NewLogInpu
 }
 
 // Three known people. "ghost" has no profile.
-const PROFILES: Record<string, PublicProfile> = {
+const PROFILES: Record<string, PublicProfile & { is_private?: boolean }> = {
   ana: { id: "ana", username: "ana", display_name: "Ana", avatar_url: null },
   ben: { id: "ben", username: "ben", display_name: null, avatar_url: null },
   me: { id: "me", username: "me", display_name: null, avatar_url: null },
@@ -242,5 +242,60 @@ describe("demo store: older saves", () => {
     expect(await store.getListsForUser("me")).toEqual([]);
     await store.follow("ana");
     expect(await store.getFollowing("me")).toEqual(["ana"]);
+  });
+});
+
+describe("demo store: a private profile", () => {
+  it("hides everything from others, and nothing from its owner", async () => {
+    await logAs("ben", logOf(interstellar, { reviewText: "Mine" }));
+    currentUser = "ben";
+    const list = await store.createList({ title: "Mine too", description: "", isPublic: true });
+    currentUser = "me";
+    await store.follow("ben");
+    const media = (await store.getMediaItem({ type: "movie", source: "tmdb", sourceId: interstellar.sourceId }))!;
+    const everything = async () => [
+      await store.getLogsForUser("ben"),
+      await store.getLogsForItem(media.id),
+      await store.getReviewsForItem(media.id),
+      await store.getListsForUser("ben"),
+      await store.listRatings(),
+    ];
+    for (const part of await everything()) expect(part).toHaveLength(1);
+    expect(await store.getFeed()).toHaveLength(1);
+
+    PROFILES.ben.is_private = true;
+    try {
+      for (const part of await everything()) expect(part).toEqual([]);
+      expect(await store.getFeed()).toEqual([]);
+      expect(await store.getList(list.id)).toBeNull();
+      currentUser = "ben";
+      for (const part of await everything()) expect(part).toHaveLength(1);
+    } finally {
+      PROFILES.ben.is_private = false;
+    }
+  });
+});
+
+describe("demo store: many logs at once", () => {
+  it("saves the good ones, says why for the bad one, and keeps their own dates", async () => {
+    const answers = await store.addLogs([
+      logOf(interstellar, { loggedAt: "2024-01-05T12:00:00.000Z" }),
+      logOf(parasite, { rating: 9 }),
+      logOf(arrival, { loggedAt: "2999-01-01T00:00:00.000Z" }),
+    ]);
+    expect(answers).toEqual([null, expect.any(String), null]);
+    const logs = await store.getLogsForUser("me");
+    expect(logs.map((log) => [log.media.title, log.created_at.slice(0, 4)])).toEqual([
+      ["Arrival", "2026"], // a date in the future isn't believed
+      ["Interstellar", "2024"],
+    ]);
+  });
+
+  it("gives the reason for each one when the browser is full", async () => {
+    storage.setItem = () => {
+      throw new DOMException("full", "QuotaExceededError");
+    };
+    const answers = await store.addLogs([logOf(interstellar), logOf(parasite)]);
+    expect(answers).toEqual([expect.any(String), expect.any(String)]);
   });
 });

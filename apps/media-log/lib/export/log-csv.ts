@@ -10,7 +10,7 @@
 // This is the mirror of lib/import/csv.ts: that file READS quoted cells, this
 // one WRITES them.
 
-import type { LogWithMedia } from "../media/types";
+import type { ListWithItems, LogWithMedia } from "../media/types";
 
 /** The columns, in order. One row per log, newest first (like getLogsForUser). */
 export const EXPORT_COLUMNS = [
@@ -87,13 +87,56 @@ function logRow(log: LogWithMedia): (string | number | boolean | null)[] {
  * in titles like "Amélie" correctly. Lines end with \r\n, as the CSV standard asks.
  */
 export function logsToCsv(logs: LogWithMedia[]): string {
-  const lines = [EXPORT_COLUMNS.join(","), ...logs.map((log) => logRow(log).map(csvCell).join(","))];
+  return toCsv(EXPORT_COLUMNS, logs.map(logRow));
+}
+
+/** The columns of the second file, your lists: one row per title in a list. */
+export const LIST_COLUMNS = [
+  "List",
+  "Description",
+  "Public",
+  "List id", // two lists may have the same name: this keeps them apart
+  "Type",
+  "Title",
+  "Year",
+  "Creators",
+  "Source",
+  "Source id",
+  "Total units",
+  "Genres",
+  "Cover",
+] as const;
+
+/** Oldest list first, titles in their order. An empty list is one row with nothing after "List id". */
+export function listsToCsv(lists: ListWithItems[]): string {
+  const rows = [...lists].reverse().flatMap((list) => {
+    const start = [list.title, list.description, list.is_public ? "yes" : "no", list.id];
+    if (list.items.length === 0) return [[...start, ...Array<null>(LIST_COLUMNS.length - start.length).fill(null)]];
+    return list.items.map(({ media }) => [
+      ...start,
+      media.type,
+      media.title,
+      media.year,
+      media.creators.join("; "),
+      media.source,
+      media.source_id,
+      media.total_units,
+      media.genres.join("; "),
+      media.cover_url,
+    ]);
+  });
+  return toCsv(LIST_COLUMNS, rows);
+}
+
+function toCsv(columns: readonly string[], rows: (string | number | boolean | null)[][]): string {
+  const lines = [columns.join(","), ...rows.map((row) => row.map(csvCell).join(","))];
   return "" + lines.join("\r\n") + "\r\n";
 }
 
-/** "media-log-amasten-2026-12-11.csv". `today` is a local "YYYY-MM-DD" day. */
-export function exportFileName(username: string | null, today: string): string {
+/** "media-log-amasten-2026-12-11.csv" ("media-log-lists-..." for the lists). `today` is a local "YYYY-MM-DD" day. */
+export function exportFileName(username: string | null, today: string, kind: "log" | "lists" = "log"): string {
+  const start = kind === "lists" ? "media-log-lists" : "media-log";
   // Keep only safe file-name characters, in case a name ever has something odd.
   const name = (username ?? "").toLowerCase().replace(/[^a-z0-9_-]/g, "");
-  return name ? `media-log-${name}-${today}.csv` : `media-log-${today}.csv`;
+  return name ? `${start}-${name}-${today}.csv` : `${start}-${today}.csv`;
 }

@@ -93,6 +93,8 @@ export type NewLogInput = {
   progress?: number | null;
   /** What `progress` counts. Null/missing = the default unit for the type (e.g. "episode"). */
   progressUnit?: ProgressUnit | null;
+  /** When it was first logged (ISO date-time). Only a restored backup has one; missing = right now. */
+  loggedAt?: string | null;
 };
 
 /**
@@ -184,6 +186,12 @@ export interface MediaStore {
    * the first time anyone logs it. Throws a friendly Error on failure.
    */
   addLog(input: NewLogInput): Promise<LogWithMedia>;
+
+  /**
+   * Saves many logs (imports). One answer per log, in the same order: null = saved,
+   * a text = why it wasn't. One bad log doesn't stop the others.
+   */
+  addLogs(inputs: NewLogInput[]): Promise<(string | null)[]>;
 
   /** Everything a user logged, newest first. */
   getLogsForUser(userId: string): Promise<LogWithMedia[]>;

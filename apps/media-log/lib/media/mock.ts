@@ -24,7 +24,7 @@ import {
   type PublicProfile,
   type ReviewLike,
 } from "./types";
-import { localToday, mediaItemFields, planLogUpdate, validateLogInput } from "./validation";
+import { localToday, mediaItemFields, pastMoment, planLogUpdate, validateLogInput, type CleanLogFields } from "./validation";
 
 export const MOCK_MEDIA_STORAGE_KEY = "media-log:mock-media";
 
@@ -116,8 +116,9 @@ export type MockMediaStoreOptions = {
    * Looks up someone's public profile (names on the feed, reviews and
    * lists). Profiles live in the demo AUTH data, so lib/media/index.ts passes
    * the auth service. Tests can leave it out: everyone is then "@<their id>".
+   * `is_private` hides their logs and lists from everyone else (see visible() below).
    */
-  getProfile?: (userId: string) => Promise<PublicProfile | null>;
+  getProfile?: (userId: string) => Promise<(PublicProfile & { is_private?: boolean }) | null>;
 };
 
 export function createMockMediaStore({
@@ -150,11 +151,39 @@ export function createMockMediaStore({
     return media;
   }
 
+  /** Adds one checked log to `db` (not saved yet), and returns it with its media item. */
+  function pushLog(db: MockMediaDatabase, userId: string, input: NewLogInput, fields: CleanLogFields): LogWithMedia {
+    // Reuse the cached copy if anyone already logged this item, otherwise cache it.
+    const media = findOrCreateMediaItem(db, input.media);
+    const log: Log = {
+      id: makeId(),
+      user_id: userId,
+      media_item_id: media.id,
+      ...fields,
+      started_at: null,
+      created_at: pastMoment(input.loggedAt, now()) ?? now().toISOString(),
+    };
+    db.logs.push(log);
+    return { ...log, media };
+  }
+
   /** The profiles of these users (each looked up once), skipping unknown ones. */
   async function profilesFor(userIds: string[]): Promise<PublicProfile[]> {
     const unique = [...new Set(userIds)];
     const found = await Promise.all(unique.map((id) => getProfile(id)));
     return found.filter((profile): profile is PublicProfile => profile !== null);
+  }
+
+  /**
+   * The database's can_see_user() rule: you see your own things, and everyone
+   * else's unless their profile is private. Returns only the rows you may see.
+   */
+  async function visible<Row extends { user_id: string }>(rows: Row[]): Promise<Row[]> {
+    const me = await getCurrentUserId();
+    const owners = [...new Set(rows.map((row) => row.user_id))];
+    const profiles = await Promise.all(owners.map((id) => getProfile(id)));
+    const hidden = new Set(owners.filter((id, i) => id !== me && profiles[i]?.is_private === true));
+    return rows.filter((row) => !hidden.has(row.user_id));
   }
 
   /** Logs + authors + likes, like the Supabase store's "join". */
@@ -167,10 +196,12 @@ export function createMockMediaStore({
 
   /**
    * A list with its owner and sorted items, or null if `viewer` may not see it.
-   * Mirrors the RLS rule: public lists for everyone, private ones only for the owner.
+   * Mirrors the RLS rule: public lists for everyone (unless the owner's profile is
+   * private), private ones only for the owner.
    */
   async function listWithItems(db: MockMediaDatabase, list: MediaList, viewer: string | null): Promise<ListWithItems | null> {
     if (!list.is_public && list.user_id !== viewer) return null;
+    if ((await visible([list])).length === 0) return null;
     const author = (await getProfile(list.user_id)) ?? {
       id: list.user_id,
       username: "unknown",
@@ -209,6 +240,8 @@ export function createMockMediaStore({
   // Newest first, with media attached, skipping logs whose item is missing
   // (only possible with hand-edited data).
   function newestFirstWithMedia(db: MockMediaDatabase, logs: Log[]): LogWithMedia[] {
+    // A Map finds an item at once; searching the whole list for each of thousands of logs is slow.
+    const items = new Map(db.mediaItems.map((item) => [item.id, item]));
     return (
       [...logs]
         // New logs are pushed at the end, so reversing puts the newest first.
@@ -216,8 +249,10 @@ export function createMockMediaStore({
         // the reversed order (JavaScript's sort is "stable").
         .reverse()
         .sort((a, b) => b.created_at.localeCompare(a.created_at))
-        .map((log) => withMedia(db, log))
-        .filter((log): log is LogWithMedia => log !== null)
+        .flatMap((log) => {
+          const media = items.get(log.media_item_id);
+          return media ? [{ ...log, media }] : [];
+        })
     );
   }
 
@@ -233,25 +268,35 @@ export function createMockMediaStore({
       if (!checked.ok) throw new Error(checked.error);
 
       const db = load();
-      // Reuse the cached copy if anyone already logged this item, otherwise cache it.
-      const media = findOrCreateMediaItem(db, input.media);
-
-      const log: Log = {
-        id: makeId(),
-        user_id: userId,
-        media_item_id: media.id,
-        ...checked.value,
-        started_at: null,
-        created_at: now().toISOString(),
-      };
-      db.logs.push(log);
+      const log = pushLog(db, userId, input, checked.value);
       save(db);
-      return { ...log, media };
+      return log;
+    },
+
+    async addLogs(inputs) {
+      const userId = await requireUser("log something");
+      // All the logs are ONE text in localStorage. Rewriting it for each of 3000 imported
+      // titles froze the page, so here it's read once and written once.
+      const db = load();
+      const answers = inputs.map((input) => {
+        const checked = validateLogInput(input, localToday(now()));
+        if (!checked.ok) return checked.error;
+        pushLog(db, userId, input, checked.value);
+        return null;
+      });
+      try {
+        save(db);
+        return answers;
+      } catch (err) {
+        // This browser's storage is full: nothing of this batch was kept.
+        const reason = err instanceof Error ? err.message : "Couldn't save it.";
+        return answers.map((answer) => answer ?? reason);
+      }
     },
 
     async getLogsForUser(userId) {
       const db = load();
-      return newestFirstWithMedia(db, db.logs.filter((log) => log.user_id === userId));
+      return newestFirstWithMedia(db, await visible(db.logs.filter((log) => log.user_id === userId)));
     },
 
     async getMediaItem({ type, source, sourceId }) {
@@ -262,7 +307,7 @@ export function createMockMediaStore({
     async getLogsForItem(mediaItemId) {
       // Everyone's logs: in demo mode "everyone" = every demo account made in this browser.
       const db = load();
-      return newestFirstWithMedia(db, db.logs.filter((log) => log.media_item_id === mediaItemId));
+      return newestFirstWithMedia(db, await visible(db.logs.filter((log) => log.media_item_id === mediaItemId)));
     },
 
     async updateLog(logId, change) {
@@ -341,13 +386,13 @@ export function createMockMediaStore({
       const following = db.follows.filter((f) => f.follower_id === me).map((f) => f.following_id);
       // The demo store has every log in memory, so the pure buildFeed does the
       // filtering ("only people I follow"), the sorting and the limit.
-      const allLogs = db.logs.map((log) => withMedia(db, log)).filter((log): log is LogWithMedia => log !== null);
+      const allLogs = (await visible(db.logs)).map((log) => withMedia(db, log)).filter((log): log is LogWithMedia => log !== null);
       return withSocial(db, buildFeed(allLogs, following));
     },
 
     async getReviewsForItem(mediaItemId) {
       const db = load();
-      const reviews = db.logs.filter((log) => log.media_item_id === mediaItemId && hasReview(log));
+      const reviews = await visible(db.logs.filter((log) => log.media_item_id === mediaItemId && hasReview(log)));
       return withSocial(db, newestFirstWithMedia(db, reviews));
     },
 
@@ -457,7 +502,7 @@ export function createMockMediaStore({
 
     async listRatings() {
       // Newest first, like the database: logs are pushed at the end, so reverse, then sort by date (stable).
-      return [...load().logs]
+      return (await visible(load().logs))
         .reverse()
         .sort((a, b) => b.created_at.localeCompare(a.created_at))
         .flatMap((log) =>

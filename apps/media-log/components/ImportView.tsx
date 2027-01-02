@@ -5,8 +5,8 @@
 //    browser, and only the titles go to our server to find them in a catalog.
 //    Your own backup file (Settings > Download my log) is read in the browser too.
 // 2. We compare it with your diary (planImport): new titles vs already logged.
-// 3. Import: each new title is saved with addLog(), one after the other, the
-//    same way the "Log it" form saves (same checks). One failure doesn't stop the rest.
+// 3. Import: each new title is saved with addLogs(), with the same checks as the
+//    "Log it" form. One failure doesn't stop the rest.
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -16,22 +16,24 @@ import { mediaItemPath } from "@/lib/media/links";
 import { countLabel, planImport, toLogInput, type ImportEntry, type ImportPlan } from "@/lib/import/plan";
 import { GOODREADS_DEMO_CSV, matchGoodreadsRows, parseGoodreadsCsv } from "@/lib/import/goodreads";
 import { LETTERBOXD_DEMO_CSV, matchLetterboxdRows, parseLetterboxdCsv } from "@/lib/import/letterboxd";
+import { CSV_ROWS_MAX, parseCsv } from "@/lib/import/csv";
 import { parseBackupCsv, planRestore } from "@/lib/import/backup";
 import { readMatchAnswer, type MatchBatch, type MatchType } from "@/lib/import/match";
 import { useAuth } from "./AuthProvider";
+import { RestoreLists } from "./RestoreLists";
 import { SkeletonRows } from "./Skeleton";
 import { StarsText } from "./StarRating";
 import { fetchWithRetry } from "@/lib/retry";
 import { focusStillIdle, importProgressAnnouncement } from "@/lib/ui/a11y";
 
-type Answer = { entries?: ImportEntry[]; unmatched?: string[]; demo?: boolean; error?: string; missingKeys?: string[] };
+type Answer = { entries?: ImportEntry[]; unmatched?: string[]; demo?: boolean; note?: string; error?: string; missingKeys?: string[] };
 
 type Stage =
   | { step: "idle" }
   | { step: "loading"; note?: string }
   | { step: "error"; message: string }
   | { step: "missing-keys"; keys: string[] }
-  | { step: "preview"; plan: ImportPlan; unmatched: string[]; demo: boolean }
+  | { step: "preview"; entries: ImportEntry[]; plan: ImportPlan; unmatched: string[]; note?: string; demo: boolean }
   | { step: "importing"; done: number; total: number }
   | { step: "finished"; added: number; failed: { title: string; reason: string }[] };
 
@@ -107,7 +109,9 @@ function fromFile(demoCsv: string, demoName: string, match: FileMatch, notAFile:
     try {
       const answer = match(text, demo ? demoName : file!.name, (done, total) => report(`Finding titles: ${done} of ${total}...`));
       if (!answer) return { error: notAFile };
-      return { ...(await answer), demo };
+      const tooLong = parseCsv(text).length - 1 > CSV_ROWS_MAX; // - 1: the header
+      const note = tooLong ? `Only the first ${CSV_ROWS_MAX} rows were read. Split the file to import the rest.` : undefined;
+      return { ...(await answer), demo, note };
     } catch (err) {
       return { error: err instanceof Error ? err.message : "Couldn't match the titles." };
     }
@@ -142,6 +146,13 @@ const fromBackupFile: Loader = async ({ file }) => {
     return { error: "Couldn't read that file. Pick it again and retry." };
   }
 };
+
+/** "(Dune, Alien and 40 more)": the titles that failed for this reason. */
+function titlesFor(failed: { title: string; reason: string }[], reason: string): string {
+  const titles = failed.filter((f) => f.reason === reason).map((f) => f.title);
+  const rest = titles.length - PREVIEW_LINES;
+  return `(${titles.slice(0, PREVIEW_LINES).join(", ")}${rest > 0 ? ` and ${rest} more` : ""})`;
+}
 
 function ImportPanel({
   id,
@@ -200,36 +211,63 @@ function ImportPanel({
     }
   }, [stage]);
 
+  // Each preview gets a number: changing the file makes an older, still loading one out of date.
+  const latestPreview = useRef(0);
+
+  /** Another file, name or option: the preview on screen isn't about it any more. */
+  function inputChanged() {
+    if (stage.step === "importing") return; // let a running import finish
+    latestPreview.current++;
+    setStage({ step: "idle" });
+  }
+
   async function preview(demo: boolean) {
     if (!user || working) return; // buttons stay focusable while working (aria-disabled)
-    setStage({ step: "loading" });
+    const request = ++latestPreview.current;
+    const show = (next: Stage) => {
+      if (request === latestPreview.current) setStage(next);
+    };
+    show({ step: "loading" });
     try {
-      const answer = await load({ text: value, file, demo }, (note) => setStage({ step: "loading", note }));
-      if (answer.missingKeys) return setStage({ step: "missing-keys", keys: answer.missingKeys });
-      if (!answer.entries) return setStage({ step: "error", message: answer.error ?? "Something went wrong." });
+      const answer = await load({ text: value, file, demo }, (note) => show({ step: "loading", note }));
+      if (answer.missingKeys) return show({ step: "missing-keys", keys: answer.missingKeys });
+      if (!answer.entries) return show({ step: "error", message: answer.error ?? "Something went wrong." });
       const myLogs = await getMediaStore().getLogsForUser(user.id);
-      setStage({ step: "preview", plan: plan(answer.entries, myLogs), unmatched: answer.unmatched ?? [], demo: !!answer.demo });
+      const { entries, unmatched = [], note } = answer;
+      show({ step: "preview", entries, plan: plan(entries, myLogs), unmatched, note, demo: !!answer.demo });
     } catch {
-      setStage({ step: "error", message: "Couldn't reach the server. Check that the app is running and try again." });
+      show({ step: "error", message: "Couldn't reach the server. Check that the app is running and try again." });
     }
   }
 
   async function runImport(entries: ImportEntry[]) {
+    if (!user || importStarted.current) return; // a double tap
     importStarted.current = true;
     const store = getMediaStore();
-    const failed: { title: string; reason: string }[] = [];
-    let added = 0;
-    for (const [index, entry] of entries.entries()) {
-      setStage({ step: "importing", done: index, total: entries.length });
-      try {
-        // One at a time (not Promise.all): hundreds of saves at once could hit the database's limits.
-        await store.addLog(toLogInput(entry));
-        added += 1;
-      } catch (err) {
-        failed.push({ title: entry.media.title, reason: err instanceof Error ? err.message : "Couldn't save it." });
-      }
+    // Compare with your diary AGAIN: another tab may have imported the same list since the preview.
+    let toAdd: ImportEntry[];
+    try {
+      toAdd = plan(entries, await store.getLogsForUser(user.id)).toAdd;
+    } catch {
+      importStarted.current = false;
+      return setStage({ step: "error", message: "Couldn't read your diary. Try again." });
     }
-    setStage({ step: "finished", added, failed });
+    // Demo mode saves in this browser, where many at once is much faster. Online, one by one.
+    const size = store.mode === "mock" ? 100 : 1;
+    const failed: { title: string; reason: string }[] = [];
+    for (let done = 0; done < toAdd.length; done += size) {
+      setStage({ step: "importing", done, total: toAdd.length });
+      // Give the browser a moment to draw the progress line (otherwise the page looks frozen).
+      await new Promise((resolve) => setTimeout(resolve));
+      const batch = toAdd.slice(done, done + size);
+      const answers = await store
+        .addLogs(batch.map((entry) => toLogInput(entry)))
+        .catch((err: unknown) => batch.map(() => (err instanceof Error ? err.message : "Couldn't save it.")));
+      answers.forEach((reason, index) => {
+        if (reason) failed.push({ title: batch[index].media.title, reason });
+      });
+    }
+    setStage({ step: "finished", added: toAdd.length - failed.length, failed });
   }
 
   return (
@@ -254,7 +292,10 @@ function ImportPanel({
             id={`${id}-input`}
             type="file"
             accept={fileAccept}
-            onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+            onChange={(event) => {
+              setFile(event.target.files?.[0] ?? null);
+              inputChanged();
+            }}
             aria-invalid={stage.step === "error" || undefined}
             aria-describedby={stage.step === "error" ? `${id}-error` : undefined}
             className="min-w-0 flex-1 rounded-md border border-line-strong bg-page px-3 py-2 text-sm text-ink file:mr-3 file:rounded file:border-0 file:bg-line file:px-2 file:py-1 file:text-ink"
@@ -263,7 +304,10 @@ function ImportPanel({
           <input
             id={`${id}-input`}
             value={value}
-            onChange={(event) => setValue(event.target.value)}
+            onChange={(event) => {
+              setValue(event.target.value);
+              inputChanged();
+            }}
             placeholder={placeholder}
             // A user name or a link: no capital letter or spell check from the phone.
             autoCapitalize="none"
@@ -284,7 +328,8 @@ function ImportPanel({
           Preview
         </button>
       </form>
-      {extra}
+      {/* A change inside (a checkbox) "bubbles" up to this div. */}
+      {extra && <div onChange={inputChanged}>{extra}</div>}
       {hasDemo && (
         <button
           type="button"
@@ -310,7 +355,14 @@ function ImportPanel({
           <div className="rounded-md border border-warn/40 bg-warn/10 p-3 text-sm text-warn">
             <p className="font-semibold">This import needs keys on the server first.</p>
             <p className="mt-1">
-              Add {stage.keys.map((key) => <code key={key} className="mx-0.5">{key}</code>)} to <code>.env.local</code>{" "}
+              Add{" "}
+              {stage.keys.map((key, index) => (
+                <span key={key}>
+                  {index > 0 && ", "}
+                  <code>{key}</code>
+                </span>
+              ))}{" "}
+              to <code>.env.local</code>{" "}
               (steps in the README, &quot;Import from Steam&quot;), then restart the app. Meanwhile, try the demo list.
             </p>
           </div>
@@ -319,8 +371,9 @@ function ImportPanel({
           <Preview
             plan={stage.plan}
             unmatched={stage.unmatched}
+            note={stage.note}
             demo={stage.demo}
-            onImport={() => void runImport(stage.plan.toAdd)}
+            onImport={() => void runImport(stage.entries)}
           />
         )}
         {stage.step === "importing" && (
@@ -330,17 +383,21 @@ function ImportPanel({
         )}
         {stage.step === "finished" && (
           <div className="text-sm">
-            <p ref={resultLine} tabIndex={-1} className="text-ok outline-none">
-              Added {stage.added} {stage.added === 1 ? "title" : "titles"} to your diary.
+            <p ref={resultLine} tabIndex={-1} className={`${stage.added === 0 && stage.failed.length > 0 ? "text-danger" : "text-ok"} outline-none`}>
+              {stage.added === 0
+                ? stage.failed.length > 0
+                  ? "Nothing was added."
+                  : "You already have all of it."
+                : `Added ${stage.added} ${stage.added === 1 ? "title" : "titles"} to your diary.`}
             </p>
             {stage.failed.length > 0 && (
-              <details className="mt-2 text-muted">
+              <details open={stage.added === 0} className="mt-2 text-muted">
                 <summary className="cursor-pointer">{stage.failed.length} couldn&apos;t be added</summary>
                 <ul className="mt-1 list-disc pl-5">
-                  {/* Two rows can share a title (a rewatch, two films called "Dune"), so the position keeps each key unique. */}
-                  {stage.failed.map((f, i) => (
-                    <li key={`${i}-${f.title}`}>
-                      {f.title}: {f.reason}
+                  {/* Each reason once: a full browser gives the same one for every title. */}
+                  {[...new Set(stage.failed.map((f) => f.reason))].map((reason) => (
+                    <li key={reason}>
+                      {reason} {titlesFor(stage.failed, reason)}
                     </li>
                   ))}
                 </ul>
@@ -356,7 +413,19 @@ function ImportPanel({
   );
 }
 
-function Preview({ plan, unmatched, demo, onImport }: { plan: ImportPlan; unmatched: string[]; demo: boolean; onImport: () => void }) {
+function Preview({
+  plan,
+  unmatched,
+  note,
+  demo,
+  onImport,
+}: {
+  plan: ImportPlan;
+  unmatched: string[];
+  note?: string;
+  demo: boolean;
+  onImport: () => void;
+}) {
   const { toAdd, alreadyLogged } = plan;
   return (
     <div className="text-sm">
@@ -365,6 +434,7 @@ function Preview({ plan, unmatched, demo, onImport }: { plan: ImportPlan; unmatc
         <strong>{toAdd.length}</strong> new: {countLabel(toAdd)}.
         {alreadyLogged.length > 0 && <span className="text-muted"> {alreadyLogged.length} already in your diary (skipped).</span>}
       </p>
+      {note && <p className="mt-1 text-warn">{note}</p>}
       {toAdd.length > 0 && (
         <ul className="mt-3 divide-y divide-line rounded-md border border-line bg-page">
           {toAdd.slice(0, PREVIEW_LINES).map((entry, index) => {
@@ -514,7 +584,7 @@ export function ImportView() {
         title="Your Media Log backup"
         intro={
           <p>
-            The file from Settings › Download my log. Brings back ratings, reviews, dates and progress.
+            The file from Settings › Backup › Download my log. Brings back ratings, reviews, dates and progress.
           </p>
         }
         label="Media Log CSV file"
@@ -524,6 +594,8 @@ export function ImportView() {
         plan={planRestore}
         load={fromBackupFile}
       />
+
+      <RestoreLists />
     </div>
   );
 }

@@ -78,10 +78,24 @@ describe("parseBackupCsv", () => {
     expect(roundTrip([comic]).saved[0]).toMatchObject({ progress: 45, progress_unit: "percent", media: { totalUnits: 30 } });
   });
 
-  it("uses the day it was logged when there is no finished date, so the diary keeps its months", () => {
-    expect(roundTrip([log("a", { finished_at: null })]).saved[0].finished_at).toBe("2026-03-10");
-    // Not finished = no finished date at all.
-    expect(roundTrip([log("a", { finished_at: null, status: "dropped" })]).saved[0].finished_at).toBeNull();
+  it("keeps when it was logged, so the diary and 'your latest log' come back the same", () => {
+    const [entry] = parseBackupCsv(logsToCsv([log("a", { finished_at: null })]))!.entries;
+    expect(toLogInput(entry)).toMatchObject({ finishedAt: null, loggedAt: "2026-03-10T17:00:00.000Z" });
+    // A day in the future, or no day at all: the save uses today.
+    const odd = parseBackupCsv(logsToCsv([log("a", { created_at: "2999-01-01T00:00:00Z" }), log("b", { created_at: "" })]))!;
+    expect(odd.entries.map((e) => e.loggedAt)).toEqual([null, null]);
+  });
+
+  it("reads a file that a French spreadsheet saved again", () => {
+    const french = [
+      "Type;Title;Status;Rating;Progress;Finished;Logged at;Source;Source id;Creators",
+      'movie;Dune;completed;4,5;;10/03/2026;2026-03-12T17:00:00.000Z;tmdb;438631;"Denis Villeneuve; Someone Else"',
+    ].join("\r\n");
+    const { entries, note } = parseBackupCsv(french)!;
+    // 10/03 could be March or October, so we use the day it was logged, and say so.
+    expect(entries[0]).toMatchObject({ rating: 4.5, finishedAt: "2026-03-12", media: { creators: ["Denis Villeneuve", "Someone Else"] } });
+    expect(note).toContain("1 finished date couldn't be read");
+    expect(parseBackupCsv(logsToCsv([log("a")]))!.note).toBeUndefined();
   });
 
   it("reads files saved before the cover, genre and total columns existed", () => {
@@ -119,6 +133,11 @@ describe("planRestore", () => {
     // A different, newer log of the same film doesn't hide the two old ones.
     expect(planRestore(entries, [log("new", { finished_at: "2026-01-01" })]).toAdd).toHaveLength(2);
     expect(planRestore(entries, [second, first])).toMatchObject({ toAdd: [], alreadyLogged: [{}, {}] });
+  });
+
+  it("pairs a log without a finished date by the day it was logged", () => {
+    const noDate = log("n", { finished_at: null });
+    expect(planRestore(parseBackupCsv(logsToCsv([noDate]))!.entries, [noDate]).toAdd).toEqual([]);
   });
 
   it("doesn't bring back an old 'Watching' once you've finished it", () => {

@@ -8,21 +8,25 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { getAuthService } from "@/lib/auth";
-import { exportFileName, logsToCsv } from "@/lib/export/log-csv";
+import { exportFileName, listsToCsv, logsToCsv } from "@/lib/export/log-csv";
 import { getMediaStore } from "@/lib/media";
 import { localToday } from "@/lib/media/validation";
 import { useAuth } from "./AuthProvider";
 import { SkeletonRows } from "./Skeleton";
+import { useToast } from "./Toaster";
 
 export function SettingsView() {
   const router = useRouter();
   const { status, user, profile, profileLoading, refreshProfile } = useAuth();
 
+  // Deleting your account signs you out too, and that should end on the home page, not on "Log in".
+  const deleted = useRef(false);
+
   // Signed out? There are no settings to show, so go log in.
   useEffect(() => {
-    if (status === "signed-out") router.replace("/login");
+    if (status === "signed-out") router.replace(deleted.current ? "/" : "/login");
   }, [status, router]);
 
   if (status !== "signed-in" || profileLoading) {
@@ -43,7 +47,13 @@ export function SettingsView() {
         </p>
       )}
       {user && <ExportSection userId={user.id} username={profile?.username ?? null} />}
-      <DeleteSection username={profile?.username ?? null} />
+      <DeleteSection
+        username={profile?.username ?? null}
+        onDelete={() => {
+          deleted.current = true;
+          if (user) forgetOnThisDevice(user.id);
+        }}
+      />
     </div>
   );
 }
@@ -122,15 +132,22 @@ function ExportSection({ userId, username }: { userId: string; username: string 
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ text: string; isError: boolean } | null>(null);
 
-  async function handleDownload() {
+  async function handleDownload(kind: "log" | "lists") {
     if (busy) return;
     setBusy(true);
     setMessage(null);
     try {
       // The same list your profile shows, newest first, private reviews included (it's your own file).
-      const logs = await getMediaStore().getLogsForUser(userId);
-      downloadCsv(logsToCsv(logs), exportFileName(username, localToday()));
-      setMessage({ text: `Saved ${logs.length} ${logs.length === 1 ? "log" : "logs"}.`, isError: false });
+      const store = getMediaStore();
+      if (kind === "log") {
+        const logs = await store.getLogsForUser(userId);
+        downloadCsv(logsToCsv(logs), exportFileName(username, localToday()));
+        setMessage({ text: `Saved ${logs.length} ${logs.length === 1 ? "log" : "logs"}.`, isError: false });
+      } else {
+        const lists = await store.getListsForUser(userId);
+        downloadCsv(listsToCsv(lists), exportFileName(username, localToday(), "lists"));
+        setMessage({ text: `Saved ${lists.length} ${lists.length === 1 ? "list" : "lists"}.`, isError: false });
+      }
     } catch (err) {
       setMessage({ text: err instanceof Error ? err.message : "Could not load your logs. Try again.", isError: true });
     }
@@ -139,10 +156,11 @@ function ExportSection({ userId, username }: { userId: string; username: string 
 
   return (
     <section className="rounded-lg border border-line bg-card p-6">
-      <h2 className="text-lg font-semibold">Download my log</h2>
+      <h2 className="text-lg font-semibold">Backup</h2>
       <p className="mt-1 text-sm text-muted">
         Everything you logged, as one CSV file that opens in Excel, Numbers or Google Sheets: titles, ratings, dates,
-        progress and reviews. Lists, likes and follows aren&apos;t in it. You can put it back from{" "}
+        progress and reviews. Your lists are a second file. Likes and follows aren&apos;t in either. You can put both
+        back from{" "}
         <Link href="/import" className="text-accent hover:underline">
           Import
         </Link>
@@ -150,11 +168,19 @@ function ExportSection({ userId, username }: { userId: string; username: string 
       </p>
       <button
         type="button"
-        onClick={handleDownload}
+        onClick={() => handleDownload("log")}
         aria-disabled={busy}
         className="mt-4 w-full rounded-md border border-line-strong bg-page px-4 py-2.5 font-medium text-ink hover:border-accent aria-disabled:opacity-60"
       >
-        {busy ? "Getting your log..." : "Download CSV"}
+        Download my log
+      </button>
+      <button
+        type="button"
+        onClick={() => handleDownload("lists")}
+        aria-disabled={busy}
+        className="mt-2 w-full rounded-md border border-line-strong bg-page px-4 py-2.5 font-medium text-ink hover:border-accent aria-disabled:opacity-60"
+      >
+        Download my lists
       </button>
       {message && (
         <p role={message.isError ? "alert" : "status"} className={`mt-3 text-sm ${message.isError ? "text-danger" : "text-muted"}`}>
@@ -165,8 +191,20 @@ function ExportSection({ userId, username }: { userId: string; username: string 
   );
 }
 
-function DeleteSection({ username }: { username: string | null }) {
-  const router = useRouter();
+/** Goals, tier moves and the hidden "first steps" card are kept in this browser, not in the account. */
+function forgetOnThisDevice(userId: string) {
+  try {
+    for (const key of Object.keys(window.localStorage)) {
+      const ours = key.startsWith("media-log.") || key.startsWith("media-log:");
+      if (ours && key.includes(userId)) window.localStorage.removeItem(key);
+    }
+  } catch {
+    // localStorage is blocked: then nothing was kept there either
+  }
+}
+
+function DeleteSection({ username, onDelete }: { username: string | null; onDelete: () => void }) {
+  const toast = useToast();
   // To delete, you type your username (or DELETE if you never picked one).
   // Typing it by hand makes a mis-click impossible.
   const confirmWord = username ?? "DELETE";
@@ -182,7 +220,8 @@ function DeleteSection({ username }: { username: string | null }) {
     setError(null);
     try {
       await getAuthService().deleteAccount();
-      router.replace("/");
+      onDelete(); // SettingsView then goes to the home page
+      toast.show({ message: "Your account is deleted" });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not delete the account. Try again.");
       setBusy(false);

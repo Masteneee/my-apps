@@ -19,11 +19,12 @@ import {
   type MediaList,
   type MediaResult,
   type MediaStore,
+  type NewLogInput,
   type PublicProfile,
   type ReviewLike,
   type SocialLog,
 } from "./types";
-import { localToday, mediaItemFields, planLogUpdate, validateLogInput } from "./validation";
+import { localToday, mediaItemFields, pastMoment, planLogUpdate, validateLogInput } from "./validation";
 
 // `genres` needs the genres migration: without it, every request that reads items fails (see friendlyMediaError).
 const MEDIA_COLUMNS = "id, type, source, source_id, title, year, cover_url, creators, total_units, genres, cached_at";
@@ -247,27 +248,50 @@ export function createSupabaseMediaStore(supabase: SupabaseClient): MediaStore {
     return list;
   }
 
+  async function addLog(input: NewLogInput): Promise<LogWithMedia> {
+    const { data: sessionData } = await supabase.auth.getSession();
+    const user = sessionData.session?.user;
+    if (!user) throw new Error("You need to be logged in to log something.");
+
+    // Friendly checks first; the database checks again with its own rules.
+    const checked = validateLogInput(input, localToday());
+    if (!checked.ok) throw new Error(checked.error);
+
+    const loggedAt = pastMoment(input.loggedAt);
+    const media = await findOrCreateMediaItem(input.media);
+
+    const { data, error } = await supabase
+      .from("logs")
+      .insert({
+        user_id: user.id,
+        media_item_id: media.id,
+        ...checked.value,
+        // Left out, the database writes the current time itself.
+        ...(loggedAt ? { created_at: loggedAt } : {}),
+      })
+      .select(LOG_WITH_MEDIA_COLUMNS)
+      .single();
+    if (error) throw new Error(friendlyMediaError(error));
+    return toLogWithMedia(data as unknown as Log & { media: MediaItem });
+  }
+
   return {
     mode: "supabase",
 
-    async addLog(input) {
-      const { data: sessionData } = await supabase.auth.getSession();
-      const user = sessionData.session?.user;
-      if (!user) throw new Error("You need to be logged in to log something.");
+    addLog,
 
-      // Friendly checks first; the database checks again with its own rules.
-      const checked = validateLogInput(input, localToday());
-      if (!checked.ok) throw new Error(checked.error);
-
-      const media = await findOrCreateMediaItem(input.media);
-
-      const { data, error } = await supabase
-        .from("logs")
-        .insert({ user_id: user.id, media_item_id: media.id, ...checked.value })
-        .select(LOG_WITH_MEDIA_COLUMNS)
-        .single();
-      if (error) throw new Error(friendlyMediaError(error));
-      return toLogWithMedia(data as unknown as Log & { media: MediaItem });
+    async addLogs(inputs) {
+      const answers: (string | null)[] = [];
+      for (const input of inputs) {
+        // One at a time (not Promise.all): hundreds of saves at once could hit the database's limits.
+        answers.push(
+          await addLog(input).then(
+            () => null,
+            (err: unknown) => (err instanceof Error ? err.message : "Couldn't save it."),
+          ),
+        );
+      }
+      return answers;
     },
 
     async getLogsForUser(userId) {

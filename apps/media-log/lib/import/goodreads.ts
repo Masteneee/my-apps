@@ -5,7 +5,7 @@
 
 import { normalizeText } from "../sources/shared";
 import type { LogStatus, MediaResult } from "../media/types";
-import { parseCsv } from "./csv";
+import { CSV_ROWS_MAX, parseCsv } from "./csv";
 import { matchInBatches, type MatchBatch, type MatchQuery } from "./match";
 import { toStars, type ImportEntry } from "./plan";
 
@@ -18,7 +18,7 @@ export type GoodreadsRow = {
   status: LogStatus;
 };
 
-export const GOODREADS_ROWS_MAX = 3000;
+export const GOODREADS_ROWS_MAX = CSV_ROWS_MAX;
 const NAME_MAX = 200;
 
 /** Goodreads' three shelves -> our statuses. A custom shelf name means "read" there. */

@@ -66,6 +66,12 @@ export function localToday(now: Date = new Date()): string {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
 
+/** A log's "logged at" moment when it's a real one in the past. Anything else: null (= use now). */
+export function pastMoment(value: string | null | undefined, now: Date = new Date()): string | null {
+  const time = new Date(value || NaN); // an empty text is no date either
+  return Number.isNaN(time.getTime()) || time > now ? null : time.toISOString();
+}
+
 /** True for a real calendar date written "YYYY-MM-DD" (so "2026-02-30" is false). */
 export function isValidDate(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;

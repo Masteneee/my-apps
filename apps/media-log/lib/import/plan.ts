@@ -16,7 +16,8 @@ export type ImportEntry = {
   progress: number | null; // episodes, chapters, hours...
   finishedAt: string | null; // "YYYY-MM-DD"
   rewatch: boolean;
-  // Only our own backup file has these two (lib/import/backup.ts).
+  // Only our own backup file has these three (lib/import/backup.ts).
+  loggedAt?: string | null;
   reviewText?: string;
   progressUnit?: ProgressUnit | null; // missing = the type's usual unit
 };
@@ -77,6 +78,7 @@ export function toLogInput(entry: ImportEntry, today: string = localToday()): Ne
     finishedAt: clean.finishedAt,
     rewatch: clean.rewatch,
     progress: clean.progress,
+    loggedAt: clean.loggedAt ?? null,
     progressUnit: clean.progressUnit ?? null, // null = the type's usual unit: episodes, chapters, hours
   };
 }

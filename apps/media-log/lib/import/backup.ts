@@ -11,13 +11,13 @@ import { isOptimizableCover } from "../media/covers";
 import { diaryDate } from "../media/diary";
 import { isProgressUnit } from "../media/progress";
 import { mediaItemKey, mediaResultKey } from "../media/recommend";
-import type { LogWithMedia } from "../media/types";
-import { isLogStatus, localToday } from "../media/validation";
+import type { LogWithMedia, MediaResult } from "../media/types";
+import { isLogStatus, isValidDate, localToday, pastMoment } from "../media/validation";
 import { parseCsv } from "./csv";
 import { cleanEntry, toStars, type ImportEntry, type ImportPlan } from "./plan";
 
 /** Undoes the ' that csvCell() puts in front of a text that looks like a formula. */
-function plainText(cell: string): string {
+export function plainText(cell: string): string {
   return /^'+[=+\-@\t\r]/.test(cell) ? cell.slice(1) : cell;
 }
 
@@ -29,10 +29,34 @@ function splitNames(cell: string): string[] {
     .filter(Boolean);
 }
 
-/** A number above 0, or null (an empty cell gives 0, text gives NaN). */
+/** A number above 0, or null (an empty cell gives 0, text gives NaN). French spreadsheets write 4,5 for 4.5. */
 function positive(cell: string): number | null {
-  const value = Number(cell);
+  const value = Number(cell.replace(",", "."));
   return Number.isFinite(value) && value > 0 ? value : null;
+}
+
+/** Gives the text of a column, by its name ("" when the column isn't there). */
+export type CellReader = (name: string) => string;
+
+/** The title on one row, for both of our files (log and lists). Null when a part we need is missing or unknown. */
+export function readMedia(cell: CellReader): MediaResult | null {
+  const title = plainText(cell("Title")).trim();
+  // The same check our server does on "which title is this?": known type, known source, short id.
+  const ref = parseCacheRequest({ type: cell("Type"), source: cell("Source"), sourceId: plainText(cell("Source id")) });
+  if (!title || !ref) return null;
+  const cover = cell("Cover");
+  return {
+    ...ref,
+    title,
+    originalTitle: null,
+    year: positive(cell("Year")),
+    // Anyone can edit a CSV: only keep a picture from the sites our covers come from.
+    coverUrl: isOptimizableCover(cover) ? cover : null,
+    creators: splitNames(cell("Creators")),
+    totalUnits: positive(cell("Total units")),
+    overview: null,
+    genres: splitNames(cell("Genres")),
+  };
 }
 
 /**
@@ -40,7 +64,7 @@ function positive(cell: string): number | null {
  * A row we can't use (unknown type or status, no id) goes in `unmatched`, so
  * the preview says so instead of dropping it silently.
  */
-export function parseBackupCsv(text: string): { entries: ImportEntry[]; unmatched: string[] } | null {
+export function parseBackupCsv(text: string): { entries: ImportEntry[]; unmatched: string[]; note?: string } | null {
   const [header, ...rows] = parseCsv(text);
   if (!header) return null;
   // Columns are found by NAME, so files saved before "Cover" and "Genres" existed still work.
@@ -49,45 +73,39 @@ export function parseBackupCsv(text: string): { entries: ImportEntry[]; unmatche
 
   const entries: ImportEntry[] = [];
   const unmatched: string[] = [];
+  let unreadDates = 0;
   for (const row of rows) {
     const cell = (name: string) => row[column.get(name) ?? -1] ?? "";
-    const title = plainText(cell("Title")).trim();
+    const media = readMedia(cell);
     const status = cell("Status");
-    // The same check our server does on "which title is this?": known type, known source, short id.
-    const ref = parseCacheRequest({ type: cell("Type"), source: cell("Source"), sourceId: plainText(cell("Source id")) });
-    if (!title || !ref || !isLogStatus(status)) {
-      unmatched.push(title || "A row with no title");
+    if (!media || !isLogStatus(status)) {
+      unmatched.push(plainText(cell("Title")).trim() || "A row with no title");
       continue;
     }
     const unit = cell("Progress unit");
-    const loggedAt = new Date(cell("Logged at"));
-    // A restored log is saved today. Without a finished date the diary would put it
-    // under today too, so we use the day it was first logged, like the diary did.
-    const loggedDay = Number.isNaN(loggedAt.getTime()) ? null : localToday(loggedAt);
-    const cover = cell("Cover");
+    const loggedAt = pastMoment(cell("Logged at"));
+    // A spreadsheet may rewrite 2026-03-10 as 10/03/2026, and we can't tell if that is March
+    // or October. Use the day it was logged instead of guessing, and say so.
+    let finishedAt = cell("Finished").trim() || null;
+    if (finishedAt && !isValidDate(finishedAt)) {
+      finishedAt = loggedAt && localToday(new Date(loggedAt));
+      unreadDates++;
+    }
     entries.push({
-      media: {
-        ...ref,
-        title,
-        originalTitle: null,
-        year: positive(cell("Year")),
-        // Anyone can edit a CSV: only keep a picture from the sites our covers come from.
-        coverUrl: isOptimizableCover(cover) ? cover : null,
-        creators: splitNames(cell("Creators")),
-        totalUnits: positive(cell("Total units")),
-        overview: null,
-        genres: splitNames(cell("Genres")),
-      },
+      media,
       status,
-      rating: toStars(Number(cell("Rating")), 5),
+      rating: toStars(positive(cell("Rating")), 5),
       progress: positive(cell("Progress")),
       progressUnit: isProgressUnit(unit) ? unit : null,
-      finishedAt: cell("Finished") || loggedDay,
+      finishedAt,
+      loggedAt,
       rewatch: cell("Rewatch") === "yes",
       reviewText: plainText(cell("Review")),
     });
   }
-  return { entries, unmatched };
+  if (unreadDates === 0) return { entries, unmatched };
+  const dates = unreadDates === 1 ? "1 finished date" : `${unreadDates} finished dates`;
+  return { entries, unmatched, note: `${dates} couldn't be read (was the file saved again in a spreadsheet?). Those use the day you logged them.` };
 }
 
 /** Takes one away from a counter. False when there was none left. */
@@ -122,8 +140,8 @@ export function planRestore(entries: readonly ImportEntry[], myLogs: readonly Lo
   for (const entry of entries) {
     if (entry.status !== "completed") continue;
     const key = mediaResultKey(entry.media);
-    // cleanEntry drops a date that can't be right; the save then counts as today.
-    const day = cleanEntry(entry, today).finishedAt ?? today;
+    // cleanEntry drops a date that can't be right; the diary then uses the day it was logged.
+    const day = cleanEntry(entry, today).finishedAt ?? (entry.loggedAt ? localToday(new Date(entry.loggedAt)) : today);
     if (takeOne(finished, `${key}|${day}`)) {
       takeOne(all, key);
       paired.add(entry);

@@ -9,7 +9,7 @@
 import { normalizeText } from "../sources/shared";
 import type { MediaResult } from "../media/types";
 import { RATING_MAX, RATING_MIN } from "../media/validation";
-import { parseCsv } from "./csv";
+import { CSV_ROWS_MAX, parseCsv } from "./csv";
 import { matchInBatches, type MatchBatch, type MatchQuery } from "./match";
 import type { ImportEntry } from "./plan";
 
@@ -24,7 +24,7 @@ export type LetterboxdRow = {
 };
 
 /** Plenty for most people, and keeps one import from running for an hour. */
-export const LETTERBOXD_ROWS_MAX = 3000;
+export const LETTERBOXD_ROWS_MAX = CSV_ROWS_MAX;
 const NAME_MAX = 200;
 
 function cleanRating(text: string | undefined): number | null {
