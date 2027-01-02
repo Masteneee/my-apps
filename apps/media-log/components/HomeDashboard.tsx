@@ -1,5 +1,6 @@
 "use client";
 // The home screen once you're signed in (with a username):
+// 0. "Keep going" (<KeepGoing />): what you're in the middle of, with a quick +1.
 // 1. "New from friends": a strip of posters, what the people you follow
 //    watched, read and played lately, with their rating.
 // 2. "Picked for you": one row per media type (movies, series, anime, manga,
@@ -11,13 +12,14 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { authMode } from "@/lib/auth";
 import { getDemoStorage } from "@/lib/auth/mock";
-import { getMediaStore, type MediaResult, type SocialLog } from "@/lib/media";
+import { getMediaStore, type MediaResult, type LogWithMedia, type SocialLog } from "@/lib/media";
 import { logProgressLabel, TYPE_LABELS } from "@/lib/media/display";
 import { displayName } from "@/lib/media/feed";
 import {
   exploreRows,
   friendActivity,
   homeRows,
+  keepGoing,
   shortName,
   type ExploreRow,
   type HomePick,
@@ -32,6 +34,7 @@ import { useAuth } from "./AuthProvider";
 import { Avatar } from "./Avatar";
 import { FirstSteps } from "./FirstSteps";
 import { HomePicks } from "./HomePicks";
+import { KeepGoing } from "./KeepGoing";
 import { LogMediaForm } from "./LogMediaForm";
 import { useReturnFocus } from "./useReturnFocus";
 import { Poster } from "./Poster";
@@ -41,6 +44,7 @@ import { StarRating } from "./StarRating";
 
 type Loaded = {
   userId: string; // whose home this is (stale if someone else logs in)
+  going: LogWithMedia[]; // what you are in the middle of
   strip: SocialLog[];
   rows: HomeRow[];
   explore: ExploreRow[]; // genre rows, shown a few at a time as you scroll
@@ -71,6 +75,7 @@ async function loadHome(userId: string): Promise<Loaded> {
   const shown = new Set(rows.flatMap((row) => row.picks.map((pick) => mediaResultKey(pick.candidate.media))));
   return {
     userId,
+    going: keepGoing(myLogs),
     strip: friendActivity(feed),
     rows,
     explore: exploreRows(input, shown),
@@ -362,6 +367,24 @@ export function HomeDashboard() {
       </header>
 
       <FirstSteps userId={userId} logCount={loaded.myLogCount} followingCount={loaded.followingCount} />
+
+      {loaded.going.length > 0 && (
+        <section aria-labelledby="keep-going">
+          <SectionTitle id="keep-going">Keep going</SectionTitle>
+          <Strip label="What you are in the middle of">
+            {loaded.going.map((log) => (
+              <KeepGoing
+                key={log.id}
+                log={log}
+                // Only this card changes: no need to load the whole home screen again.
+                onUpdated={(updated) =>
+                  setLoaded((now) => now && { ...now, going: now.going.map((l) => (l.id === updated.id ? updated : l)) })
+                }
+              />
+            ))}
+          </Strip>
+        </section>
+      )}
 
       <section aria-labelledby="from-friends">
         <SectionTitle

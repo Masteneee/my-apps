@@ -380,7 +380,7 @@ function Preview({ plan, unmatched, demo, onImport }: { plan: ImportPlan; unmatc
                 <span className="text-xs text-muted">{TYPE_LABELS[entry.media.type].one}</span>
                 <span className="ml-auto text-xs text-muted">
                   {statusLabel(clean.status, entry.media.type)}
-                  {clean.progress !== null && clean.progress !== undefined && ` · ${clean.progress}${entry.media.type === "game" ? " h" : ""}`}
+                  {clean.progress !== null && clean.progress !== undefined && ` · ${clean.progress}${entry.media.type === "game" ? " h" : clean.progressUnit === "percent" ? "%" : ""}`}
                   {clean.rating !== null && (
                     <span className="text-ink">
                       {" "}

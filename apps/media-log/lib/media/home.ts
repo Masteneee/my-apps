@@ -89,6 +89,17 @@ export function friendActivity(feed: readonly SocialLog[], limit = FRIEND_STRIP_
   return result;
 }
 
+/**
+ * The "Keep going" row: what YOU are in the middle of, the last one you logged first.
+ * Only your newest log of a title counts, so an old "Reading" doesn't come
+ * back after you logged it again as finished.
+ */
+export function keepGoing(myLogs: LogWithMedia[], limit = 12): LogWithMedia[] {
+  return latestLogPerItem(myLogs)
+    .filter((log) => log.status === "in_progress")
+    .slice(0, limit);
+}
+
 /** "Aiko (demo)" -> "Aiko", "@leo" -> "@leo": short enough for a small card. */
 export function shortName(profile: Pick<SocialLog["author"], "username" | "display_name">): string {
   return displayName(profile).split(" ")[0];

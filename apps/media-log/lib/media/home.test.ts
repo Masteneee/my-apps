@@ -12,6 +12,7 @@ import {
   friendScore,
   friendsReason,
   homeRows,
+  keepGoing,
   scoreHomePick,
   shortName,
   tasteReason,
@@ -116,6 +117,20 @@ describe("friendActivity", () => {
       "leo:Hades:3",
     ]);
     expect(friendActivity(feed, 2)).toHaveLength(2);
+  });
+});
+
+describe("keepGoing", () => {
+  it("shows what you're in the middle of, judged by your newest log of each title", () => {
+    const logs = [
+      myLog(frieren, 5), // finished now...
+      myLog(hades, null, "in_progress"),
+      myLog(frieren, null, "in_progress"), // ...so this older log doesn't count
+      myLog(arrival, null, "paused"),
+      myLog(bebop, null, "in_progress"),
+    ];
+    expect(keepGoing(logs).map((l) => l.media.title)).toEqual(["Hades", "Cowboy Bebop"]);
+    expect(keepGoing(logs, 1)).toHaveLength(1);
   });
 });
 
