@@ -71,7 +71,7 @@ Best next thing for me to do: create one Supabase project and run the media-log 
   The CSV from Settings had no way back in; now ratings, reviews, dates, progress and rewatches all return, and importing it twice adds nothing.
   It's also how a demo-mode log moves to a real account once the Supabase keys are set (download it BEFORE adding them).
   Big imports wait when the server says "too many requests" instead of losing every title after the 30th in a minute.
-  Logic in lib/import/backup.ts (10 tests) and lib/retry.ts (3 tests). Concept worth understanding: a round-trip test (write, read back, compare).
+  Logic in lib/import/backup.ts (9 tests) and lib/retry.ts (3 tests). Concept worth understanding: a round-trip test (write, read back, compare).
 - [x] Extra (Jan 2): "Keep going" at the top of the home screen.
   What you're in the middle of, each with a one-tap "+1 ep" and an Undo. At the last episode the card says "Rate it".
   Before adding, it checks the log again, so a page left open for hours can't overwrite something you finished elsewhere.
