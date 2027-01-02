@@ -29,6 +29,15 @@ describe("cardMastery", () => {
     expect(cardMastery([review("a", 3, 1), review("a", 4, 2), review("a", 1, 9)])).toBe("fragile");
     expect(cardMastery([review("a", 2, 1)])).toBe("fragile");
   });
+  it("two good answers the same evening aren't enough: it takes a later day", () => {
+    const evening = (id: string, grade: Grade, hour: number): Review => ({ id, cardId: "a", grade, reviewedAt: new Date(2026, 10, 1, hour).toISOString() });
+    const tonight = [evening("1", 3, 19), evening("2", 4, 21)];
+    expect(cardMastery(tonight)).toBe("en-cours");
+    expect(cardMastery([...tonight, review("a", 3, 3)])).toBe("acquise");
+    // A miss in between starts the count over.
+    expect(cardMastery([review("a", 3, 1), review("a", 1, 2), review("a", 3, 3)])).toBe("en-cours");
+  });
+
   it("is 'en-cours' after one good answer, 'acquise' after two in a row", () => {
     expect(cardMastery([review("a", 3, 1)])).toBe("en-cours");
     expect(cardMastery([review("a", 3, 1), review("a", 4, 2)])).toBe("acquise");

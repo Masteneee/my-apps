@@ -2,7 +2,7 @@
 // Pure functions, like mastery.ts: give them counts or reviews, get answers.
 //
 // READINESS is the share of the course's cards that are "acquises" (answered
-// well twice in a row, the same rule as the mastery map). With the exam date,
+// well twice in a row on two different days, the same rule as the mastery map). With the exam date,
 // it also says how many cards are left to firm up and about how many a day
 // that means. No secret formula: you could check every number by hand.
 //

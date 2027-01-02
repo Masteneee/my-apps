@@ -56,7 +56,8 @@ describe("loadOverview", () => {
   it("loads the plan and each course's progress in one pass", async () => {
     let id = 0;
     let t = 0;
-    const store = createMockStudyStore(createMemoryStorage(), "u1", () => `id${++id}`, () => new Date(Date.UTC(2026, 11, 4, 12, 0, t++)).toISOString());
+    let day = 4;
+    const store = createMockStudyStore(createMemoryStorage(), "u1", () => `id${++id}`, () => new Date(Date.UTC(2026, 11, day, 12, 0, t++)).toISOString());
     const chimie = await store.createCourse({ name: "Chimie", code: "" });
     const vide = await store.createCourse({ name: "Vide", code: "" });
     await store.setExamDates(chimie.id, ["2026-12-18"]);
@@ -65,6 +66,7 @@ describe("loadOverview", () => {
     await store.createCard(deck.id, { front: "2", back: "2" });
     await store.createDeck(vide.id, "Rien"); // an empty deck is skipped
     await store.recordReview(c1.id, 3);
+    day = 5; // the second good answer, a day later
     await store.recordReview(c1.id, 4);
 
     const o = await loadOverview(store, await store.listCourses(), "2026-12-04");

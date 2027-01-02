@@ -1,10 +1,10 @@
 // How far along a course is: the number behind the ring on each course card.
 // Pure functions, like sm2.ts: no clock, no storage, easy to test.
 //
-// A card counts as "acquise" (learned) once you answered it well TWICE in a
-// row. In SM-2 that's repetitions >= 2, the point where the next wait jumps
-// from 1 day to 6 days: the card has stuck for a while, not just for today.
-// One "À revoir" sets repetitions back to 0, so a forgotten card leaves the
+// A card counts as "acquise" (learned) once you answered it well twice
+// in a row, on two different days: it has stuck for a while, not just for
+// tonight (the rule is cardMastery in mastery.ts). One "À revoir" starts the
+// count over, so a forgotten card leaves the
 // ring again. That's honest: the ring shows what you know now.
 
 import { cardMastery } from "./mastery";

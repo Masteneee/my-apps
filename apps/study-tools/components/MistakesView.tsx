@@ -70,7 +70,7 @@ export function MistakesView({ courseId }: { courseId: string }) {
         <Link href={`/cours/${course.id}`} className={`${link} text-sm`}>← {course.name}</Link>
         <h1 className="mt-2 text-3xl font-bold">Carnet d&apos;erreurs</h1>
         <p className="mt-1 text-muted">
-          Les cartes qui te résistent. Une carte quitte le carnet quand tu la réussis deux fois de suite.
+          Les cartes qui te résistent. Une carte quitte le carnet quand tu la réussis deux jours différents.
         </p>
       </div>
 
