@@ -1211,6 +1211,18 @@ function addDeposit(goals, goalId, amountCents, isoDate) {
       : goal);
 }
 
+// Takes back a deposit added by mistake. Returns a NEW list where the goal has
+// one less deposit with this amount and date. We look from the END, so if you
+// added $20 twice today, only the newest one goes.
+function undoDeposit(goals, goalId, amountCents, isoDate) {
+  return goals.map((goal) => {
+    if (goal.id !== goalId) return goal;
+    // findLastIndex gives -1 when nothing matches (already undone in another tab).
+    const index = goal.deposits.findLastIndex((d) => d.amountCents === amountCents && d.date === isoDate);
+    return index === -1 ? goal : { ...goal, deposits: goal.deposits.filter((d, i) => i !== index) };
+  });
+}
+
 // Returns a NEW list without the goal that has this id.
 function deleteGoal(goals, goalId) {
   return goals.filter((goal) => goal.id !== goalId);
@@ -2311,6 +2323,7 @@ if (typeof module !== 'undefined' && module.exports) {
     goalPercent,
     validateGoalInput,
     addDeposit,
+    undoDeposit,
     deleteGoal,
     cleanGoal,
     cleanBudgets,

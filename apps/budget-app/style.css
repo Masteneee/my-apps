@@ -1502,6 +1502,9 @@ a:focus-visible,
    being squeezed beside it. :has() reads "a delete area that contains the box". */
 .goal-links .delete-area:has(.delete-confirm) { flex-basis: 100%; }
 
+/* "Added $20.00.  Undo": a small link beside the message, still 44px tall. */
+.goal-undo { display: inline-flex; align-items: center; width: auto; min-height: var(--tap); margin: 0 0 0 4px; }
+
 /* "See entries" in the top card: a quiet link, 44px tall for a thumb. */
 .jump-link {
   display: flex;

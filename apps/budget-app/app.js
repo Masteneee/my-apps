@@ -96,7 +96,7 @@ let drawnDay = todayISO(); // the day the page last drew (see followToday in log
 let hourlyWageCents = loadHourlyWageCents(); // cents per hour, or null if not set
 let goals = loadGoals(); // savings goals
 let bills = loadBills(); // bills and subscriptions
-let goalNotice = null; // { id, text }: a short message under one goal, like "Added $20."
+let goalNotice = null; // { id, text, added }: a short message under one goal. added = the deposit Undo takes back
 let confirmingGoalId = null; // the goal showing "Delete this goal?", or null
 let budgets = loadBudgets(); // { Food: 20000, ... } monthly limits in cents
 let settings = loadSettings(); // { budgetStyle: 'simple' or '503020', rollover: true/false }
@@ -1095,6 +1095,16 @@ function renderGoals() {
     // Not a live region: it's rebuilt on every redraw, and a live region that
     // arrives with its text already in is often not read. announce() says it instead.
     notice.textContent = goalNotice !== null && goalNotice.id === goal.id ? goalNotice.text : '';
+    // Right after adding money, a typo ($200 instead of $20) is one tap to fix.
+    if (notice.textContent !== '' && goalNotice.added) {
+      const undo = document.createElement('button');
+      undo.type = 'button';
+      undo.className = 'quiet-button goal-undo';
+      undo.dataset.action = 'undo-deposit';
+      undo.textContent = 'Undo';
+      undo.setAttribute('aria-label', 'Undo: take ' + formatCents(goalNotice.added.amountCents) + ' back out of ' + goal.name);
+      notice.append(' ', undo);
+    }
     item.appendChild(notice);
 
     // The two quiet links share one row: the question on the left, Delete on
@@ -1278,13 +1288,15 @@ goalList.addEventListener('submit', (event) => {
     }
     return;
   }
-  goalNotice = { id: goalId, text: 'Added ' + formatCents(amountCents) + '.' };
+  const today = todayISO();
+  const added = { amountCents, date: today };
+  goalNotice = { id: goalId, text: 'Added ' + formatCents(amountCents) + '.', added };
   // Empty the box BEFORE the redraw: renderGoals keeps typed amounts, and this
   // one is done, so it must not come back.
   depositForm.querySelector('.deposit-input').value = '';
-  const ok = commitGoals(addDeposit(goals, goalId, amountCents, todayISO()));
+  const ok = commitGoals(addDeposit(goals, goalId, amountCents, today));
   if (!ok) {
-    goalNotice = { id: goalId, text: 'Added for now, but this browser would not save it.' };
+    goalNotice = { id: goalId, text: 'Added for now, but this browser would not save it.', added };
     renderGoals();
   }
   // Announce only now that we know if the save worked, so a screen reader
@@ -1303,6 +1315,13 @@ goalList.addEventListener('click', (event) => {
     goalList.querySelector('[data-action="keep-goal"]').focus();
   } else if (action === 'keep-goal') {
     keepGoal();
+  } else if (action === 'undo-deposit') {
+    const { id, added } = goalNotice;
+    goalNotice = null; // the Undo button goes away with its message
+    const ok = commitGoals(undoDeposit(goals, id, added.amountCents, added.date));
+    showMessage(ok ? 'Took back ' + formatCents(added.amountCents) + '.' : 'Undone for now, but this browser would not save the change.');
+    // The button is gone: land on the same goal's amount box, ready to retype.
+    document.getElementById('deposit-' + id)?.focus();
   } else if (action === 'delete-goal') {
     confirmingGoalId = null;
     const ids = goals.map((goal) => goal.id);

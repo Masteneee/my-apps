@@ -1770,6 +1770,20 @@ test('importSummary: bills left out of a backup are mentioned', () => {
     'No new entries to add. 1 bill didn\'t look right and was left out.');
 });
 
+test('undoDeposit: takes back only the newest matching deposit', () => {
+  const d = (amountCents, date) => ({ amountCents, date });
+  const goals = [
+    { id: 'g1', deposits: [d(2000, '2027-01-02'), d(500, '2027-01-02'), d(2000, '2027-01-02'), d(700, '2027-01-02')] },
+    { id: 'g2', deposits: [d(2000, '2027-01-02')] },
+  ];
+  const after = logic.undoDeposit(goals, 'g1', 2000, '2027-01-02');
+  assert.deepStrictEqual(after[0].deposits.map((x) => x.amountCents), [2000, 500, 700]);
+  assert.strictEqual(after[1], goals[1]); // the other goal isn't touched
+  assert.strictEqual(goals[0].deposits.length, 4); // nor the original list
+  // Nothing matches (another tab already undid it): nothing changes.
+  assert.deepStrictEqual(logic.undoDeposit(goals, 'g1', 999, '2027-01-02'), goals);
+});
+
 test('billWithAmount keeps the id and due dates', () => {
   const bill = { id: 'b1', name: 'Gym', amountCents: 2000, period: 'month', firstDue: '2026-01-31', createdAt: 5 };
   assert.deepStrictEqual(logic.billWithAmount(bill, 2500), { ...bill, amountCents: 2500 });
