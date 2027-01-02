@@ -1406,3 +1406,13 @@ A `Set` is a list that refuses duplicates. Put in every line's date, and its siz
 **Decision.** A day where you only logged breakfast still counts as a full day, so it pulls the average down. The app can't know you skipped writing the rest.
 
 **Quiz.** What does `new Set(['a', 'b', 'a']).size` give? **Answer.** 2.
+
+## Extra: two columns on a laptop (2027-01-02)
+
+**What we built.** From 1000px wide, the Log and Food tabs use two columns, and routines sit side by side. On a phone nothing changed.
+
+**Concept: mobile first.** The normal CSS rules are for a phone. Bigger screens get extra rules inside `@media (min-width: 1000px) { ... }`. A browser under that width skips the whole block, so this change can't break the phone version.
+
+**Files:** `style.css` (the last block), `index.html` (two `<div class="column">` around the Log cards).
+
+**Exercise.** In the browser, press F12, make the window narrower and narrower, and find the exact width where it changes. Then try 800px instead.

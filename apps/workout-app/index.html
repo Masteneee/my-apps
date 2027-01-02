@@ -107,6 +107,8 @@
       </div>
     </section>
     <section id="panel-log" role="tabpanel" aria-labelledby="tab-log" hidden>
+      <!-- Two columns on a laptop, one under the other on a phone (style.css). -->
+      <div class="column">
       <!-- Pick a routine and start. Hidden while a workout is going. -->
       <div id="start-card" class="card">
         <h2 id="start-title">Start a workout</h2>
@@ -196,6 +198,8 @@
         <p id="muscle-note" class="muted small"></p>
       </div>
 
+      </div>
+      <div class="column">
       <!-- Progress chart for one exercise. -->
       <div id="progress-card" class="card">
         <h2>Progress</h2>
@@ -297,6 +301,7 @@
           </label>
         </div>
         <p id="backup-message" class="form-message" role="status"></p>
+      </div>
       </div>
     </section>
     <!-- The food diary. food.js fills it. Three views, one at a time:

@@ -912,3 +912,28 @@ input[type="date"] { min-height: var(--tap); padding: 0 12px; border: 1px solid 
 .food-row input { width: 3.6rem; flex: none; min-height: 44px; padding: 0 4px; text-align: center; font-variant-numeric: tabular-nums; }
 /* Sticky, so a message about a box further down the day is still seen. */
 #food-message:not(:empty) { position: sticky; top: 0; z-index: 1; padding: 8px 0; background: var(--page); }
+
+/* ---------- Laptop: two columns ----------
+   Under 1000px nothing here applies and the page stays one column. The order
+   in the HTML is still the reading and keyboard order: left column first. */
+@media (min-width: 1000px) {
+  .app-header, main { max-width: 66rem; }
+  #panel-log:not([hidden]),
+  #food-day-view:not([hidden]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0 20px;
+    align-items: start; /* a short card keeps its own height */
+  }
+  /* Food: the day's numbers on the left, the meals on the right. */
+  #food-day-view > * { grid-column: 1; }
+  #food-day-view > #food-meals { grid-column: 2; grid-row: 1 / span 5; }
+  #routine-list, #split-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 20px;
+    align-items: start;
+  }
+  /* One form or a text: too wide is harder to read. */
+  #routine-editor, #food-picker, #food-form, #panel-learn, #panel-community { max-width: 36rem; margin-inline: auto; }
+}
