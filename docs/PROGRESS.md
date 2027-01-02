@@ -178,9 +178,9 @@ Every app except wondered-site (on hold) was opened in a real browser at phone a
 Concept worth understanding: a class used for looks can also be a handle for JavaScript. `.type-button` styled two different groups of buttons, so code meant for one group changed the other. Select by what the code needs (`[data-type]`), not by how it looks.
 
 ## Go under and Wellbeing (Jan 2, branch claude/project-thread-tz9v90, not merged)
-- [x] go-under step 2a: the map knows the REM (McGill to Gare Centrale, one stop since November 2025), Gare Lucien-L'Allier, Place de la Cité internationale and Promenades Cathédrale. Now 42 places, 40 indoor links, 39 tests. The links come from Wikipedia, not from the city's plan.
+- [x] go-under step 2a: the map knows the REM (McGill to Gare Centrale, one stop since November 2025), Gare Lucien-L'Allier, Place de la Cité internationale and Promenades Cathédrale. Complexe Les Ailes left: it's part of Centre Eaton now. 41 places, 39 indoor links, 39 tests. The links come from Wikipedia, not from the city's plan.
 - [x] wellbeing-app: nothing left to build in its plan. Lint, 472 tests and the build pass. In a real browser with the network off (demo mode), 10 pages opened and a mood picked offline was still there after a reload.
 - [ ] go-under step 2b: needs the city's RÉSO plan as a PDF. Step 3: needs your real walk.
 - [ ] wellbeing-app: needs your Supabase project, then the deploy (SETUP-NEEDED.md).
-- [?] go-under: McGill to Gare Centrale now says to take the REM (1 step, needs a ticket) instead of the free walk through Centre Eaton and Place Ville Marie (3 steps). Keep the fewest steps, or prefer the walk?
+- [x] go-under: a free indoor walk goes first when it's at most 2 steps longer than the ride (McGill to Gare Centrale: on foot, 3 steps). The other way is folded under it. My default, easy to change: `WALK_EXTRA_STEPS` in logic.js.
 Concept worth understanding: data-driven code. The route search didn't change; adding a train line was one line of data.

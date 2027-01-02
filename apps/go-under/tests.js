@@ -105,9 +105,9 @@ test('real data: every place can reach every other place indoors', () => {
 });
 
 test('real data: Centre Eaton to Place Bonaventure stays inside', () => {
-  // chooseRoute is what the page uses: the REM takes 4 steps too, so the free walk wins.
+  // chooseRoutes is what the page uses: the REM takes 4 steps too, so the free walk wins.
   const walkOnly = logic.buildGraph(PLACES, WALK_LINKS, []);
-  const lines = logic.describeRoute(logic.chooseRoute(real, walkOnly, 'centre-eaton', 'place-bonaventure'), PLACES).map((l) => l.text);
+  const lines = logic.describeRoute(logic.chooseRoutes(real, walkOnly, 'centre-eaton', 'place-bonaventure').first, PLACES).map((l) => l.text);
   assert.deepStrictEqual(lines, [
     'Walk inside from Centre Eaton to Place Ville Marie.',
     'Walk inside from Place Ville Marie to Gare Centrale.',
@@ -116,26 +116,44 @@ test('real data: Centre Eaton to Place Bonaventure stays inside', () => {
   ]);
 });
 
-test('real data: on a tie, walking wins over a métro ride (no ticket, no wait)', () => {
+test('real data: a short walk goes first, a long one is only the other way', () => {
   const walkOnly = logic.buildGraph(PLACES, WALK_LINKS, []);
-  const steps = logic.chooseRoute(real, walkOnly, 'gare-windsor', 'lucien-lallier');
-  assert.deepStrictEqual(steps.map((s) => s.to), ['centre-bell', 'lucien-lallier']);
-  // A ride that saves steps is still used, and no route ever gets longer.
-  assert.ok(logic.chooseRoute(real, walkOnly, 'atwater', 'peel').every((s) => s.how === 'green line'));
+  const pick = (from, to) => logic.chooseRoutes(real, walkOnly, from, to);
+  const hows = (steps) => steps.map((s) => s.how);
+
+  // 3 steps on foot, 1 by REM: the free walk first, the REM as the other way.
+  assert.deepStrictEqual(hows(pick('mcgill', 'gare-centrale').first), ['walk', 'walk', 'walk']);
+  assert.deepStrictEqual(hows(pick('mcgill', 'gare-centrale').other), ['REM']);
+  // A long way round on foot, 1 stop by métro: the ride first.
+  assert.deepStrictEqual(hows(pick('mcgill', 'place-des-arts').first), ['green line']);
+  assert.ok(pick('mcgill', 'place-des-arts').other.every((s) => s.how === 'walk'));
+  // Same number of steps: the walk, and nothing else to offer.
+  assert.deepStrictEqual(pick('gare-windsor', 'lucien-lallier').first.map((s) => s.to), ['centre-bell', 'lucien-lallier']);
+  assert.strictEqual(pick('gare-windsor', 'lucien-lallier').other, null);
+  // No way on foot: only the ride. Same place: no steps.
+  assert.deepStrictEqual(hows(pick('atwater', 'peel').first), ['green line', 'green line']);
+  assert.strictEqual(pick('atwater', 'peel').other, null);
+  assert.deepStrictEqual(pick('mcgill', 'mcgill'), { first: [], other: null });
+
+  // Every trip: the first route is never more than 2 steps over the shortest,
+  // and when there are two routes exactly one of them is all on foot.
   for (const from of PLACES) {
     for (const to of PLACES) {
-      const chosen = logic.chooseRoute(real, walkOnly, from.id, to.id);
-      assert.strictEqual(chosen.length, logic.findRoute(real, from.id, to.id).length);
-      const walk = logic.findRoute(walkOnly, from.id, to.id);
-      if (walk !== null && walk.length === chosen.length) assert.ok(chosen.every((s) => s.how === 'walk'), from.id + ' to ' + to.id);
+      const { first, other } = pick(from.id, to.id);
+      const name = from.id + ' to ' + to.id;
+      assert.ok(first.length <= logic.findRoute(real, from.id, to.id).length + 2, name);
+      if (other !== null) {
+        const onFoot = [first, other].filter((steps) => steps.every((s) => s.how === 'walk'));
+        assert.strictEqual(onFoot.length, 1, name);
+      }
     }
   }
 });
 
-test('chooseRoute: no route at all is null, same place is []', () => {
+test('chooseRoutes: no route at all is null, same place is []', () => {
   const tinyWalk = logic.buildGraph(TINY_PLACES, TINY_WALKS, []);
-  assert.strictEqual(logic.chooseRoute(tiny, tinyWalk, 'a', 'e'), null);
-  assert.deepStrictEqual(logic.chooseRoute(tiny, tinyWalk, 'b', 'b'), []);
+  assert.deepStrictEqual(logic.chooseRoutes(tiny, tinyWalk, 'a', 'e'), { first: null, other: null });
+  assert.deepStrictEqual(logic.chooseRoutes(tiny, tinyWalk, 'b', 'b'), { first: [], other: null });
 });
 
 // --- Weather ---
@@ -393,8 +411,11 @@ test('accessibility pass 2: freshMessage and routeSummary', () => {
   assert.strictEqual(logic.freshMessage('3 steps, all inside.', '3 steps, all inside.'), '3 steps, all inside.\u00a0');
   assert.strictEqual(logic.freshMessage('a', 'b'), 'b');
   assert.strictEqual(logic.freshMessage('a', ''), '');
-  assert.strictEqual(logic.routeSummary([{}]), '1 step, all inside.');
-  assert.strictEqual(logic.routeSummary([{}, {}, {}]), '3 steps, all inside.');
+  const walk = { how: 'walk' }, ride = { how: 'REM' };
+  assert.strictEqual(logic.routeSummary([ride]), '1 step, all inside.');
+  assert.strictEqual(logic.routeSummary([walk, walk, walk]), '3 steps, all inside, on foot.');
+  assert.strictEqual(logic.otherLabel([ride]), 'Or ride: 1 step');
+  assert.strictEqual(logic.otherLabel([walk, walk]), 'Or walk it all: 2 steps');
 });
 
 // --- Design pass 3: one line per cause on the sign, not one per hour ---

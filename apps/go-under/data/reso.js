@@ -12,7 +12,8 @@
 // McGill to La Baie (the Hudson's Bay stores closed in 2025), Atwater to Dawson
 // College (exit closed in 2016), Square-Victoria to 1080 Beaver Hall (closed
 // since April 2026), and McGill to Tour Industrielle-Vie, 2020 Robert-Bourassa
-// and Galeries 2001 University (named only in a garbled list) and
+// and Galeries 2001 University (named only in a garbled list),
+// Complexe Les Ailes (part of Centre Eaton since 2018), and
 // Le 2000 Peel (in the network, but no page says what it connects to).
 
 const WIKI_EN = 'https://en.wikipedia.org/wiki/';
@@ -53,7 +54,6 @@ const PLACES = [
   { id: 'centre-eaton', name: 'Centre Eaton', kind: 'building' },
   { id: 'promenades-cathedrale', name: 'Promenades Cathédrale', kind: 'building' },
   { id: 'place-montreal-trust', name: 'Place Montréal Trust', kind: 'building' },
-  { id: 'complexe-les-ailes', name: 'Complexe Les Ailes', kind: 'building' },
   { id: 'les-cours-mont-royal', name: 'Les Cours Mont-Royal', kind: 'building' },
   { id: 'carrefour-industrielle-alliance', name: 'Carrefour Industrielle-Alliance', kind: 'building' },
   { id: 'place-alexis-nihon', name: 'Place Alexis Nihon', kind: 'building' },
@@ -97,7 +97,6 @@ const WALK_LINKS = [
   { a: 'mcgill', b: 'promenades-cathedrale', source: WIKI_EN + 'McGill_station' },
   { a: 'centre-eaton', b: 'place-ville-marie', source: WIKI_EN_RESO },
   { a: 'mcgill', b: 'place-montreal-trust', source: WIKI_EN_RESO },
-  { a: 'mcgill', b: 'complexe-les-ailes', source: WIKI_FR_RESO },
   { a: 'peel', b: 'les-cours-mont-royal', source: WIKI_EN + 'Peel_station_(Montreal_Metro)' },
   { a: 'place-montreal-trust', b: 'carrefour-industrielle-alliance', source: WIKI_EN_RESO },
   { a: 'peel', b: 'carrefour-industrielle-alliance', source: WIKI_EN_RESO },

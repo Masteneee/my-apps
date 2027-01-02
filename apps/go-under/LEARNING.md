@@ -135,7 +135,9 @@ Also added: a route fuzz test with odd ids (`constructor`, `toString`, `''`, emo
 
 **Files:** `logic.js` (`chooseRoute`), `app.js` (uses it, and the retry), `tests.js` (2 tests; 29 before, 31 now).
 
-**Try it yourself.** Change `<=` to `<` in `chooseRoute` and run the tests. Which one fails, and why?
+(Since Jan 2 this function is `chooseRoutes`, see step 2a below.)
+
+**Try it yourself.** In `chooseRoutes`, change `extraSteps === 0` to `extraSteps === 1` and run the tests. Which one fails, and why?
 
 ## Design pass 3 (Dec 2026)
 
@@ -158,8 +160,10 @@ Also added: a route fuzz test with odd ids (`constructor`, `toString`, `''`, emo
 
 **Concept: data-driven code.** The search doesn't know what a métro is. It only reads lists of places and links, so adding a train line is one line in `METRO_LINES`. When new facts only need new data, and no new `if`, the code and the data are well separated.
 
-**A side effect to notice.** Every step counts as 1, so McGill to Gare Centrale is now a REM ride (1 step) instead of a walk through Centre Eaton and Place Ville Marie (3 steps). Fewer steps isn't always what you'd pick: the ride needs a ticket, the walk is free.
+**Fewest steps isn't always best.** Every step counts as 1, so adding the REM turned McGill to Gare Centrale into a ride (1 step, needs a ticket) instead of the free walk through Centre Eaton and Place Ville Marie (3 steps). `chooseRoutes` now searches twice, with and without trains, and returns both: the walk goes first when it's at most 2 steps longer (`WALK_EXTRA_STEPS`), and the other way is folded under the route ("Or ride: 1 step"). Without that limit, McGill to Place-des-Arts would suggest 13 steps on foot instead of 1 stop.
 
-**Files:** `data/reso.js` (places and links), `style.css` (the REM's line in a route), `tests.js` (1 new test, 39 in all).
+**A browser freebie: `<details>`.** The folded part is a plain HTML `<details>` box. The browser opens and closes it, and keyboards and screen readers already know it, so it needs no click code.
 
-**Try it yourself.** Remove the REM from `METRO_LINES`, run `node tests.js`, and read which test fails and why. Then put it back.
+**Files:** `data/reso.js` (places and links), `logic.js` (`chooseRoutes`, `otherLabel`), `app.js` (`drawRoute`, used for both routes), `index.html` and `style.css` (the folded box, the REM's line), `tests.js` (39 in all). Complexe Les Ailes left the list: it has been part of Centre Eaton since 2018.
+
+**Try it yourself.** Set `WALK_EXTRA_STEPS` to 20, reload the page and ask for McGill to Place-des-Arts. Then remove the REM from `METRO_LINES`, run `node tests.js`, and read which test fails and why. Then put it back.

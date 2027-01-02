@@ -2,7 +2,7 @@
 // loads the weather. All the thinking happens in logic.js.
 
 const graph = buildGraph(PLACES, WALK_LINKS, METRO_LINES);
-const walkGraph = buildGraph(PLACES, WALK_LINKS, []);   // the same map without the métro (see chooseRoute)
+const walkGraph = buildGraph(PLACES, WALK_LINKS, []);   // the same map without the métro (see chooseRoutes)
 const fromSelect = document.getElementById('from');
 const toSelect = document.getElementById('to');
 
@@ -55,9 +55,13 @@ function setSummary(summary, text) {
 function showRoute() {
   const summary = document.getElementById('summary');
   const list = document.getElementById('route');
+  const otherBox = document.getElementById('other');
   list.replaceChildren();   // empty the old route
+  otherBox.hidden = true;   // shown again below, only if there is another way
+  otherBox.open = false;    // a new trip starts with the other way folded
 
-  const steps = chooseRoute(graph, walkGraph, fromSelect.value, toSelect.value);
+  const routes = chooseRoutes(graph, walkGraph, fromSelect.value, toSelect.value);
+  const steps = routes.first;
   if (steps === null) {
     setSummary(summary, 'No indoor route found between these two. Dress warm.');
     return;
@@ -68,6 +72,20 @@ function showRoute() {
   }
   const lines = describeRoute(steps, PLACES);
   setSummary(summary, routeSummary(lines));
+  drawRoute(list, lines);
+
+  if (routes.other !== null) {
+    const otherLines = describeRoute(routes.other, PLACES);
+    document.getElementById('other-label').textContent = otherLabel(otherLines);
+    const otherList = document.getElementById('other-route');
+    otherList.replaceChildren();
+    drawRoute(otherList, otherLines);
+    otherBox.hidden = false;
+  }
+}
+
+// Fills one <ol> with a route. Used for the suggested route and the other one.
+function drawRoute(list, lines) {
   // Drawn like a line map: each place is written ONCE, next to its dot, with
   // how you leave it underneath ("walk inside", "green line, 4 stops"). Before,
   // every line was a sentence naming two places, so each name appeared twice.

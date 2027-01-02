@@ -37,6 +37,12 @@
     <section>
       <p id="summary" class="summary" role="status"></p>
       <ol id="route" class="route"></ol>
+      <!-- The other way to go (by train, or all on foot). <details> is the
+           browser's own open/close box, so it needs no JavaScript to unfold. -->
+      <details id="other" class="other" hidden>
+        <summary id="other-label"></summary>
+        <ol id="other-route" class="route"></ol>
+      </details>
     </section>
 
     <footer>

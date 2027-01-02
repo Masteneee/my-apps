@@ -11,7 +11,8 @@ work without it. Your last From and To are remembered in this browser.
 
 The places and indoor links are in `data/reso.js`, each with the Wikipedia page
 it comes from. The weather thresholds (-15 °C feels-like, 0.5 mm rain,
-0.2 cm snow) are at the top of the weather part of `logic.js`.
+0.2 cm snow) are at the top of the weather part of `logic.js`. A walk is suggested before
+a ride when it's at most 2 steps longer (`WALK_EXTRA_STEPS`, same file).
 
 ## Test it
 `node tests.js` (from inside `apps/go-under`) checks the route search, the real

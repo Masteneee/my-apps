@@ -78,14 +78,23 @@ function findRoute(graph, fromId, toId) {
   return null;
 }
 
-// A métro stop and a walk both count as one step, so findRoute can pick a ride
-// when walking takes just as many steps. A ride costs a ticket and a wait, so
-// on a tie we walk. walkGraph is the same map without the métro lines.
-function chooseRoute(graph, walkGraph, fromId, toId) {
-  const route = findRoute(graph, fromId, toId);
-  const walkRoute = findRoute(walkGraph, fromId, toId);
-  if (walkRoute !== null && walkRoute.length <= route.length) return walkRoute;
-  return route;
+// A métro stop and a walk both count as one step, so the shortest route often
+// takes a ride. But a ride costs a ticket and a wait, and walking is free. So a
+// route that is all on foot goes first when it's at most this many steps longer:
+const WALK_EXTRA_STEPS = 2;
+
+// Returns { first, other }: the route to suggest, and the other way to go (or
+// null when there isn't one). walkGraph is the same map without any trains.
+// Examples: McGill to Gare Centrale is 3 steps on foot or 1 by REM, so the walk
+// goes first. McGill to Place-des-Arts is 13 on foot or 1 by métro: ride first.
+function chooseRoutes(graph, walkGraph, fromId, toId) {
+  const shortest = findRoute(graph, fromId, toId);
+  const walk = findRoute(walkGraph, fromId, toId);
+  if (walk === null) return { first: shortest, other: null };
+  const extraSteps = walk.length - shortest.length;
+  if (extraSteps === 0) return { first: walk, other: null };
+  if (extraSteps <= WALK_EXTRA_STEPS) return { first: walk, other: shortest };
+  return { first: shortest, other: walk };
 }
 
 // --- 3. Turning steps into sentences ------------------------------------------
@@ -327,14 +336,28 @@ function freshMessage(previous, next) {
   return previous === next ? next + '\u00a0' : next;
 }
 
+// "1 step" or "3 steps".
+function stepCount(lines) {
+  return lines.length + (lines.length === 1 ? ' step' : ' steps');
+}
+
+// Is the whole route on foot? every() is true when all the lines pass the test.
+function isWalk(lines) {
+  return lines.every((line) => line.how === 'walk');
+}
+
 // The one line said aloud when the route changes. The full list stays on
 // screen and is NOT read out each time (before, every step was read on every
 // change of From or To); a screen reader can walk the list when it wants to.
 function routeSummary(lines) {
-  const count = lines.length + (lines.length === 1 ? ' step' : ' steps') + ', all inside.';
-  return count;
+  return stepCount(lines) + ', all inside' + (isWalk(lines) ? ', on foot.' : '.');
+}
+
+// The button that opens the other route, e.g. "Or ride: 1 step".
+function otherLabel(lines) {
+  return (isWalk(lines) ? 'Or walk it all: ' : 'Or ride: ') + stepCount(lines);
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { buildGraph, findRoute, chooseRoute, describeRoute, currentHourKey, weatherVerdict, freshMessage, routeSummary };
+  module.exports = { buildGraph, findRoute, chooseRoutes, describeRoute, currentHourKey, weatherVerdict, freshMessage, routeSummary, otherLabel };
 }
