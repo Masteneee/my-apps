@@ -71,7 +71,8 @@ export function AddToList({ media, mediaItemId, userId, username }: Props) {
         id="add-to-list"
         value={selected}
         onChange={(e) => setChosen(e.target.value)}
-        className="rounded-md border border-line-strong bg-page px-2 py-1.5 outline-none focus:border-accent"
+        // max-w-full: a select is as wide as its longest option, and list titles go up to 100 letters.
+        className="min-h-11 max-w-full rounded-md border border-line-strong bg-page px-2 py-1.5 outline-none focus:border-accent"
       >
         {lists.map((list) => (
           <option key={list.id} value={list.id} disabled={hasIt(list)}>
@@ -89,7 +90,7 @@ export function AddToList({ media, mediaItemId, userId, username }: Props) {
         // (nothing is selected). Same for while saving.
         disabled={!selected && !lists.every(hasIt)}
         aria-disabled={adding || lists.every(hasIt)}
-        className="rounded-md border border-line-strong px-3 py-1.5 hover:bg-raised disabled:opacity-50 aria-disabled:opacity-50"
+        className="min-h-11 rounded-md border border-line-strong px-3 py-1.5 hover:bg-raised disabled:opacity-50 aria-disabled:opacity-50"
       >
         Add
       </button>

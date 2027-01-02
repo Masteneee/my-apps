@@ -120,6 +120,12 @@ export function FeedView() {
       <section className="min-w-0">
         <h1 className="text-4xl leading-tight sm:text-5xl">Feed</h1>
         <p className="mt-1 text-muted">What the people you follow logged and reviewed, newest first.</p>
+        {/* On a phone that box comes after the whole feed, so give a way to jump there. */}
+        {loaded.feed.length > 0 && (
+          <a href="#people" className="inline-flex min-h-11 items-center text-sm text-accent hover:underline md:hidden">
+            Find people
+          </a>
+        )}
 
         {loaded.error && (
           <p role="alert" className="mt-6 text-sm text-danger">
@@ -188,7 +194,7 @@ export function FeedView() {
           </div>
         )}
 
-        <h2 className="text-lg font-semibold">People to follow</h2>
+        <h2 id="people" className="text-lg font-semibold">People to follow</h2>
         {loaded.people.length === 0 ? (
           <p className="mt-2 text-sm text-muted">Nobody else has a profile yet.</p>
         ) : (

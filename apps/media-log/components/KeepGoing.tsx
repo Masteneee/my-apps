@@ -47,22 +47,27 @@ export function KeepGoing({ log, onUpdated }: { log: LogWithMedia; onUpdated: (l
     }
   }
 
+  /** True when the saved log isn't what we think it is any more. Then we show the saved one and change nothing. */
+  async function changedElsewhere(known: LogWithMedia): Promise<boolean> {
+    const now = await getMediaStore()
+      .getLogsForItem(known.media_item_id)
+      .then((logs) => logs.find((l) => l.id === known.id))
+      .catch(() => known); // couldn't ask: the save will say what's wrong
+    if (!now || (now.status === known.status && now.progress === known.progress && now.progress_unit === known.progress_unit)) {
+      return false; // (not found = deleted: the save says so too)
+    }
+    onUpdated(now);
+    toast.show({ message: `${media.title} changed since. Here is the latest.` });
+    return true;
+  }
+
   async function step() {
     if (busy || !unit) return;
     setBusy(true);
     justStepped.current = true;
     // Ask for the log again first: this page may have been open for hours, and you
     // may have finished it in another tab. Then we only show that, and add nothing.
-    const now = await getMediaStore()
-      .getLogsForItem(log.media_item_id)
-      .then((logs) => logs.find((l) => l.id === log.id))
-      .catch(() => log); // couldn't ask: the save below will say what's wrong
-    if (now && (now.status !== log.status || now.progress !== log.progress || now.progress_unit !== log.progress_unit)) {
-      setBusy(false);
-      onUpdated(now);
-      toast.show({ message: `${media.title} changed somewhere else. Here is the latest.` });
-      return;
-    }
+    if (await changedElsewhere(log)) return setBusy(false);
     const updated = await save({ progress: incrementProgress(log.progress, unit, media.total_units), progressUnit: unit });
     setBusy(false);
     if (!updated) return;
@@ -70,8 +75,12 @@ export function KeepGoing({ log, onUpdated }: { log: LogWithMedia; onUpdated: (l
       message: `${media.title}: ${updated.status === "completed" ? statusLabel("completed", media.type) : logProgressLabel(updated)}`,
       actionLabel: "Undo",
       // `log` is still the log from BEFORE the press (a function remembers the
-      // values from when it was made), so this puts everything back.
-      onAction: () => save({ status: log.status, progress: log.progress, progressUnit: log.progress_unit }),
+      // values from when it was made), so this puts everything back. Unless you
+      // changed the progress since, on its own page: that is newer, so it stays.
+      onAction: async () => {
+        if (await changedElsewhere(updated)) return;
+        await save({ status: log.status, progress: log.progress, progressUnit: log.progress_unit });
+      },
     });
   }
 

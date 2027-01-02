@@ -3,12 +3,12 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { getMediaStore } from "@/lib/media";
-import { countByType, groupByType, latestLogPerItem, TYPE_LABELS } from "@/lib/media/display";
+import { countByType, latestLogPerItem, TYPE_LABELS } from "@/lib/media/display";
 import { MEDIA_TYPES } from "@/lib/media/types";
 import { useAuth } from "./AuthProvider";
 import { Avatar } from "./Avatar";
 import { FollowButton } from "./FollowButton";
-import { PosterGrid } from "./PosterGrid";
+import { Shelf } from "./Shelf";
 import { useProfileLogs } from "./useProfileLogs";
 import { EmptyState } from "./EmptyState";
 import { SkeletonProfile } from "./Skeleton";
@@ -75,8 +75,8 @@ export function ProfileView({ username }: { username: string }) {
   // True when someone else's profile is set to private.
   const hidden = !isMe && profile.is_private === true;
   const name = profile.display_name || profile.username;
-  // Each item once (its most recent log), split by type, and how many of each type.
-  const groups = groupByType(latestLogPerItem(lookup.logs));
+  // Each item once (its most recent log), and how many of each type.
+  const titles = latestLogPerItem(lookup.logs);
   const counts = countByType(lookup.logs);
 
   return (
@@ -85,7 +85,8 @@ export function ProfileView({ username }: { username: string }) {
       <section className="flex flex-col items-center gap-5 text-center sm:flex-row sm:text-left">
         {/* Placeholder avatar: the first letter of the name. Real avatars come later. */}
         <Avatar name={name} size="lg" />
-        <div>
+        {/* min-w-0 + max-w-full: a very long name wraps instead of widening the page. */}
+        <div className="max-w-full min-w-0">
           <h1 className="text-4xl leading-tight sm:text-5xl">{name}</h1>
           <p className="text-muted">@{profile.username}</p>
           <p className="mt-2 max-w-prose text-ink">
@@ -162,7 +163,7 @@ export function ProfileView({ username }: { username: string }) {
             </p>
           )}
 
-          {groups.length > 0 ? (
+          {titles.length > 0 ? (
             <>
               <p className="mt-8 flex flex-wrap justify-center gap-x-4 text-sm sm:justify-end [&>a]:inline-flex [&>a]:min-h-11 [&>a]:items-center">
                 <Link href={`/u/${profile.username}/diary`} className="text-accent hover:underline">
@@ -183,16 +184,8 @@ export function ProfileView({ username }: { username: string }) {
                   </Link>
                 )}
               </p>
-              {/* One section per media type that has something in it. */}
-              {groups.map((group) => (
-                <section key={group.type} className="mt-6">
-                  <h2 className="mb-4 text-xl font-semibold">
-                    {TYPE_LABELS[group.type].many}{" "}
-                    <span className="text-base font-normal text-muted">{group.logs.length}</span>
-                  </h2>
-                  <PosterGrid logs={group.logs} />
-                </section>
-              ))}
+              {/* key: on another profile the search box starts empty again. */}
+              <Shelf key={profile.id} logs={titles} />
             </>
           ) : (
             <EmptyState

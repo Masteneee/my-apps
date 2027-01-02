@@ -85,7 +85,8 @@ export function ListsView({ username }: { username: string }) {
       ) : (
         <ul className="mt-8 grid gap-4 sm:grid-cols-2">
           {loaded.lists.map((list) => (
-            <li key={list.id}>
+            // min-w-0: a very long list name wraps instead of widening the page.
+            <li key={list.id} className="min-w-0">
               <Link
                 href={`/lists/${list.id}`}
                 className="block rounded-lg border border-line bg-card p-4 hover:border-line-strong"

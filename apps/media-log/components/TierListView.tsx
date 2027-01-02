@@ -47,7 +47,8 @@ export function TierListView({ username }: { username: string }) {
   const [said, setSaid] = useState<string | null>(null);
   useEffect(() => {
     if (!focusNext.current) return;
-    document.getElementById(focusNext.current)?.focus();
+    // preventScroll: the poster may have landed thousands of pixels away. Stay here, to move the next one.
+    document.getElementById(focusNext.current)?.focus({ preventScroll: true });
     focusNext.current = null;
   });
 
@@ -162,9 +163,10 @@ export function TierListView({ username }: { username: string }) {
                   disabled={!isMe || !picked}
                   onClick={() => dropInto(row.tier)}
                   aria-label={picked ? `Move to row ${row.tier}` : `Row ${row.tier}`}
-                  className={`tier-label tier-${row.tier} w-14 shrink-0 rounded-md text-2xl font-black disabled:cursor-default`}
+                  className={`tier-label tier-${row.tier} flex w-14 shrink-0 flex-col items-stretch justify-start rounded-md text-2xl font-black disabled:cursor-default`}
                 >
-                  {row.tier}
+                  {/* sticky: in a tall row the letter follows you down instead of sitting in the middle. */}
+                  <span className="sticky top-2 block py-6">{row.tier}</span>
                 </button>
                 <ul
                   className="flex flex-1 flex-wrap content-start gap-2 rounded-md bg-raised p-2"
@@ -198,6 +200,27 @@ export function TierListView({ username }: { username: string }) {
               </li>
             ))}
           </ol>
+          {/* While you hold a poster, the five rows are always in reach, however long the page is. */}
+          {isMe && picked && (
+            <div
+              role="group"
+              aria-label={`Move "${pickedTitle}" to`}
+              onKeyDown={cancelPick}
+              className="sticky bottom-3 z-10 mt-4 flex gap-2 rounded-lg border border-line-strong bg-card p-2 shadow-xl"
+            >
+              {rows.map((row) => (
+                <button
+                  key={row.tier}
+                  type="button"
+                  onClick={() => dropInto(row.tier)}
+                  aria-label={`Move to row ${row.tier}`}
+                  className={`tier-label tier-${row.tier} min-h-11 flex-1 rounded-md text-xl font-black`}
+                >
+                  {row.tier}
+                </button>
+              ))}
+            </div>
+          )}
           {isMe && Object.keys(current).length > 0 && (
             <button
               type="button"

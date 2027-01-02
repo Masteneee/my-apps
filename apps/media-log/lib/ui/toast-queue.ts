@@ -21,7 +21,7 @@ export type ToastInput = {
    * screen can wait for it before fixing focus. */
   onAction?: () => unknown;
   /** Runs once when the message goes away WITHOUT its button being pressed. */
-  onExpire?: () => void;
+  onExpire?: () => unknown;
   /** How long it stays, in milliseconds. */
   durationMs?: number;
 };
@@ -66,7 +66,7 @@ export function createToastQueue(onChange: (toast: Toast | null) => void, timers
     current = null;
     onChange(null);
     if (how === "action") return done.onAction?.();
-    done.onExpire?.();
+    return done.onExpire?.();
   }
 
   return {
@@ -81,9 +81,9 @@ export function createToastQueue(onChange: (toast: Toast | null) => void, timers
     act(): unknown {
       return finish("action");
     },
-    /** Closed early (the × button), or the page is closing: same as running out of time. */
-    dismiss() {
-      finish("expire");
+    /** Closed early (the × button), or the page is closing: same as running out of time. Returns what onExpire returned. */
+    dismiss(): unknown {
+      return finish("expire");
     },
     pause() {
       if (!current || handle === null) return;

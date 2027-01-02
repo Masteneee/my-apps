@@ -45,6 +45,7 @@ import { TitleNews } from "./TitleNews";
 import { useToast } from "./Toaster";
 import { SkeletonItem } from "./Skeleton";
 import { createLatestGate } from "@/lib/ui/latest";
+import { announceLogsChanged, onLogsChanged } from "@/lib/ui/logs-changed";
 import { StarRating } from "./StarRating";
 
 // What we loaded, and for which item (same "stale answer" trick as the profile page).
@@ -116,7 +117,7 @@ function Strip({ id, title, children }: { id: string; title: string; children: R
       <h2 id={id} className="text-xl font-semibold">
         {title}
       </h2>
-      <ul className="-mx-4 mt-3 flex gap-4 overflow-x-auto px-4 pb-2">{children}</ul>
+      <ul className="relative -mx-4 mt-3 flex gap-4 overflow-x-auto px-4 pb-2">{children}</ul>
     </section>
   );
 }
@@ -185,6 +186,7 @@ export function MediaItemView({ itemRef }: { itemRef: MediaItemRef }) {
   }, [type, source, sourceId, userId, gate]);
 
   useEffect(() => reload(), [reload]);
+  useEffect(() => onLogsChanged(reload), [reload]);
 
   if (!loaded || loaded.key !== key) return <SkeletonItem />;
   if (loaded.error) {
@@ -240,15 +242,15 @@ export function MediaItemView({ itemRef }: { itemRef: MediaItemRef }) {
       actionLabel: "Undo",
       durationMs: 8000,
       onAction: show,
-      onExpire: () => {
+      // The promise is returned, so logging out can wait for the delete (NavBar).
+      onExpire: () =>
         getMediaStore()
           .deleteLog(logId)
-          .then(reload)
+          .then(announceLogsChanged) // this page reloads, or the one you went to
           .catch((err: unknown) => {
             show();
             toast.show({ message: err instanceof Error ? err.message : "Could not delete that log." });
-          });
-      },
+          }),
     });
   }
 
@@ -281,7 +283,6 @@ export function MediaItemView({ itemRef }: { itemRef: MediaItemRef }) {
           focusBack.toId("log-it-button"); // back to the button that opened the form
           setLogging(false);
         }}
-        onUndone={reload}
         cancelLabel="Cancel"
       />
     );

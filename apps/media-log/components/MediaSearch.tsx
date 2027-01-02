@@ -5,7 +5,7 @@
 // AniList, Open Library and IGDB, so no key ever reaches the browser.
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import {
   applyFilters,
   browse,
@@ -91,6 +91,31 @@ const SAMPLE_REASONS = {
   "live-failed": "couldn't reach it",
 } as const;
 
+/**
+ * Keeps the search in the page's address (/search?q=dune&type=book&tags=space), so
+ * Back from a title brings your results back, and a search can be shared as a link.
+ * replaceState changes the address without loading anything or adding a Back step.
+ */
+function rememberInAddress(query: string, filter: SearchFilter, filters: BrowseFilters) {
+  const params = new URLSearchParams();
+  if (query) params.set("q", query);
+  if (filter !== "all") params.set("type", filter);
+  if (filters.tags.length > 0) params.set("tags", filters.tags.join(","));
+  const text = params.toString();
+  window.history.replaceState(null, "", text ? `/search?${text}` : "/search");
+}
+
+/** Reads it back. Anyone can type an address, so unknown types and tags are dropped. */
+function readAddress(): { query: string; filter: SearchFilter; tags: Tag[] } {
+  const params = new URLSearchParams(window.location.search);
+  const type = params.get("type");
+  return {
+    query: (params.get("q") ?? "").trim().slice(0, 100),
+    filter: SEARCH_FILTERS.find((value) => value === type) ?? "all",
+    tags: [...STORY_TAGS, ...MUSIC_TAGS].filter((tag) => params.get("tags")?.split(",").includes(tag)),
+  };
+}
+
 // What the last finished search looked for, and what came back.
 // mode "browse" = no search text, only tags/years (see fetchBrowse).
 type SearchState = { mode: "search" | "browse"; query: string; filter: SearchFilter; results: MediaResult[]; error: string | null };
@@ -112,6 +137,9 @@ export function MediaSearch() {
   // Counts searches, so a slow old answer can't replace a newer one.
   // useRef keeps a value between renders WITHOUT redrawing when it changes.
   const latestRequest = useRef(0);
+  // What you asked for last, even if its answer isn't here yet (null = nothing). `search`
+  // only knows FINISHED searches, so a chip tapped during a slow one used to be ignored.
+  const lastAsked = useRef<string | null>(null);
   // True once a real text search has set `sources`. A tag browse doesn't count:
   // it never sets sources, so it must not block the startup answer below.
   const sourcesFromRealSearch = useRef(false);
@@ -135,10 +163,11 @@ export function MediaSearch() {
 
   async function runSearch(wanted: string, wantedFilter: SearchFilter, wantedFilters: BrowseFilters = filters) {
     const requestNumber = ++latestRequest.current;
+    lastAsked.current = wanted;
+    rememberInAddress(wanted, wantedFilter, wantedFilters);
     const mode = wanted ? "search" : "browse";
     setBusy(true);
     setSaved(null);
-    setSelected(null);
     try {
       if (mode === "browse") {
         const results = await fetchBrowse(wantedFilter, wantedFilters);
@@ -151,25 +180,44 @@ export function MediaSearch() {
       sourcesFromRealSearch.current = true;
       setSources(data.sources);
       setSearch({ mode, query: wanted, filter: wantedFilter, results: data.results, error: null });
-    } catch {
+    } catch (err) {
       if (requestNumber !== latestRequest.current) return;
-      setSearch({ mode, query: wanted, filter: wantedFilter, results: [], error: "Search failed. Is the app still running?" });
+      // fetch() throws a TypeError when it can't reach the server at all. Any other error
+      // is a sentence from our server ("Too many requests. Wait 20 seconds...").
+      const error = err instanceof Error && !(err instanceof TypeError) ? err.message : "Search failed. Is the app still running?";
+      setSearch({ mode, query: wanted, filter: wantedFilter, results: [], error });
     } finally {
       if (requestNumber === latestRequest.current) setBusy(false);
     }
   }
 
+  // Came back to a search, or opened a link to one? Run it again (once, when the page opens).
+  const reopen = useEffectEvent(() => {
+    const asked = readAddress();
+    if (!asked.query && asked.tags.length === 0) return;
+    const next = { ...NO_FILTERS, tags: asked.tags };
+    setQuery(asked.query);
+    setFilter(asked.filter);
+    setFilters(next);
+    runSearch(asked.query, asked.filter, next);
+  });
+  useEffect(() => {
+    const timer = setTimeout(reopen, 0); // right after the first paint
+    return () => clearTimeout(timer);
+  }, []);
+
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy) return;
     const wanted = query.trim();
+    if (busy && wanted === lastAsked.current) return; // a double tap on the same search
+    setSelected(null); // a new search closes the log form (a chip doesn't: you may be writing)
     if (wanted || hasFilters(filters)) runSearch(wanted, filter);
   }
 
   // Changing the filter re-runs the last search right away (no need to press Search again).
   function changeFilter(next: SearchFilter) {
     setFilter(next);
-    if (search) runSearch(search.query, next);
+    if (lastAsked.current !== null) runSearch(lastAsked.current, next);
   }
 
   // Tags, years, sort: with search text they only filter what's on screen (no new request).
@@ -179,10 +227,19 @@ export function MediaSearch() {
     // Browse again when we're already browsing, OR when the search box is empty and
     // this change leaves at least one tag (picking a tag with no text starts browsing).
     // Years or sort alone never start a browse: only tags do.
-    if (search?.mode === "browse" || (!query.trim() && hasFilters(next) && next.tags.length > 0)) {
+    if (lastAsked.current === "" || (!query.trim() && hasFilters(next) && next.tags.length > 0)) {
       if (hasFilters(next)) runSearch("", filter, next);
-      else setSearch(null);
+      else stopSearching();
     }
+  }
+
+  /** No text and no tags left: nothing to show, and an answer still on its way doesn't count. */
+  function stopSearching() {
+    latestRequest.current++;
+    lastAsked.current = null;
+    rememberInAddress("", filter, NO_FILTERS);
+    setBusy(false);
+    setSearch(null);
   }
 
   function toggleTag(tag: Tag) {
@@ -280,9 +337,7 @@ export function MediaSearch() {
           <button
             type="submit"
             disabled={!query.trim() && !hasFilters(filters)}
-            // While searching: aria-disabled, so the button keeps keyboard focus.
-            aria-disabled={busy}
-            className="rounded-md bg-accent px-5 py-2.5 font-medium text-accent-ink hover:bg-accent-hover disabled:opacity-60 aria-disabled:opacity-60"
+            className="rounded-md bg-accent px-5 py-2.5 font-medium text-accent-ink hover:bg-accent-hover disabled:opacity-60"
           >
             {busy ? "Searching..." : query.trim() || !hasFilters(filters) ? "Search" : "Browse"}
           </button>
@@ -408,7 +463,7 @@ function FiltersPanel({ open, onToggle, filters, yearText, counts, onTag, onYear
         type="button"
         aria-pressed={on}
         onClick={() => onTag(tag)}
-        className={`rounded-full border px-2.5 py-1 text-xs ${
+        className={`min-h-9 rounded-full border px-3 py-1 text-xs ${
           on ? "border-accent bg-accent text-accent-ink" : "border-line-strong text-ink hover:bg-raised"
         }`}
       >
@@ -504,11 +559,13 @@ function resultsSummary(raw: SearchState | null, filters: BrowseFilters): string
   const hidden = raw.results.length - shown.length;
   if (shown.length === 0) {
     const what = raw.filter === "all" ? "Nothing" : `No ${FILTER_LABELS[raw.filter].toLowerCase()}`;
+    if (raw.mode === "browse" && filters.tags.length === 0) return `${what} from these years yet. Widen the years, or search a title.`;
     if (raw.mode === "browse") return `${what} with all these tags yet. Remove a tag, or search a title.`;
     return hidden > 0
       ? `${what} found for “${raw.query}” with these filters (${hidden} hidden by them).`
       : `${what} found for “${raw.query}”.`;
   }
+  if (raw.mode === "browse" && filters.tags.length === 0) return `${shown.length} ${shown.length === 1 ? "title" : "titles"} from these years.`;
   if (raw.mode === "browse") return `${shown.length} ${shown.length === 1 ? "title has" : "titles have"} all these tags.`;
   return hidden > 0
     ? `${shown.length} of ${raw.results.length} results match your filters.`
@@ -581,7 +638,7 @@ function SearchResults({ search: raw, filters, canLog, signedIn, onPick, onTag }
                       onClick={() => onTag(tag)}
                       // A tag filter is on or off, like the chips in the filters panel.
                       aria-pressed={filters.tags.includes(tag)}
-                      className={`rounded-full border px-2 py-0.5 text-xs ${
+                      className={`min-h-8 rounded-full border px-2.5 py-0.5 text-xs ${
                         filters.tags.includes(tag) ? "border-accent bg-accent-soft text-accent" : "border-line text-muted hover:text-ink"
                       }`}
                     >

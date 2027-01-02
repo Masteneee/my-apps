@@ -172,8 +172,18 @@ export function createMockAuthService(
 
     onAuthChange(listener) {
       listeners.add(listener);
+      // Logged in as someone else in another tab? The browser tells this tab with a
+      // "storage" event. Without it, this tab kept greeting one person and saving as the other.
+      const fromOtherTab = (event: StorageEvent) => {
+        if (event.key !== MOCK_STORAGE_KEY) return;
+        const db = load();
+        const user = db.users.find((u) => u.id === db.currentUserId);
+        listener(user ? { id: user.id, email: user.email } : null);
+      };
+      if (typeof window !== "undefined") window.addEventListener("storage", fromOtherTab);
       return () => {
         listeners.delete(listener);
+        if (typeof window !== "undefined") window.removeEventListener("storage", fromOtherTab);
       };
     },
 

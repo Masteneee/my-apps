@@ -5,6 +5,7 @@
 // The rules (rating in half steps, no rating for "Want to watch"...) live in
 // lib/media/validation.ts; the store checks them and throws a friendly error.
 
+import { announceLogsChanged } from "@/lib/ui/logs-changed";
 import { useEffect, useRef, useState } from "react";
 import { ratingToStars, TYPE_LABELS, unitsLabel, wordsFor } from "@/lib/media/display";
 import { getMediaStore, type LogStatus, type LogWithMedia, type MediaResult } from "@/lib/media";
@@ -114,6 +115,7 @@ export function LogMediaForm({ media, onSaved, onCancel, cancelLabel = "Back to 
             .then(() => {
               toast.show({ message: `${log.media.title} is off your log` });
               onUndone?.();
+              announceLogsChanged(); // you may be on another page by now
             })
             .catch((err: unknown) =>
               toast.show({ message: err instanceof Error ? err.message : "Could not undo. Delete it from its page." }),

@@ -112,4 +112,11 @@ describe("toast queue", () => {
   it("act() gives nothing back when no message is showing", () => {
     expect(makeQueue().act()).toBeUndefined();
   });
+
+  it("dismiss gives back what onExpire returned, so logging out can wait for a delete", async () => {
+    const queue = makeQueue();
+    queue.show({ message: "Log deleted", onExpire: async () => "deleted" });
+    await expect(queue.dismiss()).resolves.toBe("deleted");
+    expect(queue.dismiss()).toBeUndefined(); // nothing on screen
+  });
 });

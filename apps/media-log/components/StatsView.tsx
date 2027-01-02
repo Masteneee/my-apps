@@ -38,6 +38,11 @@ function Bar({ label, count, max }: { label: string; count: number; max: number 
   );
 }
 
+/** On a phone the strip is wider than the screen: start at its right end, where this week is. */
+function showNewest(strip: HTMLDivElement | null) {
+  if (strip) strip.scrollLeft = strip.scrollWidth;
+}
+
 /**
  * The diary heatmap: one frame per day, like a strip of film, darker the more
  * you logged. Columns are weeks (oldest on the left), rows are days (Monday on
@@ -48,7 +53,7 @@ function DiaryHeatmap({ grid }: { grid: HeatDay[][] }) {
   const busiest = busiestDay(grid);
   return (
     <>
-      <div className="film-strip flex w-fit max-w-full gap-[3px] overflow-x-auto" aria-hidden="true">
+      <div ref={showNewest} className="film-strip flex w-fit max-w-full gap-[3px] overflow-x-auto" aria-hidden="true">
         {grid.map((week) => (
           <div key={week[0].date} className="flex flex-col gap-[3px]">
             {week.map((day) => (

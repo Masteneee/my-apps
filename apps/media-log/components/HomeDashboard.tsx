@@ -1,6 +1,7 @@
 "use client";
 // The home screen once you're signed in (with a username):
 // 0. "Keep going" (<KeepGoing />): what you're in the middle of, with a quick +1.
+//    Then "What next?" (<WhatNext />): one title from your want-to list.
 // 1. "New from friends": a strip of posters, what the people you follow
 //    watched, read and played lately, with their rating.
 // 2. "Picked for you": one row per media type (movies, series, anime, manga,
@@ -27,6 +28,7 @@ import {
 } from "@/lib/media/home";
 import { mediaItemPath } from "@/lib/media/links";
 import { fillLogGenres, mediaResultKey } from "@/lib/media/recommend";
+import { wantTo } from "@/lib/media/shelf";
 import { TAG_LABELS } from "@/lib/media/tags";
 import { synopsisStart } from "@/lib/media/title";
 import { loadSampleCatalog } from "@/lib/sources/load-catalog";
@@ -35,16 +37,19 @@ import { Avatar } from "./Avatar";
 import { FirstSteps } from "./FirstSteps";
 import { HomePicks } from "./HomePicks";
 import { KeepGoing } from "./KeepGoing";
+import { WhatNext } from "./WhatNext";
 import { LogMediaForm } from "./LogMediaForm";
 import { useReturnFocus } from "./useReturnFocus";
 import { Poster } from "./Poster";
 import { SkeletonRows } from "./Skeleton";
 import { createLatestGate } from "@/lib/ui/latest";
+import { onLogsChanged } from "@/lib/ui/logs-changed";
 import { StarRating } from "./StarRating";
 
 type Loaded = {
   userId: string; // whose home this is (stale if someone else logs in)
   going: LogWithMedia[]; // what you are in the middle of
+  next: LogWithMedia[]; // your want-to list, for "What next?"
   strip: SocialLog[];
   rows: HomeRow[];
   explore: ExploreRow[]; // genre rows, shown a few at a time as you scroll
@@ -76,6 +81,7 @@ async function loadHome(userId: string): Promise<Loaded> {
   return {
     userId,
     going: keepGoing(myLogs),
+    next: wantTo(myLogs),
     strip: friendActivity(feed),
     rows,
     explore: exploreRows(input, shown),
@@ -289,6 +295,8 @@ export function HomeDashboard() {
   // the effect runs again. And because reload is rebuilt by useCallback only when
   // userId changes, this effect re-runs exactly when someone else logs in.
   useEffect(() => reload(), [reload]);
+  // An Undo or a delete from the page you just left finishes now: show it here.
+  useEffect(() => onLogsChanged(reload), [reload]);
 
   /** Demo mode only: add the 3 made-up people AND follow them, so the strip fills up at once. */
   async function addAndFollowDemoPeople() {
@@ -299,7 +307,8 @@ export function HomeDashboard() {
       const { DEMO_PEOPLE, seedDemoPeople } = await import("@/lib/demo/seed");
       seedDemoPeople(getDemoStorage()); // does nothing if they're already there
       const store = getMediaStore();
-      for (const person of DEMO_PEOPLE) await store.follow(person.id);
+      // A demo person whose account you deleted can't be followed: skip them.
+      for (const person of DEMO_PEOPLE) await store.follow(person.id).catch(() => {});
       reload();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not add the demo people.");
@@ -327,7 +336,6 @@ export function HomeDashboard() {
             focusBack.toTrigger("home-title");
             setSelected(null);
           }}
-          onUndone={reload}
           onSaved={() => {
             focusBack.toId("home-title"); // the title leaves the rows, so not its button
             setSelected(null);
@@ -343,7 +351,7 @@ export function HomeDashboard() {
   return (
     <div className="space-y-12">
       <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
+        <div className="max-w-full min-w-0">
           {/* "back" only makes sense once you've been here before. */}
           <p className="text-sm text-muted">{loaded.myLogCount === 0 ? "Welcome," : "Welcome back,"}</p>
           <h1 id="home-title" tabIndex={-1} className="text-4xl leading-tight outline-none sm:text-5xl">
@@ -383,6 +391,14 @@ export function HomeDashboard() {
               />
             ))}
           </Strip>
+        </section>
+      )}
+
+      {/* With only one title there is nothing to choose. */}
+      {loaded.next.length > 1 && (
+        <section aria-labelledby="what-next">
+          <SectionTitle id="what-next">What next?</SectionTitle>
+          <WhatNext titles={loaded.next} />
         </section>
       )}
 

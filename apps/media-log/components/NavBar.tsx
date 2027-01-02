@@ -4,16 +4,20 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { getAuthService } from "@/lib/auth";
 import { useAuth } from "./AuthProvider";
+import { useToast } from "./Toaster";
 
 export function NavBar() {
   const { status, profile, profileLoading } = useAuth();
   const router = useRouter();
+  const toast = useToast();
   const pathname = usePathname();
   // aria-current="page" tells screen readers which link is the page you're on
   // (sighted users see it from the page itself, so the look doesn't change).
   const here = (href: string) => (pathname === href ? ("page" as const) : undefined);
 
   async function logOut() {
+    // "Log deleted, Undo" on screen? The real delete is still waiting, and it needs you logged in.
+    await toast.finish();
     await getAuthService().signOut();
     router.push("/");
   }

@@ -87,6 +87,9 @@
 body {
   /* Body text stays in the system font: fast and easy to read at small sizes. */
   font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* A word or a link too long for the screen breaks onto the next line. Without
+     this, one pasted link in a review made the whole page scroll sideways. */
+  overflow-wrap: break-word;
 }
 
 /* Titles use Big Shoulders, a tall, narrow font drawn after Chicago's old

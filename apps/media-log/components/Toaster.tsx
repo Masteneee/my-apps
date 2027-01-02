@@ -12,11 +12,15 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState } from 
 import { createToastQueue, type Toast, type ToastInput } from "@/lib/ui/toast-queue";
 import { focusStillIdle } from "@/lib/ui/a11y";
 
-type ToastApi = { show: (input: ToastInput) => void };
+type ToastApi = {
+  show: (input: ToastInput) => void;
+  /** Closes the message now and waits for what it was holding back (a delete with Undo). */
+  finish: () => Promise<unknown>;
+};
 
 // Outside the provider (a test, for example), show() does nothing but still
 // runs onExpire, so a "delete with Undo" still deletes.
-const ToastContext = createContext<ToastApi>({ show: (input) => input.onExpire?.() });
+const ToastContext = createContext<ToastApi>({ show: (input) => void input.onExpire?.(), finish: async () => {} });
 
 export function useToast(): ToastApi {
   return useContext(ToastContext);
@@ -38,12 +42,12 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   // waiting for its Undo still happens. (pagehide also fires on phones,
   // where beforeunload often doesn't.)
   useEffect(() => {
-    const flush = () => queue.dismiss();
+    const flush = () => void queue.dismiss();
     window.addEventListener("pagehide", flush);
     return () => window.removeEventListener("pagehide", flush);
   }, [queue]);
 
-  const api = useMemo<ToastApi>(() => ({ show: (input) => void queue.show(input) }), [queue]);
+  const api = useMemo<ToastApi>(() => ({ show: (input) => void queue.show(input), finish: async () => queue.dismiss() }), [queue]);
 
   // Keyboard users (Accessibility pass 2, Dec 2026): pressing Undo removes the
   // message, and with it the button that had focus. We remember where focus

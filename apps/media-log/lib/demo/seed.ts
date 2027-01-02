@@ -169,9 +169,9 @@ const DEMO_LISTS = [
   },
 ];
 
-/** True when the demo people were already added in this browser. */
+/** True when the demo people were already added in this browser (even if you deleted one of their accounts since). */
 export function hasDemoPeople(storage: KeyValueStorage): boolean {
-  return loadAuthDatabase(storage).users.some((user) => user.id === DEMO_PEOPLE[0].id);
+  return loadAuthDatabase(storage).users.some((user) => DEMO_PEOPLE.some((person) => person.id === user.id));
 }
 
 function loadAuthDatabase(storage: KeyValueStorage): MockDatabase {

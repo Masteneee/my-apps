@@ -207,7 +207,7 @@ export function YearReviewView({ username, year }: { username: string; year: num
             <div className="grid gap-6 sm:grid-cols-2">
               {review.topTag && <Credit value={TAG_LABELS[review.topTag.tag]} words="your top genre" />}
               {review.busiestMonth && (
-                <Credit value={review.busiestMonth.label.split(" ")[0]} words={`your busiest month, ${review.busiestMonth.count} entries`} />
+                <Credit value={review.busiestMonth.label.split(" ")[0]} words={`your busiest month, ${review.busiestMonth.count} ${review.busiestMonth.count === 1 ? "entry" : "entries"}`} />
               )}
             </div>
           </Scene>
