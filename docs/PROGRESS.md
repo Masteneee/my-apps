@@ -178,8 +178,10 @@ Every app except wondered-site (on hold) was opened in a real browser at phone a
 Concept worth understanding: a class used for looks can also be a handle for JavaScript. `.type-button` styled two different groups of buttons, so code meant for one group changed the other. Select by what the code needs (`[data-type]`), not by how it looks.
 
 ## Go under and Wellbeing (Jan 2, branch claude/project-thread-tz9v90, not merged)
-- [x] go-under step 2a: the map knows the REM (McGill to Gare Centrale, one stop since November 2025), Gare Lucien-L'Allier, Place de la Cité internationale and Promenades Cathédrale. Complexe Les Ailes left: it's part of Centre Eaton now. 41 places, 39 indoor links, 39 tests. The links come from Wikipedia, not from the city's plan.
+- [x] go-under step 2a: the map knows the REM (McGill to Gare Centrale, one stop since November 2025), Gare Lucien-L'Allier, Place de la Cité internationale and Promenades Cathédrale. Complexe Les Ailes left: it's part of Centre Eaton now. 41 places, 39 indoor links. The links come from Wikipedia, not from the city's plan.
 - [x] wellbeing-app: nothing left to build in its plan. Lint, 472 tests and the build pass. In a real browser with the network off (demo mode), 10 pages opened and a mood picked offline was still there after a reload.
+- [x] Phone test of both apps by a separate reviewer, then fixes. wellbeing-app: a check-in left open overnight no longer changes yesterday's answers; "habits done" follows the goals; no "Your turn!" for an archived habit; long names don't scroll the page sideways; demo "Delete my account" really removes the check-ins; small layout fixes. 477 tests.
+- [x] go-under: fewest trains when two routes are equally short (Place Ville Marie to Atwater took the REM for one stop for nothing), clearer words ("All inside, on foot. No ticket.", "Or take the REM, 1 stop"). 40 tests.
 - [ ] go-under step 2b: needs the city's RÉSO plan as a PDF. Step 3: needs your real walk.
 - [ ] wellbeing-app: needs your Supabase project, then the deploy (SETUP-NEEDED.md).
 - [x] go-under: a free indoor walk goes first when it's at most 2 steps longer than the ride (McGill to Gare Centrale: on foot, 3 steps). The other way is folded under it. My default, easy to change: `WALK_EXTRA_STEPS` in logic.js.
