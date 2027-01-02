@@ -5,8 +5,8 @@
 
 import { useEffect, useState } from "react";
 import { getCheckinStore, type CheckinDay, type Habit, type HabitEntry } from "@/lib/checkin";
-import { todayKey } from "@/lib/checkin/date";
 import { savesSettled } from "@/lib/checkin/save-tracker";
+import { useTodayKey } from "../useTodayKey";
 import { HISTORY_START, summarizeStreaks, type StreakSummary } from "@/lib/streaks";
 
 export type StreakData = {
@@ -19,10 +19,8 @@ export type StreakData = {
 
 export type Loaded = { data: StreakData; error: null } | { data: null; error: string };
 
-async function loadStreakData(): Promise<StreakData> {
+async function loadStreakData(today: string): Promise<StreakData> {
   await savesSettled(); // the check-in you just left may still be saving
-  // "Today" in this phone's time zone, worked out here in the browser.
-  const today = todayKey();
   const store = getCheckinStore();
   // One after the other: the first call also sends anything waiting from offline.
   const checkinDays = await store.listCheckinDays(HISTORY_START, today);
@@ -34,12 +32,13 @@ async function loadStreakData(): Promise<StreakData> {
 /** `enabled`: only load once we know who is signed in. */
 export function useStreakData(enabled: boolean) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const today = useTodayKey(); // in this phone's time zone; a new day loads everything again
   const [attempt, setAttempt] = useState(0); // bumping it re-runs the effect ("Try again")
 
   useEffect(() => {
     if (!enabled) return;
     let cancelled = false; // the page was left before the answer came back: ignore it
-    loadStreakData()
+    loadStreakData(today)
       .then((data) => !cancelled && setLoaded({ data, error: null }))
       .catch((err) => {
         if (cancelled) return;
@@ -48,7 +47,7 @@ export function useStreakData(enabled: boolean) {
     return () => {
       cancelled = true;
     };
-  }, [enabled, attempt]);
+  }, [enabled, today, attempt]);
 
   return { loaded, retry: () => setAttempt((n) => n + 1) };
 }

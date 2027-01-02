@@ -114,6 +114,9 @@ body {
   font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   /* No grey flash when tapping buttons on phones. */
   -webkit-tap-highlight-color: transparent;
+  /* One very long word (a username, a habit name) breaks onto a second line
+     instead of making the whole page scroll sideways. */
+  overflow-wrap: break-word;
 }
 
 /* The breathing circle (components/BreatheView.tsx). The screen sets

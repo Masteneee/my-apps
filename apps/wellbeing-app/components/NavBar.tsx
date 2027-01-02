@@ -14,7 +14,7 @@ export function NavBar() {
     // pt with safe-area-inset-top: when installed, the bar starts below the phone's notch.
     <header className="border-b border-line pt-[env(safe-area-inset-top)]">
       <nav className="mx-auto flex h-14 max-w-md items-center justify-between px-5">
-        <Link href="/" className="flex items-center gap-2 text-lg font-semibold tracking-tight">
+        <Link href="/" className="flex min-h-11 items-center gap-2 text-lg font-semibold tracking-tight">
           {/* Same picture as the app icon, drawn small. aria-hidden: it's decoration. */}
           <svg aria-hidden="true" viewBox="0 0 32 32" className="h-6 w-6 text-accent">
             <circle cx="16" cy="16" r="6" fill="currentColor" />
@@ -30,7 +30,7 @@ export function NavBar() {
           </Link>
         )}
         {status === "signed-in" && profile && (
-          <Link href="/profile" aria-label="My profile" className="rounded-full">
+          <Link href="/profile" aria-label="My profile" className="rounded-full p-0.5">
             <Avatar name={profile.display_name || profile.username} />
           </Link>
         )}

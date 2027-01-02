@@ -9,6 +9,7 @@ import type { Checkin, Habit, HabitEntry } from "@/lib/checkin";
 import { formatDateKey } from "@/lib/checkin/date";
 import { fieldsOf } from "@/lib/checkin/merge";
 import { answeredCount, isStepAnswered, moodFor, STEPS } from "@/lib/checkin/steps";
+import { isHabitDone } from "@/lib/streaks";
 import { buttonPrimary, buttonSecondary, card, link } from "../ui";
 import { useOnline } from "../useOnline";
 import { GratitudeStep, HabitsStep, JournalStep, MoodStep, ScreenTimeStep } from "./CheckinSteps";
@@ -44,8 +45,11 @@ export function CheckinFlow({
   // On the "done" screen stepIndex is STEPS.length, one past the last step.
   // Math.min keeps the index inside the list, so `step` is never undefined.
   const step = STEPS[Math.min(stepIndex, STEPS.length - 1)];
-  const habitsDone = habits.filter((habit) => (values[habit.id] ?? 0) > 0).length;
-  const answered = !isDone && isStepAnswered(step.id, draft, habitsDone);
+  // Two different questions. Anything logged = this part is answered (2 glasses
+  // out of 8). Done = the goal is reached, the same rule as the streaks.
+  const habitsLogged = habits.filter((habit) => (values[habit.id] ?? 0) > 0).length;
+  const habitsDone = habits.filter((habit) => isHabitDone(habit, values[habit.id])).length;
+  const answered = !isDone && isStepAnswered(step.id, draft, habitsLogged);
 
   function goTo(index: number) {
     // `void`: start the save but don't wait for it (the screen changes now,
@@ -78,7 +82,7 @@ export function CheckinFlow({
             Step {stepIndex + 1} of {STEPS.length}
           </p>
         )}
-        <StepDots current={stepIndex} onPick={goTo} isAnswered={(id) => isStepAnswered(id, draft, habitsDone)} />
+        <StepDots current={stepIndex} onPick={goTo} isAnswered={(id) => isStepAnswered(id, draft, habitsLogged)} />
       </header>
 
       {error && (
@@ -90,7 +94,7 @@ export function CheckinFlow({
       {isDone ? (
         <DoneScreen
           moodValue={draft.mood}
-          count={answeredCount(draft, habitsDone)}
+          count={answeredCount(draft, habitsLogged)}
           habitsDone={habitsDone}
           habitsTotal={habits.length}
           onEdit={() => goTo(0)}

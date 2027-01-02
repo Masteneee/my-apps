@@ -44,7 +44,7 @@ export function SharedStreaksSection({ data, friends, reload }: Props) {
       )}
 
       <ul className="mt-2 divide-y divide-line">
-        {data.summaries.map(({ view, result }) => (
+        {data.summaries.map(({ view, result, archived }) => (
           <li key={view.id} className="py-3">
             <p className="font-medium">
               {view.habit_name} <span className="font-normal text-muted">with {friendName(view.friend)}</span>
@@ -65,7 +65,11 @@ export function SharedStreaksSection({ data, friends, reload }: Props) {
               You: {result.meDoneToday ? "✓ done" : "not yet"} · {friendName(view.friend)}:{" "}
               {result.friendDoneToday ? "✓ done" : "not yet"}
             </p>
-            <p className="mt-1 text-sm text-muted">{sharedStreakHint(result, friendName(view.friend))}</p>
+            <p className="mt-1 text-sm text-muted">
+              {archived
+                ? "You archived this habit. Restore it in Habits to keep going."
+                : sharedStreakHint(result, friendName(view.friend))}
+            </p>
             <button
               type="button"
               disabled={busy}

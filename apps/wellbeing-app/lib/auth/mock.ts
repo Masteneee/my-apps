@@ -8,6 +8,8 @@
 //   throwaway demo on your own computer and NEVER okay in a real app.
 //   Real apps (and our Supabase mode) never store passwords themselves.
 
+import { MOCK_CHECKIN_STORAGE_KEY } from "../checkin/mock";
+import { MOCK_FRIENDS_STORAGE_KEY } from "../friends/mock";
 import type { AuthService, AuthUser, NewProfile, Profile, SignUpResult } from "./types";
 import { validateCredentials, validateDisplayName, validateUsername } from "./validation";
 
@@ -24,6 +26,25 @@ export type MockDatabase = {
 };
 
 export const MOCK_STORAGE_KEY = "wellbeing-app:mock-db";
+
+/**
+ * Demo mode: removes one person's rows from a saved "database" (an object of
+ * lists). Check-ins name their owner in user_id, friendships in user_a / user_b.
+ */
+function removeRows(storage: KeyValueStorage, key: string, userId: string): void {
+  const raw = storage.getItem(key);
+  if (!raw) return;
+  try {
+    const lists = JSON.parse(raw) as Record<string, { user_id?: string; user_a?: string; user_b?: string }[]>;
+    for (const name of Object.keys(lists)) {
+      lists[name] = lists[name].filter((row) => ![row.user_id, row.user_a, row.user_b].includes(userId));
+    }
+    storage.setItem(key, JSON.stringify(lists));
+  } catch {
+    // The saved text is broken: nobody can read it anyway, so empty it.
+    storage.setItem(key, "");
+  }
+}
 
 const emptyDatabase = (): MockDatabase => ({ users: [], profiles: [], currentUserId: null });
 
@@ -169,12 +190,14 @@ export function createMockAuthService(
       const db = load();
       const user = currentUser(db);
       if (!user) throw new Error("You need to be logged in to delete your account.");
-      // Demo mode only: the demo habits and check-ins stay in this browser's
-      // storage, but nobody can sign in to see them any more.
       db.users = db.users.filter((u) => u.id !== user.id);
       db.profiles = db.profiles.filter((p) => p.id !== user.id);
       db.currentUserId = null;
       save(db);
+      // The page promises that your check-ins, habits and friends go too. In the
+      // real database that happens by itself; here we remove the rows ourselves.
+      removeRows(storage, MOCK_CHECKIN_STORAGE_KEY, user.id);
+      removeRows(storage, MOCK_FRIENDS_STORAGE_KEY, user.id);
       notify(null);
     },
 

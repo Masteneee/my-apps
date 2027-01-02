@@ -42,7 +42,7 @@ export function StreaksCard({ loaded }: { loaded: Loaded | null }) {
                 <li key={habit.id} className="flex">
                   {/* Always the same width, with or without an emoji, so the names line up. */}
                   <span aria-hidden="true" className="w-6 shrink-0">{habit.icon ?? ""}</span>
-                  <span>{habit.name}: {streak.current} {streak.current === 1 ? "day" : "days"}</span>
+                  <span className="min-w-0">{habit.name}: {streak.current} {streak.current === 1 ? "day" : "days"}</span>
                 </li>
               ))}
           </ul>

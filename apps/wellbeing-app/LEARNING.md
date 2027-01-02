@@ -1102,3 +1102,22 @@ A review of the real screens (phone and laptop, light and dark) found five thing
 
 ### Exercise
 In `lib/streaks.test.ts`, the third `hasNoHistory` test protects one kind of person. Change `&&` to `||` in `hasNoHistory`, run `npm test`, and read which test fails. Describe in one sentence what that person would have seen on the Streaks page.
+
+## Phone test (Jan 2)
+
+A reviewer used the whole app on a phone-sized screen, and these were the bugs.
+
+**1. A check-in left open overnight changed yesterday.** The page worked out the date once, when it opened. Leave it open on Friday night, tap "Awful" on Saturday morning, and Friday's mood was replaced while Saturday stayed empty. Now the page checks every minute, and when you come back to it, whether it's time to move on (`isCheckinOutdated` in `lib/checkin/date.ts`, used by `CheckinView.tsx`). Streaks, Insights and Friends reload on a new day too.
+
+**The concept: a value you read once goes stale.** "Today" looks like a constant, but it changes while the app is open. For anything that changes by itself (the date, the connection, who is logged in), ask: who tells my page when it changes? The switch happens at 4 am, not at midnight, because someone finishing at 00:10 is still talking about their evening.
+
+**2. "2 of 3 habits done" with 2 glasses out of 8.** The end of the check-in counted any amount as done, while Streaks wanted the goal. Both now use `isHabitDone()`. One rule, one function: two copies of a rule always end up disagreeing.
+
+**3. "Your turn!" for an archived habit.** The button led to a check-in that no longer showed it. Archived habits don't nudge any more, and the shared streak says how to restore it.
+
+**4. Smaller ones.** A very long name breaks onto a second line instead of making the page scroll sideways (`overflow-wrap` in `globals.css`); the goal sits under the habit's name in the check-in; the calendar no longer skips a month's name; small links are 44px tall; deleting a demo account really removes its check-ins, habits and friends from the browser.
+
+**Files.** `lib/checkin/date.ts`, `lib/friends/shared-streaks.ts`, `lib/calendar.ts`, `lib/auth/mock.ts` (each with tests), `components/checkin/` (`CheckinView`, `CheckinFlow`, `CheckinSteps`), `components/streaks/useStreakData.ts`, `components/friends/` (`useFriendsData`, `SharedStreaksSection`), and small style changes. Tests: 472 before, 477 after.
+
+### Exercise
+In `lib/checkin/date.ts`, change `NEW_DAY_HOUR` to 0 and run `npm test`. Which test fails? Say in one sentence what someone finishing their check-in at 00:10 would have noticed.

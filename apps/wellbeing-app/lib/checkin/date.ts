@@ -52,6 +52,23 @@ export function todayKey(now: Date = new Date(), timeZone: string = browserTimeZ
   return dateKeyInTimeZone(now, timeZone);
 }
 
+/** A check-in left open stays on its day until this hour the next morning. */
+const NEW_DAY_HOUR = 4;
+
+/**
+ * A check-in for `openDay` is still on screen: is it time to switch to today's?
+ * Not right at midnight: finishing yesterday's check-in at 00:10 is normal, and
+ * it should be saved on the day it's about. But from 4 am, or after more than
+ * one day, what you tap is about the new day.
+ */
+export function isCheckinOutdated(openDay: string, now: Date = new Date(), timeZone: string = browserTimeZone()): boolean {
+  const nights = daysBetween(openDay, todayKey(now, timeZone));
+  if (nights <= 0) return false;
+  // The hour on the wall clock in that time zone, 0 to 23.
+  const hour = Number(new Intl.DateTimeFormat("en-CA", { timeZone, hour: "numeric", hourCycle: "h23" }).format(now));
+  return nights > 1 || hour >= NEW_DAY_HOUR;
+}
+
 /** True for a real calendar date written as "YYYY-MM-DD" (so "2026-02-30" is false). */
 export function isDateKey(value: string): boolean {
   const match = DATE_KEY_PATTERN.exec(value);

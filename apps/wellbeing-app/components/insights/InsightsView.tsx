@@ -131,7 +131,7 @@ function Insights({ data }: { data: StreakData }) {
       </section>
 
       <details className={`${card} text-sm`}>
-        <summary className="cursor-pointer font-semibold">How these numbers are worked out</summary>
+        <summary className="-my-3 cursor-pointer py-3 font-semibold">How these numbers are worked out</summary>
         <ul className="mt-3 list-disc space-y-2 pl-5 text-muted">
           <li>Weeks run Monday to Sunday, using the dates on your phone (its time zone).</li>
           <li>Only days where you picked a mood count. A day without one is left out, not counted as a bad day.</li>

@@ -7,6 +7,7 @@ import {
   formatDateKey,
   isDateKey,
   isValidTimeZone,
+  isCheckinOutdated,
   todayKey,
   weekdayOf,
 } from "./date";
@@ -69,6 +70,27 @@ describe("todayKey", () => {
 
   it("returns a valid key with no arguments (the real clock and the computer's zone)", () => {
     expect(isDateKey(todayKey())).toBe(true);
+  });
+});
+
+describe("isCheckinOutdated (a check-in left open overnight)", () => {
+  // January in Toronto is UTC-5: 05:10 UTC is 00:10, 14:30 UTC is 09:30.
+  const outdated = (iso: string) => isCheckinOutdated("2027-01-01", at(iso), "America/Toronto");
+
+  it("stays on its day that evening, and just past midnight", () => {
+    expect(outdated("2027-01-02T04:58:00Z")).toBe(false); // 23:58 the same day
+    expect(outdated("2027-01-02T05:10:00Z")).toBe(false); // 00:10
+    expect(outdated("2027-01-02T08:59:00Z")).toBe(false); // 03:59
+  });
+
+  it("moves to the new day from 4 am, or after more than one night", () => {
+    expect(outdated("2027-01-02T09:00:00Z")).toBe(true); // 04:00
+    expect(outdated("2027-01-02T14:30:00Z")).toBe(true); // 09:30
+    expect(outdated("2027-01-03T05:10:00Z")).toBe(true); // 00:10, two days later
+  });
+
+  it("never goes back to an earlier day (clock changed, or flying west)", () => {
+    expect(outdated("2026-12-31T15:00:00Z")).toBe(false);
   });
 });
 

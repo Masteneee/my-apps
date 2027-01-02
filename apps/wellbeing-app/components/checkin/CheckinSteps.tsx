@@ -303,7 +303,8 @@ function HabitRow({
 
   return (
     <div className={`rounded-2xl border px-4 py-3 ${reached ? "border-accent bg-accent-soft" : "border-line bg-card"}`}>
-      <div className="flex items-center gap-3">
+      {/* The goal goes under the name: beside it, "✓ goal met" left no room for the name on a small phone. */}
+      <div className="flex flex-col">
         {name}
         {/* "✓ goal met" in words: the green border alone said it only by colour. */}
         {habit.target !== null && (

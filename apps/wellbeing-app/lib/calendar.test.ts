@@ -89,8 +89,10 @@ describe("buildCalendarGrid", () => {
   it("labels the first row and each row where a new month starts", () => {
     const grid = buildCalendarGrid({ today: TODAY, weeks: 6, levels: {} });
     // Rows start Sep 28, Oct 5, 12, 19, 26, Nov 2.
-    expect(grid.weeks.map((w) => w.monthLabel)).toEqual(["Sep", null, null, null, "Nov", null]);
-    // The first row contains Oct 1, but its first day is in September: "Sep".
+    expect(grid.weeks.map((w) => w.monthLabel)).toEqual(["Oct", null, null, null, "Nov", null]);
+    // The first row starts in September but contains Oct 1: "Oct", so no month is skipped.
+    // With no 1st in it, the first row takes the month of its first day.
+    expect(buildCalendarGrid({ today: TODAY, weeks: 1, levels: {} }).weeks[0].monthLabel).toBe("Nov");
   });
 
   it("shows at least one week", () => {
@@ -101,7 +103,7 @@ describe("buildCalendarGrid", () => {
     const grid = buildCalendarGrid({ today: "2027-01-02", weeks: 1, levels: {} });
     expect(grid.weeks[0].days[0].date).toBe("2026-12-28");
     expect(grid.weeks[0].days[6].date).toBe("2027-01-03");
-    expect(grid.weeks[0].monthLabel).toBe("Dec");
+    expect(grid.weeks[0].monthLabel).toBe("Jan");
   });
 });
 

@@ -4,7 +4,7 @@
 
 import { useEffect, useState } from "react";
 import { getCheckinStore, type Checkin, type Habit, type HabitEntry } from "@/lib/checkin";
-import { todayKey } from "@/lib/checkin/date";
+import { isCheckinOutdated, todayKey } from "@/lib/checkin/date";
 import { savesSettled } from "@/lib/checkin/save-tracker";
 import { buttonSecondary, card } from "../ui";
 import { useRequireAccount } from "../useRequireAccount";
@@ -44,6 +44,25 @@ export function CheckinView() {
       cancelled = true;
     };
   }, [ready, attempt]);
+
+  // Left open overnight, this page kept yesterday's date, and the next morning's
+  // mood replaced yesterday's. So while it's open we check if a new day started
+  // (see isCheckinOutdated) and load that day instead. The old flow saves what
+  // was typed as it goes away (useCheckinSaver).
+  const openDay = loaded?.day?.date;
+  useEffect(() => {
+    if (!openDay) return;
+    const check = () => {
+      if (document.visibilityState === "visible" && isCheckinOutdated(openDay)) setAttempt((n) => n + 1);
+    };
+    const id = window.setInterval(check, 60_000);
+    // Phones pause timers while the app sleeps, so check again when you come back.
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, [openDay]);
 
   if (!ready || !loaded) return <SkeletonPage />;
 

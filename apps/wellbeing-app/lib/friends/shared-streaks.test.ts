@@ -131,9 +131,16 @@ describe("splitSharedDays and summarizeSharedStreaks", () => {
       ["s1", [{ user_id: "sam", date: TODAY }]],
       ["s2", [{ user_id: "me", date: TODAY }]],
     ]);
-    const summaries = summarizeSharedStreaks([view("s1", "active"), view("s2", "active"), view("s3", "pending")], days, "me", TODAY);
+    const summaries = summarizeSharedStreaks([view("s1", "active"), view("s2", "active"), view("s3", "pending")], days, "me", TODAY, new Set(["h1"]));
     expect(summaries.map((s) => s.view.id)).toEqual(["s1", "s2"]);
     expect(nudges(summaries).map((s) => s.view.id)).toEqual(["s1"]);
+  });
+
+  it("doesn't nudge for a habit I archived: my check-in no longer shows it", () => {
+    const days = new Map([["s1", [{ user_id: "sam", date: TODAY }]]]);
+    const summaries = summarizeSharedStreaks([view("s1", "active")], days, "me", TODAY, new Set(["another-habit"]));
+    expect(summaries[0].archived).toBe(true);
+    expect(nudges(summaries)).toEqual([]);
   });
 
   it("friendName prefers the display name", () => {

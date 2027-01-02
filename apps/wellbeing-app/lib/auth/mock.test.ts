@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { MOCK_CHECKIN_STORAGE_KEY } from "../checkin/mock";
+import { MOCK_FRIENDS_STORAGE_KEY } from "../friends/mock";
 import { createMemoryStorage, createMockAuthService, MOCK_STORAGE_KEY, type KeyValueStorage } from "./mock";
 import type { AuthService } from "./types";
 
@@ -159,6 +161,18 @@ describe("mock auth: deleting the account", () => {
     expect(seen).toEqual([null]);
     // The login is really gone, so the old password no longer works.
     await expect(auth.signIn("me@example.com", "secret1")).rejects.toThrow();
+  });
+
+  it("removes your check-ins, habits and friends, and leaves other people's", async () => {
+    await auth.signUp("me@example.com", "secret1"); // gets the id "user-1"
+    const row = (user_id: string) => ({ user_id });
+    storage.setItem(MOCK_CHECKIN_STORAGE_KEY, JSON.stringify({ habits: [row("user-1"), row("sam")], checkins: [row("user-1")], habitEntries: [row("sam")] }));
+    storage.setItem(MOCK_FRIENDS_STORAGE_KEY, JSON.stringify({ friendships: [{ user_a: "user-1", user_b: "sam" }, { user_a: "sam", user_b: "lea" }], sharedStreaks: [{ user_a: "sam", user_b: "user-1" }] }));
+
+    await auth.deleteAccount();
+
+    expect(JSON.parse(storage.getItem(MOCK_CHECKIN_STORAGE_KEY)!)).toEqual({ habits: [row("sam")], checkins: [], habitEntries: [row("sam")] });
+    expect(JSON.parse(storage.getItem(MOCK_FRIENDS_STORAGE_KEY)!)).toEqual({ friendships: [{ user_a: "sam", user_b: "lea" }], sharedStreaks: [] });
   });
 
   it("refuses when nobody is signed in", async () => {

@@ -75,7 +75,7 @@ function Pixels({ data }: { data: StreakData }) {
       {region}
       <header>
         <p className="text-sm">
-          <Link href="/insights" className="text-accent underline-offset-4 hover:underline">
+          <Link href="/insights" className="-my-3 inline-block py-3 text-accent underline-offset-4 hover:underline">
             ← This week
           </Link>
         </p>
@@ -161,7 +161,7 @@ function Pixels({ data }: { data: StreakData }) {
                     type="button"
                     aria-pressed={on}
                     onClick={() => pickMood(level, on)}
-                    className={`flex min-h-10 items-center gap-2 rounded-full border px-3 text-sm ${on ? "border-accent bg-accent-soft" : "border-line"}`}
+                    className={`flex min-h-11 items-center gap-2 rounded-full border px-3 text-sm ${on ? "border-accent bg-accent-soft" : "border-line"}`}
                   >
                     <span aria-hidden="true" className={`inline-block h-3 w-3 rounded-[3px] ${MOOD_COLOURS[level]}`} />
                     {mood?.label ?? level}

@@ -6,10 +6,10 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { getCheckinStore, type Habit } from "@/lib/checkin";
-import { todayKey } from "@/lib/checkin/date";
 import { savesSettled } from "@/lib/checkin/save-tracker";
 import { getFriendsStore, type FriendshipView, type SharedDay, type SharedStreakView } from "@/lib/friends";
 import { summarizeSharedStreaks, type SharedStreakSummary } from "@/lib/friends/shared-streaks";
+import { useTodayKey } from "../useTodayKey";
 import { HISTORY_START } from "@/lib/streaks";
 
 export type FriendsData = {
@@ -24,9 +24,8 @@ export type FriendsData = {
 
 type Loaded = { data: FriendsData; error: null } | { data: null; error: string };
 
-async function loadFriendsData(myId: string): Promise<FriendsData> {
+async function loadFriendsData(myId: string, today: string): Promise<FriendsData> {
   await savesSettled(); // a habit you just ticked may still be saving ("done today")
-  const today = todayKey(); // in this phone's time zone
   const friends = getFriendsStore();
   const friendships = await friends.listFriendships();
   const streaks = await friends.listSharedStreaks();
@@ -38,18 +37,21 @@ async function loadFriendsData(myId: string): Promise<FriendsData> {
   const days = await Promise.all(active.map((s) => friends.listSharedStreakDays(s.id, HISTORY_START, today)));
   const daysById = new Map<string, SharedDay[]>(active.map((s, i) => [s.id, days[i]]));
 
-  return { today, friendships, streaks, habits, summaries: summarizeSharedStreaks(streaks, daysById, myId, today) };
+  const activeHabitIds = new Set(habits.map((h) => h.id)); // listHabits leaves archived ones out
+  const summaries = summarizeSharedStreaks(streaks, daysById, myId, today, activeHabitIds);
+  return { today, friendships, streaks, habits, summaries };
 }
 
 /** `myId`: the signed-in user's id, or null while we don't know yet (nothing loads). */
 export function useFriendsData(myId: string | null) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const today = useTodayKey(); // in this phone's time zone; a new day loads everything again
   const [attempt, setAttempt] = useState(0); // bumping it re-runs the effect
 
   useEffect(() => {
     if (!myId) return;
     let cancelled = false; // the page was left before the answer came back: ignore it
-    loadFriendsData(myId)
+    loadFriendsData(myId, today)
       .then((data) => !cancelled && setLoaded({ data, error: null }))
       .catch((err) => {
         if (cancelled) return;
@@ -58,7 +60,7 @@ export function useFriendsData(myId: string | null) {
     return () => {
       cancelled = true;
     };
-  }, [myId, attempt]);
+  }, [myId, today, attempt]);
 
   // useCallback keeps the same function between redraws, so it's safe to pass around.
   const reload = useCallback(() => setAttempt((n) => n + 1), []);

@@ -100,7 +100,7 @@ function Streaks({ data }: { data: StreakData }) {
       </section>
 
       <details className={`${card} text-sm`}>
-        <summary className="cursor-pointer font-semibold">How streaks and freezes work</summary>
+        <summary className="-my-3 cursor-pointer py-3 font-semibold">How streaks and freezes work</summary>
         <ul className="mt-3 list-disc space-y-2 pl-5 text-muted">
           <li>A streak is the number of days in a row you did it.</li>
           <li>Today doesn&apos;t count against you until it&apos;s over: you have until midnight (your phone&apos;s time).</li>

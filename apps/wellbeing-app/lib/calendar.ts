@@ -99,9 +99,10 @@ export function buildCalendarGrid({
         isToday: date === today,
       });
     }
-    // Label the first row, and every row that contains the 1st of a month.
+    // Label every row that contains the 1st of a month, and the first row.
+    // The 1st wins: with Sep 28 to Oct 4 on top, "Sep" would hide October completely.
     const firstOfMonth = days.find((d) => d.dayOfMonth === 1);
-    const labelDay = rows.length === 0 ? days[0] : firstOfMonth;
+    const labelDay = firstOfMonth ?? (rows.length === 0 ? days[0] : undefined);
     rows.push({ start, monthLabel: labelDay ? MONTHS[Number(labelDay.date.slice(5, 7)) - 1] : null, days });
   }
 

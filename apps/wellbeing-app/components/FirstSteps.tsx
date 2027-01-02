@@ -67,7 +67,7 @@ export function FirstSteps({ userId, checkinCount, habitCount }: Props) {
                   <span className="sr-only"> (done)</span>
                 </span>
               ) : (
-                <Link href={step.href} className="text-sm font-medium text-ink underline-offset-4 hover:underline">
+                <Link href={step.href} className="-my-3 inline-block py-3 text-sm font-medium text-ink underline-offset-4 hover:underline">
                   {step.label}
                 </Link>
               )}

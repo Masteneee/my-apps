@@ -89,28 +89,35 @@ export function sharedStreakHint(result: SharedStreakResult, name: string): stri
 // Everything the friends screens need, in one go
 // ---------------------------------------------------------------------------
 
-export type SharedStreakSummary = { view: SharedStreakView; result: SharedStreakResult };
+export type SharedStreakSummary = {
+  view: SharedStreakView;
+  result: SharedStreakResult;
+  /** My habit in it is archived, so my check-in doesn't show it: no nudge then. */
+  archived: boolean;
+};
 
 /**
  * One result per ACTIVE shared streak. `daysById`: the rows from
  * listSharedStreakDays for each streak id. Pending invites are skipped
- * (there's nothing to count yet).
+ * (there's nothing to count yet). `activeHabitIds`: my habits that aren't archived.
  */
 export function summarizeSharedStreaks(
   streaks: SharedStreakView[],
   daysById: Map<string, SharedDay[]>,
   myId: string,
   today: string,
+  activeHabitIds: Set<string>,
 ): SharedStreakSummary[] {
   return streaks
     .filter((view) => view.status === "active")
     .map((view) => {
       const { mine, theirs } = splitSharedDays(daysById.get(view.id) ?? [], myId);
-      return { view, result: computeSharedStreak(mine, theirs, today) };
+      const archived = view.myHabitId !== null && !activeHabitIds.has(view.myHabitId);
+      return { view, result: computeSharedStreak(mine, theirs, today), archived };
     });
 }
 
-/** The shared streaks where it's my turn (my friend did it today, I haven't). */
+/** The shared streaks where it's my turn (my friend did it today, I haven't, and I still can). */
 export function nudges(summaries: SharedStreakSummary[]): SharedStreakSummary[] {
-  return summaries.filter((s) => s.result.nudge);
+  return summaries.filter((s) => s.result.nudge && !s.archived);
 }
