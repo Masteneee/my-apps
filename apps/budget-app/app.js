@@ -50,6 +50,7 @@ const paceBox = document.getElementById('pace-box');
 const paceLastLabel = document.getElementById('pace-last-label');
 const heatBox = document.getElementById('heat-box');
 const trendBox = document.getElementById('trend-box');
+const categoryTrendBox = document.getElementById('category-trend');
 const entrySheet = document.getElementById('entry-sheet');
 const addButton = document.getElementById('add-button');
 const entryList = document.getElementById('entry-list');
@@ -443,6 +444,28 @@ function renderCharts(monthEntries, previousEntries, today, isThisMonth) {
   document.getElementById('trend-card').hidden = !hasEntries;
   drawHeat(heatBox, thisDays, viewedMonth, isThisMonth ? daysSoFar : 0);
   drawTrend(trendBox, monthlyTrend(entries, viewedMonth, 6), 'Money in and out over the last six months');
+  renderCategoryTrend(monthKey(today));
+}
+
+// One line per category: its name, six tiny bars, and what a usual month costs.
+function renderCategoryTrend(todayKey) {
+  const rows = categoryTrend(entries, viewedMonth, todayKey);
+  document.getElementById('category-trend-more').hidden = rows.length === 0;
+  categoryTrendBox.innerHTML = '';
+  for (const row of rows) {
+    const item = document.createElement('li');
+    item.className = 'mini-row';
+    const name = document.createElement('span');
+    name.className = 'legend-name';
+    name.textContent = CATEGORY_ICONS[row.category] + ' ' + row.category;
+    const label = row.category + ': ' + row.months.map((m) => m.label + ' ' + formatCentsShort(m.cents)).join(', ');
+    const average = document.createElement('span');
+    average.className = 'mini-average';
+    // Whole dollars: cents on an average are noise.
+    average.textContent = row.averageCents === null ? '' : '~' + formatCentsShort(Math.round(row.averageCents / 100) * 100) + ' / month';
+    item.append(name, drawMiniBars(row.months, CATEGORY_COLORS[row.category], label), average);
+    categoryTrendBox.appendChild(item);
+  }
 }
 
 // "Food: $40 less than last month", one line per category.

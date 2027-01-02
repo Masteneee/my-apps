@@ -1784,6 +1784,25 @@ test('undoDeposit: takes back only the newest matching deposit', () => {
   assert.deepStrictEqual(logic.undoDeposit(goals, 'g1', 999, '2027-01-02'), goals);
 });
 
+test('categoryTrend: six months per category, average of finished months you used the app', () => {
+  const e = (category, amountCents, date, type = 'expense') => ({ id: date + category, type, amountCents, category, note: '', date, createdAt: 1 });
+  const entries = [
+    e('Fun', 1000, '2026-11-03'),
+    e('Food', 10000, '2026-11-10'), e('Food', 20000, '2026-12-10'), e('Food', 500, '2027-01-02'),
+    e('Other', 99900, '2026-12-01', 'income'), // income called "Other" isn't spending
+  ];
+  const rows = logic.categoryTrend(entries, '2027-01', '2027-01');
+  assert.deepStrictEqual(rows.map((r) => r.category), ['Food', 'Fun']);
+  assert.deepStrictEqual(rows[0].months.map((m) => m.cents), [0, 0, 0, 10000, 20000, 500]);
+  assert.deepStrictEqual(rows[0].months.map((m) => m.finished), [true, true, true, true, true, false]);
+  // (100 + 200) / 2: not January (not over), not August to October (before the first entry).
+  assert.strictEqual(rows[0].averageCents, 15000);
+  assert.strictEqual(rows[1].averageCents, 500); // $10 in November, $0 in December
+  // First month of use: bars, but no "usual month" yet.
+  assert.strictEqual(logic.categoryTrend([e('Food', 500, '2027-01-02')], '2027-01', '2027-01')[0].averageCents, null);
+  assert.deepStrictEqual(logic.categoryTrend([], '2027-01', '2027-01'), []);
+});
+
 test('billWithAmount keeps the id and due dates', () => {
   const bill = { id: 'b1', name: 'Gym', amountCents: 2000, period: 'month', firstDue: '2026-01-31', createdAt: 5 };
   assert.deepStrictEqual(logic.billWithAmount(bill, 2500), { ...bill, amountCents: 2500 });

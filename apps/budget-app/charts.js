@@ -101,6 +101,26 @@ function drawTrend(box, months, label) {
   box.replaceChildren(svg);
 }
 
+// Six tiny bars for one category. Each row has its own scale (its biggest month
+// is full height): the point is the shape of the habit, the amount is beside it.
+function drawMiniBars(months, color, label) {
+  const height = 28;
+  const slot = 14;
+  const svg = newSvg(slot * months.length, height, label);
+  svg.classList.add('mini-bars');
+  const biggest = Math.max(1, ...months.map((m) => m.cents));
+  months.forEach((month, i) => {
+    // A month with nothing still gets a 1-unit line, so you can count six months.
+    const h = Math.max(1, (height * month.cents) / biggest);
+    svg.appendChild(svgEl('rect', {
+      x: slot * i + 2, y: height - h, width: 10, height: h, rx: Math.min(2, h / 2), fill: color,
+      // The month still going is paler: it isn't "less", it just isn't over.
+      'fill-opacity': month.finished ? 1 : 0.45,
+    }));
+  });
+  return svg;
+}
+
 // ---------- 3. Line: this month's pace vs last month ----------
 // Two running totals. Last month is a faint dashed line for the whole month;
 // this month is solid and stops at today (the future isn't written yet).

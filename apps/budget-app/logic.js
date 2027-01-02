@@ -306,6 +306,32 @@ function monthlyTrend(entries, endKey, count = 6) {
   return months;
 }
 
+// The same months, one row per expense category, biggest total first:
+// [{ category, months: [{ label, cents, finished }], averageCents }, ...]
+// averageCents = a usual month. It only counts FINISHED months (half of January
+// would pull it down) and starts at your first entry (the months before you
+// used the app aren't real $0 months). null when there's no such month yet.
+function categoryTrend(entries, endKey, todayKey, count = 6) {
+  const firstKey = monthRange(entries, todayKey).first;
+  const months = monthlyTrend(entries, endKey, count).map(({ key, label }) => ({
+    key,
+    label,
+    finished: key < todayKey,
+    spent: Object.fromEntries(totalsByCategory(entriesInMonth(entries, key)).map((row) => [row.category, row.cents])),
+  }));
+  const counted = months.filter((month) => month.finished && month.key >= firstKey);
+  const sum = (list, category) => list.reduce((total, month) => total + (month.spent[category] || 0), 0);
+
+  return EXPENSE_CATEGORIES
+    .filter((category) => sum(months, category) > 0)
+    .sort((a, b) => sum(months, b) - sum(months, a))
+    .map((category) => ({
+      category,
+      months: months.map(({ label, finished, spent }) => ({ label, cents: spent[category] || 0, finished })),
+      averageCents: counted.length === 0 ? null : Math.round(sum(counted, category) / counted.length),
+    }));
+}
+
 // Spending on each day of a month: [day1Cents, day2Cents, ...], one number per day.
 function dailySpending(monthEntries, key) {
   const days = new Array(daysInMonth(key)).fill(0);
@@ -2356,6 +2382,7 @@ if (typeof module !== 'undefined' && module.exports) {
     rolloverText,
     donutArcs,
     monthlyTrend,
+    categoryTrend,
     dailySpending,
     runningTotal,
     heatLevel,
