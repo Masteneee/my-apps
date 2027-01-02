@@ -539,7 +539,7 @@ function validateBillInput(nameText, amountText, period, dateText) {
   const amountCents = parseAmountToCents(amountText);
   if (amountCents === null) return { ok: false, field: 'amount', message: 'Type an amount, like 12.99.' };
   if (!BILL_PERIODS.includes(period)) return { ok: false, field: 'period', message: 'Pick monthly or yearly.' };
-  if (!isRealDate(dateText)) return { ok: false, field: 'date', message: 'Pick the next date it\'s due.' };
+  if (!isSensibleDate(dateText)) return { ok: false, field: 'date', message: 'Pick the next date it\'s due.' };
   return { ok: true, fields: { name: name.slice(0, MAX_BILL_NAME_LENGTH), amountCents, period, firstDue: dateText } };
 }
 
@@ -623,16 +623,29 @@ function daysFromTo(fromIso, toIso) {
 
 // [{ bill, entry, oldCents, newCents, yearlyExtraCents }] for each bill whose
 // latest matching payment went up. `dismissedIds` = entry ids you waved off.
+// A wave-off is saved as "billId:entryId": one payment can match two bills
+// ("Fido internet"), and saying no for Fido must not hide Internet's slip.
+function dismissKey(bill, entry) {
+  return bill.id + ':' + entry.id;
+}
+
 function priceIncreases(bills, entries, todayIsoDate, dismissedIds) {
   const dismissed = new Set(dismissedIds || []);
   const found = [];
   for (const bill of bills) {
     const matches = entries
-      .filter((e) => e.type === 'expense' && e.date <= todayIsoDate && isBillsOwnPayment(e.note, bill, bills))
+      .filter((e) => e.type === 'expense' && e.date <= todayIsoDate && isBillsOwnPayment(e.note, bill, bills) &&
+        // Logged before the bill was added: the price you typed is the newer news
+        // (you switched to a cheaper plan and added the bill again).
+        e.createdAt >= bill.createdAt)
       // Newest date first; on the same date, the one added last wins.
       .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.createdAt - a.createdAt));
     const latest = matches[0];
-    if (!latest || dismissed.has(latest.id)) continue;
+    // Just the entry's id is how wave-offs were saved before Jan 2.
+    if (!latest || dismissed.has(latest.id) || dismissed.has(dismissKey(bill, latest))) continue;
+    // Two bills with the same name ("Phone" for you and for a parent): this
+    // payment is exactly the other one's price, so nothing went up.
+    if (bills.some((other) => wordsOf(other.name) === wordsOf(bill.name) && other.amountCents === latest.amountCents)) continue;
     if (daysFromTo(latest.date, todayIsoDate) > PRICE_LOOKBACK_DAYS[bill.period]) continue;
     if (latest.amountCents <= bill.amountCents) continue;
     if (latest.amountCents > bill.amountCents * PRICE_MAX_RATIO) continue;
@@ -724,13 +737,17 @@ function decodeBankText(bytes) {
 
 // Splits CSV text into rows of cells. Handles "quoted, cells" and "" (a quote
 // inside quotes). The separator is whichever of , ; or tab appears most in
-// the first line. Empty lines are dropped.
+// the first line of the table. Empty lines are dropped.
 function parseCsv(text) {
-  const firstLine = text.split(/\r?\n/, 1)[0] || '';
+  // Some banks write a sentence or two above the table, so judge by the first
+  // line (of 20) that really has columns, and by line 1 if none does.
+  const lines = text.split(/\r\n|\r|\n/, 20);
+  const outside = (line) => line.replace(/"[^"]*"/g, '');
+  const firstLine = lines.find((line) => [';', ',', '\t'].some((ch) => outside(line).split(ch).length > 2)) || lines[0];
   // Count separators OUTSIDE quotes only: in "Café, croissant";"-12,50" the
   // commas are text, and the ; is the real separator. /"[^"]*"/g removes
   // every quoted part before counting.
-  const outsideQuotes = firstLine.replace(/"[^"]*"/g, '');
+  const outsideQuotes = outside(firstLine);
   const count = (ch) => outsideQuotes.split(ch).length - 1;
   // On a tie, ; wins: a file that uses ; at all does it because its amounts
   // use the comma as the decimal mark (French style: -3,25).
@@ -746,7 +763,9 @@ function parseCsv(text) {
       if (ch === '"' && text[i + 1] === '"') { cell += '"'; i += 1; }
       else if (ch === '"') inQuotes = false;
       else cell += ch;
-    } else if (ch === '"') inQuotes = true;
+    // A quote only opens a quoted cell at the cell's START. In PIZZA 12" EXTRA
+    // it's an inch mark: treating it as an opening quote swallowed the next lines.
+    } else if (ch === '"' && cell.trim() === '') inQuotes = true;
     else if (ch === separator) { row.push(cell.trim()); cell = ''; }
     else if (ch === '\n' || ch === '\r') {
       if (ch === '\r' && text[i + 1] === '\n') i += 1;
@@ -792,6 +811,11 @@ function parseBankDate(text, order) {
   if (typeof text !== 'string') return null;
   // "2026-12-05T14:32:00" (date + time): keep only the date before the T.
   const dateOnly = text.trim().replace(/^(\d{4}-\d{1,2}-\d{1,2})T.*$/, '$1');
+  // "20261215" (BMO): eight digits with no separators are always year first.
+  if (/^(19|20)\d{6}$/.test(dateOnly)) {
+    const iso = dateOnly.slice(0, 4) + '-' + dateOnly.slice(4, 6) + '-' + dateOnly.slice(6);
+    return isRealDate(iso) ? iso : null;
+  }
   const parts = dateOnly.split(/[\/\-. ]+/).slice(0, 3);
   if (parts.length !== 3 || parts.some((p) => !/^\d+$/.test(p))) return null;
   // Put the three parts in year, month, day order whatever order the bank used.
@@ -813,6 +837,32 @@ function guessDateOrder(samples) {
   return 'dmy'; // Quebec banks usually write day/month/year
 }
 
+// Drops the sentences some banks write above the table ("Following data is valid
+// as of..."): keeps everything from the first row, in the first 20, that has
+// column names we know, or a date and an amount. No such row: changes nothing.
+function skipBankIntro(rows) {
+  const start = rows.slice(0, 20).findIndex((row) => {
+    if (guessBankColumns([row]).hasHeader) return true;
+    const dateCol = row.findIndex((c) => parseBankDate(c, guessDateOrder([c])) !== null);
+    return dateCol >= 0 && row.some((c, i) => i !== dateCol && parseBankAmount(c) !== null);
+  });
+  return start > 0 ? rows.slice(start) : rows;
+}
+
+// Files with no column names and two money columns (out, then in, like TD and
+// CIBC): on every line exactly ONE of two side-by-side cells has an amount, and
+// both columns get used. Returns the "out" column's number, or -1.
+function findOutInPair(rows, dateCol) {
+  const width = Math.min(...rows.map((row) => row.length));
+  const filled = (row, i) => parseBankAmount(row[i]) !== null;
+  for (let i = 0; i + 1 < width; i += 1) {
+    if (i === dateCol || i + 1 === dateCol) continue;
+    const oneEach = rows.every((row) => (filled(row, i) && row[i + 1] === '') || (row[i] === '' && filled(row, i + 1)));
+    if (oneEach && rows.some((row) => filled(row, i)) && rows.some((row) => filled(row, i + 1))) return i;
+  }
+  return -1;
+}
+
 // Guesses which column is which from the header (French or English names)
 // or, without a header, from what the first line looks like.
 // Returns { hasHeader, date, amount, moneyIn, description } (column numbers, or -1).
@@ -823,7 +873,10 @@ function guessBankColumns(rows) {
   // "Transaction Date" or "Transaction Type" also contain "transaction", so
   // that word is only a last resort, and never the column already used for the date.
   const notDate = (pattern) => first.findIndex((cell, i) => i !== date && pattern.test(cell));
-  let description = notDate(/desc|libell|d[ée]tail|payee|b[ée]n[ée]ficiaire|memo/i);
+  let description = notDate(/desc|libell|d[ée]tail|payee|b[ée]n[ée]ficiaire/i);
+  // Tangerine has both: Name is the store, Memo is often "Rewards earned".
+  if (description < 0) description = notDate(/^(name|nom)$/i);
+  if (description < 0) description = notDate(/memo/i);
   if (description < 0) description = notDate(/transaction/i);
   const moneyIn = find(/d[ée]p[ôo]t|deposit|credit|cr[ée]dit|entr[ée]e/i);
   let amount = find(/montant|amount|retrait|withdraw|debit|d[ée]bit|sortie|cad/i);
@@ -837,25 +890,30 @@ function guessBankColumns(rows) {
   // lines: without that rule, an account number like 0123456 was read as $123,456.00.
   // [.,]\d{2} = the cents, \D*$ = then nothing but signs like "$" or ")" to the end.
   const showsCents = (c) => parseBankAmount(c) !== null && /[.,]\d{2}\D*$/.test(c);
-  const amountCol = first.findIndex((c, i) => i !== dateCol && parseBankAmount(c) !== null &&
+  const outCol = rows.length > 0 ? findOutInPair(rows, dateCol) : -1;
+  const amountCol = outCol >= 0 ? outCol : first.findIndex((c, i) => i !== dateCol && parseBankAmount(c) !== null &&
     rows.slice(0, 30).some((row) => showsCents(row[i])));
+  const inCol = outCol >= 0 ? outCol + 1 : -1;
   let descCol = -1;
   first.forEach((c, i) => {
-    if (i !== dateCol && i !== amountCol && (descCol < 0 || c.length > first[descCol].length)) descCol = i;
+    if (parseBankAmount(c) !== null) return; // a balance or an account number isn't a description
+    if (i !== dateCol && i !== amountCol && i !== inCol && (descCol < 0 || c.length > first[descCol].length)) descCol = i;
   });
-  return { hasHeader: false, date: dateCol, amount: amountCol, moneyIn: -1, description: descCol };
+  return { hasHeader: false, date: dateCol, amount: amountCol, moneyIn: inCol, description: descCol };
 }
 
 // Turns the file's rows into entry fields, using your column choices.
 // mapping = { hasHeader, date, amount, moneyIn, description, dateOrder, outIsNegative }
 // - One amount column: outIsNegative true means "-12.50" is spending (most banks).
 // - Two columns (moneyIn >= 0): `amount` is money out, `moneyIn` is money in.
-// Returns { items: [{ type, amountCents, date, note }], skipped } where skipped
-// counts lines that couldn't be read (no date, no amount, or 0).
+// Returns { items: [{ type, amountCents, date, note }], skipped, tooMany } where
+// skipped counts lines that couldn't be read (no date, no amount, or 0) and
+// tooMany the lines past the limit, which are left out.
 function bankRowsToItems(rows, mapping) {
   const items = [];
   let skipped = 0;
-  const body = (mapping.hasHeader ? rows.slice(1) : rows).slice(0, MAX_BANK_ROWS);
+  const allRows = mapping.hasHeader ? rows.slice(1) : rows;
+  const body = allRows.slice(0, MAX_BANK_ROWS);
   for (const row of body) {
     const date = parseBankDate(row[mapping.date] || '', mapping.dateOrder);
     let signed = null;
@@ -879,7 +937,7 @@ function bankRowsToItems(rows, mapping) {
     // space, and a backup (which trims notes) then gave back a different note.
     items.push({ type: signed < 0 ? 'expense' : 'income', amountCents: Math.abs(signed), date, note: cutText(note, MAX_NOTE_LENGTH).trim() });
   }
-  return { items, skipped };
+  return { items, skipped, tooMany: allRows.length - body.length };
 }
 
 // "Skip lines already imported": a line matches an entry with the same type,
@@ -1018,6 +1076,13 @@ function backupFileName(todayIsoDate) {
 function isRealDate(isoDate) {
   if (typeof isoDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return false;
   return addDays(isoDate, 0) === isoDate;
+}
+
+// For a date typed in a form: a real day, in a sensible year. Typing "27" for
+// the year gives the year 0027, and "20277" five digits: both used to be saved
+// in a month you could hardly get back to.
+function isSensibleDate(isoDate) {
+  return isRealDate(isoDate) && isoDate >= '1970-01-01' && isoDate <= '2100-12-31';
 }
 
 // Checks one entry from a backup file and returns a CLEAN copy, or null if it
@@ -1223,7 +1288,7 @@ function validateGoalInput(nameText, amountText, dateText, todayIsoDate) {
   // The date is optional: an empty box means "no date, whenever I get there".
   let targetDate = null;
   if (dateText) {
-    if (!isRealDate(dateText)) return { ok: false, field: 'date', message: 'That date doesn\'t look right. Pick one, or leave it empty.' };
+    if (!isSensibleDate(dateText)) return { ok: false, field: 'date', message: 'That date doesn\'t look right. Pick one, or leave it empty.' };
     // "2026-11-04" < "2026-11-05" works as text because of the YYYY-MM-DD format.
     if (dateText < todayIsoDate) return { ok: false, field: 'date', message: 'Pick today or a later date, or leave it empty.' };
     targetDate = dateText;
@@ -1485,8 +1550,10 @@ function goalAddedInMonth(goal, key) {
 // so the shares add up to at least the target. Using the start of the month
 // keeps the plan steady while you add money during the month.
 // No date, date passed, or already reached: nothing is planned (0).
-function goalMonthlyPlanCents(goal, key) {
-  if (goal.targetDate === null) return 0;
+// todayIsoDate is optional: with it, a date that passed earlier THIS month
+// counts as passed too (without it, only whole months are compared).
+function goalMonthlyPlanCents(goal, key, todayIsoDate = '') {
+  if (goal.targetDate === null || goal.targetDate < todayIsoDate) return 0;
   const targetKey = monthKey(goal.targetDate);
   if (targetKey < key) return 0; // the date has passed: no pressure, the UI says so calmly
 
@@ -1503,10 +1570,10 @@ function goalMonthlyPlanCents(goal, key) {
 // what you already added, whichever is bigger. Added money is gone from your
 // pocket; the rest of the plan is still to be added. Example: plan $50, added
 // $20 -> $50 set aside ($20 moved + $30 still to move). Added $80 -> $80.
-function goalsSetAsideCents(goals, key) {
+function goalsSetAsideCents(goals, key, todayIsoDate = '') {
   let total = 0;
   for (const goal of goals) {
-    total += Math.max(goalMonthlyPlanCents(goal, key), goalAddedInMonth(goal, key));
+    total += Math.max(goalMonthlyPlanCents(goal, key, todayIsoDate), goalAddedInMonth(goal, key));
   }
   return total;
 }
@@ -1568,7 +1635,7 @@ function billsDueThisMonthCents(bills, monthEntries, todayIsoDate) {
 function safeToSpend(monthEntries, goals, limits, todayIsoDate, bills = []) {
   const key = monthKey(todayIsoDate);
   const totals = monthTotals(monthEntries);
-  const goalsCents = goalsSetAsideCents(goals, key);
+  const goalsCents = goalsSetAsideCents(goals, key, todayIsoDate);
   // The Bills budget and the Bills list are two ways to plan the SAME bills, so
   // we keep the bigger one. Adding them would set the rent aside twice.
   const billsCents = Math.max(
@@ -1609,9 +1676,9 @@ function safeToSpendDetail(safe) {
 
 // The short line under a goal about this month: "This month's plan: $50.00 ($20.00 added)".
 // Empty text when the goal has no date or is reached.
-function goalPlanText(goal, key) {
+function goalPlanText(goal, key, todayIsoDate = '') {
   if (goal.targetDate === null || goalSavedCents(goal) >= goal.targetCents) return '';
-  if (monthKey(goal.targetDate) < key) return 'Date passed. No rush.';
+  if (monthKey(goal.targetDate) < key || goal.targetDate < todayIsoDate) return 'Date passed. No rush.';
   const planCents = goalMonthlyPlanCents(goal, key);
   const addedCents = goalAddedInMonth(goal, key);
   return formatCents(planCents) + ' this month' + (addedCents > 0 ? ' (' + formatCents(addedCents) + ' added)' : '');
@@ -1628,12 +1695,12 @@ function goalPlanText(goal, key) {
 // A finished month is a fair thing to look at.
 // key: this month ("2026-12"). createdKey: the month the goal was made, so a
 // goal made last month (only part of a month to save) is never called behind.
-function goalStatus(goal, key, createdKey) {
+function goalStatus(goal, key, createdKey, todayIsoDate = '') {
   const savedCents = goalSavedCents(goal);
   if (savedCents >= goal.targetCents) return 'reached';
   if (savedCents === 0) return 'empty';
   if (goal.targetDate === null) return 'on-track';
-  if (monthKey(goal.targetDate) < key) return 'behind';
+  if (monthKey(goal.targetDate) < key || goal.targetDate < todayIsoDate) return 'behind';
 
   // Already added this month's share: on track whatever happened before.
   const planNow = goalMonthlyPlanCents(goal, key);
@@ -2239,6 +2306,7 @@ if (typeof module !== 'undefined' && module.exports) {
     wordsOf,
     paymentMatchesBill,
     priceIncreases,
+    dismissKey,
     billWithAmount,
     firstSteps,
     showFirstSteps,
@@ -2310,6 +2378,7 @@ if (typeof module !== 'undefined' && module.exports) {
     guessDateOrder,
     decodeBankText,
     guessBankColumns,
+    skipBankIntro,
     bankRowsToItems,
     onlyNewItems,
     lookAlikeCount,
@@ -2340,6 +2409,7 @@ if (typeof module !== 'undefined' && module.exports) {
     buildBackup,
     backupFileName,
     isRealDate,
+    isSensibleDate,
     cleanImportedEntry,
     parseBackup,
     mergeEntries,

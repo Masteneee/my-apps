@@ -61,6 +61,9 @@ function drawDonut(box, arcs, bigText, smallText, label) {
 
   const big = svgEl('text', { x: c, y: c + 4, 'text-anchor': 'middle', class: 'donut-big' });
   big.textContent = bigText;
+  // The hole is 130 wide. In the receipt font a character is about 0.6 of the
+  // font size, so a long total gets smaller letters instead of covering the ring.
+  big.style.fontSize = Math.min(26, 118 / (0.6 * bigText.length)) + 'px';
   const small = svgEl('text', { x: c, y: c + 26, 'text-anchor': 'middle', class: 'donut-small' });
   small.textContent = smallText;
   svg.append(big, small);

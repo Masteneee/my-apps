@@ -15,6 +15,7 @@ const categoryButtonsBox = document.getElementById('category-buttons');
 const noteInput = document.getElementById('note');
 const dateInput = document.getElementById('date');
 const formMessage = document.getElementById('form-message');
+const dateMessage = document.getElementById('date-message');
 const saveButton = document.getElementById('save-button');
 const cancelEditButton = document.getElementById('cancel-edit');
 const deleteArea = document.getElementById('delete-area');
@@ -209,6 +210,7 @@ function setType(type) {
 
 // Puts the form back to "Add an entry" with empty fields and today's date.
 function resetForm() {
+  dateMessage.textContent = '';
   editingId = null;
   formTitle.textContent = 'New entry';
   saveButton.textContent = 'Save';
@@ -314,7 +316,7 @@ function renderPunchCard(today) {
 
 // The month name, and which switcher buttons make sense right now.
 function renderMonthSwitcher(range, isThisMonth) {
-  monthHeading.textContent = isThisMonth ? 'This month' : 'Looking back';
+  monthHeading.textContent = isThisMonth ? 'This month' : viewedMonth > monthKey(todayISO()) ? 'Looking ahead' : 'Looking back';
   monthLabelText.textContent = monthLabel(viewedMonth);
   // "disabled" greys out a button and makes it ignore clicks.
   // Months are "YYYY-MM" text, which sorts like dates, so <= and >= work on them.
@@ -431,6 +433,7 @@ function renderCharts(monthEntries, previousEntries, today, isThisMonth) {
   const lastRunning = runningTotal(dailySpending(previousEntries, previousKey));
   const hasPace = thisDays.some((c) => c > 0) || lastRunning.some((c) => c > 0);
   paceCard.hidden = !hasPace;
+  document.getElementById('pace-this-label').textContent = isThisMonth ? 'This month' : monthLabel(viewedMonth).split(' ')[0];
   paceLastLabel.textContent = monthLabel(previousKey).split(' ')[0];
   if (hasPace) {
     drawPace(paceBox, runningTotal(thisDays), lastRunning, daysSoFar,
@@ -473,8 +476,10 @@ function renderCategoryTrend(todayKey) {
 // "Food: $40 less than last month", one line per category.
 // This month is compared with the SAME days of last month
 // (dayNumber = today's day), a past month with the whole month before.
-function renderComparison(monthEntries, allPreviousEntries, todayKey, dayNumber) {
+function renderComparison(allMonthEntries, allPreviousEntries, todayKey, dayNumber) {
   const otherMonthName = previousMonthName(viewedMonth, todayKey);
+  // Both sides stop at today: rent already entered for the 28th isn't "more than last month" on the 2nd.
+  const monthEntries = dayNumber === null ? allMonthEntries : entriesUpToDay(allMonthEntries, dayNumber);
   const previousEntries = dayNumber === null ? allPreviousEntries : entriesUpToDay(allPreviousEntries, dayNumber);
   const rows = compareCategories(monthEntries, previousEntries);
   const previousOut = monthTotals(previousEntries).outCents;
@@ -495,17 +500,17 @@ function renderComparison(monthEntries, allPreviousEntries, todayKey, dayNumber)
 
   // First line: all spending together.
   const totalDiff = monthTotals(monthEntries).outCents - previousOut;
-  compareList.appendChild(makeCompareRow('All spending', totalDiff, true));
+  compareList.appendChild(makeCompareRow('All spending', totalDiff, true, otherMonthName));
 
   for (const row of rows) {
     const name = (CATEGORY_ICONS[row.category] || '') + ' ' + row.category;
-    compareList.appendChild(makeCompareRow(name, row.diffCents, false));
+    compareList.appendChild(makeCompareRow(name, row.diffCents, false, otherMonthName));
   }
 }
 
 // "▲ $12" or "▼ $8" instead of a full sentence. Same colour
 // either way: spending more isn't an emergency.
-function makeCompareRow(name, diffCents, isTotal) {
+function makeCompareRow(name, diffCents, isTotal, otherMonthName) {
   const item = document.createElement('li');
   item.className = 'compare-row' + (isTotal ? ' compare-total' : '');
   const nameSpan = document.createElement('span');
@@ -516,7 +521,7 @@ function makeCompareRow(name, diffCents, isTotal) {
   diffSpan.textContent = diffCents === 0 ? 'same'
     : (diffCents > 0 ? '▲ ' : '▼ ') + formatCentsShort(Math.abs(diffCents));
   // Screen readers get the full sentence.
-  diffSpan.setAttribute('aria-label', comparisonText(diffCents, 'last month'));
+  diffSpan.setAttribute('aria-label', comparisonText(diffCents, otherMonthName));
   item.append(nameSpan, diffSpan);
   return item;
 }
@@ -599,6 +604,8 @@ function handleSubmit(event) {
   event.preventDefault();
 
   clearFieldErrors(form);
+  formMessage.textContent = '';
+  dateMessage.textContent = '';
   const amountCents = parseAmountToCents(amountInput.value);
   if (amountCents === null) {
     showFieldError(amountInput, formMessage, 'Type an amount, like 12.50.');
@@ -610,6 +617,13 @@ function handleSubmit(event) {
     // the next Tab or tap is a pick.
     const firstCategory = categoryButtonsBox.querySelector('.category-button');
     if (firstCategory) firstCategory.focus();
+    return;
+  }
+
+  // badInput: the box holds something that isn't a date (Feb 30, half a date).
+  // Its value is then '', the same as an empty box, so we have to ask.
+  if (dateInput.validity.badInput || (dateInput.value !== '' && !isSensibleDate(dateInput.value))) {
+    showFieldError(dateInput, dateMessage, 'Check the date.');
     return;
   }
 
@@ -664,6 +678,7 @@ function startEditing(id) {
   deleteButton.hidden = false;
   deleteConfirm.hidden = true;
   formMessage.textContent = '';
+  dateMessage.textContent = '';
 
   render(); // to highlight the entry being edited
   // render() just replaced the button that was clicked with a new one, so the
@@ -755,9 +770,18 @@ entrySheet.addEventListener('cancel', (event) => {
 });
 
 // Tapping the dim area outside the sheet closes it, like on a phone.
-// A click on the dialog itself (not on something inside it) means the backdrop.
+// The sheet's own edge also counts as "the dialog itself", so we compare with its
+// box. Both the press and the release must be outside: selecting the note's text
+// with a mouse can end outside, and that used to throw away what you typed.
+function isOutsideSheet(event) {
+  const box = entrySheet.getBoundingClientRect();
+  return event.target === entrySheet &&
+    (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom);
+}
+let pressedOutsideSheet = false;
+entrySheet.addEventListener('pointerdown', (event) => { pressedOutsideSheet = isOutsideSheet(event); });
 entrySheet.addEventListener('click', (event) => {
-  if (event.target === entrySheet) closeSheet();
+  if (pressedOutsideSheet && isOutsideSheet(event)) closeSheet();
 });
 
 deleteButton.addEventListener('click', () => {
@@ -1051,7 +1075,7 @@ function renderGoals() {
     // One of four states (logic.js goalStatus). The class colours the bar and
     // the stamp; the stamp also prints the word, so colour is never the only clue.
     const createdKey = monthKey(todayISO(new Date(goal.createdAt)));
-    const state = goalStatus(goal, monthKey(todayISO()), createdKey);
+    const state = goalStatus(goal, monthKey(todayISO()), createdKey, todayISO());
 
     const item = document.createElement('li');
     item.className = 'goal is-' + state;
@@ -1094,7 +1118,7 @@ function renderGoals() {
     // What this goal needs this month (it's part of "safe to spend").
     const plan = document.createElement('p');
     plan.className = 'goal-detail';
-    plan.textContent = goalPlanText(goal, monthKey(todayISO()));
+    plan.textContent = goalPlanText(goal, monthKey(todayISO()), todayISO());
     plan.hidden = plan.textContent === '';
 
     // The picture sits on the left; the name, bar and details on the right.
@@ -1283,6 +1307,11 @@ goalForm.addEventListener('submit', (event) => {
     showFieldError(goalFields[result.field] || goalNameInput, goalMessage, result.message);
     return;
   }
+  // Half a date (no year yet) looks empty to us, but it isn't: ask instead of dropping it.
+  if (goalDateInput.validity.badInput) {
+    showFieldError(goalDateInput, goalMessage, 'Finish the date, or empty it.');
+    return;
+  }
   // An empty choice means "guess from the name" (stored as null).
   const picture = GOAL_PICTURES[goalPictureInput.value] ? goalPictureInput.value : null;
   const goal = { id: makeId(), ...result.fields, deposits: [], createdAt: Date.now(), picture };
@@ -1310,6 +1339,7 @@ goalList.addEventListener('submit', (event) => {
     if (box) {
       box.setAttribute('aria-invalid', 'true');
       box.setAttribute('aria-describedby', 'goal-notice-' + goalId);
+      box.focus(); // right where the fix is, like showFieldError
     }
     return;
   }
@@ -1327,6 +1357,11 @@ goalList.addEventListener('submit', (event) => {
   // Announce only now that we know if the save worked, so a screen reader
   // never hears "Added" when the browser refused to keep it.
   announce(goalNotice.text);
+  // The redraw replaced the "Add money" button you pressed. Focus the new one
+  // (not the box: that would pop up a phone's keyboard).
+  if (document.activeElement === document.body) {
+    goalList.querySelector('.deposit-form[data-id="' + CSS.escape(goalId) + '"] button')?.focus({ preventScroll: true });
+  }
 });
 
 goalList.addEventListener('click', (event) => {
@@ -1478,10 +1513,12 @@ async function handleImportFile() {
 
 // ---------- Quick add from recent ----------
 const recentRow = document.getElementById('recent-row');
+let shownRecents = []; // what the chips on screen stand for, even if another tab adds an entry meanwhile
 
 // Only when adding a new expense (not when editing, not for income).
 function renderRecentRow() {
   const recents = editingId === null && currentType === 'expense' ? recentExpenses(entries) : [];
+  shownRecents = recents;
   recentRow.hidden = recents.length === 0;
   recentRow.innerHTML = '';
   recents.forEach((recent, i) => {
@@ -1498,7 +1535,7 @@ function renderRecentRow() {
 recentRow.addEventListener('click', (event) => {
   const button = event.target.closest('button[data-index]');
   if (!button) return;
-  const recent = recentExpenses(entries)[Number(button.dataset.index)];
+  const recent = shownRecents[Number(button.dataset.index)];
   if (!recent) return;
   const today = todayISO();
   const entry = { id: makeId(), type: 'expense', ...recent, date: today, createdAt: Date.now() };
@@ -1541,8 +1578,13 @@ function fillBankSelects(guess) {
   });
   const values = [guess.date, guess.amount, guess.moneyIn, guess.description];
   bankSelects.forEach((select, n) => { select.value = String(values[n]); });
+  // Back to the usual choice: a card file's "no minus" must not carry over to
+  // the next file, where it would turn pay into spending.
+  document.getElementById('bank-sign').value = 'negative';
   document.getElementById('bank-header').checked = guess.hasHeader;
-  const dates = (guess.hasHeader ? bankRows.slice(1) : bankRows).slice(0, 30).map((row) => row[guess.date] || '');
+  // Every line, not a sample: a file that starts on the 1st to the 12th only
+  // shows which number is the month further down.
+  const dates = (guess.hasHeader ? bankRows.slice(1) : bankRows).map((row) => row[guess.date] || '');
   document.getElementById('bank-order').value = guessDateOrder(dates);
 }
 
@@ -1553,7 +1595,7 @@ function renderBankPreview() {
   const twoColumns = mapping.moneyIn >= 0;
   document.getElementById('bank-sign').hidden = twoColumns;
   document.querySelector('label[for="bank-sign"]').hidden = twoColumns;
-  const { items, skipped } = bankRowsToItems(bankRows, mapping);
+  const { items, skipped, tooMany } = bankRowsToItems(bankRows, mapping);
   const { fresh, alreadyHere } = onlyNewItems(entries, items);
   const list = document.getElementById('bank-preview');
   list.innerHTML = '';
@@ -1570,10 +1612,15 @@ function renderBankPreview() {
   }
   if (alreadyHere > 0) parts.push(alreadyHere + ' already here');
   if (skipped > 0) parts.push(skipped + ' unreadable');
+  if (tooMany > 0) parts.push('the last ' + tooMany + ' lines don\'t fit: split the file');
   // No amount column: every line would be "unreadable", so say what to do instead.
   document.getElementById('bank-summary').textContent = mapping.amount < 0 ? 'Pick the amount column.' : parts.join(' · ');
   document.getElementById('bank-import').disabled = fresh.length === 0;
 }
+
+// Picking the same file again (after fixing it) isn't a "change" for the browser,
+// unless the box is emptied first.
+bankFile.addEventListener('click', () => { bankFile.value = ''; });
 
 bankFile.addEventListener('change', async () => {
   const file = bankFile.files[0];
@@ -1597,7 +1644,7 @@ bankFile.addEventListener('change', async () => {
   // Reading takes a moment. If you picked ANOTHER file meanwhile, this older
   // answer arrives late: drop it, so it can't replace the file you picked last.
   if (bankFile.files[0] !== file) return;
-  bankRows = parseCsv(text);
+  bankRows = skipBankIntro(parseCsv(text));
   const guess = guessBankColumns(bankRows);
   if (bankRows.length === 0 || (bankRows[0] || []).length < 2) {
     bankMessage.textContent = 'This doesn\'t look like a CSV file with columns. Nothing was changed.';
@@ -1813,7 +1860,7 @@ function renderPriceAlerts(today) {
     dismiss.type = 'button';
     dismiss.className = 'quiet-button';
     dismiss.dataset.priceAction = 'dismiss';
-    dismiss.dataset.entryId = found.entry.id;
+    dismiss.dataset.dismissKey = dismissKey(found.bill, found.entry);
     dismiss.textContent = 'Not a price change';
     buttons.append(update, dismiss);
 
@@ -1829,12 +1876,17 @@ priceAlerts.addEventListener('click', (event) => {
     // data-* attributes only hold text, so the amount comes back as "1599".
     const cents = Number(button.dataset.cents);
     const ok = commitBills(bills.map((bill) => (bill.id === button.dataset.billId ? billWithAmount(bill, cents) : bill)));
-    billMessage.textContent = ok ? 'Bill updated to ' + formatCents(cents) + '.' : 'Updated for now, but this browser would not save it.';
+    // The toast, not the "New bill" box: that box is usually closed.
+    showMessage(ok ? 'Bill updated to ' + formatCents(cents) + '.' : 'Updated for now, but this browser would not save it.');
   } else {
-    priceDismissed = [...priceDismissed, button.dataset.entryId];
+    priceDismissed = [...priceDismissed, button.dataset.dismissKey];
     savePriceDismissed(priceDismissed);
     render();
   }
+  // The slip is gone: go to the next one, or to the Bills title.
+  const nextSlip = priceAlerts.querySelector('button');
+  if (nextSlip) nextSlip.focus();
+  else focusHeading(document.getElementById('bills-title'));
 });
 
 function commitBills(newBills) {

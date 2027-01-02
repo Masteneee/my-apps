@@ -1570,3 +1570,28 @@ a:focus-visible,
   }
   .fab { right: max(20px, calc(50% - 33rem - 76px)); } /* the column is twice as wide here */
 }
+
+/* ---------- Long words and big text ----------
+   Some people set their text to 200%. Rows then need more room than a phone
+   has, so they wrap onto a second line instead of overlapping or pushing the
+   page sideways. At normal size nothing changes. */
+.goal-name, .form-message, .delete-confirm p, #whatif-goal, .price-slip p { overflow-wrap: anywhere; } /* a pasted link has no spaces to break at */
+.app-header, .legend-row, .compare-row, .goal-top, .sheet-top { flex-wrap: wrap; }
+h1 { white-space: normal; }
+.legend-row { display: flex; }
+.legend-name { flex: 1 1 auto; }
+.legend-percent { width: 3rem; }
+.entry { flex-wrap: wrap; }
+.entry-middle { flex: 1 1 5rem; }   /* 5rem is enough for "Transport" */
+.entry-right { margin-left: auto; }
+/* Three columns, or fewer when a button would be narrower than 5.2rem. */
+.category-grid { grid-template-columns: repeat(auto-fit, minmax(max(5.2rem, (100% - 16px) / 3), 1fr)); }
+.punch { grid-template-columns: 34px minmax(0, 1fr); overflow-wrap: anywhere; }
+.punch-grid > * { min-width: 0; }
+.safe-value { font-size: min(3rem, 13vw); }   /* vw = a share of the screen's width, so the big number always fits */
+.table-scroll { overflow-x: auto; }              /* a table too wide slides inside its card */
+
+/* The amount's message sits right under it, without a gap while it's empty. */
+.sheet .amount-input { margin-bottom: 0; }
+#form-message { margin: 0 0 4px; text-align: center; }
+#date-message { margin: 4px 0; }

@@ -1808,6 +1808,73 @@ test('categoryTrend: six months per category, average of finished months you use
   assert.deepStrictEqual(logic.categoryTrend([], '2027-01', '2027-01'), []);
 });
 
+// ---------- Four testers (Jan 2) ----------
+
+test('isSensibleDate: refuses a 2-digit or 5-digit year', () => {
+  assert.strictEqual(logic.isSensibleDate('2027-01-02'), true);
+  for (const bad of ['0027-01-02', '20277-01-01', '2027-02-30', '']) assert.strictEqual(logic.isSensibleDate(bad), false, bad);
+});
+
+test('priceIncreases: quiet about a payment older than the bill, or a twin bill\'s price', () => {
+  const bill = (id, name, amountCents, createdAt) => ({ id, name, amountCents, period: 'month', firstDue: '2027-01-05', createdAt });
+  const pay = (note, amountCents, createdAt) => [{ id: 'e1', type: 'expense', amountCents, note, date: '2027-01-02', createdAt }];
+  // Paid $45, then removed the bill and added it again at $35: a cheaper plan.
+  assert.deepStrictEqual(logic.priceIncreases([bill('b', 'Phone', 3500, 20)], pay('Phone', 4500, 10), '2027-01-03', []), []);
+  // Two "Phone" bills, $35 and $45: a $45 payment is the second one.
+  assert.deepStrictEqual(logic.priceIncreases([bill('b', 'Phone', 3500, 1), bill('c', 'Phone', 4500, 1)], pay('Phone', 4500, 10), '2027-01-03', []), []);
+  // Waving off one bill's slip leaves the other bill's.
+  const two = [bill('f', 'Fido', 4000, 1), bill('i', 'Internet', 5000, 1)];
+  const entries = pay('Fido internet', 5500, 10);
+  assert.deepStrictEqual(logic.priceIncreases(two, entries, '2027-01-03', [logic.dismissKey(two[0], entries[0])]).map((f) => f.bill.id), ['i']);
+});
+
+test('a goal date that passed earlier this month sets nothing aside', () => {
+  const goal = { id: 'g', name: 'Gift', targetCents: 20000, targetDate: '2027-01-10', deposits: [], createdAt: 1 };
+  const income = [{ id: 'a', type: 'income', amountCents: 50000, category: 'Job', note: '', date: '2027-01-02', createdAt: 1 }];
+  assert.strictEqual(logic.safeToSpend(income, [goal], {}, '2027-01-10').goalsCents, 20000); // still today
+  assert.strictEqual(logic.safeToSpend(income, [goal], {}, '2027-01-20').goalsCents, 0);
+  assert.strictEqual(logic.goalPlanText(goal, '2027-01', '2027-01-20'), 'Date passed. No rush.');
+  const started = { ...goal, deposits: [{ amountCents: 500, date: '2027-01-02' }] };
+  assert.strictEqual(logic.goalStatus(started, '2027-01', '2027-01', '2027-01-20'), 'behind');
+});
+
+test('bank files: sentences above the table and dates like 20261215 (BMO)', () => {
+  const text = 'Following data is valid as of 20261231 (Year/Month/Day)\n\n' +
+    'First Bank Card,Transaction Type,Date Posted, Transaction Amount,Description\n' +
+    "'500766',DEBIT,20261215,-12.5,TIM HORTONS\n'500766',CREDIT,20261216,500.0,PAY\n";
+  const rows = logic.skipBankIntro(logic.parseCsv(text));
+  const guess = logic.guessBankColumns(rows);
+  const { items, skipped } = logic.bankRowsToItems(rows, { ...guess, dateOrder: 'ymd', outIsNegative: true });
+  assert.strictEqual(skipped, 0);
+  assert.deepStrictEqual(items.map((i) => [i.type, i.amountCents, i.date, i.note]),
+    [['expense', 1250, '2026-12-15', 'TIM HORTONS'], ['income', 50000, '2026-12-16', 'PAY']]);
+  assert.strictEqual(logic.parseBankDate('20261315', 'ymd'), null); // no month 13
+  // A normal file keeps every row.
+  const plain = logic.parseCsv('Date,Description,Amount\n2026-12-01,IGA,-45.10');
+  assert.strictEqual(logic.skipBankIntro(plain), plain);
+});
+
+test('bank files: an inch mark is text, not an opening quote', () => {
+  const rows = logic.parseCsv('2026-12-01,PIZZA 12" EXTRA,-20.00\n2026-12-02,"Bus, 24",-3.75\n2026-12-03,IGA,-45.10');
+  assert.deepStrictEqual(rows.map((r) => r[1]), ['PIZZA 12" EXTRA', 'Bus, 24', 'IGA']);
+});
+
+test('bank files: no names, and separate out and in columns (TD, CIBC)', () => {
+  const rows = logic.parseCsv('12/15/2026,TIM HORTONS,4.50,,995.50\n12/16/2026,PAY,,500.00,1495.50\n12/17/2026,IGA,45.10,,1450.40');
+  const guess = logic.guessBankColumns(rows);
+  assert.deepStrictEqual(guess, { hasHeader: false, date: 0, amount: 2, moneyIn: 3, description: 1 });
+  const { items } = logic.bankRowsToItems(rows, { ...guess, dateOrder: 'mdy', outIsNegative: true });
+  assert.deepStrictEqual(items.map((i) => i.type), ['expense', 'income', 'expense']);
+});
+
+test('bank files: Tangerine\'s Name column is the note, and lines past the limit are counted', () => {
+  const guess = logic.guessBankColumns([['Date', 'Transaction', 'Name', 'Memo', 'Amount']]);
+  assert.strictEqual(guess.description, 2);
+  const rows = Array.from({ length: 5003 }, () => ['2026-12-01', 'x', '-1.00']);
+  const result = logic.bankRowsToItems(rows, { hasHeader: false, date: 0, amount: 2, moneyIn: -1, description: 1, dateOrder: 'ymd', outIsNegative: true });
+  assert.deepStrictEqual([result.items.length, result.tooMany], [5000, 3]);
+});
+
 test('billWithAmount keeps the id and due dates', () => {
   const bill = { id: 'b1', name: 'Gym', amountCents: 2000, period: 'month', firstDue: '2026-01-31', createdAt: 5 };
   assert.deepStrictEqual(logic.billWithAmount(bill, 2500), { ...bill, amountCents: 2500 });

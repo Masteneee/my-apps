@@ -197,10 +197,10 @@
          for what happened this month. -->
     <section id="leftover-card" class="card" aria-labelledby="leftover-title" hidden>
       <h2 id="leftover-title">What if you set <span id="leftover-amount"></span> aside every month?</h2>
-      <table class="whatif-table">
+      <div class="table-scroll" tabindex="0" role="group" aria-label="Examples over the years"><table class="whatif-table">
         <thead><tr><th scope="col">After</th><th scope="col">You put in</th><th scope="col">At 3% a year</th><th scope="col">At 6% a year</th></tr></thead>
         <tbody id="leftover-rows"></tbody>
-      </table>
+      </table></div>
       <p class="muted small">Examples, not predictions, in CAD. Real years go up and down (some drop 30%+), and past results don't predict the future.</p>
     </section>
 
@@ -333,6 +333,8 @@
              inputmode="decimal" still shows the number keyboard on phones. -->
         <input id="amount" class="amount-input" type="text" inputmode="decimal" aria-required="true"
                autocomplete="off" placeholder="$0.00">
+        <!-- Right under the amount: at the bottom it was off screen on a phone held sideways. -->
+        <p id="form-message" class="form-message" role="status" aria-live="polite"></p>
 
         <fieldset class="category-field">
           <legend class="visually-hidden">Category (required)</legend>
@@ -344,8 +346,7 @@
 
         <label for="date" class="visually-hidden">Date</label>
         <input id="date" type="date">
-
-        <p id="form-message" class="form-message" role="status" aria-live="polite"></p>
+        <p id="date-message" class="form-message" role="status" aria-live="polite"></p>
 
         <div class="form-actions">
           <button type="submit" id="save-button" class="primary-button wide">Save</button>
@@ -367,8 +368,6 @@
     </dialog>
     <button type="button" id="add-button" class="fab" aria-label="Add an entry">+</button>
     <p id="toast" class="toast" role="status" aria-live="polite"></p>
-    <!-- Screen readers only (accessibility pass 2): news for parts that are redrawn. -->
-    <p id="announcer" class="visually-hidden" role="status"></p>
     </div>
 
     <!-- Practice investing with fake money. -->
@@ -378,10 +377,10 @@
       <section id="whatif-card" class="card" aria-labelledby="whatif-title" hidden>
         <h2 id="whatif-title">What could <span id="whatif-amount"></span> become?</h2>
         <p id="whatif-goal" class="muted small"></p>
-        <table class="whatif-table">
+        <div class="table-scroll" tabindex="0" role="group" aria-label="Examples over the years"><table class="whatif-table">
           <thead><tr><th scope="col">After</th><th scope="col">At 3% a year</th><th scope="col">At 6% a year</th></tr></thead>
           <tbody id="whatif-rows"></tbody>
-        </table>
+        </table></div>
         <p class="muted small">Examples, not predictions. 3% ≈ a savings account, 6% ≈ a broad fund long-term. Some years drop 30%+.</p>
         <div class="form-actions">
           <button type="button" id="whatif-add" class="primary-button">Add to wallet</button>
@@ -495,6 +494,9 @@
       </div>
     </div>
   </main>
+  <!-- Screen readers only: news for parts that are redrawn. Outside both panels,
+       because text inside a hidden panel is never read out. -->
+  <p id="announcer" class="visually-hidden" role="status"></p>
 
   <!-- Plain scripts, loaded in this order (no modules, so it works from file://).
        logic.js first because storage.js and app.js use its functions. -->
