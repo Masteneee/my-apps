@@ -1927,7 +1927,7 @@ The automatic checker (axe) already passed: every box had a label, every card a 
 
 **When it can still be too low:** a payment the app can't recognise (another amount without the name, or a category other than Bills without the name), a bill that cost less than its amount in the list (the rest looks like it's still to pay), a bill paid at the end of the month before, two bills with the same name, or a Bills budget with the rent logged under another category (imported lines start as "Other"). Putting the bill's name in the note and picking "Bills" fixes the payments the app didn't recognise. For a cheaper bill, remove it from the list and add it again with the new amount. **When it can be too high:** an expense in "Bills" that happens to cost exactly the same as an unpaid bill counts as its payment.
 
-**Still open:** files with no header and two columns (out and in) need you to pick the "in" column. We have no real file to check a guess against.
+**Was open, done Jan 2:** files with no header and two columns (out and in) are now recognised, because no line fills both columns. Made-up files only: we still have no real one, so check the preview.
 
 **Files:** `logic.js` (`billsDueThisMonthCents`, `safeToSpend`, `decodeBankText`, `guessBankColumns`, `lookAlikeCount`), `app.js`, `tests.js`. 222 tests before, 232 now.
 
@@ -2025,3 +2025,37 @@ const counted = months.filter((month) => month.finished && month.key >= firstKey
 2. You add an entry on the phone. Does it show on your computer?
 
 **Answers.** 1. Browsers only allow service workers on https (or localhost). 2. No, each browser keeps its own data until you export and import.
+
+## Four testers (Jan 2)
+
+**What happened.** Four testers each took a part of the app and used it like a careless person on a phone. Two others then reviewed the fixes, and found that some fixes had broken something else. The main ones:
+
+- **Dates.** Typing "27" as the year saved an entry in the year 0027, and five digits made it vanish. The form now says "Check the date."
+- **Bank files.** "Spending shows as" stayed on from the last file and could swap pay and spending. Month/day files starting early in the month were misread. Sentences above the table, dates like `20261215`, and an inch mark (`PIZZA 12"`) now work.
+- **vs last month** counted rent already entered for later this month.
+- **The sheet** closed when you tapped its edge, and your typing was lost.
+- **Bills.** No false "went up" when you add a bill again at a cheaper price.
+- **Keyboard and big text.** Focus no longer jumps to the top after a button disappears, and 200% text wraps instead of sliding sideways.
+
+**The concept: an empty value can mean two things.** A date box with half a date in it gives `value === ''`, exactly like an empty box. The app took that as "use today". The browser knows the difference, you just have to ask:
+
+```js
+if (dateInput.validity.badInput) { /* something is typed, but it isn't a date */ }
+```
+
+**Second concept: a regression.** That's when a fix breaks something that worked. Reading every date in the bank file (instead of 30) fixed one bug, but a last line "Total for period" was then taken for a date. That's why someone else reviews, and why each fix gets a test.
+
+**Decisions.**
+- A payment logged before its bill was added never sets off "went up": the price you typed is newer.
+- Paying LAST month's bill late counts as this month's payment, so Safe to spend can be too high until the next one. The app can't know which month you meant. Date the payment in the month it was for.
+- The bank limit stays at 5,000 lines, but the preview now says how many are left out.
+
+**Files.** `logic.js`, `app.js`, `practice.js`, `charts.js`, `index.html`, `style.css`, `tests.js` (9 new tests).
+
+**Quiz.**
+1. Why did "Feb 30" used to save as today?
+2. What is a regression?
+
+**Answers.** 1. The box's value was empty, and empty means today. 2. Something that worked before a change and doesn't after it.
+
+**Try it yourself.** In `charts.js`, set the donut's font size back to a fixed `26px` and log $1,234.50. What happens to the ring?

@@ -637,15 +637,15 @@ function priceIncreases(bills, entries, todayIsoDate, dismissedIds) {
       .filter((e) => e.type === 'expense' && e.date <= todayIsoDate && isBillsOwnPayment(e.note, bill, bills) &&
         // Logged before the bill was added: the price you typed is the newer news
         // (you switched to a cheaper plan and added the bill again).
-        e.createdAt >= bill.createdAt)
+        e.createdAt >= bill.createdAt &&
+        // Two bills with the same name ("Phone" for you and for a parent): a
+        // payment of exactly the other one's price is the other one's.
+        !bills.some((other) => other.id !== bill.id && wordsOf(other.name) === wordsOf(bill.name) && other.amountCents === e.amountCents))
       // Newest date first; on the same date, the one added last wins.
       .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.createdAt - a.createdAt));
     const latest = matches[0];
     // Just the entry's id is how wave-offs were saved before Jan 2.
     if (!latest || dismissed.has(latest.id) || dismissed.has(dismissKey(bill, latest))) continue;
-    // Two bills with the same name ("Phone" for you and for a parent): this
-    // payment is exactly the other one's price, so nothing went up.
-    if (bills.some((other) => wordsOf(other.name) === wordsOf(bill.name) && other.amountCents === latest.amountCents)) continue;
     if (daysFromTo(latest.date, todayIsoDate) > PRICE_LOOKBACK_DAYS[bill.period]) continue;
     if (latest.amountCents <= bill.amountCents) continue;
     if (latest.amountCents > bill.amountCents * PRICE_MAX_RATIO) continue;
@@ -736,22 +736,21 @@ function decodeBankText(bytes) {
 }
 
 // Splits CSV text into rows of cells. Handles "quoted, cells" and "" (a quote
-// inside quotes). The separator is whichever of , ; or tab appears most in
-// the first line of the table. Empty lines are dropped.
+// inside quotes). The separator (, ; or tab) is guessed from the
+// first 20 lines. Empty lines are dropped.
 function parseCsv(text) {
-  // Some banks write a sentence or two above the table, so judge by the first
-  // line (of 20) that really has columns, and by line 1 if none does.
-  const lines = text.split(/\r\n|\r|\n/, 20);
-  const outside = (line) => line.replace(/"[^"]*"/g, '');
-  const firstLine = lines.find((line) => [';', ',', '\t'].some((ch) => outside(line).split(ch).length > 2)) || lines[0];
   // Count separators OUTSIDE quotes only: in "Café, croissant";"-12,50" the
   // commas are text, and the ; is the real separator. /"[^"]*"/g removes
   // every quoted part before counting.
-  const outsideQuotes = outside(firstLine);
-  const count = (ch) => outsideQuotes.split(ch).length - 1;
-  // On a tie, ; wins: a file that uses ; at all does it because its amounts
-  // use the comma as the decimal mark (French style: -3,25).
-  const separator = [';', ',', '\t'].sort((a, b) => count(b) - count(a))[0];
+  const lines = text.split(/\r\n|\r|\n/, 20).map((line) => line.replace(/"[^"]*"/g, ''));
+  const count = (line, ch) => line.split(ch).length - 1;
+  // Some banks write a sentence or two above the table, so one line isn't enough:
+  // the separator is the one that cuts the most lines into 3 cells or more.
+  const tableLines = (ch) => lines.filter((line) => count(line, ch) >= 2).length;
+  // On a tie (or a file with 2 columns), look at how many there are on line 1.
+  // Still a tie: ; wins, because a file that uses ; at all does it because its
+  // amounts use the comma as the decimal mark (French style: -3,25).
+  const separator = [';', ',', '\t'].sort((a, b) => tableLines(b) - tableLines(a) || count(lines[0], b) - count(lines[0], a))[0];
 
   const rows = [];
   let row = [];
@@ -829,7 +828,9 @@ function parseBankDate(text, order) {
 // Guesses the date order from a few sample dates. A part bigger than 12 can't
 // be a month, which usually settles it. Year first when the first part has 4 digits.
 function guessDateOrder(samples) {
-  const split = samples.map((s) => String(s).trim().split(/[\/\-. ]+/)).filter((p) => p.length >= 3);
+  const split = samples.map((s) => String(s).trim().split(/[\/\-. ]+/))
+    // Only real-looking dates: a last line like "Total for period" has three parts too.
+    .filter((p) => p.length >= 3 && p.slice(0, 3).every((part) => /^\d/.test(part)));
   if (split.length === 0) return 'ymd';
   if (split.every((p) => p[0].length === 4)) return 'ymd';
   if (split.some((p) => Number(p[0]) > 12)) return 'dmy';
@@ -850,15 +851,19 @@ function skipBankIntro(rows) {
 }
 
 // Files with no column names and two money columns (out, then in, like TD and
-// CIBC): on every line exactly ONE of two side-by-side cells has an amount, and
-// both columns get used. Returns the "out" column's number, or -1.
+// CIBC): no line has an amount in BOTH of two side-by-side cells, and both
+// columns get used. Lines of another length ("Total") are ignored.
+// Returns the "out" column's number, or -1.
 function findOutInPair(rows, dateCol) {
-  const width = Math.min(...rows.map((row) => row.length));
+  const width = rows[0].length;
+  const full = rows.filter((row) => row.length === width);
   const filled = (row, i) => parseBankAmount(row[i]) !== null;
+  const empty = (row, i) => row[i] === '';
   for (let i = 0; i + 1 < width; i += 1) {
     if (i === dateCol || i + 1 === dateCol) continue;
-    const oneEach = rows.every((row) => (filled(row, i) && row[i + 1] === '') || (row[i] === '' && filled(row, i + 1)));
-    if (oneEach && rows.some((row) => filled(row, i)) && rows.some((row) => filled(row, i + 1))) return i;
+    const neverBoth = full.every((row) =>
+      (filled(row, i) && empty(row, i + 1)) || (empty(row, i) && filled(row, i + 1)) || (empty(row, i) && empty(row, i + 1)));
+    if (neverBoth && full.some((row) => filled(row, i)) && full.some((row) => filled(row, i + 1))) return i;
   }
   return -1;
 }
@@ -896,7 +901,9 @@ function guessBankColumns(rows) {
   const inCol = outCol >= 0 ? outCol + 1 : -1;
   let descCol = -1;
   first.forEach((c, i) => {
-    if (parseBankAmount(c) !== null) return; // a balance or an account number isn't a description
+    // A balance or an account number isn't a description. Look at 30 lines: a
+    // store can have a number for a name ("1642") on the first one.
+    if (rows.slice(0, 30).every((row) => !row[i] || parseBankAmount(row[i]) !== null)) return;
     if (i !== dateCol && i !== amountCol && i !== inCol && (descCol < 0 || c.length > first[descCol].length)) descCol = i;
   });
   return { hasHeader: false, date: dateCol, amount: amountCol, moneyIn: inCol, description: descCol };

@@ -617,6 +617,7 @@ function handleSubmit(event) {
     // the next Tab or tap is a pick.
     const firstCategory = categoryButtonsBox.querySelector('.category-button');
     if (firstCategory) firstCategory.focus();
+    formMessage.scrollIntoView({ block: 'nearest' }); // on a short screen, focusing pushed it out of view
     return;
   }
 

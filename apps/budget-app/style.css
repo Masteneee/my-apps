@@ -1269,7 +1269,7 @@ h2 { font-size: 0.85rem; font-weight: 700; }
    and each habit you earn gets a real hole punched through, so you see the
    counter colour (--background) through it. Copper ring for "punched". */
 .punch-grid { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
-.punch { display: grid; grid-template-columns: 34px 1fr; column-gap: 10px; align-items: center; align-content: center; }
+.punch { display: grid; grid-template-columns: 34px minmax(0, 1fr); column-gap: 10px; align-items: center; align-content: center; }
 .punch-hole {
   grid-row: span 2;
   width: 30px;
@@ -1298,7 +1298,7 @@ h2 { font-size: 0.85rem; font-weight: 700; }
 }
 @media (min-width: 560px) {
   .punch-grid { grid-template-columns: repeat(4, 1fr); }
-  .punch { grid-template-columns: 1fr; justify-items: center; align-content: start; text-align: center; row-gap: 4px; }
+  .punch { grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: start; text-align: center; row-gap: 4px; }
   .punch-hole { grid-row: auto; }
 }
 
@@ -1586,9 +1586,9 @@ h1 { white-space: normal; }
 .entry-right { margin-left: auto; }
 /* Three columns, or fewer when a button would be narrower than 5.2rem. */
 .category-grid { grid-template-columns: repeat(auto-fit, minmax(max(5.2rem, (100% - 16px) / 3), 1fr)); }
-.punch { grid-template-columns: 34px minmax(0, 1fr); overflow-wrap: anywhere; }
+.punch { overflow-wrap: anywhere; }
 .punch-grid > * { min-width: 0; }
-.safe-value { font-size: min(3rem, 13vw); }   /* vw = a share of the screen's width, so the big number always fits */
+.safe-value { font-size: min(4rem, 13vw); }   /* vw = a share of the screen's width, so the big number always fits */
 .table-scroll { overflow-x: auto; }              /* a table too wide slides inside its card */
 
 /* The amount's message sits right under it, without a gap while it's empty. */

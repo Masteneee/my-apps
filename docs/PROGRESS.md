@@ -182,5 +182,6 @@ Every task in its plan was already done, so this was a bug check plus two small 
 - [x] Bugs: "Phone insurance" no longer sets off a price alert for "Phone"; importing a backup says when a bill was left out.
 - [x] New: Undo right after adding money to a goal; "By category" in Six months (six small bars and a usual month each).
 - [x] Phone: the GitHub Pages build already makes the app installable and offline. Tested with the internet off; added the missing iPhone icon.
+- [x] Four testers used it at phone size and two others reviewed the fixes: about 25 bugs fixed, 9 new tests (245 now). The worst: a mistyped year hid an entry, and some bank files came in with pay and spending swapped.
 - [?] Try both, then say if it merges into main (this branch also holds the screenshot pass above).
 Concept worth understanding: an average is only fair if you leave out the months that aren't over and the ones with no data.

@@ -1854,6 +1854,26 @@ test('bank files: sentences above the table and dates like 20261215 (BMO)', () =
   assert.strictEqual(logic.skipBankIntro(plain), plain);
 });
 
+test('bank files: odd lines do not change the guesses', () => {
+  // A "Total for period" line at the end is not a date.
+  assert.strictEqual(logic.guessDateOrder(['2026-12-01', '2026-12-02', 'Total for period']), 'ymd');
+  // A store called 1642 on the first line.
+  assert.strictEqual(logic.guessBankColumns(logic.parseCsv('2026-12-01,1642,-4.50\n2026-12-02,IGA,-5.00')).description, 1);
+  // TD with a closing line that moves no money, and a short last line.
+  const td = logic.parseCsv('12/15/2026,TIM,4.50,,995.50\n12/16/2026,PAY,,500.00,1495.50\n12/31/2026,CLOSING BALANCE,,,1495.50\nTotal');
+  assert.deepStrictEqual(logic.guessBankColumns(td), { hasHeader: false, date: 0, amount: 2, moneyIn: 3, description: 1 });
+  // A sentence full of commas above a French table.
+  const french = logic.parseCsv('Compte chèques, EOP, folio 123, Montréal\nDate;Description;Montant\n2026-12-01;IGA;-45,10\n2026-12-02;Bus;-3,75');
+  assert.deepStrictEqual(logic.skipBankIntro(french)[1], ['2026-12-01', 'IGA', '-45,10']);
+});
+
+test('priceIncreases: twin bills, a real rise before the other twin is paid', () => {
+  const bill = (id, amountCents) => ({ id, name: 'Phone', amountCents, period: 'month', firstDue: '2027-01-05', createdAt: 1 });
+  const pay = (id, amountCents, date) => ({ id, type: 'expense', amountCents, note: 'Phone', date, createdAt: 5 });
+  const found = logic.priceIncreases([bill('a', 3500), bill('b', 4500)], [pay('1', 3800, '2027-01-02'), pay('2', 4500, '2027-01-05')], '2027-01-06', []);
+  assert.deepStrictEqual(found.map((f) => [f.bill.id, f.newCents]), [['a', 3800]]);
+});
+
 test('bank files: an inch mark is text, not an opening quote', () => {
   const rows = logic.parseCsv('2026-12-01,PIZZA 12" EXTRA,-20.00\n2026-12-02,"Bus, 24",-3.75\n2026-12-03,IGA,-45.10');
   assert.deepStrictEqual(rows.map((r) => r[1]), ['PIZZA 12" EXTRA', 'Bus, 24', 'IGA']);
