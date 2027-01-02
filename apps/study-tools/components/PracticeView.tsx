@@ -58,7 +58,10 @@ export function PracticeView({ id, seed }: { id: string; seed: number | null }) 
       <ExerciseCard key={seed} exercise={exercise} subject={generator.subject} />
       <button type="button" className={buttonPrimary} onClick={() => {
         askedNew.current = true;
-        router.push(`/exercices/${id}?graine=${newSeed()}`);
+        // Anatomy has few questions: draw again if it's the one on screen.
+        let next = newSeed();
+        while (generator.make(seeded(next)).prompt === exercise.prompt) next = newSeed();
+        router.push(`/exercices/${id}?graine=${next}`);
       }}>
         Nouvel exercice
       </button>
@@ -77,6 +80,8 @@ function ExerciseCard({ exercise, subject }: { exercise: Exercise; subject: stri
   const [typed, setTyped] = useState("");
   const [result, setResult] = useState<"right" | "wrong" | "unreadable" | null>(null);
   const [open, setOpen] = useState(false);
+  // Multiple choice only: the last one you tapped.
+  const [picked, setPicked] = useState<string | null>(null);
   // The result is read out each time you press "Vérifier", even when it's the
   // same as last time (accessibility pass 2).
   const { announce, region } = useAnnounce();
@@ -90,6 +95,13 @@ function ExerciseCard({ exercise, subject }: { exercise: Exercise; subject: stri
     announce(RESULT_TEXT[next](exercise.answer));
     // The field to fix keeps (or gets back) the focus, e.g. after a click on Vérifier.
     if (next !== "right") document.getElementById("answer")?.focus();
+  }
+
+  function choose(choice: string) {
+    const next = choice === exercise.answer ? "right" : "wrong";
+    setPicked(choice);
+    setResult(next);
+    announce(RESULT_TEXT[next](exercise.answer));
   }
 
   return (
@@ -119,6 +131,24 @@ function ExerciseCard({ exercise, subject }: { exercise: Exercise; subject: stri
               </p>
             )}
           </form>
+        ) : exercise.choices ? (
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-2" role="group" aria-label="Choix de réponse">
+              {exercise.choices.map((choice) => (
+                <button
+                  key={choice}
+                  type="button"
+                  aria-pressed={choice === picked}
+                  onClick={() => choose(choice)}
+                  // replace, not add: with both border colours in the list, Tailwind's order wins (see ui.ts).
+                  className={choice === picked ? `${buttonSecondary.replace("border-line", "border-accent")} bg-accent-soft` : buttonSecondary}
+                >
+                  {choice}
+                </button>
+              ))}
+            </div>
+            {result && <p className={`text-sm ${result === "right" ? "font-semibold" : ""}`}>{RESULT_TEXT[result](exercise.answer)}</p>}
+          </div>
         ) : (
           <p className="text-sm text-muted">Fais-le sur papier, puis compare avec la solution.</p>
         )}

@@ -19,6 +19,8 @@ export type Exercise = {
   answer: string;
   /** For answers you type (chemistry): the right value and how close counts. */
   numeric?: { value: number; unit: string; tolerance: number };
+  /** For multiple-choice questions (anatomy): the choices, one of them equal to `answer`. */
+  choices?: string[];
   /** The same solution at the three levels. */
   solution: Record<Level, Steps>;
   /**
@@ -32,7 +34,7 @@ export type Exercise = {
 /** A generator: one kind of exercise. Add a new file + one line in index.ts. */
 export type Generator = {
   id: string; // used in the address: /exercices/<id>
-  subject: "Calcul 2" | "Chimie";
+  subject: "Calcul 2" | "Chimie" | "Anatomie";
   title: string;
   description: string;
   /** Makes an exercise from a random number source (see random.ts). */

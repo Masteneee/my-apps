@@ -14,7 +14,7 @@ export default function Page() {
       <div>
         <Link href="/" className={`${link} text-sm`}>← Accueil</Link>
         <h1 className="mt-2 text-2xl font-semibold">Exercices</h1>
-        <p className="text-muted">Nouveaux nombres à chaque fois.</p>
+        <p className="text-muted">Une nouvelle question à chaque fois.</p>
       </div>
       {subjects.map((subject) => (
         <section key={subject} className="space-y-3" aria-labelledby={`s-${subject}`}>
