@@ -310,6 +310,11 @@
         </div>
         <p id="food-message" class="form-message" role="status"></p>
         <div class="card">
+          <div class="view-toggle" role="group" aria-label="Numbers for">
+            <button type="button" id="food-show-day" aria-pressed="true">Day</button>
+            <button type="button" id="food-show-week" aria-pressed="false">Week</button>
+          </div>
+          <p id="food-week-note" class="muted small" hidden></p>
           <p class="food-calories"><strong id="food-kcal">0</strong> kcal</p>
           <ul id="food-totals" class="muscle-list"></ul>
           <p id="food-missing" class="muted small" hidden>+ means at least: a food had no number for it.</p>

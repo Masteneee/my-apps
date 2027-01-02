@@ -1388,3 +1388,21 @@ changeActive((exercises) => exercises.push(extraExercise(exercise, state.workout
 **Files:** `logic.js` (`extraSet`, `extraExercise`), `app.js` (the exercise search is now shared with the routine editor: `drawExerciseResults`), `index.html`, `tests.js` (2 new tests).
 
 **Quiz.** Why read the boxes before redrawing? **Answer.** A redraw builds new boxes from `state.active`. Anything typed but not read yet would vanish.
+
+## Extra: change a portion, see the week (2027-01-02)
+
+**What we built.** The number of portions in a diary line is now a box: change 1 to 2 and the totals follow. The top card has a **Day / Week** switch. Week shows your average day over the last 7.
+
+**Concept: what do you divide by?** An average is a sum divided by a count, and the count is the part people get wrong. If you logged 3 days out of 7, dividing by 7 treats the 4 empty days as days without eating. So `weekAverage` counts only the days with something in them:
+
+```js
+const days = new Set(week.map((entry) => entry.date)).size;
+```
+
+A `Set` is a list that refuses duplicates. Put in every line's date, and its size is the number of different days.
+
+**Files:** `logic.js` (`weekAverage`), `food.js`, `index.html`, `style.css`, `tests.js` (1 new test).
+
+**Decision.** A day where you only logged breakfast still counts as a full day, so it pulls the average down. The app can't know you skipped writing the rest.
+
+**Quiz.** What does `new Set(['a', 'b', 'a']).size` give? **Answer.** 2.

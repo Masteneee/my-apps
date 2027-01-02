@@ -1600,6 +1600,18 @@ function nutrientTotals(entries) {
   return totals;
 }
 
+// The average day over the 7 days ending on a date, counting only the days you
+// logged something: an empty day means "didn't write it down", not "ate nothing".
+// Gives { days, totals } with totals in the same shape as nutrientTotals.
+function weekAverage(entries, lastDate) {
+  const firstDate = addDaysTo(lastDate, -6);
+  const week = entries.filter((entry) => entry.date >= firstDate && entry.date <= lastDate);
+  const days = new Set(week.map((entry) => entry.date)).size; // a Set keeps each date once
+  const totals = nutrientTotals(week);
+  Object.values(totals).forEach((total) => { total.amount /= days || 1; }); // "|| 1": never divide by 0
+  return { days, totals };
+}
+
 // "540 kcal", or "540+ kcal" when a food didn't say (the real total is at
 // least that). Small numbers keep one decimal: 2.4 mg of iron isn't 2.
 function nutrientText(total, unit) {
@@ -1677,7 +1689,7 @@ if (typeof module !== 'undefined') {
     cardForDay,
     MEALS, NUTRIENTS, FOOD_LIMITS, parseAmount, readFoodForm, cleanFoodData, makeEntry,
     nutrientTotals, nutrientText, guidePercent, searchFoods,
-    previousMeal, recipeItems, copyToMeal,
+    weekAverage, previousMeal, recipeItems, copyToMeal,
     cutText,
     addDaysTo,
     strengthHistory,

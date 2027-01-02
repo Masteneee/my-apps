@@ -907,3 +907,8 @@ a:focus-visible {
 .fix-head { color: var(--muted); font-size: 0.8rem; font-weight: 600; }
 .fix-head span:nth-child(n+2) { text-align: center; }
 input[type="date"] { min-height: var(--tap); padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--page); color: var(--ink); font: inherit; font-weight: normal; }
+
+/* The portions box in a diary line. */
+.food-row input { width: 3.6rem; flex: none; min-height: 44px; padding: 0 4px; text-align: center; font-variant-numeric: tabular-nums; }
+/* Sticky, so a message about a box further down the day is still seen. */
+#food-message:not(:empty) { position: sticky; top: 0; z-index: 1; padding: 8px 0; background: var(--page); }

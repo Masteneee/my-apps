@@ -2208,6 +2208,19 @@ test('your own protein guide: kept if sensible, 56 g otherwise', () => {
   assert.strictEqual(logic.guideFor(iron, { proteinGuide: 110 }), 18);
 });
 
+test('weekAverage counts only the days you logged', () => {
+  const entries = [
+    logic.makeEntry(OATS, 2, '2027-01-02', 'lunch', 'a'), logic.makeEntry(OATS, 1, '2027-01-02', 'supper', 'b'),
+    logic.makeEntry(OATS, 1, '2026-12-27', 'lunch', 'c'),  // the 7th day back: in
+    logic.makeEntry(OATS, 50, '2026-12-26', 'lunch', 'd'), // the 8th: out
+    logic.makeEntry(OATS, 50, '2027-01-03', 'lunch', 'e'), // after: out
+  ];
+  const week = logic.weekAverage(entries, '2027-01-02');
+  assert.strictEqual(week.days, 2);
+  assert.strictEqual(week.totals.kcal.amount, 220); // (330 + 110) / 2
+  assert.deepStrictEqual(logic.weekAverage([], '2027-01-02').totals.kcal, { amount: 0, missing: 0 });
+});
+
 test('previousMeal finds the same meal on the closest earlier day', () => {
   const line = (date, meal, id) => logic.makeEntry(OATS, 1, date, meal, id);
   const entries = [line('2026-12-30', 'lunch', 'a'), line('2026-12-28', 'lunch', 'b'), line('2026-12-30', 'lunch', 'c'), line('2027-01-01', 'supper', 'd'), line('2027-01-03', 'lunch', 'e')];

@@ -5,9 +5,12 @@
 const food = loadFood();      // { foods, entries, recipes }
 let foodDay = todayString();  // the day on screen
 let foodMeal = 'breakfast';   // the meal the picker adds to
+let showWeek = false;         // the top card: this day, or the week's average
 let editedFood = null;        // the food open in the form, or null for a new one
 let namingRecipe = null;      // the meal whose "Save as recipe" box is open, or null
 let deletingRecipe = null;    // the id of the recipe that shows "Delete it?", or null
+
+const PORTIONS_HELP = 'Portions should be a number like 1 or 0.5 (up to ' + FOOD_LIMITS.maxServings + ').';
 
 // True if it saved. Otherwise says so, where you can see it.
 function keepFood() {
@@ -31,8 +34,14 @@ function entriesOn(date, meal) {
 }
 
 function renderFoodTotals() {
-  const entries = entriesOn(foodDay);
-  const totals = nutrientTotals(entries);
+  const week = weekAverage(food.entries, foodDay);
+  const totals = showWeek ? week.totals : nutrientTotals(entriesOn(foodDay));
+  $('food-show-day').setAttribute('aria-pressed', String(!showWeek));
+  $('food-show-week').setAttribute('aria-pressed', String(showWeek));
+  $('food-week-note').hidden = !showWeek;
+  $('food-week-note').textContent = week.days === 0
+    ? 'Nothing logged in these 7 days.'
+    : 'Average day, from ' + plural(week.days, 'day') + ' logged in the last 7.';
   $('food-kcal').textContent = nutrientText(totals.kcal, '').trim();
   $('food-totals').replaceChildren(...NUTRIENTS.filter((nutrient) => nutrient.guide).map((nutrient) => {
     const total = totals[nutrient.id];
@@ -48,13 +57,18 @@ function renderFoodTotals() {
   $('food-missing').hidden = NUTRIENTS.every((nutrient) => totals[nutrient.id].missing === 0);
 }
 
-// One line of a meal: "Greek yogurt", "2 × 3/4 cup", and a remove button.
+$('food-show-day').addEventListener('click', () => { showWeek = false; renderFoodTotals(); });
+$('food-show-week').addEventListener('click', () => { showWeek = true; renderFoodTotals(); });
+
+// One line of a meal: "Greek yogurt", "× 3/4 cup" with its number in a box you
+// can change, and a remove button.
 function entryRow(entry) {
   return el('li', { class: 'food-row', 'data-id': entry.id }, [
     el('div', {}, [
       el('strong', {}, entry.name),
-      el('p', { class: 'muted small' }, (entry.servings === 1 ? '' : entry.servings + ' × ') + entry.portion),
+      el('p', { class: 'muted small' }, entry.portion),
     ]),
+    el('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', name: 'servings', value: entry.servings, 'aria-label': entry.name + ', portions' }),
     el('button', { type: 'button', class: 'quiet', 'data-action': 'remove', 'aria-label': 'Remove ' + entry.name }, '✕'),
   ]);
 }
@@ -170,6 +184,23 @@ $('food-meals').addEventListener('click', (event) => {
   }
 });
 
+// "I had two, not one": change the number in the line itself.
+$('food-meals').addEventListener('change', (event) => {
+  if (event.target.name !== 'servings') return;
+  const entry = food.entries.find((e) => e.id === event.target.closest('[data-id]').dataset.id);
+  const servings = parseAmount(event.target.value);
+  if (!isServings(servings)) {
+    event.target.value = entry.servings; // back to the last good number
+    $('food-message').textContent = freshMessage($('food-message').textContent, PORTIONS_HELP);
+    event.target.focus();
+    return;
+  }
+  entry.servings = servings;
+  $('food-message').textContent = '';
+  keepFood();
+  renderFoodTotals(); // only the card on top: redrawing the meals could swallow the tap that left this box
+});
+
 function closeRecipeForm() {
   const mealId = namingRecipe;
   namingRecipe = null;
@@ -265,7 +296,7 @@ $('food-search').addEventListener('input', renderPicker);
 function readServings() {
   const servings = parseAmount($('food-servings').value);
   if (isServings(servings)) return servings;
-  $('food-picker-message').textContent = 'Portions should be a number like 1 or 0.5 (up to ' + FOOD_LIMITS.maxServings + ').';
+  $('food-picker-message').textContent = PORTIONS_HELP;
   markInvalid($('food-servings'), $('food-picker-message'));
   return null;
 }
