@@ -176,3 +176,10 @@ Every app except wondered-site (on hold) was opened in a real browser at phone a
 - [?] Look at the before/after page and say if it merges into main.
 - [ ] Still not tried: a real phone, real posters and real accounts (the screenshots used stand-ins).
 Concept worth understanding: a class used for looks can also be a handle for JavaScript. `.type-button` styled two different groups of buttons, so code meant for one group changed the other. Select by what the code needs (`[data-type]`), not by how it looks.
+
+## Pocket Budget: fixes and two tools (Jan 2, branch claude/project-thread-bsd2j5, not merged)
+Every task in its plan was already done, so this was a bug check plus two small additions.
+- [x] Bugs: "Phone insurance" no longer sets off a price alert for "Phone"; importing a backup says when a bill was left out.
+- [x] New: Undo right after adding money to a goal; "By category" in Six months (six small bars and a usual month each).
+- [?] Try both, then say if it merges into main (this branch also holds the screenshot pass above).
+Concept worth understanding: an average is only fair if you leave out the months that aren't over and the ones with no data.

@@ -1981,3 +1981,27 @@ No. An entry saves the category's name ("Food"). The colour is looked up in `CAT
 **Files.** `app.js` (the selector), `style.css` (calendar numbers readable on the middle colours, side padding on "All spending", punch card lined up).
 
 **Try it yourself.** In the browser console, compare `document.querySelectorAll('.type-button').length` with `document.querySelectorAll('.type-button[data-type]').length`. Which buttons make the difference?
+
+## Price alert, Undo and six months per category (Jan 2)
+
+**What we built.** Two bugs and two small tools. A payment noted "Phone insurance" no longer says your "Phone" bill went up. Importing a damaged backup now says when a bill was left out. After you add money to a goal, **Undo** takes it back. In "Six months", **By category** opens six tiny bars per category and a usual month.
+
+**The concept: an average depends on what you leave out.** Half of January would pull a "usual month" down, and so would the months before you used the app, which look like $0 but really mean "no data". So `categoryTrend` only averages finished months, starting from your first entry:
+
+```js
+const counted = months.filter((month) => month.finished && month.key >= firstKey);
+```
+
+**Second concept: undo means finding the right thing again.** `undoDeposit` looks for the last deposit with the same amount and date (`findLastIndex`), so adding $20 twice and undoing once leaves one. If another tab changes the data, the Undo button goes away, because the deposit it pointed at may not be there any more.
+
+**Files.** `logic.js` (`isBillsOwnPayment`, `undoDeposit`, `categoryTrend`, `importSummary`), `charts.js` (`drawMiniBars`), `app.js` (the Undo button, `renderCategoryTrend`), `index.html`, `style.css`, `tests.js` (4 new tests).
+
+**Decisions.** Undo only shows right after adding. Each category's bars have their own scale: they show the shape of the habit, and the amount beside them gives the size.
+
+**Quiz.**
+1. You started the app in November. In January, which months count in the average?
+2. Why does `undoDeposit` search from the end of the list?
+
+**Answers.** 1. November and December: January isn't over, and earlier months have no data. 2. The newest matching deposit is the one you just added.
+
+**Try it yourself.** In `charts.js`, change `0.45` in `drawMiniBars` to `1`. Can you still tell which month isn't over?

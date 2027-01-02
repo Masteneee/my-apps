@@ -56,3 +56,5 @@ It prints `All tests passed (N tests)`. GitHub Actions runs the same command on 
 - `prices.js` the Finnhub price request, the only file that uses the internet
 - `tests.js` tests for `logic.js`, plus `storage.js` (with a pretend localStorage) and `prices.js` (with a pretend fetch)
 - `LEARNING.md` study notes for each task
+20. Undo: add `200` to a goal, then tap **Undo** beside "Added $200.00.". The bar goes back.
+21. Six months: with entries in a few months, open **By category** in the "Six months" card. Each category has six small bars (this month is paler) and a usual month.

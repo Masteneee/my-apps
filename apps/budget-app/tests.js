@@ -1758,6 +1758,11 @@ test('priceIncreases: a "Phone insurance" payment is not a "Phone" price change'
   const insurance = bill('b2', 'Phone insurance', 5000);
   const pay = (amountCents) => [{ id: 'e1', type: 'expense', amountCents, note: 'Phone insurance', date: '2027-01-02', createdAt: 1 }];
   assert.deepStrictEqual(logic.priceIncreases([phone, insurance], pay(5000), '2027-01-02', []), []);
+  // An unrelated bill whose name is also in the note doesn't hide a real increase.
+  const fido = bill('b3', 'Fido', 3500);
+  const bills = [fido, bill('b4', 'Internet', 6000)];
+  const both = [{ ...pay(4000)[0], note: 'Fido internet' }];
+  assert.deepStrictEqual(logic.priceIncreases(bills, both, '2027-01-02', []).map((f) => f.bill.id), ['b3']);
   // The insurance itself going up is still noticed, and only for the insurance.
   const found = logic.priceIncreases([phone, insurance], pay(5500), '2027-01-02', []);
   assert.deepStrictEqual(found.map((f) => f.bill.id), ['b2']);

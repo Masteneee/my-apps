@@ -601,10 +601,12 @@ function paymentMatchesBill(note, billName) {
 
 // True if the payment belongs to this bill and not to one with a longer,
 // more exact name: "Phone insurance" is for the "Phone insurance" bill, even
-// though the word "Phone" is in there too.
+// though the word "Phone" is in there too. The longer name must contain this
+// one: an "Internet" bill doesn't take a "Fido internet" payment from "Fido".
 function isBillsOwnPayment(note, bill, bills) {
+  const name = wordsOf(bill.name);
   return paymentMatchesBill(note, bill.name) && !bills.some((other) =>
-    wordsOf(other.name).length > wordsOf(bill.name).length && paymentMatchesBill(note, other.name));
+    wordsOf(other.name) !== name && wordsOf(other.name).includes(name) && paymentMatchesBill(note, other.name));
 }
 
 // How far back a payment can be and still count: a bit more than one period.

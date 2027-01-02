@@ -1007,7 +1007,7 @@ h2 { font-size: 1.05rem; font-weight: 650; margin-bottom: 14px; }
 .compare-total .compare-diff { color: var(--text); }
 
 /* "By category" under Six months: name, six tiny bars, a usual month. */
-.mini-row { display: grid; grid-template-columns: 1fr 84px 7.5rem; align-items: center; gap: 12px; min-height: var(--tap); }
+.mini-row { display: grid; grid-template-columns: minmax(0, 1fr) 84px 5.5rem; align-items: center; gap: 8px; min-height: var(--tap); }
 .mini-row .mini-bars { width: 84px; height: 28px; }
 .mini-average { text-align: right; color: var(--muted); font-size: 0.85rem; font-variant-numeric: tabular-nums; }
 
@@ -1507,7 +1507,7 @@ a:focus-visible,
    being squeezed beside it. :has() reads "a delete area that contains the box". */
 .goal-links .delete-area:has(.delete-confirm) { flex-basis: 100%; }
 
-/* "Added $20.00.  Undo": a small link beside the message, still 44px tall. */
+/* "Added $20.00.  Undo": a small link beside the message, still tall enough for a thumb. */
 .goal-undo { display: inline-flex; align-items: center; width: auto; min-height: var(--tap); margin: 0 0 0 4px; }
 
 /* "See entries" in the top card: a quiet link, 44px tall for a thumb. */

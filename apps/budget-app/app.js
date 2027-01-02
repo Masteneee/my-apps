@@ -461,8 +461,10 @@ function renderCategoryTrend(todayKey) {
     const label = row.category + ': ' + row.months.map((m) => m.label + ' ' + formatCentsShort(m.cents)).join(', ');
     const average = document.createElement('span');
     average.className = 'mini-average';
-    // Whole dollars: cents on an average are noise.
-    average.textContent = row.averageCents === null ? '' : '~' + formatCentsShort(Math.round(row.averageCents / 100) * 100) + ' / month';
+    // Whole dollars: cents on an average are noise. Nothing to average yet (or
+    // under 50 cents): no text, because "~$0" beside a bar looks like a mistake.
+    const dollars = Math.round((row.averageCents || 0) / 100);
+    average.textContent = dollars === 0 ? '' : '~' + formatCentsShort(dollars * 100) + ' / mo';
     item.append(name, drawMiniBars(row.months, CATEGORY_COLORS[row.category], label), average);
     categoryTrendBox.appendChild(item);
   }
@@ -1895,6 +1897,9 @@ window.addEventListener('storage', (event) => {
   budgets = loadBudgets();
   settings = loadSettings();
   priceDismissed = loadPriceDismissed();
+  // The goals were just reloaded, so the deposit Undo pointed at may be gone,
+  // and it could take back an older one of the same amount. Drop the button.
+  if (goalNotice !== null && goalNotice.added) goalNotice = null;
   // The wage and budget boxes are only refilled when their own data changed,
   // so typing there isn't replaced. (null = another tab cleared everything.)
   // render() below rebuilds the goal list, but renderGoals keeps what you
