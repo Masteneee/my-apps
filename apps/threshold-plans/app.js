@@ -78,7 +78,7 @@ function now() {
 
 function formatTime(iso) {
   return new Date(iso).toLocaleString([], {
-    weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit',
+    weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
   });
 }
 

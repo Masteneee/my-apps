@@ -91,8 +91,9 @@
       const quietDays = days.filter((d) => d.total === 0).length;
       const top = labelFor(sum.sites[0].id);
       lead.textContent =
-        `${sum.total.toLocaleString()} blocked in the last 30 days, most of them on ${top}. ` +
-        `${quietDays} of those days had none.`;
+        `${sum.total.toLocaleString()} blocked in the last 30 days, most of them on ${top}.` +
+        // "0 of those days had none" says nothing, so skip it.
+        (quietDays > 0 ? ` ${quietDays} ${quietDays === 1 ? 'day' : 'days'} had none.` : '');
     }
 
     if (sum.busiestHour === null) {

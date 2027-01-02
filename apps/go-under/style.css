@@ -172,7 +172,17 @@ select:focus-visible, button:focus-visible, a:focus-visible {
   position: relative;
   padding: 0.6rem 0 0.9rem 1.5rem;
   margin-left: 0.6rem;
-  border-left: 6px dashed var(--grout-strong);
+  border-left: 6px solid transparent; /* only keeps the space: the line is drawn below */
+}
+/* The line from this stop's dot to the next one. Drawn with a striped background
+   instead of a dashed border: borders restart at every stop, and where two met
+   the dashes joined into one long one. It starts at the middle of the dot. */
+.route li::after {
+  --leg: var(--grout-strong);
+  content: '';
+  position: absolute; left: -6px; width: 6px;
+  top: calc(0.75rem + 7px); bottom: calc(-0.75rem - 7px);
+  background: repeating-linear-gradient(var(--leg) 0 8px, transparent 8px 14px);
 }
 /* The place's name, and under it (smaller, quieter) how you get to the next one. */
 .route li b { display: block; }
@@ -181,18 +191,18 @@ select:focus-visible, button:focus-visible, a:focus-visible {
    half the dot (7px) = 10px to the left of where the padding starts. */
 .route li::before {
   content: '';
-  position: absolute; left: -10px; top: 0.75rem;
+  position: absolute; z-index: 1; left: -10px; top: 0.75rem;
   width: 14px; height: 14px; border-radius: 50%;
   /* `* { box-sizing }` doesn't reach ::before/::after, so say it here: the
      3px border stays INSIDE the 14px, and the dot really is centred. */
   box-sizing: border-box;
   background: var(--concrete); border: 3px solid var(--ink);
 }
-.route li.green-line { border-left: 6px solid var(--green-line); }
-.route li.orange-line { border-left: 6px solid var(--orange-line); }
-/* The last stop, where you arrive: a filled dot, and no line going further
-   (the border stays, see-through, so the name lines up with the others). */
-.route li.arrive { border-left-color: transparent; padding-bottom: 0; }
+.route li.green-line::after { background: var(--green-line); }
+.route li.orange-line::after { background: var(--orange-line); }
+/* The last stop, where you arrive: a filled dot, and no line going further. */
+.route li.arrive { padding-bottom: 0; }
+.route li.arrive::after { content: none; }
 .route li.arrive::before { background: var(--ink); }
 
 footer { margin-top: 2rem; padding-top: 0.75rem; border-top: 1px solid var(--grout); color: var(--muted); font-size: 0.85rem; }
