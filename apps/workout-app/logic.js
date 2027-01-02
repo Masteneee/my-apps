@@ -1483,17 +1483,53 @@ function isValidEntry(entry) {
     /^\d{4}-\d{2}-\d{2}$/.test(entry.date) && MEALS.some((meal) => meal.id === entry.meal);
 }
 
+// A recipe is a name and some diary lines without their date and meal:
+// { id, name, items: [ { foodId, name, portion, servings, nutrients } ] }
+function isValidRecipe(recipe) {
+  return Boolean(recipe) && typeof recipe.id === 'string' && recipe.id !== '' &&
+    typeof recipe.name === 'string' && recipe.name !== '' && recipe.name.length <= FOOD_LIMITS.nameLength &&
+    Array.isArray(recipe.items) && recipe.items.length > 0 &&
+    // An item becomes a diary line once it gets an id, a date and a meal, so check it as one.
+    recipe.items.every((item) => isValidEntry({ ...item, id: 'x', date: '2027-01-01', meal: 'lunch' }));
+}
+
 // Whatever was saved (or sits in a backup file) -> lists we can trust, plus
 // how many broken items were left out.
 function cleanFoodData(data) {
   const list = (name) => (data && Array.isArray(data[name]) ? data[name] : []);
   const foods = list('foods').filter(hasFoodShape);
   const entries = list('entries').filter(isValidEntry);
-  return { foods, entries, skipped: list('foods').length - foods.length + list('entries').length - entries.length };
+  const recipes = list('recipes').filter(isValidRecipe);
+  const received = list('foods').length + list('entries').length + list('recipes').length;
+  return { foods, entries, recipes, skipped: received - foods.length - entries.length - recipes.length };
 }
 
 function makeEntry(food, servings, date, meal, id) {
   return { id, date, meal, foodId: food.id, name: food.name, portion: food.portion, servings, nutrients: { ...food.nutrients } };
+}
+
+// The same meal on the closest earlier day that has one, or [] if there is none.
+// Usually yesterday, but a skipped breakfast shouldn't break the shortcut.
+// Dates written "2027-01-02" sort like words, so < and > work on the text.
+function previousMeal(entries, date, meal) {
+  const earlier = entries.filter((entry) => entry.meal === meal && entry.date < date);
+  const last = earlier.reduce((latest, entry) => (entry.date > latest ? entry.date : latest), '');
+  return earlier.filter((entry) => entry.date === last);
+}
+
+// Diary lines -> recipe items: the same lines without id, date and meal.
+function recipeItems(entries) {
+  return entries.map(({ foodId, name, portion, servings, nutrients }) => ({ foodId, name, portion, servings, nutrients: { ...nutrients } }));
+}
+
+// Recipe items (or another day's lines) -> new lines for this day and meal.
+// times = how many portions of the whole recipe. Gives null if a line would
+// end up with a number of portions we don't accept, so nothing odd is saved.
+function copyToMeal(items, times, date, meal, makeNewId) {
+  const lines = recipeItems(items).map((item) => ({
+    ...item, id: makeNewId(), date, meal, servings: Math.round(item.servings * times * 100) / 100,
+  }));
+  return lines.every((line) => isServings(line.servings)) ? lines : null;
 }
 
 // Adds up some diary lines: { kcal: { amount: 540, missing: 1 }, ... }.
@@ -1587,6 +1623,7 @@ if (typeof module !== 'undefined') {
     cardForDay,
     MEALS, NUTRIENTS, FOOD_LIMITS, parseAmount, readFoodForm, cleanFoodData, makeEntry,
     nutrientTotals, nutrientText, guidePercent, searchFoods,
+    previousMeal, recipeItems, copyToMeal,
     cutText,
     addDaysTo,
     strengthHistory,

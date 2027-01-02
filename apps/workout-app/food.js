@@ -2,10 +2,12 @@
 // helpers $, el, announce... are ready to use here): it reads and saves through
 // storage.js and does its maths through logic.js.
 
-const food = loadFood();      // { foods, entries }
+const food = loadFood();      // { foods, entries, recipes }
 let foodDay = todayString();  // the day on screen
 let foodMeal = 'breakfast';   // the meal the picker adds to
 let editedFood = null;        // the food open in the form, or null for a new one
+let namingRecipe = null;      // the meal whose "Save as recipe" box is open, or null
+let deletingRecipe = null;    // the id of the recipe that shows "Delete it?", or null
 
 // True if it saved. Otherwise says so, where you can see it.
 function keepFood() {
@@ -61,13 +63,41 @@ function renderFoodDay() {
   $('food-date').textContent = friendlyDate(foodDay, today);
   $('food-next').disabled = foodDay >= today; // no diary for tomorrow
   renderFoodTotals();
-  $('food-meals').replaceChildren(...MEALS.map((meal) => el('section', { class: 'card', 'data-meal': meal.id }, [
-    el('h2', {}, meal.name),
-    el('ul', { class: 'stack' }, entriesOn(foodDay, meal.id).map(entryRow)),
-    el('div', { class: 'button-row' }, [
-      el('button', { type: 'button', class: 'secondary', 'data-action': 'add', 'aria-label': 'Add food to ' + meal.name }, 'Add food'),
+  $('food-meals').replaceChildren(...MEALS.map((meal) => {
+    const entries = entriesOn(foodDay, meal.id);
+    const previous = previousMeal(food.entries, foodDay, meal.id);
+    // Only for an empty meal, so a second tap can't log everything twice.
+    const canCopy = entries.length === 0 && previous.length > 0;
+    return el('section', { class: 'card', 'data-meal': meal.id }, [
+      el('h2', {}, meal.name),
+      el('ul', { class: 'stack' }, entries.map(entryRow)),
+      namingRecipe === meal.id ? recipeForm() : el('div', { class: 'button-row' }, [
+        el('button', { type: 'button', class: 'secondary', 'data-action': 'add', 'aria-label': 'Add food to ' + meal.name }, 'Add food'),
+        canCopy ? el('button', { type: 'button', class: 'quiet', 'data-action': 'copy' }, 'Same as ' + dayInSentence(previous[0].date, today)) : null,
+        entries.length > 1 ? el('button', { type: 'button', class: 'quiet', 'data-action': 'name-recipe' }, 'Save as recipe') : null,
+      ]),
+    ]);
+  }));
+}
+
+// "Same as yesterday", but "Same as Dec 30": only the words lose their capital.
+function dayInSentence(date, today) {
+  const text = friendlyDate(date, today);
+  return text === 'Yesterday' || text === 'Today' ? text.toLowerCase() : text;
+}
+
+function recipeForm() {
+  return el('form', { class: 'confirm', novalidate: true }, [
+    el('label', { class: 'field' }, [
+      el('span', {}, 'Recipe name'),
+      el('input', { id: 'recipe-name', type: 'text', maxlength: FOOD_LIMITS.nameLength, autocomplete: 'off', 'aria-required': 'true' }),
     ]),
-  ])));
+    el('p', { id: 'recipe-message', class: 'form-message', role: 'status' }),
+    el('div', { class: 'button-row' }, [
+      el('button', { type: 'submit', class: 'primary' }, 'Save'),
+      el('button', { type: 'button', class: 'secondary', 'data-action': 'cancel-recipe' }, 'Cancel'),
+    ]),
+  ]);
 }
 
 // The meals are redrawn after each change, so find the new button by its meal.
@@ -78,6 +108,7 @@ function focusMealButton(mealId, action) {
 
 function goToFoodDay(date) {
   foodDay = date;
+  namingRecipe = null;
   $('food-message').textContent = '';
   renderFoodDay();
   announce($('food-date').textContent);
@@ -91,6 +122,7 @@ $('food-next').addEventListener('click', () => {
 // app.js calls this when the date changes while the page is open. If you were
 // looking at "today", follow it; an older day stays where it is.
 function foodNewDay(oldToday) {
+  if (namingRecipe) return; // redrawing would wipe the name you're typing
   if (foodDay === oldToday && !$('food-day-view').hidden) foodDay = todayString();
   renderFoodDay();
 }
@@ -101,29 +133,68 @@ $('food-meals').addEventListener('click', (event) => {
   const mealId = button.closest('[data-meal]').dataset.meal;
   const action = button.dataset.action;
   if (action === 'add') openPicker(mealId);
+  if (action === 'copy') {
+    const lines = copyToMeal(previousMeal(food.entries, foodDay, mealId), 1, foodDay, mealId, () => makeId('e'));
+    food.entries.push(...lines);
+    $('food-message').textContent = '';
+    keepFood();
+    renderFoodDay();
+    announce('Copied ' + plural(lines.length, 'food') + '.');
+    focusMealButton(mealId, 'add');
+  }
+  if (action === 'name-recipe') {
+    namingRecipe = mealId;
+    renderFoodDay();
+    $('recipe-name').focus();
+  }
+  if (action === 'cancel-recipe') closeRecipeForm();
   if (action === 'remove') {
     const id = button.closest('[data-id]').dataset.id;
     const removed = food.entries.find((entry) => entry.id === id);
     food.entries = food.entries.filter((entry) => entry.id !== id);
     $('food-message').textContent = '';
     keepFood();
+    if (namingRecipe === mealId) namingRecipe = null; // the group you were naming just changed
     renderFoodDay();
     announce('Removed ' + removed.name + '.');
     focusMealButton(mealId, 'add');
   }
 });
 
+function closeRecipeForm() {
+  const mealId = namingRecipe;
+  namingRecipe = null;
+  renderFoodDay();
+  focusMealButton(mealId, 'name-recipe');
+}
+
+$('food-meals').addEventListener('submit', (event) => {
+  event.preventDefault();
+  const name = cutText($('recipe-name').value.trim(), FOOD_LIMITS.nameLength);
+  if (!name) {
+    $('recipe-message').textContent = 'Give the recipe a name.';
+    markInvalid($('recipe-name'), $('recipe-message'));
+    return;
+  }
+  food.recipes.push({ id: makeId('m'), name, items: recipeItems(entriesOn(foodDay, namingRecipe)) });
+  closeRecipeForm();
+  $('food-message').textContent = '"' + name + '" saved. Find it under Add food.';
+  keepFood();
+});
+
 // ---------- The picker ----------
 
 function openPicker(mealId) {
   foodMeal = mealId;
+  namingRecipe = null;
+  deletingRecipe = null;
   $('food-picker-title').textContent = MEALS.find((meal) => meal.id === mealId).name;
   $('food-servings').value = '1';
   $('food-search').value = '';
   $('food-picker-message').textContent = '';
   renderPicker();
   showFoodView('food-picker');
-  $(food.foods.length ? 'food-search' : 'food-new').focus();
+  $(food.foods.length + food.recipes.length ? 'food-search' : 'food-new').focus();
 }
 
 // "3/4 cup · 120 kcal · 9 g protein": enough to recognise a food.
@@ -134,10 +205,31 @@ function foodLine(item) {
   return parts.join(' · ');
 }
 
+// A recipe in the picker: tap to add all its foods, or Delete (asks first).
+function recipeRow(recipe) {
+  const deleting = deletingRecipe === recipe.id;
+  return el('li', { 'data-id': recipe.id }, deleting ? el('div', { class: 'confirm' }, [
+    el('p', {}, 'Delete "' + recipe.name + '"? Your diary keeps what you already logged.'),
+    el('div', { class: 'button-row' }, [
+      el('button', { type: 'button', class: 'secondary', 'data-action': 'keep' }, 'Keep it'),
+      el('button', { type: 'button', class: 'danger', 'data-action': 'confirm-delete' }, 'Delete'),
+    ]),
+  ]) : el('div', { class: 'food-row' }, [
+    el('button', { type: 'button', class: 'result', 'data-action': 'add' }, [
+      el('span', {}, recipe.name),
+      el('span', { class: 'muted' }, 'Recipe · ' + plural(recipe.items.length, 'food')),
+    ]),
+    el('button', { type: 'button', class: 'quiet', 'data-action': 'delete', 'aria-label': 'Delete ' + recipe.name }, 'Delete'),
+  ]));
+}
+
 function renderPicker() {
   const query = $('food-search').value;
   const found = searchFoods(food.foods, food.entries, query);
-  $('food-none').hidden = found.length > 0;
+  // Recipes have a name like foods do, so the same search works on them.
+  const recipes = searchFoods(food.recipes, [], query);
+  $('food-none').hidden = found.length + recipes.length > 0;
+  $('food-recipes').replaceChildren(...recipes.map(recipeRow));
   $('food-none').textContent = query.trim() ? 'Nothing matches "' + query.trim() + '".' : 'No foods yet. Add one from its label.';
   // 20 rows is plenty on a phone; typing finds the rest.
   $('food-results').replaceChildren(...found.slice(0, 20).map((item) => el('li', { class: 'food-row', 'data-id': item.id }, [
@@ -161,6 +253,44 @@ function readServings() {
   return null;
 }
 
+// After adding, stay here: a meal is often more than one food.
+function saidAdded(name) {
+  $('food-servings').value = '1';
+  $('food-picker-message').textContent = freshMessage($('food-picker-message').textContent, name + ' added.');
+}
+
+$('food-recipes').addEventListener('click', (event) => {
+  const button = event.target.closest('[data-action]');
+  if (!button) return;
+  const id = button.closest('[data-id]').dataset.id;
+  const recipe = food.recipes.find((r) => r.id === id);
+  const action = button.dataset.action;
+  if (action === 'add') {
+    const servings = readServings();
+    if (servings === null) return;
+    const lines = copyToMeal(recipe.items, servings, foodDay, foodMeal, () => makeId('e'));
+    if (!lines) {
+      $('food-picker-message').textContent = 'That many portions doesn\'t work for this recipe. Try a number closer to 1.';
+      markInvalid($('food-servings'), $('food-picker-message'));
+      return;
+    }
+    food.entries.push(...lines);
+    if (keepFood()) saidAdded(recipe.name);
+    return;
+  }
+  deletingRecipe = action === 'delete' ? id : null;
+  if (action === 'confirm-delete') {
+    food.recipes = food.recipes.filter((r) => r.id !== id);
+    $('food-picker-message').textContent = recipe.name + ' deleted.';
+    keepFood();
+  }
+  renderPicker();
+  // The button you pressed was redrawn or is gone: land somewhere sensible.
+  const row = $('food-recipes').querySelector(attributeSelector([['data-id', id]]));
+  if (row) row.querySelector(attributeSelector([['data-action', action === 'delete' ? 'keep' : 'delete']])).focus();
+  else $('food-search').focus();
+});
+
 $('food-results').addEventListener('click', (event) => {
   const button = event.target.closest('[data-action]');
   if (!button) return;
@@ -178,10 +308,7 @@ $('food-results').addEventListener('click', (event) => {
     const servings = readServings();
     if (servings === null) return;
     food.entries.push(makeEntry(item, servings, foodDay, foodMeal, makeId('e')));
-    if (!keepFood()) return;
-    // Stay here: a meal is often more than one food.
-    $('food-servings').value = '1';
-    $('food-picker-message').textContent = freshMessage($('food-picker-message').textContent, item.name + ' added.');
+    if (keepFood()) saidAdded(item.name);
   }
 });
 
@@ -267,9 +394,11 @@ function importFood(incoming) {
   const entries = mergeById(food.entries, incoming.entries);
   food.foods = foods.list;
   food.entries = entries.list;
+  const recipes = mergeById(food.recipes, incoming.recipes);
+  food.recipes = recipes.list;
   keepFood();
   renderFoodDay();
-  return foods.added + entries.added;
+  return foods.added + entries.added + recipes.added;
 }
 
 renderFoodDay();

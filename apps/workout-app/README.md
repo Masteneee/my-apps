@@ -45,7 +45,9 @@ anything; admins hide what breaks the rules.
 
 Phase 6 so far: the muscle map (sets this week, or how recently), a daily
 reading card, plus personal records, a plate calculator, a share card picture
-and a rough date for a goal lift. The food diary (6.3 to 6.5) isn't built yet.
+and a rough date for a goal lift. The Food tab is a diary for foods you
+type in from their label, with calm nutrient bars, copying a meal and recipes.
+Still to do: the built-in food list (Canadian Nutrient File, second half of 6.3).
 
 Share without an account: "Copy link" on a routine copies a link with the
 routine packed inside it. A friend opens it and taps Add. No server involved.

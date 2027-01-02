@@ -2150,6 +2150,30 @@ test('nutrientTotals multiplies by portions and counts foods that do not say', (
   assert.strictEqual(logic.nutrientText(totals.iron, 'mg'), '0.6+ mg');
 });
 
+test('previousMeal finds the same meal on the closest earlier day', () => {
+  const line = (date, meal, id) => logic.makeEntry(OATS, 1, date, meal, id);
+  const entries = [line('2026-12-30', 'lunch', 'a'), line('2026-12-28', 'lunch', 'b'), line('2026-12-30', 'lunch', 'c'), line('2027-01-01', 'supper', 'd'), line('2027-01-03', 'lunch', 'e')];
+  assert.deepStrictEqual(logic.previousMeal(entries, '2027-01-02', 'lunch').map((e) => e.id), ['a', 'c']);
+  assert.deepStrictEqual(logic.previousMeal(entries, '2026-12-28', 'lunch'), []);
+});
+
+test('copyToMeal: new ids, right day, portions multiplied, odd results refused', () => {
+  const items = logic.recipeItems([logic.makeEntry(OATS, 1.5, '2027-01-01', 'lunch', 'old')]);
+  assert.ok(!('id' in items[0]) && !('date' in items[0]) && !('meal' in items[0]));
+  const [line] = logic.copyToMeal(items, 0.5, '2027-01-02', 'snack', () => 'new');
+  assert.deepStrictEqual(line, { ...logic.makeEntry(OATS, 0.75, '2027-01-02', 'snack', 'new') });
+  assert.strictEqual(logic.copyToMeal(items, 50, '2027-01-02', 'snack', () => 'x'), null); // 75 portions
+  assert.strictEqual(logic.copyToMeal(items, 0.001, '2027-01-02', 'snack', () => 'x'), null); // rounds to 0
+});
+
+test('recipes are checked when loaded', () => {
+  const items = logic.recipeItems([logic.makeEntry(OATS, 1, '2027-01-01', 'lunch', 'e')]);
+  const good = { id: 'm1', name: 'Porridge', items };
+  const clean = logic.cleanFoodData({ recipes: [good, { ...good, items: [] }, { ...good, name: '' }, { ...good, items: [{ name: 'x' }] }] });
+  assert.deepStrictEqual(clean.recipes, [good]);
+  assert.strictEqual(clean.skipped, 3);
+});
+
 test('guidePercent fills up to the guide and then stays full', () => {
   assert.strictEqual(logic.guidePercent(0, 28), 0);
   assert.strictEqual(logic.guidePercent(14, 28), 50);

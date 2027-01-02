@@ -859,7 +859,7 @@ a:focus-visible {
 .food-row p { margin: 0; }
 .food-row .quiet { padding: 0 12px; }
 .food-row .result { margin-bottom: 0; }
-#food-results { display: grid; gap: 8px; margin-bottom: 12px; }
+#food-recipes:not(:empty), #food-results { display: grid; gap: 8px; margin-bottom: 12px; }
 #food-meals .food-row { border-top: 1px solid var(--line); padding: 4px 0; }
 #food-form-nutrients { align-items: end; margin-bottom: 12px; }
 /* Five tabs have to fit on a 320px phone: the words shrink with the screen,
@@ -873,7 +873,8 @@ a:focus-visible {
 .food-calories { margin: 0; color: var(--muted); }
 .food-calories strong { font-family: var(--condensed); font-size: 2.2rem; line-height: 1; color: var(--ink); font-variant-numeric: tabular-nums; }
 /* Name and number on one line, the bar under them at full width. */
-#food-totals li { grid-template-columns: 1fr auto; }
+#food-totals { gap: 10px; }
+#food-totals li { grid-template-columns: 1fr auto; gap: 4px 8px; }
 #food-totals .muscle-bar { grid-column: 1 / -1; order: 1; }
 #food-totals .muscle-fill { background: var(--plate); }
 #food-totals .muscle-bar { box-shadow: inset 0 0 0 1px var(--line-strong); }

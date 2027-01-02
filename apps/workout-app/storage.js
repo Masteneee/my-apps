@@ -143,7 +143,7 @@ function saveGoals(goals) {
   return saveValue(GOALS_KEY, goals);
 }
 
-// The food diary: { foods, entries }. On this device only, even when you're
+// The food diary: { foods, entries, recipes }. On this device only, even when you're
 // logged in: syncing it would need a new database table.
 const FOOD_KEY = 'workout-app.v1.food';
 
@@ -156,7 +156,7 @@ function loadFood() {
 }
 
 function saveFood(food) {
-  return saveValue(FOOD_KEY, { foods: food.foods, entries: food.entries });
+  return saveValue(FOOD_KEY, { foods: food.foods, entries: food.entries, recipes: food.recipes });
 }
 
 // ---------- Account ----------

@@ -1308,3 +1308,26 @@ return Math.min(100, (amount / guide) * 100);
 **Quiz.** 1. What does `guidePercent(5, 20)` give? 2. Why don't calories have a `guide`?
 
 **Answers.** 1. 25. 2. The app never sets a calorie target: it shows the number and stops there.
+
+## Task 6.5: copy a meal, save a recipe (2027-01-02)
+
+**What we built.** An empty meal now offers **Same as yesterday** (or "Same as Dec 30" if you skipped a few days). A meal with two foods or more offers **Save as recipe**: give it a name, and it shows at the top of "Add food". Tapping it logs all its foods at once. Portions works on recipes too: 0.5 logs half of everything.
+
+**Concept: one function, two features.** Copying yesterday's breakfast and adding a recipe are the same job: take some lines, give them a new id, a new day and a new meal. So both use `copyToMeal`:
+
+```js
+copyToMeal(previousMeal(food.entries, foodDay, mealId), 1, foodDay, mealId, ...)  // same as yesterday
+copyToMeal(recipe.items, servings, foodDay, foodMeal, ...)                          // a recipe
+```
+
+**Concept: taking an object apart.** `({ foodId, name, portion, servings, nutrients }) => ...` picks those five things out of a diary line and ignores the rest (id, date, meal). It's called destructuring.
+
+**Files:** `logic.js` (`previousMeal`, `recipeItems`, `copyToMeal`, `isValidRecipe`), `food.js`, `storage.js`, `index.html`, `style.css`, `tests.js` (3 new tests).
+
+**Decisions.** The copy button only shows on an empty meal, so tapping twice can't log it twice. A recipe can't be edited: delete it and save the meal again.
+
+**Exercise.** Make "Save as recipe" show for a meal with a single food too. It's one number in `renderFoodDay`.
+
+**Quiz.** 1. You save a recipe, then delete one of its foods from your food list. Does the recipe still work? 2. Why does `copyToMeal` need new ids?
+
+**Answers.** 1. Yes: it keeps its own copy of the numbers, like a diary line. 2. Remove looks up a line by its id. With the same id on two days, it would remove both.

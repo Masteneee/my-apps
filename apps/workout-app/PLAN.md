@@ -92,7 +92,7 @@ Nutrition defaults (proposed by Claude, not yet confirmed by Mastene): nutrients
 - [x] **6.2 Recently worked shading (S).** *(Done 2026-12-10.)* Muscles you trained recently are shaded, fading over about 6 days. Labelled as an estimate, not a recovery measurement.
 - [ ] **6.3 Food diary (L).** *(Half done 2027-01-02: the Food tab works with foods you type in from their label, by meal, with recent and favourite foods. Left: the built-in Canadian Nutrient File search, which needs Health Canada's download.)* Search foods from the Canadian Nutrient File (bundled with the app, French names included) and log them by meal, with recent and favourite foods.
 - [x] **6.4 Nutrient targets (M).** *(Done 2027-01-02.)* Calm bars for protein, fibre, calcium, iron and the others, compared with public guidelines.
-- [ ] **6.5 Copy a meal, save a recipe (S).** Copy yesterday's breakfast to today; save a group of foods as a recipe.
+- [x] **6.5 Copy a meal, save a recipe (S).** *(Done 2027-01-02.)* Copy yesterday's breakfast to today; save a group of foods as a recipe.
 - [x] **6.6 Daily reading card (M).** *(Done 2026-12-11: 31 cards in data/reading-cards.js, written from three pages checked that day; see LEARNING.md.)* About 30 short cards from public guidelines (training, sleep, food), one a day, each with a source link.
 
 ## Later (not now)

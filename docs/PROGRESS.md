@@ -107,7 +107,11 @@ Group small tasks: one subagent per phase is fine for phases 0 to 3.
 - [x] Phase 3: Beginner layer (3.1 to 3.4)
 - [x] Phase 4: Accounts (4.1 to 4.3; stays off until config.js has the shared Supabase project's URL and anon key)
 - [x] Phase 5: Community (sharing, upvotes, comments, forks, moderation, 18+)
-- [ ] Phase 6: Must-haves (muscle map, food diary, reading cards...). 6.1, 6.2 and 6.6 done; 6.3 to 6.5 wait on the Canadian Nutrient File.
+- [ ] Phase 6: Must-haves (muscle map, food diary, reading cards...). 6.1, 6.2, 6.4, 6.5 and 6.6 done; 6.3 half done: the built-in food search waits on the Canadian Nutrient File.
+  Food tab (Jan 2, branch claude/project-thread-hc7nb3, not merged): log foods by meal from their label, bars for fibre, protein, potassium, calcium and iron, copy a meal, save a recipe.
+  A blank on the label is "unknown", not 0, so a total can read "12+ g" (at least 12).
+  The bars use Health Canada's reference amounts and never turn red; calories have no target. The diary stays on the device and is in the backup file.
+  Concept worth understanding: a diary line keeps its own copy of the food's numbers, so fixing a food later never rewrites past days.
   6.6 (marathon, Dec 11): a "card of the day" at the top of the Learn tab, 31 cards on training, sleep and food.
   Each card is written from Canada's movement guidelines, Canada's food guide or the WHO fact sheet, and links to that page.
   The day picks the card (days since Jan 1 modulo 31), so it changes at midnight and every card shows before one repeats.
