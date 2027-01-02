@@ -82,6 +82,12 @@ test('parseWholeNumber accepts whole numbers in range only', () => {
   assert.strictEqual(logic.parseWholeNumber('abc', 1, 10), null);
 });
 
+test('doubledExercise names the exercise that is there twice', () => {
+  const list = [{ exerciseId: 'a', name: 'A' }, { exerciseId: 'b', name: 'B' }, { exerciseId: 'b', name: 'B' }];
+  assert.strictEqual(logic.doubledExercise(list), 'B');
+  assert.strictEqual(logic.doubledExercise(list.slice(0, 2)), '');
+});
+
 test('routineProblem asks for a name, then for an exercise', () => {
   assert.strictEqual(logic.routineProblem({ name: ' ', exercises: [] }), 'Give the routine a name.');
   assert.strictEqual(logic.routineProblem({ name: 'Legs', exercises: [] }), 'Add at least one exercise.');

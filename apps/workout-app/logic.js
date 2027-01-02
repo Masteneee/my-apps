@@ -94,6 +94,13 @@ function parseWholeNumber(text, min, max) {
 
 // Checks a routine before saving. Returns '' when it's fine, or a short
 // friendly sentence saying what to fix.
+// The name of an exercise that is in the list twice, or ''. Not part of
+// routineCheck: an old link from a friend with a double should still open.
+function doubledExercise(exercises) {
+  const double = exercises.find((ex, index) => exercises.findIndex((other) => other.exerciseId === ex.exerciseId) !== index);
+  return double ? double.name : '';
+}
+
 function routineProblem(routine) {
   return routineCheck(routine).message;
 }
@@ -1727,6 +1734,7 @@ if (typeof module !== 'undefined') {
     withSetsAndReps,
     parseWholeNumber,
     routineProblem,
+    doubledExercise,
     isValidRoutine,
     moveItem,
     removeAt,

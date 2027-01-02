@@ -590,7 +590,10 @@ $('cancel-edit').addEventListener('click', () => closeEditor());
 
 $('save-routine').addEventListener('click', () => {
   const boxProblem = syncDraftFromInputs();
-  const check = boxProblem ? { field: 'boxes', message: boxProblem } : routineCheck(state.draft);
+  const double = doubledExercise(state.draft.exercises);
+  const check = boxProblem ? { field: 'boxes', message: boxProblem }
+    : double ? { field: 'exercises', message: double + ' is in here twice. Remove one and give the other more sets.' }
+    : routineCheck(state.draft);
   if (check.message) {
     $('editor-message').textContent = check.message;
     // Put the cursor where the fix is: the name, the search box, or the first wrong number.
@@ -669,6 +672,12 @@ function unit() {
 // What a weight box shows for a saved weight: "62.5", or empty for bodyweight.
 function weightText(kg) {
   return kg ? String(Math.round(kgToUnit(kg, unit()) * 10) / 10) : '';
+}
+
+// Back from "Throw this workout away?" to the Finish button.
+function hideDiscardQuestion() {
+  $('finish-row').hidden = false;
+  $('discard-confirm').hidden = true;
 }
 
 // Draws every exercise of the active workout as a card with one row per set:
@@ -984,8 +993,7 @@ $('discard-workout').addEventListener('click', () => {
   $('discard-keep').focus();
 });
 $('discard-keep').addEventListener('click', () => {
-  $('finish-row').hidden = false;
-  $('discard-confirm').hidden = true;
+  hideDiscardQuestion();
   $('discard-workout').focus(); // back where you started
 });
 // Escape in the question means "Keep going".
@@ -996,8 +1004,7 @@ $('discard-yes').addEventListener('click', () => {
   state.active = null;
   clearActiveWorkout();
   stopRestTimer();
-  $('finish-row').hidden = false;
-  $('discard-confirm').hidden = true;
+  hideDiscardQuestion();
   renderLog();
   announce('Workout discarded.');
   focusHeading($('start-title'));
@@ -1172,10 +1179,10 @@ $('history-list').addEventListener('click', (event) => {
   if (!button) return;
   const row = button.closest('[data-workout]');
   const workout = state.workouts.find((w) => w.id === row.getAttribute('data-workout'));
-  if (!workout) return;
   const action = button.getAttribute('data-action');
+  if (action === 'cancel-edit') closeWorkoutForm(row); // works even if another tab deleted the workout
+  if (!workout) return;
   if (action === 'edit') openWorkoutForm(row, workout);
-  if (action === 'cancel-edit') closeWorkoutForm(row);
   if (action === 'delete') askDeleteWorkout(row, workout);
   if (action === 'keep') keepWorkout(row);
   if (action === 'confirm-delete') deleteWorkout(row, workout);
@@ -2695,7 +2702,10 @@ onOtherTab((name) => {
   }
   if (name === 'active') {
     state.active = loadActiveWorkout();
-    if (!state.active) stopRestTimer(); // finished or discarded over there
+    if (!state.active) { // finished or discarded over there
+      stopRestTimer();
+      hideDiscardQuestion();
+    }
     renderStartCard();
     renderActive();
   }

@@ -941,3 +941,15 @@ input[type="date"] { min-height: var(--tap); padding: 0 12px; border: 1px solid 
 /* The rest timer covers the bottom of the screen. When the keyboard moves to a
    box under it, the browser scrolls that box up this far to clear it. */
 html:has(.rest-timer:not([hidden])) { scroll-padding-bottom: 220px; }
+/* A message about the workout floats just above the tab bar (or the timer), so
+   you see it from any set, not only when you're down at Finish. */
+#finish-message:not(:empty) {
+  position: sticky;
+  bottom: calc(72px + env(safe-area-inset-bottom));
+  margin: 8px 0;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: var(--raised);
+  color: var(--ink);
+}
+body:has(.rest-timer:not([hidden])) #finish-message { bottom: 210px; }
