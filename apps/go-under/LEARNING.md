@@ -123,7 +123,7 @@ Also added: a route fuzz test with odd ids (`constructor`, `toString`, `''`, emo
 
 **Concept: polite live regions.** `role="status"` (same as `aria-live="polite"`) waits until the screen reader is done talking, then reads the new text. Keep them small: everything inside is read each time it changes.
 
-**Try it yourself.** Make `routeSummary` also say how many métro rides the route has ("3 steps, 1 métro ride, all inside."). Write the test first in tests.js, using `describeRoute`'s `how` field to count them.
+**Try it yourself.** Make `routeSummary` also say how many places the route passes ("All inside, with 1 train, past 2 places."). Write the test first in tests.js; `otherLabel` already counts places that way.
 
 ## Critic pass (Dec 2026)
 
@@ -167,4 +167,4 @@ Also added: a route fuzz test with odd ids (`constructor`, `toString`, `''`, emo
 
 **Files:** `data/reso.js` (places and links), `logic.js` (`chooseRoutes`, `otherLabel`), `app.js` (`drawRoute`, used for both routes), `index.html` and `style.css` (the folded box, the REM's line), `tests.js` (40 in all). Complexe Les Ailes left the list: it has been part of Centre Eaton since 2018.
 
-**Try it yourself.** Set `WALK_EXTRA_STEPS` to 20, reload the page and ask for McGill to Place-des-Arts. Then remove the REM from `METRO_LINES`, run `node tests.js`, and read which test fails and why. Then put it back.
+**Try it yourself.** Set `WALK_EXTRA_STEPS` to 20, reload the page and ask for McGill to Place-des-Arts. Then remove the REM from `METRO_LINES`, run `node tests.js`, and read which tests fail and why. Then put it back.

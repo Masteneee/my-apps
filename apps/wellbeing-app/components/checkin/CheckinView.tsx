@@ -53,7 +53,9 @@ export function CheckinView() {
   useEffect(() => {
     if (!openDay) return;
     const check = () => {
-      if (document.visibilityState === "visible" && isCheckinOutdated(openDay)) setAttempt((n) => n + 1);
+      if (document.visibilityState !== "visible" || !isCheckinOutdated(openDay)) return;
+      setLoaded(null); // yesterday's screen goes away now: a quick tap can't land on it
+      setAttempt((n) => n + 1);
     };
     const id = window.setInterval(check, 60_000);
     // Phones pause timers while the app sleeps, so check again when you come back.
