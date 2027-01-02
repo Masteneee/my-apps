@@ -43,6 +43,8 @@ It prints `All tests passed (N tests)`. GitHub Actions runs the same command on 
 22. Leftover growth: this month, add $500 in and $250 out. Under the totals a card asks "What if you set $250.00 aside every month?": after 1 year you put in $3,000.00, $3,041.03 at 3%, $3,081.63 at 6%. Add another $350 out: "Left" goes below zero and the card disappears.
 23. Bank CSV: save these two lines as `test.csv` and pick it under **Settings > From your bank**: `"05/12/2026";"Café, croissant";"-12,50"` and `"06/12/2026";"Bus";"-3,25"`. The preview shows 2 new lines, $12.50 and $3.25 out. **Import**, then pick the same file again: "0 new · 2 already here".
 24. Bills: add "Phone", `35`, monthly, a date next week. It shows "In N days" and "About $420 a year". On the 1st to the 7th of a month, a small recap card about last month shows until you close it.
+20. Undo: add `200` to a goal, then tap **Undo** beside "Added $200.00.". The bar goes back.
+21. Six months: with entries in a few months, open **By category** in the "Six months" card. Each category has six small bars (this month is paler) and a usual month.
 
 ## Files
 
@@ -56,5 +58,3 @@ It prints `All tests passed (N tests)`. GitHub Actions runs the same command on 
 - `prices.js` the Finnhub price request, the only file that uses the internet
 - `tests.js` tests for `logic.js`, plus `storage.js` (with a pretend localStorage) and `prices.js` (with a pretend fetch)
 - `LEARNING.md` study notes for each task
-20. Undo: add `200` to a goal, then tap **Undo** beside "Added $200.00.". The bar goes back.
-21. Six months: with entries in a few months, open **By category** in the "Six months" card. Each category has six small bars (this month is paler) and a usual month.
