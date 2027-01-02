@@ -911,3 +911,45 @@ From Monday to Wednesday, the home page shows last week: time studied, cards tha
 **Files.** `lib/study/recap.ts` (the rules), `recap.test.ts`, `components/WeekRecap.tsx` (the card), `lib/study/overview.ts` (now also hands over the reviews it had already loaded).
 
 **Exercise.** In `recap.ts`, set `RECAP_DAYS` to 7 to see the card all week. Which test fails, and why is it right to fail?
+
+## Trois nouveaux exercices (Jan 2, second round)
+**Fractions partielles.** A fraction like (3x - 2)/(x(x - 1)) has no direct antiderivative, so you split it into A/x + B/(x - 1), and each piece gives a logarithm. To find A and B, replace x by each root: one term disappears each time. The code works backwards: it picks A and B first and builds the question from them, so the answer is always clean.
+
+**Intégrale définie.** The answer is a number, F(b) - F(a). Between two curves, find where they cross, test a point to see which one is on top, then integrate top minus bottom. The tests use Simpson's rule, which adds up thin slices without any antiderivative, so it checks the answer a different way.
+
+**pH et pOH.** pH = -log[H3O+], and pH + pOH = 14 at 25 °C. The decimals of a pH match the significant figures of the concentration. "Within 1 %" is a bad rule for a logarithm: 1 % of pH 12 is 0,12, about 30 % off in concentration. So `isClose` can also use a plain distance.
+
+**Files.** `lib/practice/partial-fractions.ts`, `definite-integral.ts`, `ph.ts` and a test next to each.
+
+**Exercise.** Open `definite-integral.ts` and find where the bounds are picked. Make the numbers bigger, then run `npm test`: does Simpson still agree?
+
+## Annuler, notes and sauvegarde (Jan 2, second round)
+**Undo.** Before each answer, the review page keeps a copy of how things were (`before` in `ReviewView.tsx`). "Annuler" puts the copy back. This is easy because `answer()` never changes the old session, it returns a new one: that habit is called **immutability**.
+
+**A note after a miss.** "Écrire une note" (`CardNote.tsx`) saves into the Rapide version of the card's explanation, so the database didn't change.
+
+**A backup file.** On /compte you can download everything as one JSON file and add it back later. Three functions in `lib/study/backup.ts` do it: `makeBackup`, `parseBackup`, `planRestore`. The strongest test is a **round trip**: save, restore in an empty account, save again, and the two files must be identical.
+
+**The concept: never trust a file.** Someone can edit it, or it can be cut in half. `parseBackup` checks every value with the same rules as the forms, leaves out the bad ones and counts them.
+
+**Worth knowing.** If you restore into the same account, your hours and study slots stay with the original course (they are never counted twice). Delete the original and they go with it.
+
+**Exercise.** Download your backup, open it in a text editor, break one date, and add it back. What does the page say?
+
+## Acquise: two different days (Jan 2, second round)
+A card used to be « acquise » after two good answers in a row, even ten minutes apart. Now they have to be on two different days, and « Difficile » doesn't count as a good answer. For the same reason, passing a card again the same evening no longer makes its next wait longer: four times through a deck used to send its cards 38 days away. One constant, `SAME_DAY_COUNTS` in `lib/study/sm2.ts`, brings the old rule back.
+
+Nothing saved was changed. The state of a card is always computed from its answers, so changing the rule updates every card at once, both ways.
+
+## Bugs found by using the app on a phone (Jan 2, second round)
+**1. A double tap graded the card unseen.** The card flips, the grades arrive under your finger, and the second tap picks one. `components/tapGuard.ts` ignores taps for 0,4 s after the page changes.
+
+**2. Deleting a card asked nothing.** A double tap deleted two cards. Now it asks first, like decks and courses.
+
+**3. A long formula was cut off on the left in review.** A CSS grid column grows with its content unless you write `minmax(0, 1fr)`.
+
+**4. Importing ate the math.** « 0<p<1 et q>0 » looked like an HTML tag `<p ...>`. The pattern in `csv.ts` now wants a real tag.
+
+**The concept: a test checks what you thought of, a person finds the rest.** Every test passed while these bugs were there. Using the app like a tired student at midnight found them in a few minutes.
+
+**Exercise.** Set `QUIET_MS` to 0 in `tapGuard.ts`, run the app on your phone and double tap « J'ai ma réponse ». Then find the smallest value that fixes it for you.

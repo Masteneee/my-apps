@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fromConcentration, fromPH } from "./ph";
+import { fromConcentration, fromPH, phGenerator } from "./ph";
 import { seeded } from "./random";
 import { isClose, parseFrNumber } from "./tex";
 import type { Exercise } from "./types";
@@ -61,4 +61,23 @@ it("isClose: a plain distance when absolute is true, a percentage otherwise", ()
   expect(isClose(2.5, 2.495, 0.01, true)).toBe(true);
   expect(isClose(12.1, 12, 0.01, true)).toBe(false);
   expect(isClose(12.1, 12, 0.01)).toBe(true);
+});
+
+describe("found by the review (Jan 2027)", () => {
+  it("the last number shown before rounding really rounds to the answer", () => {
+    for (let seed = 0; seed < 4000; seed++) {
+      const ex = phGenerator.make(seeded(seed));
+      const step = ex.solution.detaille.join(" ").replaceAll("{,}", ".");
+      // A number ending in 50 would be ambiguous: 11,4150 looks like 11,42.
+      expect(step, `seed ${seed}`).not.toMatch(/(= |= 10\^\{-[\d.]+\} = )\d+\.\d{2,}50(\$| \\times)/);
+    }
+  });
+
+  it("reads a power of ten the way people write it", () => {
+    for (const typed of ["2,5e-3", "2.5E-3", "2,5x10^-3", "2,5*10^-3", "2,5 × 10⁻³", "2,5e−3", "2,5e-3 mol/L", "0,0025"]) {
+      expect(parseFrNumber(typed), typed).toBe(0.0025);
+    }
+    expect(parseFrNumber("10^-3")).toBe(0.001);
+    for (const typed of ["x10", "2,5x", "2x3", "10^-3 g", "2,5 kg"]) expect(parseFrNumber(typed), typed).toBeNaN();
+  });
 });

@@ -2,7 +2,7 @@
 
 Flashcards for cégep courses, in French. Make a course (Calcul 2, Chimie générale...), put decks of cards in it, and review them with the keyboard. Cards understand a little Markdown (`**gras**`, `*italique*`, `` `code` ``) and LaTeX math (`$\int x\,dx$` or `$$...$$` on its own line).
 
-Stages 1 to 4 are done (see `PLAN.md`), except putting it online: flashcards, spaced repetition (SM-2), exam mode, CSV/Anki import, a focus timer ("Juste 5 minutes" and pomodoro) with weekly stats and a streak, and practice exercises (Calcul 2 integrals, chemistry, anatomy) with solutions in three levels of detail. Stage 5 (the must-haves: answer before you flip, exam-aware spacing, today's plan, mixed review, study slots and their .ics file, explanation levels) is done too. Extras: a mastery map, a recap of last week on the home page, a mistake notebook ("Carnet d'erreurs"), "Prêt pour l'examen ?" and a lab uncertainty calculator ("Labo"). Not online yet.
+Stages 1 to 4 are done (see `PLAN.md`), except putting it online: flashcards, spaced repetition (SM-2), exam mode, CSV/Anki import, a focus timer ("Juste 5 minutes" and pomodoro) with weekly stats and a streak, and practice exercises (Calcul 2 integrals, chemistry with pH, anatomy) with solutions in three levels of detail. Stage 5 (the must-haves: answer before you flip, exam-aware spacing, today's plan, mixed review, study slots and their .ics file, explanation levels) is done too. Extras: a mastery map, a recap of last week on the home page, a mistake notebook ("Carnet d'erreurs"), "Prêt pour l'examen ?" and a lab uncertainty calculator ("Labo"). Not online yet.
 
 ## Run it
 
@@ -43,6 +43,9 @@ With keys: copy `.env.example` to `.env.local`, use the **same Supabase project 
 20. In "Stœchiométrie", type a wrong number, then the answer from the solution (with a comma): the first says "Pas tout à fait", the second "Bonne réponse".
 21. In "Termes de position" (Anatomie), tap a wrong answer, then the right one: "Pas tout à fait", then "Bonne réponse". "Voir la solution" has the three levels.
 22. Study one week, then open the home page the next Monday, Tuesday or Wednesday: "La semaine passée" shows your time, the cards you learned and the share you remembered.
+23. In a review, tap the wrong grade, then "Annuler ma dernière réponse": the card comes back, flipped. "Écrire une note" under a flipped card saves into its Rapide explanation.
+24. On "Compte", "Télécharger mes cours" gives a .json file. Choose it under "Ramener une sauvegarde": it says what's inside, and "Ajouter" adds a copy next to your courses.
+25. Pass a card twice in one evening: it stays "En cours" on the course page. Pass it again another day: "Acquise".
 
 ## How it's built
 
@@ -52,6 +55,7 @@ With keys: copy `.env.example` to `.env.local`, use the **same Supabase project 
 - `lib/practice/`: the exercise generators (Calcul 2, Chimie, Anatomie), their three explanation levels, and the tests that check every answer. Adding a subject = one file + one line in `index.ts`.
 - `lib/study/clock.ts` with `components/useToday.ts`: "today" that changes at midnight while a page stays open. A year of data, a full browser storage and time passing are tested in `data-time.test.ts`.
 - `lib/study/focus.ts`: the focus timer and its stats (week per course, streak), tested in `focus.test.ts`. `focus-signal.ts` tells the Shorts blocker extension a session is running.
+- `lib/study/backup.ts`: the backup file (save, check, bring back), tested in `backup.test.ts`.
 - `lib/study/recap.ts`: last week's numbers for the home page, tested in `recap.test.ts`.
 - `components/`: the screens. `app/`: the URLs (`/cours/[id]`, `/paquet/[id]`, `/paquet/[id]/reviser`, `/concentration`, `/exercices`).
 - `supabase/migrations/`: the `study_` tables with Row Level Security (each person sees only their own data). `supabase/tests/` checks those rules on a throwaway database: `tools/supabase-test/run.sh apps/study-tools` from the repo root.

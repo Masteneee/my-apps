@@ -40,6 +40,17 @@ function plainScientific(x: number, digits: number): string {
   return `${m} × 10${small}`;
 }
 
+/**
+ * How many digits to show before the last rounding: two more than asked,
+ * usually. But 11,41496 written "11,4150" looks like it rounds to 11,42, when
+ * the right answer is 11,41. So while it ends in 50, show one more digit.
+ */
+function enoughDigits(asked: number, write: (n: number) => string): number {
+  let n = asked + 2;
+  while (/50+$/.test(write(n)) && n < asked + 6) n += 1;
+  return n;
+}
+
 // ---------- The two kinds of questions ----------
 
 /** The concentration of a strong acid or base is given: find the pH or the pOH. */
@@ -63,7 +74,11 @@ function fromConcentration(rand: () => number): Exercise {
   const ion = solute.acid ? H3O : OH;
   const firstTex = R`\mathrm{${first}}`;
   const askTex = R`\mathrm{${ask}}`;
-  const long = texDecimals(firstValue, digits + 2); // not rounded yet
+  const shown = Math.max(
+    enoughDigits(digits, (n) => decimals(firstValue, n)),
+    enoughDigits(digits, (n) => decimals(x, n)),
+  );
+  const long = texDecimals(firstValue, shown); // not rounded yet
   const kind = solute.acid ? "acide fort" : "base forte";
   const a = solute.acid ? "un" : "une";
   return {
@@ -81,7 +96,7 @@ function fromConcentration(rand: () => number): Exercise {
       standard: [
         `$${solute.tex}$ est ${a} ${kind}, donc $${ion} = ${conc}${UNIT}$.`,
         R`$${firstTex} = -\log${ion} = -\log(${conc}) = ${long}$`,
-        ...(direct ? [] : [R`À 25 °C, $\mathrm{pH} + \mathrm{pOH} = 14$, donc $${askTex} = 14 - ${long} = ${texDecimals(x, digits + 2)}$.`]),
+        ...(direct ? [] : [R`À 25 °C, $\mathrm{pH} + \mathrm{pOH} = 14$, donc $${askTex} = 14 - ${long} = ${texDecimals(x, shown)}$.`]),
         `La concentration a ${digits} chiffres significatifs, donc on garde ${digits} décimales : **${answer}**.`,
       ],
       detaille: [
@@ -89,7 +104,7 @@ function fromConcentration(rand: () => number): Exercise {
         `Chaque mole de $${solute.tex}$ donne une mole ${solute.acid ? R`de $\mathrm{H_3O^+}$` : R`d'$\mathrm{OH^-}$`}, donc $${ion} = ${conc}${UNIT}$.`,
         R`On connaît $${ion}$, donc on calcule ${direct ? "" : "d'abord "}le ${first} : $${firstTex} = -\log${ion}$.`,
         R`À la calculatrice, utilise la touche **log** (pas ln) : $${firstTex} = -\log(${conc}) = ${long}$.`,
-        ...(direct ? [] : [R`On cherche le ${ask}. À 25 °C, $\mathrm{pH} + \mathrm{pOH} = 14$, donc $${askTex} = 14 - ${long} = ${texDecimals(x, digits + 2)}$.`]),
+        ...(direct ? [] : [R`On cherche le ${ask}. À 25 °C, $\mathrm{pH} + \mathrm{pOH} = 14$, donc $${askTex} = 14 - ${long} = ${texDecimals(x, shown)}$.`]),
         `**Combien de décimales ?** Autant que de chiffres significatifs dans la concentration, donc ${digits}. Les chiffres avant la virgule ne comptent pas : ils disent seulement la puissance de 10. Réponse : **${answer}**.`,
         `**Vérification :** la solution est ${solute.acid ? "acide, donc son pH est plus petit que 7 et son pOH est plus grand que 7" : "basique, donc son pH est plus grand que 7 et son pOH est plus petit que 7"}.`,
       ],
@@ -111,10 +126,9 @@ function fromPH(rand: () => number): Exercise {
   return {
     prompt: `Une solution a un pH de $${pHTex}$ à 25 °C. Quelle est la concentration $${H3O}$ en $\\mathrm{mol/L}$ ? Donne ta réponse avec ${digits} chiffres significatifs.`,
     answer,
-    // Rounding to 2 significant figures can move a number by almost 5 % (1,05 -> 1,1),
-    // and to 3 figures by almost 0,5 %. With the usual 1 %, the correctly rounded
-    // answer 1,5e-3 (for 1,549e-3) would be refused. So: half a unit of the last digit.
-    numeric: { value: c, unit: "mol/L", tolerance: 0.5 * 10 ** (1 - digits), powerOfTen: true },
+    // Accept up to one unit of the last digit asked: 1,5e-3 or 1,6e-3 for 1,549e-3.
+    // The usual 1 % would refuse 1,5e-3, which is correctly rounded.
+    numeric: { value: c, unit: "mol/L", tolerance: 10 ** (Math.floor(-pH) + 1 - digits), absolute: true, powerOfTen: true },
     solution: {
       rapide: [`$${formula} = 10^{-${pHTex}} = ${result}$`],
       standard: [
@@ -126,7 +140,7 @@ function fromPH(rand: () => number): Exercise {
         R`On part de la définition : $\mathrm{pH} = -\log${H3O}$. Ici, on connaît le pH et on cherche ce qu'il y a dans le log.`,
         R`On change le signe des deux côtés : $\log${H3O} = -\mathrm{pH} = -${pHTex}$.`,
         `Le contraire du log, c'est « 10 exposant » : $${formula}$.`,
-        `À la calculatrice (touche $10^x$, souvent au-dessus de log), sans oublier le signe moins : $10^{-${pHTex}} = ${texScientific(c, digits + 2)}$.`,
+        `À la calculatrice (touche $10^x$, souvent au-dessus de log), sans oublier le signe moins : $10^{-${pHTex}} = ${texScientific(c, enoughDigits(digits, (n) => scientific(c, n).m))}$.`,
         `**Combien de chiffres ?** Autant que de décimales dans le pH, donc ${digits} chiffres significatifs : $${H3O} = ${result}$.`,
         R`**Vérification :** calcule $-\log(${texScientific(c, digits)})$, tu dois retomber très près de $${pHTex}$.`,
       ],

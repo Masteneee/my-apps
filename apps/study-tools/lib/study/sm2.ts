@@ -23,6 +23,14 @@ export const MIN_EASE = 1.3;
 export const MAX_EASE = 5;
 export const MAX_INTERVAL_DAYS = 3650;
 
+/**
+ * Do two good answers on the SAME day count as two? No: getting a card right
+ * again ten minutes later doesn't show it will still be there tomorrow. So it
+ * neither makes the card "acquise" (mastery.ts) nor makes the next wait longer.
+ * Set this to true to go back to the old rule (every good answer counts).
+ */
+export const SAME_DAY_COUNTS: boolean = false;
+
 // SM-2 grades answers from 0 to 5; our 4 buttons map onto it.
 // "À revoir" is a fail (below 3); the three others are passes.
 export const QUALITY: Record<Grade, number> = { 1: 1, 2: 3, 3: 4, 4: 5 };
@@ -49,6 +57,9 @@ export function localDate(iso: string): string {
 /** One answer: the SM-2 steps. Returns a NEW state. */
 export function nextState(state: CardState, grade: Grade, today: string): CardState {
   const q = QUALITY[grade];
+  // Already passed today, and passed again: nothing new. Without this, going
+  // through a deck four times in one evening sent its cards 38 days away.
+  if (!SAME_DAY_COUNTS && q >= 3 && state.repetitions > 0 && state.lastReviewed === today) return state;
   // Step 1: the ease changes after every answer (the SM-2 formula).
   // q = 5 adds 0.1, q = 4 keeps it, q = 3 removes 0.14, q = 1 removes 0.54.
   const ease = Math.min(MAX_EASE, Math.max(MIN_EASE, round2(state.ease + (0.1 - (5 - q) * (0.08 + (5 - q) * 0.02)))));

@@ -85,7 +85,7 @@ describe("backup: files that aren't right", () => {
       courses: [
         { name: "  ", decks: [] },
         {
-          name: "Bon", code: 12, examDates: ["2027-02-31"],
+          name: "Bon", code: 12, examDates: ["2027-02-31", "2027-05-20"],
           decks: [{ name: "D", cards: [
             { front: "q" },
             { front: "q", back: "r", explain: null, reviews: [
@@ -99,9 +99,9 @@ describe("backup: files that aren't right", () => {
     };
     const result = parseBackup(JSON.stringify(file), NOW);
     if (!result.ok) throw new Error(result.error);
-    expect(result.skipped).toBe(5);
+    expect(result.skipped).toBe(6);
     const [course] = result.value.courses;
-    expect(course).toMatchObject({ name: "Bon", code: "", examDates: [] });
+    expect(course).toMatchObject({ name: "Bon", code: "", examDates: ["2027-05-20"] });
     expect(course.decks[0].cards).toHaveLength(1);
     expect(course.decks[0].cards[0].reviews).toEqual([{ grade: 3, reviewedAt: "2027-01-02T12:00:00.000Z", ease: null, intervalDays: null }]);
   });

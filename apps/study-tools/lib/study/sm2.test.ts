@@ -49,7 +49,7 @@ describe("SM-2", () => {
 
   it("ease and wait have a ceiling", () => {
     let s = NEW_CARD;
-    for (let i = 0; i < 60; i += 1) s = nextState(s, 4, "2026-12-01");
+    for (let i = 0; i < 60; i += 1) s = nextState(s, 4, addDays("2026-12-04", i));
     expect(s.ease).toBe(5);
     expect(s.intervalDays).toBe(3650);
   });

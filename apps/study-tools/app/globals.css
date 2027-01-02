@@ -297,6 +297,8 @@ main {
    --------------------------------------------------------------------------- */
 .flip-inner {
   display: grid;
+  /* minmax(0, ...): a long formula scrolls inside the card instead of making it wider than the screen. */
+  grid-template-columns: minmax(0, 1fr);
 }
 .flip-face {
   grid-area: 1 / 1; /* both faces in the same cell, on top of each other */

@@ -3,6 +3,9 @@ import { describe, expect, it } from "vitest";
 import { createMemoryStorage } from "../auth/mock";
 import { createMockStudyStore, dataKey } from "./mock";
 import { answer, currentCard, isFinished, keyAction, mixedQueue, sameAnswer, shuffle, startSession } from "./review";
+import { longDate } from "./clock";
+import { cleanAnkiHtml } from "./csv";
+import { NEW_CARD, nextState } from "./sm2";
 import { renderMath } from "./math";
 import { tokenize } from "./rich-text";
 import { checkCard, checkCourse, checkDeckName, courseErrorField, deckErrorField } from "./validation";
@@ -232,5 +235,32 @@ describe("database rules (migration file)", () => {
   it("never gives anything to logged-out visitors", () => {
     expect(sql).not.toMatch(/to anon/);
     expect(sql).not.toContain("using (true)");
+  });
+});
+
+describe("found by using the app on a phone (Jan 2027)", () => {
+  it("the same deck four times in one evening doesn't push its cards weeks away", () => {
+    const once = nextState(NEW_CARD, 3, "2027-01-02");
+    const again = [3, 4, 3].reduce((state, g) => nextState(state, g as 3 | 4, "2027-01-02"), once);
+    expect(again).toEqual(once);
+    expect(nextState(again, 3, "2027-01-03").intervalDays).toBe(6); // the next day counts
+    expect(nextState(once, 1, "2027-01-02").repetitions).toBe(0); // a miss always counts
+  });
+
+  it("an import keeps math that looks like a tag, and still drops real tags", () => {
+    expect(cleanAnkiHtml("0<p<1 et q>0 ?")).toBe("0<p<1 et q>0 ?");
+    expect(cleanAnkiHtml("Si a<b et b>c")).toBe("Si a<b et b>c");
+    expect(cleanAnkiHtml('<p class="x">Un <b>mot</b> <span style="color: red">rouge</span><font color=red>!</font></p>')).toBe("Un mot rouge!");
+    expect(cleanAnkiHtml('<p hidden>a</p><span xml:lang = "fr">b</span>')).toBe("a\nb");
+    // A long file full of almost-tags must stay fast.
+    const start = performance.now();
+    cleanAnkiHtml("<p a = ".repeat(20_000) + "<p" + " ".repeat(20_000) + "x");
+    expect(performance.now() - start).toBeLessThan(1000);
+  });
+
+  it("writes the first of the month in French", () => {
+    expect(longDate("2027-02-01")).toBe("lundi 1er février");
+    expect(longDate("2027-02-11")).toBe("jeudi 11 février");
+    expect(longDate("2027-02-01", { day: "numeric", month: "long" })).toBe("1er février");
   });
 });

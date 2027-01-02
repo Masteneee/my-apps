@@ -58,7 +58,7 @@ export function readinessSentence(r: Readiness): string {
   if (r.left === 0) return "Toutes tes cartes sont acquises. Une révision légère suffit.";
   const cartes = (n: number) => `${n} carte${n === 1 ? "" : "s"}`;
   if (r.daysLeft === null) return `${cartes(r.left)} à consolider. Ajoute la date d'examen pour un rythme par jour.`;
-  if (r.daysLeft === 0) return `Examen aujourd'hui : relis tes ${cartes(r.left)} fragiles ou en cours, sans en ajouter.`;
+  if (r.daysLeft === 0) return `Examen aujourd'hui : ${cartes(r.left)} à relire, sans en ajouter.`;
   return `${cartes(r.left)} à consolider, environ ${r.perDay} par jour d'ici l'examen.`;
 }
 

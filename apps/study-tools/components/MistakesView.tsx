@@ -12,13 +12,15 @@ import { mistakeNotebook, type Mistake } from "@/lib/study/mastery";
 import { RichText } from "./RichText";
 import { buttonPrimary, card, link, tapLink } from "./ui";
 import { useStudy } from "./useStudy";
+import { longDate } from "@/lib/study/clock";
+import { localDate } from "@/lib/study/sm2";
 import { SkeletonPage } from "./Skeleton";
 import { EmptyPage } from "./EmptyPage";
 
 /** The most cards one "Refaire" session takes (the address would get too long). */
 const MAX_REDO = 50;
 
-const shortDate = (iso: string) => new Date(iso).toLocaleDateString("fr-CA", { day: "numeric", month: "long" });
+const shortDate = (iso: string) => longDate(localDate(iso), { day: "numeric", month: "long" });
 
 export function MistakesView({ courseId }: { courseId: string }) {
   const { ready, store } = useStudy();

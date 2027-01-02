@@ -92,7 +92,7 @@ export function FocusView({ initialCourseId }: { initialCourseId: string | null 
         ? finishPlan(safeRead(storageKey), t, persisted.current)
         : { save: true, clear: false };
       const doneElsewhere = !plan.save;
-      const session = doneElsewhere ? null : sessionFrom(t, atMs);
+      let session = doneElsewhere ? null : sessionFrom(t, atMs);
       setTimer(null);
       persisted.current = false;
       if (storageKey && plan.clear) safeRemove(storageKey);
@@ -108,6 +108,8 @@ export function FocusView({ initialCourseId }: { initialCourseId: string | null 
       const active = document.activeElement;
       if (!active || active === document.body || document.getElementById("running")?.contains(active)) focusSoon("start-box");
       try {
+        // The course was deleted while the clock ran: the minutes still count, without a course.
+        if (session?.courseId && !(await store.getCourse(session.courseId))) session = { ...session, courseId: null };
         if (session) await store.recordFocusSession(session);
         await loadSessions();
       } catch (e) {

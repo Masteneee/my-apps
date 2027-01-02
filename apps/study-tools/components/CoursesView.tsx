@@ -107,7 +107,7 @@ export function CoursesView() {
           {courses.map((course) => (
             <li key={course.id}>
               <Link href={`/cours/${course.id}`} className={`${card} block hover:border-accent`}>
-                <span className="block font-display text-lg font-semibold">{course.name}</span>
+                <span className="block font-display text-lg font-semibold wrap-anywhere">{course.name}</span>
                 {course.code && <span className="text-sm text-muted">{course.code}</span>}
                 {/* The ring appears once the overview has loaded; until then a faint empty one. */}
                 <span className="mt-3 block">

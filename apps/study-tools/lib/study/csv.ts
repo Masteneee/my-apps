@@ -98,7 +98,9 @@ export function cleanAnkiHtml(text: string): string {
   return text
     .replace(/<br\s*\/?>/gi, "\n")
     .replace(/<\/(div|p)>/gi, "\n")
-    .replace(/<\/?(div|p|span|b|i|u|strong|em|font|sup|sub)\b[^>]*>/gi, "")
+    // A real tag is <b>, </b> or <p class="x">. "0<p<1 et q>0" also starts with
+    // "<p", but what follows isn't name="value": it's math, so it stays.
+    .replace(/<\/?(div|p|span|b|i|u|strong|em|font|sup|sub)(\s+hidden|\s+[\w:-]+\s*=\s*("[^"]*"|'[^']*'|[^\s"'<>]+))*\s*\/?>/gi, "")
     .replace(/&nbsp;/g, " ")
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")

@@ -8,7 +8,7 @@ import { countBackup, makeBackup, MAX_BACKUP_BYTES, parseBackup, type Backup } f
 import { localDate } from "@/lib/study/sm2";
 import { downloadText } from "./download";
 import { buttonPrimary, buttonSecondary, card, label } from "./ui";
-import { useAnnounce } from "./useAnnounce";
+import { focusSoon, useAnnounce } from "./useAnnounce";
 
 const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? "s" : ""}`;
 const describe = (b: Backup) => `${countBackup(b).courses} cours, ${plural(countBackup(b).cards, "carte")}`;
@@ -63,6 +63,7 @@ export function BackupCard({ userId }: { userId: string }) {
       await getStudyStore(userId).restoreBackup(found.backup);
       setFound(null);
       say(`C'est ajouté : ${describe(found.backup)}.`);
+      focusSoon("backup-done"); // "Ajouter" is gone
     });
 
   return (
@@ -93,7 +94,7 @@ export function BackupCard({ userId }: { userId: string }) {
           <button type="button" className={buttonPrimary} disabled={busy} onClick={add}>Ajouter</button>
         </div>
       )}
-      {message && <p className="text-sm text-muted">{message}</p>}
+      {message && <p id="backup-done" tabIndex={-1} className="text-sm text-muted">{message}</p>}
     </section>
   );
 }

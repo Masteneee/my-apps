@@ -2,6 +2,11 @@
 // open, it's now the next day). Pages that show "today" use this to know
 // when to look at the clock again. Pure: the time "now" is passed in.
 
+/** "2027-02-01" -> "lundi 1er février": in French, the first of the month is "1er", and the browser writes "1". */
+export function longDate(date: string, options: Intl.DateTimeFormatOptions = { weekday: "long", day: "numeric", month: "long" }): string {
+  return new Date(`${date}T12:00:00`).toLocaleDateString("fr-CA", options).replace(/(^|\s)1(?=\s)/, "$&er");
+}
+
 /**
  * Milliseconds from `nowMs` until the next midnight on this computer's clock.
  * `new Date(y, m, d + 1)` builds the local midnight of tomorrow, and the Date

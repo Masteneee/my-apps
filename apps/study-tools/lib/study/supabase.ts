@@ -270,7 +270,9 @@ export function createSupabaseStudyStore(supabase: SupabaseClient): StudyStore {
         await insert("study_focus_sessions", rows.focus.map((f) => ({ course_id: f.courseId, started_at: f.startedAt, minutes: f.minutes, completed: f.completed })));
       } catch (e) {
         // Cut halfway (no network...): remove the new courses, and everything in them goes too.
-        if (rows.courses.length) await supabase.from("study_courses").delete().in("id", rows.courses.map((c) => c.id));
+        // If even that fails (still no network), say so instead of leaving a surprise.
+        const { error } = await supabase.from("study_courses").delete().in("id", rows.courses.map((c) => c.id));
+        if (error && rows.courses.length) throw new Error("La connexion a coupé en plein milieu. Un cours incomplet est peut-être resté : supprime-le avant de réessayer.");
         throw e;
       }
     },

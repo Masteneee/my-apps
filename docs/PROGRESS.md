@@ -143,6 +143,12 @@ Group small tasks: one subagent per phase is fine for phases 0 to 3.
   Time studied per course, cards that became "acquises", and the share remembered. Nothing new is stored.
   Logic in lib/study/recap.ts; the card is components/WeekRecap.tsx.
   Concept worth understanding: decide exactly what a number means before you count it.
+- [x] Extra (Jan 2, side branch, second round): three new exercises, undo, notes, backup file, and a phone test.
+  Exercises: fractions partielles, intégrale définie, pH et pOH. In review: "Annuler ma dernière réponse" and "Écrire une note".
+  On /compte: download all your courses as one file, and add it back later.
+  Two reviewers who didn't write the code used it at phone size and rechecked the math: about 20 problems found, nearly all fixed.
+  Concept worth understanding: a test checks what you thought of, a person finds the rest.
+- [?] Defaults to confirm: "acquise" takes good answers (Bien or Facile) on two different days, and a second pass the same day changes nothing. `SAME_DAY_COUNTS` in lib/study/sm2.ts switches the day rule back.
 
 ## Review pass (marathon, Dec 11, 05:35 run)
 Every app's tests pass (media-log 583, study-tools 144, wellbeing-app 381, wondered-site 55, budget-app 166, workout-app 136, shorts-blocker 85) and lint is clean. The three Next.js builds stop at next/font here because Google Fonts is blocked in the cloud; `tsc --noEmit` is clean, so run `npm run build` once on your PC.
@@ -173,7 +179,7 @@ Tests now: media-log 793, study-tools 262, wellbeing-app 472, wondered-site 154,
 - [x] budget-app: Safe to spend counts the bills list; Windows bank files read correctly; two steady columns on a laptop; colours that colour-blind readers can tell apart.
 - [x] workout-app: delete a workout, add your own exercise, planks count in seconds. shorts-blocker: TikTok stays visible after "Watch anyway".
 - [x] puzzle-grids: long clues wrap and print whole. go-under: shorter weather sign, route drawn like a line map. threshold-plans: the ticket says where you stand. wondered-site: numbered lists, longer search excerpts.
-- [?] study-tools: passing a card twice the same evening counts as "acquise". Changing it would re-score past reviews, so it's your call.
+- [x] study-tools: passing a card twice the same evening counted as "acquise". Changed on Jan 2 (side branch), easy to switch back.
 - [ ] Never tried yet: a real Supabase database, a real bank CSV, real TikTok, a real phone.
 Concept worth understanding: when you save a form, send only what changed. If you send everything, an old tab quietly puts yesterday's values back.
 

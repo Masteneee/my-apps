@@ -9,10 +9,13 @@
 import { useId, useState } from "react";
 import { buttonSecondary, card, tapLink } from "./ui";
 import { focusSoon } from "./useAnnounce";
+import { quietTaps, tooSoon } from "./tapGuard";
 
 export function ConfirmRow(props: {
   /** The small link that opens the question, e.g. "Supprimer ce cours". */
   openLabel: string;
+  /** The id of what gets deleted, when the same link is on the page many times. */
+  describedBy?: string;
   question: React.ReactNode;
   keepLabel: string;
   onConfirm: () => void | Promise<void>;
@@ -30,7 +33,11 @@ export function ConfirmRow(props: {
 
   if (!open) {
     return (
-      <button id={openerId} type="button" className={`${tapLink} text-sm text-muted`} onClick={() => setOpen(true)}>
+      <button id={openerId} type="button" className={`${tapLink} text-sm text-muted`} aria-describedby={props.describedBy} onClick={() => {
+        if (tooSoon()) return;
+        quietTaps();
+        setOpen(true);
+      }}>
         {props.openLabel}
       </button>
     );
@@ -38,7 +45,7 @@ export function ConfirmRow(props: {
   return (
     // role="group" + aria-labelledby: the question is read when the focus lands on "Garder".
     <div
-      className={`${card} space-y-3`}
+      className={`${card} w-full space-y-3`}
       role="group"
       aria-labelledby={questionId}
       onKeyDown={(e) => {
@@ -50,7 +57,11 @@ export function ConfirmRow(props: {
     >
       <p id={questionId}>{props.question}</p>
       <button type="button" className={buttonSecondary} onClick={close} autoFocus>{props.keepLabel}</button>
-      <button type="button" className={`${buttonSecondary} text-danger`} onClick={() => void props.onConfirm()}>Supprimer</button>
+      <button type="button" className={buttonSecondary.replace("text-ink", "text-danger")} onClick={() => {
+        if (tooSoon()) return;
+        quietTaps(); // the next row slides under the finger
+        void props.onConfirm();
+      }}>Supprimer</button>
     </div>
   );
 }

@@ -12,8 +12,14 @@ import { LIMITS } from "@/lib/study/validation";
 import { buttonPrimary, buttonSecondary, input, label, tapLink } from "./ui";
 import { focusSoon } from "./useAnnounce";
 
-export function CardNote({ store, shown, onSaved }: { store: StudyStore; shown: Card; onSaved: (card: Card) => void }) {
-  const [open, setOpen] = useState(false);
+export function CardNote({ store, shown, open, setOpen, onSaved }: {
+  store: StudyStore;
+  shown: Card;
+  /** Kept by the review page, which hides the grades while you write. */
+  open: boolean;
+  setOpen: (open: boolean) => void;
+  onSaved: (card: Card) => void;
+}) {
   const [text, setText] = useState(shown.explain.rapide);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -64,7 +70,7 @@ export function CardNote({ store, shown, onSaved }: { store: StudyStore; shown: 
       <textarea id="note" rows={3} maxLength={LIMITS.cardSide} value={text} onChange={(e) => setText(e.target.value)} className={`${input} py-2`} />
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
       <div className="grid grid-cols-2 gap-2">
-        <button type="button" className={buttonSecondary} onClick={close}>Fermer</button>
+        <button type="button" className={buttonSecondary} onClick={close}>Annuler</button>
         <button type="submit" disabled={busy} className={buttonPrimary}>Enregistrer</button>
       </div>
     </form>

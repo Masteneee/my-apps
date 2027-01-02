@@ -20,6 +20,7 @@ import { buttonPrimary, buttonSecondary, card, input, link, tapLink } from "./ui
 import { useStudy } from "./useStudy";
 import { SkeletonPage } from "./Skeleton";
 import { focusSoon } from "./useAnnounce";
+import { quietTaps, tooSoon } from "./tapGuard";
 
 const GRADES: Grade[] = [1, 2, 3, 4];
 
@@ -53,6 +54,9 @@ export function ReviewView({ source, all = false, max = null }: { source: Review
   // `saved` is the answer's id once the store has it, or null if saving failed.
   const [before, setBefore] = useState<{ session: Session; states: Map<string, CardState>; saved: Promise<string | null> } | null>(null);
 
+  // Writing a note: the grades wait, or tapping one would throw the note away.
+  const [noting, setNoting] = useState(false);
+
   // The source as text, so the effect below only re-runs when it really changes
   // (a new array of deck ids on every render would otherwise restart it).
   const sourceKey = JSON.stringify(source);
@@ -75,12 +79,13 @@ export function ReviewView({ source, all = false, max = null }: { source: Review
         ? startSession(list.map((c) => c.id)).queue
         : mixedQueue(plans);
       // ?max=N (from the home screen's plan): due cards come first, so cutting the end only leaves new cards for later.
+      setBefore(null); // "Annuler" must not bring back a card from the last session
       setSession({ ...startSession([]), queue: max ? queue.slice(0, max) : queue });
     })().catch((e: Error) => setError(e.message));
   }, [store, sourceKey, all, max]);
 
   function grade(g: Grade) {
-    if (!session || !store) return;
+    if (!session || !store || noting) return;
     const id = currentCard(session);
     if (!id) return;
     const next = nextState(states.get(id) ?? NEW_CARD, g, localDate(new Date().toISOString()));
@@ -110,6 +115,7 @@ export function ReviewView({ source, all = false, max = null }: { source: Review
   /** A wrong tap: back to the card you just graded, and forget that answer. */
   function undo() {
     if (!before || !store) return;
+    quietTaps();
     setSession(before.session);
     setStates(before.states);
     setBefore(null);
@@ -122,6 +128,7 @@ export function ReviewView({ source, all = false, max = null }: { source: Review
   }
 
   function flip() {
+    quietTaps();
     setFlipped(true);
     // The answer form disappears: the focus goes to the grade buttons' group
     // (the card itself reads the answer out, it's a live region).
@@ -271,7 +278,7 @@ export function ReviewView({ source, all = false, max = null }: { source: Review
             J&apos;ai ma réponse <span className="ml-2 text-xs opacity-70">(Entrée)</span>
           </button>
         </form>
-      ) : (
+      ) : noting ? null : (
         // A named group that can take the focus (tabIndex -1, not in the Tab
         // order): "Comment ça s'est passé ?" is read, then Tab goes to the buttons.
         <div id="grades" role="group" aria-label="Comment ça s'est passé ? (touches 1 à 4)" tabIndex={-1} className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -279,7 +286,7 @@ export function ReviewView({ source, all = false, max = null }: { source: Review
             // A hint of colour on two of the four: red for "À revoir" (the card
             // comes back soon) and blue for "Bien" (the usual answer). The word
             // is still there, so colour is never the only clue.
-            <button key={g} type="button" onClick={() => grade(g)} className={`min-h-12 rounded-xl border px-3 font-medium motion-safe:transition hover:bg-accent-soft ${g === 1 ? "border-danger text-danger" : g === 3 ? "border-accent bg-accent-soft" : "border-line"}`}>
+            <button key={g} type="button" onClick={() => !tooSoon() && grade(g)} className={`min-h-12 rounded-xl border px-3 font-medium motion-safe:transition hover:bg-accent-soft ${g === 1 ? "border-danger text-danger" : g === 3 ? "border-accent bg-accent-soft" : "border-line"}`}>
               {GRADE_LABELS[g]} <span className="text-xs text-muted">({g})</span>
             </button>
           ))}
@@ -290,6 +297,8 @@ export function ReviewView({ source, all = false, max = null }: { source: Review
           key={shown.id}
           store={store!}
           shown={shown}
+          open={noting}
+          setOpen={setNoting}
           onSaved={(updated) => {
             setCards(new Map(cards).set(updated.id, updated));
             setShowExplain(false); // closed, so the explanation re-opens with the new text

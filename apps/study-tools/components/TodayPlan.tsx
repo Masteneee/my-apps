@@ -57,7 +57,7 @@ export function TodayPlan({ store, courses, decks, today }: { store: StudyStore;
                   <span className="min-w-0">
                     {/* The deck name first and whole (it wraps instead of being cut):
                         it is what tells two rows of the same course apart. */}
-                    <span className="block font-medium">{item.deckName}</span>
+                    <span className="block font-medium wrap-anywhere">{item.deckName}</span>
                     <span className="block text-sm text-muted">
                       {item.courseName}
                       {days !== null && (days === 0 ? " · Examen aujourd'hui" : ` · Examen dans ${days} jour${days === 1 ? "" : "s"}`)}
@@ -79,7 +79,7 @@ export function TodayPlan({ store, courses, decks, today }: { store: StudyStore;
       )}
       {plan.waiting > 0 && (
         <p className="text-sm text-muted">
-          {plan.waiting} autre{plan.waiting === 1 ? "" : "s"} attendent les prochains jours : {plan.total > DAILY_CAP ? "ton examen passe d'abord." : `${DAILY_CAP} cartes par jour, c'est assez.`}
+          {plan.waiting} autre{plan.waiting === 1 ? " attend" : "s attendent"} les prochains jours : {plan.total > DAILY_CAP ? "ton examen passe d'abord." : `${DAILY_CAP} cartes par jour, c'est assez.`}
         </p>
       )}
     </section>

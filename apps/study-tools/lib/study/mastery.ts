@@ -8,17 +8,10 @@
 // - "acquise": answered well twice in a row, on two different days
 //   (same rule as the progress ring).
 
-import { localDate } from "./sm2";
+import { localDate, SAME_DAY_COUNTS } from "./sm2";
 import type { Card, Review } from "./types";
 
 export const LEARNED_AFTER = 2; // good answers in a row
-
-/**
- * Do two good answers on the SAME day count as two? No: getting a card right
- * again ten minutes later doesn't show it will still be there tomorrow.
- * Set this to true to go back to the old rule (any two good answers in a row).
- */
-export const SAME_DAY_COUNTS = false;
 
 export type Mastery = "nouvelle" | "fragile" | "en-cours" | "acquise";
 export const MASTERY_ORDER: Mastery[] = ["fragile", "en-cours", "acquise", "nouvelle"];
@@ -42,10 +35,10 @@ export function cardMastery(reviews: Review[]): Mastery {
   if (reviews.length === 0) return "nouvelle";
   const last = reviews.reduce((a, b) => (b.reviewedAt > a.reviewedAt ? b : a));
   if (last.grade <= 2) return "fragile";
-  // The days of the good answers since the last "À revoir" (newest first).
+  // The days of the good answers since the last "À revoir" or "Difficile" (newest first).
   const days: string[] = [];
   for (const r of [...reviews].sort((a, b) => b.reviewedAt.localeCompare(a.reviewedAt))) {
-    if (r.grade === 1) break;
+    if (r.grade <= 2) break;
     days.push(localDate(r.reviewedAt));
   }
   // A Set keeps each day only once.

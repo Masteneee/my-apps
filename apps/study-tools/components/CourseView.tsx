@@ -20,6 +20,8 @@ import { EmptyPage } from "./EmptyPage";
 import { ConfirmRow } from "./ConfirmRow";
 import { RenameForm } from "./RenameForm";
 import { focusSoon, useAnnounce } from "./useAnnounce";
+import { quietTaps, tooSoon } from "./tapGuard";
+import { longDate } from "@/lib/study/clock";
 
 export function CourseView({ courseId }: { courseId: string }) {
   const router = useRouter();
@@ -154,7 +156,7 @@ export function CourseView({ courseId }: { courseId: string }) {
       {region}
       <div>
         <Link href="/" className={`${link} text-sm`}>← Mes cours</Link>
-        <h1 className="mt-2 text-3xl font-bold">{course.name}</h1>
+        <h1 className="mt-2 text-3xl font-bold wrap-anywhere">{course.name}</h1>
         {course.code && <p className="text-muted">{course.code}</p>}
         <RenameForm
           title="Renommer le cours"
@@ -194,7 +196,7 @@ export function CourseView({ courseId }: { courseId: string }) {
           {decks.map((deck) => (
             <li key={deck.id} className={`${card} flex items-center justify-between gap-3`}>
               <Link href={`/paquet/${deck.id}`} className="min-w-0 flex-1">
-                <span className="block font-semibold">{deck.name}</span>
+                <span className="block font-semibold wrap-anywhere">{deck.name}</span>
                 <span className="text-sm text-muted">{deck.cardCount} carte{deck.cardCount === 1 ? "" : "s"}</span>
                 {mastery.get(deck.id) && deck.cardCount > 0 && <MasteryStrip mastery={mastery.get(deck.id)!} />}
               </Link>
@@ -215,6 +217,8 @@ export function CourseView({ courseId }: { courseId: string }) {
         onChange={setExamDate}
         onAdd={() => examDate && saveExamDates([...course.examDates, examDate], `Examen du ${longDate(examDate)} ajouté.`)}
         onRemove={(d) => {
+          if (tooSoon()) return; // a double tap would remove the next date too
+          quietTaps();
           // The "Retirer" button disappears with its date: the focus goes to the date box.
           focusSoon("exam-date");
           return saveExamDates(course.examDates.filter((x) => x !== d), `Examen du ${longDate(d)} retiré.`);
@@ -276,9 +280,6 @@ export function CourseView({ courseId }: { courseId: string }) {
     </div>
   );
 }
-
-const longDate = (d: string) =>
-  new Date(`${d}T12:00:00`).toLocaleDateString("fr-CA", { weekday: "long", day: "numeric", month: "long" });
 
 function ExamDates(props: {
   dates: string[];

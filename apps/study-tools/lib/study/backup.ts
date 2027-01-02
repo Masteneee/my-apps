@@ -14,7 +14,7 @@ import type { FocusSession } from "./focus";
 import { MAX_SLOTS, type StudySlot } from "./slots";
 import { MAX_EASE, MIN_EASE } from "./sm2";
 import type { Card, CardInput, Course, Deck, Grade, Review, StudyStore } from "./types";
-import { checkCard, checkCourse, checkDeckName, checkExamDates, checkFocusSession, checkSlot, LIMITS } from "./validation";
+import { checkCard, checkCourse, checkDeckName, checkExamDates, checkFocusSession, checkSlot, LIMITS, MAX_EXAM_DATES } from "./validation";
 
 export const MAX_BACKUP_BYTES = 20_000_000;
 
@@ -70,8 +70,9 @@ export const NOT_A_BACKUP = "Ce fichier n'est pas une sauvegarde de Révise.";
 
 // A file can contain anything (edited by hand, cut in half...), so nothing in
 // it is trusted: these two give a safe value whatever they receive.
-const list = (value: unknown): Record<string, unknown>[] => (Array.isArray(value) ? value.filter((x) => x && typeof x === "object") : []);
-const text = (value: unknown): string => (typeof value === "string" ? value : "");
+const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
+// (\u0000 is an invisible character that the real database refuses.)
+const text = (value: unknown): string => (typeof value === "string" ? value.replaceAll("\u0000", "") : "");
 
 /**
  * Checks every value with the same rules as the forms. A bad card or answer
@@ -91,7 +92,7 @@ export function parseBackup(raw: string, nowMs: number = Date.now()): { ok: true
   // Keeps the good items of a list, counts the others. `check` gives null for a bad one.
   const keep = <T>(value: unknown, check: (x: Record<string, unknown>) => T | null): T[] =>
     list(value).flatMap((x) => {
-      const good = check(x);
+      const good = x && typeof x === "object" ? check(x as Record<string, unknown>) : null;
       if (good === null) skipped += 1;
       return good === null ? [] : [good];
     });
@@ -126,8 +127,10 @@ export function parseBackup(raw: string, nowMs: number = Date.now()): { ok: true
   const course = (c: Record<string, unknown>): SavedCourse | null => {
     const checked = checkCourse({ name: text(c.name), code: text(c.code) });
     if (!checked.ok) return null;
-    const dates = checkExamDates(Array.isArray(c.examDates) ? c.examDates.filter((d) => typeof d === "string") : []);
-    return { ...checked.value, examDates: dates.ok ? dates.value : [], decks: keep(c.decks, deck), slots: keep(c.slots, slot), focus: keep(c.focus, focus) };
+    // One by one, so a bad date doesn't take the good ones with it.
+    const dates = [...new Set(list(c.examDates).map(text).filter((d) => checkExamDates([d]).ok))].sort().slice(0, MAX_EXAM_DATES);
+    skipped += list(c.examDates).length - dates.length;
+    return { ...checked.value, examDates: dates, decks: keep(c.decks, deck), slots: keep(c.slots, slot), focus: keep(c.focus, focus) };
   };
 
   const value: Backup = { app: "revise", version: 1, courses: keep(file.courses, course), slots: keep(file.slots, slot), focus: keep(file.focus, focus) };

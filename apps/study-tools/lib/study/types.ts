@@ -105,6 +105,6 @@ export interface StudyStore {
   /** Sessions that started on or after `sinceIso`, newest first. */
   listFocusSessions(sinceIso: string): Promise<FocusSession[]>;
 
-  /** Adds everything from a backup file, next to what you already have (see backup.ts). All of it, or nothing. */
+  /** Adds everything from a backup file, next to what you already have (see backup.ts). If it fails halfway, what was added is removed. */
   restoreBackup(backup: Backup): Promise<void>;
 }

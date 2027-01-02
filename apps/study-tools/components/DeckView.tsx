@@ -8,6 +8,7 @@ import type { Card, Course, Deck, Review } from "@/lib/study";
 import { availableLevels, LEVELS, LEVEL_LABELS } from "@/lib/practice/levels";
 import { NO_EXPLANATIONS, type Explanations } from "@/lib/study/types";
 import { decodeImportFile, MAX_IMPORT_BYTES, parseCardsCsv } from "@/lib/study/csv";
+import { longDate } from "@/lib/study/clock";
 import { localDate, newStartedToday, nextExam, planDeck } from "@/lib/study/sm2";
 import { deckErrorField } from "@/lib/study/validation";
 import { RichText } from "./RichText";
@@ -30,6 +31,7 @@ export function DeckView({ deckId }: { deckId: string }) {
   const [back, setBack] = useState("");
   // Up to three versions of the explanation, all optional.
   const [explain, setExplain] = useState<Explanations>(NO_EXPLANATIONS);
+  const [draft, setDraft] = useState<{ front: string; back: string; explain: Explanations } | null>(null);
   const [error, setError] = useState<string | null>(null);
   // Which side made the save fail (empty), so only that field is marked invalid.
   const [badSide, setBadSide] = useState<"front" | "back" | null>(null);
@@ -83,13 +85,24 @@ export function DeckView({ deckId }: { deckId: string }) {
   }, [fetchAll]);
 
   function startEdit(c: Card | null) {
+    // "Modifier" on another card would throw away the changes to this one.
+    if (editing && c && c.id !== editing.id && (front !== editing.front || back !== editing.back || LEVELS.some((l) => explain[l] !== editing.explain[l]))) {
+      setError("Enregistre ou annule d'abord cette carte.");
+      focusSoon("front");
+      return;
+    }
+    // "Modifier" while a new card is half written: put it aside, and bring it
+    // back when the edit is over.
+    const aside = !editing && c ? { front, back, explain } : draft;
+    setDraft(c ? aside : null);
     // The form is far above the list: without moving the focus there, a
     // keyboard user pressed "Modifier" and nothing seemed to happen.
     if (c) focusSoon("front");
     setEditing(c);
-    setFront(c?.front ?? "");
-    setBack(c?.back ?? "");
-    setExplain(c?.explain ?? NO_EXPLANATIONS);
+    const next = c ?? (editing ? draft : null);
+    setFront(next?.front ?? "");
+    setBack(next?.back ?? "");
+    setExplain(next?.explain ?? NO_EXPLANATIONS);
     setError(null);
     setBadSide(null);
   }
@@ -183,7 +196,7 @@ export function DeckView({ deckId }: { deckId: string }) {
       <div>
         <Link href={`/cours/${deck.courseId}`} className={`${link} text-sm`}>← Retour au cours</Link>
         <div className="mt-2 flex items-center justify-between gap-3">
-          <h1 className="text-3xl font-bold">{deck.name}</h1>
+          <h1 className="min-w-0 text-3xl font-bold wrap-anywhere">{deck.name}</h1>
         </div>
         <RenameForm
           title="Renommer le paquet"
@@ -309,9 +322,15 @@ export function DeckView({ deckId }: { deckId: string }) {
             <div className="mt-2 border-t border-line pt-2 text-muted"><RichText text={c.back} /></div>
             {/* 44px tall links with more room between them, so a thumb doesn't
                 hit "Supprimer" by mistake. -mb-3 gives back the extra height. */}
-            <div className="-mb-3 mt-1 flex gap-6 text-sm">
+            <div className="-mb-3 mt-1 flex flex-wrap gap-x-6 text-sm has-[[role=group]]:mb-0">
               <button id={`edit-${c.id}`} type="button" className={tapLink} aria-describedby={`front-${c.id}`} onClick={() => startEdit(c)}>Modifier</button>
-              <button type="button" className={`${tapLink} text-muted`} aria-describedby={`front-${c.id}`} onClick={() => remove(c)}>Supprimer</button>
+              <ConfirmRow
+                openLabel="Supprimer"
+                describedBy={`front-${c.id}`}
+                question="Supprimer cette carte et ses réponses ?"
+                keepLabel="Garder la carte"
+                onConfirm={() => remove(c)}
+              />
             </div>
           </li>
         ))}
@@ -319,7 +338,7 @@ export function DeckView({ deckId }: { deckId: string }) {
 
       <ConfirmRow
         openLabel="Supprimer ce paquet"
-        question={<>Supprimer le paquet « {deck.name} » et ses {cards.length} cartes ?</>}
+        question={<>Supprimer le paquet « {deck.name} » {cards.length === 0 ? "" : cards.length === 1 ? " et sa carte" : ` et ses ${cards.length} cartes`} ?</>}
         keepLabel="Garder le paquet"
         onConfirm={async () => {
           try {
@@ -342,7 +361,7 @@ function TodayPlan({ deckId, cards, reviews, examDates }: { deckId: string; card
   const plan = planDeck(cards.map((c) => c.id), reviews, today, exam, newStartedToday(reviews, today));
   const toDo = plan.dueIds.length + plan.newIds.length;
   const nextText = plan.nextDue
-    ? new Date(`${plan.nextDue}T12:00:00`).toLocaleDateString("fr-CA", { weekday: "long", day: "numeric", month: "long" })
+    ? longDate(plan.nextDue)
     : null;
   return (
     <div className={`${card} mt-4 space-y-3`}>
@@ -360,7 +379,7 @@ function TodayPlan({ deckId, cards, reviews, examDates }: { deckId: string; card
         )}
       </p>
       <p className="text-sm text-muted">
-        {plan.learned} apprise{plan.learned === 1 ? "" : "s"}
+        {plan.learned} à revoir plus tard
         {plan.newLeft > 0 && ` · ${plan.newLeft} nouvelle${plan.newLeft === 1 ? "" : "s"} pour les prochains jours`}
         {/* Says what an exam date changes (dueDate in lib/study/sm2.ts: a card
             never waits more than half the days left before the exam). */}

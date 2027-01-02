@@ -74,9 +74,19 @@ export function texNumber(x: number, digits = 3, keepZeros = false): string {
   return frNumber(x, digits, keepZeros).replace(",", "{,}").replace(/ /g, "\\,");
 }
 
-/** Reads what you typed: "12,5", "12.5" and "1 250" all work. NaN if it isn't a number. */
+/**
+ * Reads what you typed: "12,5", "12.5" and "1 250" all work. NaN if it isn't a number.
+ * A power of ten can be written like on paper too: "3,2e-4", "3,2x10^-4" or "3,2 × 10⁻⁴".
+ */
 export function parseFrNumber(text: string): number {
-  const clean = text.trim().replace(/[\s  ]/g, "").replace(",", ".");
+  const clean = text
+    .replace(/\s/g, "")
+    .replace(/mol\/L$/i, "") // the unit is already in the label
+    .replace(",", ".")
+    .replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]/g, (c) => String("⁰¹²³⁴⁵⁶⁷⁸⁹".indexOf(c)))
+    .replace(/[−–⁻]/g, "-") // the real minus signs, which phones like to type
+    .replace(/[x×*·]10\^?(?=[-+]?\d)/i, "e")
+    .replace(/^10\^/, "1e"); // "10^-3" alone is 1 × 10^-3
   // Bug hunt 4: the old pattern \d+\.?\d* could split "111...1" between \d+ and \d*
   // in thousands of ways before saying no (10,000 digits took 0,1 s). \d+(\.\d*)?
   // has only one way to match the same numbers, so it answers right away.

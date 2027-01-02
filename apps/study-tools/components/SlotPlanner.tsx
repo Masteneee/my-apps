@@ -9,6 +9,7 @@ import { slotsToIcs } from "@/lib/study/ics";
 import { localDate } from "@/lib/study/sm2";
 import { describeSlot, WEEKDAYS } from "@/lib/study/slots";
 import { buttonPrimary, buttonSecondary, card, input, label, tapLink } from "./ui";
+import { quietTaps, tooSoon } from "./tapGuard";
 import { downloadText } from "./download";
 import { focusSoon, useAnnounce } from "./useAnnounce";
 import { neighbourAfterRemoval } from "@/lib/a11y";
@@ -55,6 +56,8 @@ export function SlotPlanner({ store, courses, footer }: { store: StudyStore; cou
   }
 
   async function remove(id: string) {
+    if (tooSoon()) return; // a double tap would remove the next slot too
+    quietTaps();
     // Its "Retirer" button disappears: the focus goes to the next slot's
     // button, or to "+ Ajouter une plage" when the list is empty.
     const neighbour = slots ? neighbourAfterRemoval(slots.map((s) => s.id), id) : null;

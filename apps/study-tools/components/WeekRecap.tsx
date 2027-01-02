@@ -32,7 +32,7 @@ export function WeekRecap({ store, courses, reviews, today }: { store: StudyStor
   const total = recap.minutes.reduce((sum, m) => sum + m.minutes, 0);
   const courseName = (id: string | null) => courses.find((c) => c.id === id)?.name ?? "Sans cours";
   const figures = [
-    { value: formatDuration(total), label: "d'étude" },
+    ...(total === 0 ? [] : [{ value: formatDuration(total), label: "d'étude" }]),
     { value: String(recap.learned), label: recap.learned > 1 ? "cartes acquises" : "carte acquise" },
     // No card came back last week: no percentage, rather than a made-up 0 %.
     ...(recap.remembered === null ? [] : [{ value: `${recap.remembered}\u00a0%`, label: "retenu" }]),
