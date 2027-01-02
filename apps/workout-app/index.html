@@ -272,6 +272,11 @@
           <label><input type="radio" name="unit" value="kg"> kg</label>
           <label><input type="radio" name="unit" value="lb"> lb</label>
         </fieldset>
+        <label class="field">
+          <span>Protein guide (g a day)</span>
+          <input id="protein-guide" type="text" inputmode="numeric" autocomplete="off" placeholder="56">
+        </label>
+        <p id="protein-message" class="form-message" role="status"></p>
         <p id="storage-note" class="muted small">Your data stays in this browser.</p>
         <div class="button-row">
           <button type="button" id="export-button" class="secondary">Download backup</button>
@@ -303,7 +308,7 @@
               Health Canada's <a href="https://www.canada.ca/en/health-canada/services/technical-documents-labelling-requirements/table-daily-values/nutrition-labelling.html" target="_blank" rel="noopener noreferrer">daily values</a>, the ones behind the % on labels.</p>
             <p>Protein has no daily value, so its bar uses 56 g, the highest recommended amount in the
               <a href="https://www.canada.ca/en/health-canada/services/food-nutrition/healthy-eating/dietary-reference-intakes/tables/reference-values-macronutrients.html" target="_blank" rel="noopener noreferrer">reference intakes</a> by age and sex. From 14 up, it goes from 46 to 56 g.
-              Your own needs can differ. Not medical advice.</p>
+              You can change it in the Log tab, under Settings. Your own needs can differ. Not medical advice.</p>
           </details>
         </div>
         <div id="food-meals"></div>

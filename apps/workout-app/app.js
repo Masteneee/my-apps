@@ -1466,13 +1466,29 @@ function renderSettings() {
   document.querySelectorAll('input[name="unit"]').forEach((radio) => {
     radio.checked = radio.value === unit();
   });
+  $('protein-guide').value = state.settings.proteinGuide || '';
 }
+
+// "change" fires when you leave the box, so it isn't saved on every digit.
+$('protein-guide').addEventListener('change', () => {
+  const grams = parseAmount($('protein-guide').value);
+  if (grams !== null && !isProteinGuide(grams)) {
+    $('protein-message').textContent = 'Type whole grams from 10 to 400, or leave it empty for 56.';
+    markInvalid($('protein-guide'), $('protein-message'));
+    return;
+  }
+  // An empty box gives null, which cleanSettings drops: back to our default.
+  state.settings = cleanSettings({ ...state.settings, proteinGuide: grams });
+  $('protein-message').textContent = saveSettings(state.settings)
+    ? 'Saved.' : 'Could not save on this browser (storage is full or blocked).';
+  renderFoodDay(); // food.js
+});
 
 document.querySelectorAll('input[name="unit"]').forEach((radio) => {
   radio.addEventListener('change', () => {
     // Anything typed but not ticked yet is read in the OLD unit first.
     if (state.active) document.querySelectorAll('#active-exercises .set-row').forEach(readSetRow);
-    state.settings = cleanSettings({ unit: radio.value });
+    state.settings = cleanSettings({ ...state.settings, unit: radio.value });
     saveSettings(state.settings);
     if (state.active) saveActiveWorkout(state.active);
     renderLog();

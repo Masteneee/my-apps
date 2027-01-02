@@ -476,8 +476,20 @@ const BACKUP_APP = 'rep-book';
 const BACKUP_VERSION = 1;
 
 function cleanSettings(settings) {
-  const unit = settings && settings.unit === 'lb' ? 'lb' : 'kg';
-  return { unit };
+  const clean = { unit: settings && settings.unit === 'lb' ? 'lb' : 'kg' };
+  // Only there if you chose your own number; without it the app uses 56 g.
+  if (settings && isProteinGuide(settings.proteinGuide)) clean.proteinGuide = settings.proteinGuide;
+  return clean;
+}
+
+// Wide limits: they only catch typos, they don't judge.
+function isProteinGuide(value) {
+  return Number.isInteger(value) && value >= 10 && value <= 400;
+}
+
+// The day's guide for a nutrient: yours for protein if you set one, else ours.
+function guideFor(nutrient, settings) {
+  return (nutrient.id === 'protein' && settings.proteinGuide) || nutrient.guide;
 }
 
 function makeBackup(data, nowIso) {
@@ -1682,6 +1694,8 @@ if (typeof module !== 'undefined') {
     loggedExercises,
     bestWeightHistory,
     cleanSettings,
+    isProteinGuide,
+    guideFor,
     makeBackup,
     readBackup,
     mergeById,

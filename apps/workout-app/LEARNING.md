@@ -1344,3 +1344,19 @@ Someone else read the food diary and tried to break it. Fixed:
 - A backup now takes what's on screen, even if the browser couldn't save it.
 
 **Concept: the `storage` event.** Each tab loads the diary once and keeps it in memory, so two tabs are like two people editing their own photocopy. When one tab writes to localStorage, the browser sends a `storage` event to all the others (never to itself), and they fetch a fresh copy.
+
+## Extra: your own protein guide (2027-01-02)
+
+**What we built.** Settings (Log tab) has a "Protein guide" box. Type 110 and the protein bar fills up at 110 g. Empty it and it goes back to 56 g.
+
+**Concept: spreading the old settings.** Changing kg to lb used to write `{ unit: 'lb' }`, a brand-new settings object. With a second setting, that would have erased your protein number every time. So now:
+
+```js
+cleanSettings({ ...state.settings, unit: radio.value })
+```
+
+`...state.settings` copies everything that was there, then `unit` replaces just that one value. The order matters: what comes last wins.
+
+**Files:** `logic.js` (`cleanSettings`, `isProteinGuide`, `guideFor`), `app.js`, `food.js`, `index.html`, `tests.js` (1 new test).
+
+**Quiz.** What would `{ unit: 'lb', ...state.settings }` do when the saved unit is kg? **Answer.** It stays in kg: the saved unit comes last and wins.

@@ -2150,6 +2150,16 @@ test('nutrientTotals multiplies by portions and counts foods that do not say', (
   assert.strictEqual(logic.nutrientText(totals.iron, 'mg'), '0.6+ mg');
 });
 
+test('your own protein guide: kept if sensible, 56 g otherwise', () => {
+  const protein = logic.NUTRIENTS.find((n) => n.id === 'protein');
+  const iron = logic.NUTRIENTS.find((n) => n.id === 'iron');
+  assert.deepStrictEqual(logic.cleanSettings({ unit: 'lb', proteinGuide: 110 }), { unit: 'lb', proteinGuide: 110 });
+  for (const bad of [null, '110', 5, 401, 70.5, NaN]) assert.deepStrictEqual(logic.cleanSettings({ proteinGuide: bad }), { unit: 'kg' });
+  assert.strictEqual(logic.guideFor(protein, { proteinGuide: 110 }), 110);
+  assert.strictEqual(logic.guideFor(protein, {}), 56);
+  assert.strictEqual(logic.guideFor(iron, { proteinGuide: 110 }), 18);
+});
+
 test('previousMeal finds the same meal on the closest earlier day', () => {
   const line = (date, meal, id) => logic.makeEntry(OATS, 1, date, meal, id);
   const entries = [line('2026-12-30', 'lunch', 'a'), line('2026-12-28', 'lunch', 'b'), line('2026-12-30', 'lunch', 'c'), line('2027-01-01', 'supper', 'd'), line('2027-01-03', 'lunch', 'e')];
