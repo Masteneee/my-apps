@@ -142,7 +142,11 @@ function ExportSection({ userId, username }: { userId: string; username: string 
       <h2 className="text-lg font-semibold">Download my log</h2>
       <p className="mt-1 text-sm text-muted">
         Everything you logged, as one CSV file that opens in Excel, Numbers or Google Sheets: titles, ratings, dates,
-        progress and reviews. Lists, likes and follows aren&apos;t in it.
+        progress and reviews. Lists, likes and follows aren&apos;t in it. You can put it back from{" "}
+        <Link href="/import" className="text-accent hover:underline">
+          Import
+        </Link>
+        .
       </p>
       <button
         type="button"

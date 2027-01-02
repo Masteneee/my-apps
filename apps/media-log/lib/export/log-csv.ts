@@ -5,7 +5,7 @@
 //
 // Why it matters: the imports (lib/import/) let people bring their history IN.
 // This lets them take it OUT again, so trying the app never traps their data.
-// It's also a backup you can keep on your own computer.
+// It's also a backup you can keep on your own computer: lib/import/backup.ts puts it back.
 //
 // This is the mirror of lib/import/csv.ts: that file READS quoted cells, this
 // one WRITES them.
@@ -29,6 +29,10 @@ export const EXPORT_COLUMNS = [
   "Logged at",
   "Source",
   "Source id",
+  // The last three are for putting the file back (lib/import/backup.ts).
+  "Total units",
+  "Genres",
+  "Cover",
 ] as const;
 
 /**
@@ -70,6 +74,9 @@ function logRow(log: LogWithMedia): (string | number | boolean | null)[] {
     log.created_at,
     log.media.source,
     log.media.source_id,
+    log.media.total_units,
+    log.media.genres.length > 0 ? log.media.genres.join("; ") : null,
+    log.media.cover_url,
   ];
 }
 

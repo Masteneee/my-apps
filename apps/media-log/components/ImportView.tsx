@@ -1,8 +1,9 @@
 "use client";
-// The import page: four panels (AniList, Steam, Letterboxd, Goodreads) that work the same way.
+// The import page: five panels (AniList, Steam, Letterboxd, Goodreads, your own backup) that work the same way.
 // 1. Preview: your list is read and converted (lib/import/*). AniList and Steam
 //    go through our server; a Letterboxd or Goodreads file is read in the
 //    browser, and only the titles go to our server to find them in a catalog.
+//    Your own backup file (Settings > Download my log) is read in the browser too.
 // 2. We compare it with your diary (planImport): new titles vs already logged.
 // 3. Import: each new title is saved with addLog(), one after the other, the
 //    same way the "Log it" form saves (same checks). One failure doesn't stop the rest.
@@ -15,10 +16,12 @@ import { mediaItemPath } from "@/lib/media/links";
 import { countLabel, planImport, toLogInput, type ImportEntry, type ImportPlan } from "@/lib/import/plan";
 import { GOODREADS_DEMO_CSV, matchGoodreadsRows, parseGoodreadsCsv } from "@/lib/import/goodreads";
 import { LETTERBOXD_DEMO_CSV, matchLetterboxdRows, parseLetterboxdCsv } from "@/lib/import/letterboxd";
+import { parseBackupCsv, planRestore } from "@/lib/import/backup";
 import { readMatchAnswer, type MatchBatch, type MatchType } from "@/lib/import/match";
 import { useAuth } from "./AuthProvider";
 import { SkeletonRows } from "./Skeleton";
 import { StarsText } from "./StarRating";
+import { fetchWithRetry } from "@/lib/retry";
 import { focusStillIdle, importProgressAnnouncement } from "@/lib/ui/a11y";
 
 type Answer = { entries?: ImportEntry[]; unmatched?: string[]; demo?: boolean; error?: string; missingKeys?: string[] };
@@ -74,30 +77,18 @@ function fromUrl(buildUrl: (text: string, demo: boolean) => string): Loader {
   };
 }
 
-// setTimeout only takes a callback, so it can't be awaited. Wrapping it in a
-// Promise that resolves when the timer fires lets us write `await wait(5000)`.
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
-/** Asks our server to find up to 20 titles. Too many at once (429)? Wait and try again, 3 times. */
+/** Asks our server to find up to 20 titles. Too many at once (429)? It waits and tries again. */
 function matchOnServer(type: MatchType): MatchBatch {
   return async (items) => {
-    for (let attempt = 0; attempt < 3; attempt++) {
-      const response = await fetch("/api/import/match", {
+    const response = await fetchWithRetry(() =>
+      fetch("/api/import/match", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ type, items }),
-      });
-      if (response.status === 429) {
-        // The server says how many seconds until a call is allowed again (Retry-After).
-        // A fixed 20 s guess could retry too early all 3 times (when the first 30
-        // calls were fast) and throw away the whole import.
-        const seconds = Number(response.headers.get("Retry-After")) || 20;
-        await wait(seconds * 1000);
-        continue;
-      }
-      return readMatchAnswer(response); // throws a sentence for people on any error
-    }
-    throw new Error("The server is busy. Wait a minute and try again.");
+      }),
+    );
+    if (response.status === 429) throw new Error("The server is busy. Wait a minute and try again.");
+    return readMatchAnswer(response); // throws a sentence for people on any error
   };
 }
 
@@ -143,6 +134,15 @@ const fromGoodreadsFile = fromFile(
   "That isn't a Goodreads export. Pick goodreads_library_export.csv.",
 );
 
+/** Your own backup already has every title's id, so the server isn't needed. */
+const fromBackupFile: Loader = async ({ file }) => {
+  try {
+    return parseBackupCsv(await file!.text()) ?? { error: "That isn't a Media Log file. Pick the CSV from Settings, unchanged." };
+  } catch {
+    return { error: "Couldn't read that file. Pick it again and retry." };
+  }
+};
+
 function ImportPanel({
   id,
   title,
@@ -151,6 +151,8 @@ function ImportPanel({
   placeholder,
   extra,
   fileAccept,
+  hasDemo = true,
+  plan = planImport,
   load,
 }: {
   id: string;
@@ -161,6 +163,10 @@ function ImportPanel({
   extra?: React.ReactNode;
   /** Set it (like ".csv") to pick a file instead of typing a name. */
   fileAccept?: string;
+  /** False hides "Try a demo list". */
+  hasDemo?: boolean;
+  /** Decides what is new and what you already have. */
+  plan?: typeof planImport;
   load: Loader;
 }) {
   const { user } = useAuth();
@@ -202,7 +208,7 @@ function ImportPanel({
       if (answer.missingKeys) return setStage({ step: "missing-keys", keys: answer.missingKeys });
       if (!answer.entries) return setStage({ step: "error", message: answer.error ?? "Something went wrong." });
       const myLogs = await getMediaStore().getLogsForUser(user.id);
-      setStage({ step: "preview", plan: planImport(answer.entries, myLogs), unmatched: answer.unmatched ?? [], demo: !!answer.demo });
+      setStage({ step: "preview", plan: plan(answer.entries, myLogs), unmatched: answer.unmatched ?? [], demo: !!answer.demo });
     } catch {
       setStage({ step: "error", message: "Couldn't reach the server. Check that the app is running and try again." });
     }
@@ -279,14 +285,16 @@ function ImportPanel({
         </button>
       </form>
       {extra}
-      <button
-        type="button"
-        onClick={() => void preview(true)}
-        aria-disabled={working}
-        className="mt-1 min-h-11 text-sm text-accent hover:underline aria-disabled:opacity-50 aria-disabled:no-underline"
-      >
-        Try a demo list
-      </button>
+      {hasDemo && (
+        <button
+          type="button"
+          onClick={() => void preview(true)}
+          aria-disabled={working}
+          className="mt-1 min-h-11 text-sm text-accent hover:underline aria-disabled:opacity-50 aria-disabled:no-underline"
+        >
+          Try a demo list
+        </button>
+      )}
 
       <p role="status" className="sr-only">
         {stageAnnouncement(stage)}
@@ -359,10 +367,10 @@ function Preview({ plan, unmatched, demo, onImport }: { plan: ImportPlan; unmatc
       </p>
       {toAdd.length > 0 && (
         <ul className="mt-3 divide-y divide-line rounded-md border border-line bg-page">
-          {toAdd.slice(0, PREVIEW_LINES).map((entry) => {
+          {toAdd.slice(0, PREVIEW_LINES).map((entry, index) => {
             const clean = toLogInput(entry);
             return (
-              <li key={`${entry.media.type}:${entry.media.sourceId}`} className="flex flex-wrap items-baseline gap-x-2 px-3 py-2">
+              <li key={`${index}-${entry.media.sourceId}`} className="flex flex-wrap items-baseline gap-x-2 px-3 py-2">
                 <Link
                   href={mediaItemPath({ type: entry.media.type, source: entry.media.source, source_id: entry.media.sourceId })}
                   className="font-medium text-ink hover:underline"
@@ -499,6 +507,22 @@ export function ImportView() {
         placeholder=""
         fileAccept=".csv,text/csv"
         load={fromGoodreadsFile}
+      />
+
+      <ImportPanel
+        id="backup"
+        title="Your Media Log backup"
+        intro={
+          <p>
+            The file from Settings › Download my log. Brings back ratings, reviews, dates and progress.
+          </p>
+        }
+        label="Media Log CSV file"
+        placeholder=""
+        fileAccept=".csv,text/csv"
+        hasDemo={false}
+        plan={planRestore}
+        load={fromBackupFile}
       />
     </div>
   );

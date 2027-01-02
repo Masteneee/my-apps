@@ -5,7 +5,7 @@
 // Pure functions, tested in plan.test.ts.
 
 import { mediaItemKey, mediaResultKey } from "../media/recommend";
-import type { LogStatus, LogWithMedia, MediaResult, NewLogInput } from "../media/types";
+import type { LogStatus, LogWithMedia, MediaResult, NewLogInput, ProgressUnit } from "../media/types";
 import { isValidDate, localToday, RATING_MAX, RATING_MIN } from "../media/validation";
 
 /** One title from another app, already in OUR words (status, stars...). */
@@ -16,6 +16,9 @@ export type ImportEntry = {
   progress: number | null; // episodes, chapters, hours...
   finishedAt: string | null; // "YYYY-MM-DD"
   rewatch: boolean;
+  // Only our own backup file has these two (lib/import/backup.ts).
+  reviewText?: string;
+  progressUnit?: ProgressUnit | null; // missing = the type's usual unit
 };
 
 /**
@@ -45,7 +48,9 @@ export function cleanEntry(entry: ImportEntry, today: string = localToday()): Im
   if (progress !== null && entry.media.type === "game") progress = Math.round(progress * 10) / 10; // hours: one decimal
   // "!(progress > 0)" is true for 0, negatives AND NaN (NaN > 0 is false), so odd values become "no progress".
   if (progress !== null && !(progress > 0)) progress = null;
-  if (progress !== null && total !== null && entry.media.type !== "game") progress = Math.min(progress, total);
+  // (Not for a percentage: 45% of a 30-page comic is fine, it isn't page 45.)
+  const countsToTotal = entry.media.type !== "game" && entry.progressUnit !== "percent";
+  if (progress !== null && total !== null && countsToTotal) progress = Math.min(progress, total);
   // A date that isn't a real day ("2024-02-30") or is after today would make the save
   // fail: drop it, keep the rest. ("YYYY-MM-DD" texts compare in date order.)
   const finishedAt =
@@ -68,11 +73,11 @@ export function toLogInput(entry: ImportEntry, today: string = localToday()): Ne
     media: clean.media,
     status: clean.status,
     rating: clean.rating,
-    reviewText: "",
+    reviewText: clean.reviewText ?? "",
     finishedAt: clean.finishedAt,
     rewatch: clean.rewatch,
     progress: clean.progress,
-    progressUnit: null, // the type's usual unit: episodes, chapters, hours
+    progressUnit: clean.progressUnit ?? null, // null = the type's usual unit: episodes, chapters, hours
   };
 }
 

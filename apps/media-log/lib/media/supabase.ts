@@ -3,6 +3,7 @@
 // *_media_logs_lists_follows.sql) makes sure you can only write logs as yourself.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { fetchWithRetry } from "../retry";
 import { attachSocial, buildFeed, FEED_LIMIT, likeProblem } from "./feed";
 import { validateListInput } from "./lists";
 import { nextPosition, positionChanges, sortByPosition } from "./reorder";
@@ -139,12 +140,15 @@ export function createSupabaseMediaStore(supabase: SupabaseClient): MediaStore {
     const { data } = await supabase.auth.getSession();
     const token = data.session?.access_token;
     if (!token) throw new Error("You need to be logged in to log something.");
-    const response = await fetch("/api/media/cache", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-      // Only WHICH title: the server looks up the rest itself.
-      body: JSON.stringify({ type: fields.type, source: fields.source, sourceId: fields.source_id }),
-    });
+    // With retry: an import saves hundreds of new titles, and this route takes 30 a minute.
+    const response = await fetchWithRetry(() =>
+      fetch("/api/media/cache", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        // Only WHICH title: the server looks up the rest itself.
+        body: JSON.stringify({ type: fields.type, source: fields.source, sourceId: fields.source_id }),
+      }),
+    );
     if (response.status === 501) return null;
     const body = (await response.json().catch(() => ({}))) as { item?: MediaItem; error?: string };
     if (!response.ok || !body.item) throw new Error(body.error ?? "Couldn't save this title. Try again.");
