@@ -168,3 +168,11 @@ Tests now: media-log 793, study-tools 262, wellbeing-app 472, wondered-site 154,
 - [?] study-tools: passing a card twice the same evening counts as "acquise". Changing it would re-score past reviews, so it's your call.
 - [ ] Never tried yet: a real Supabase database, a real bank CSV, real TikTok, a real phone.
 Concept worth understanding: when you save a form, send only what changed. If you send everything, an old tab quietly puts yesterday's values back.
+
+## Screenshot pass (Jan 2, branch claude/project-thread-1c2187, not merged)
+Every app except wondered-site (on hold) was opened in a real browser at phone and laptop width, with sample data, and compared before and after.
+- [x] Three real bugs: budget-app's + button switched off the Simple / 50/30/20 choice in Plan; study-tools scrolled sideways on 360px phones; its home ring counted more cards "acquises" than the course page.
+- [x] Looks: workout-app record stamps and dates, go-under's route line, budget-app's calendar colours, the Révise logo, media-log's film strip and year review, wellbeing-app's export buttons, small wording fixes.
+- [?] Look at the before/after page and say if it merges into main.
+- [ ] Still not tried: a real phone, real posters and real accounts (the screenshots used stand-ins).
+Concept worth understanding: a class used for looks can also be a handle for JavaScript. `.type-button` styled two different groups of buttons, so code meant for one group changed the other. Select by what the code needs (`[data-type]`), not by how it looks.
