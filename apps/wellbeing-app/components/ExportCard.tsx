@@ -84,14 +84,14 @@ export function ExportCard() {
       </h2>
       <div className="mt-3 grid grid-cols-2 gap-3">
         <button type="button" onClick={() => download("json")} disabled={busy !== null} className={buttonSecondary}>
-          {busy === "json" ? "Preparing..." : "Download JSON"}
+          {busy === "json" ? "Preparing..." : <><span className="sr-only">Download </span>JSON</>}
         </button>
         <button type="button" onClick={() => download("csv")} disabled={busy !== null} className={buttonSecondary}>
-          {busy === "csv" ? "Preparing..." : "Download CSV"}
+          {busy === "csv" ? "Preparing..." : <><span className="sr-only">Download </span>CSV</>}
         </button>
       </div>
       <p className="mt-2 text-xs text-muted">
-        JSON for backup, CSV for Excel.
+        Download a copy: JSON for backup, CSV for Excel.
       </p>
       {/* aria-live: a screen reader reads the result when it appears. */}
       <p aria-live="polite" className="mt-2 text-sm">

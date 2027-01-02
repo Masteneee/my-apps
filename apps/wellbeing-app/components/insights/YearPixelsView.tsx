@@ -98,7 +98,7 @@ function Pixels({ data }: { data: StreakData }) {
                 setYear(y);
                 announce(`${y} in pixels.`);
               }}
-              className={`rounded-full border px-3 py-1 text-sm ${y === year ? "border-accent bg-accent-soft text-accent" : "border-line"}`}
+              className={`min-h-11 rounded-full border px-4 text-sm ${y === year ? "border-accent bg-accent-soft text-accent" : "border-line"}`}
             >
               {y}
             </button>

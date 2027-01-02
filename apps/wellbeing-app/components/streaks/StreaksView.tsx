@@ -189,8 +189,8 @@ function CalendarSection({ data }: { data: StreakData }) {
       </h2>
       <p className="mt-1 text-sm text-muted">Last 12 weeks</p>
 
-      {/* A row of buttons that scrolls sideways if there are many habits. */}
-      <div className="-mx-1 mt-3 flex gap-2 overflow-x-auto px-1 pb-1" role="group" aria-label="Show the calendar for">
+      {/* A row of buttons: scrolls sideways on a phone, wraps on a computer (no finger to swipe with). */}
+      <div className="-mx-1 mt-3 flex gap-2 overflow-x-auto px-1 pb-1 sm:flex-wrap" role="group" aria-label="Show the calendar for">
         {options.map((option) => (
           <button
             key={option.id}

@@ -62,8 +62,9 @@ export function FriendsCard() {
         <p className="mt-1 text-sm text-muted">Streaks you keep together.</p>
       )}
 
-      <Link href="/friends" className={`${link} mt-1 inline-flex min-h-11 items-center text-sm`}>
+      <Link href="/friends" className={`${link} mt-3 flex min-h-11 items-center justify-between border-t border-line text-sm`}>
         Friends and shared streaks
+        <span aria-hidden="true">→</span>
       </Link>
     </section>
   );
