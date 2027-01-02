@@ -31,10 +31,17 @@ function entriesOn(date, meal) {
 function renderFoodTotals() {
   const entries = entriesOn(foodDay);
   const totals = nutrientTotals(entries);
-  $('food-totals').replaceChildren(...NUTRIENTS.map((nutrient) => el('li', {}, [
-    el('span', {}, nutrient.name),
-    el('span', { class: 'muscle-count' }, nutrientText(totals[nutrient.id], nutrient.unit)),
-  ])));
+  $('food-kcal').textContent = nutrientText(totals.kcal, '').trim();
+  $('food-totals').replaceChildren(...NUTRIENTS.filter((nutrient) => nutrient.guide).map((nutrient) => {
+    const total = totals[nutrient.id];
+    const fill = el('span', { class: 'muscle-fill' });
+    fill.style.width = guidePercent(total.amount, nutrient.guide) + '%';
+    return el('li', {}, [
+      el('span', {}, nutrient.name),
+      el('span', { class: 'muscle-bar', 'aria-hidden': 'true' }, fill), // the text says the same thing
+      el('span', { class: 'muscle-count' }, nutrientText(total, 'of ' + nutrient.guide + ' ' + nutrient.unit)),
+    ]);
+  }));
   $('food-missing').hidden = NUTRIENTS.every((nutrient) => totals[nutrient.id].missing === 0);
 }
 

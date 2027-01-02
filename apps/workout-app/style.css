@@ -869,3 +869,17 @@ a:focus-visible {
   padding: 0 2px;
   font-size: clamp(0.8rem, 3.9vw, 1.05rem);
 }
+/* The day's numbers: calories as plain text, then one calm bar per nutrient. */
+.food-calories { margin: 0; color: var(--muted); }
+.food-calories strong { font-family: var(--condensed); font-size: 2.2rem; line-height: 1; color: var(--ink); font-variant-numeric: tabular-nums; }
+/* Name and number on one line, the bar under them at full width. */
+#food-totals li { grid-template-columns: 1fr auto; }
+#food-totals .muscle-bar { grid-column: 1 / -1; order: 1; }
+#food-totals .muscle-fill { background: var(--plate); }
+#food-totals .muscle-bar { box-shadow: inset 0 0 0 1px var(--line-strong); }
+#food-missing { margin: 12px 0 0; }
+.food-guides { margin-top: 8px; font-size: 0.85rem; color: var(--muted); }
+.food-guides summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
+.food-guides summary::after { content: '+'; content: '+' / ''; margin-left: auto; font-size: 1.2rem; }
+.food-guides[open] summary::after { content: '−'; content: '−' / ''; }
+.food-guides a { color: var(--ink); }

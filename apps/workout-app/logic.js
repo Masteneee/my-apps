@@ -1422,13 +1422,16 @@ const MEALS = [
 ];
 
 // Same order as a Canadian label, so you can type straight down the list.
+// guide = a day's reference amount, from two Health Canada tables (the links
+// are in index.html, under "Where the guides come from"). Calories have none
+// on purpose: this app shows them but never sets a calorie target.
 const NUTRIENTS = [
   { id: 'kcal', name: 'Calories', unit: 'kcal' },
-  { id: 'fibre', name: 'Fibre', unit: 'g' },
-  { id: 'protein', name: 'Protein', unit: 'g' },
-  { id: 'potassium', name: 'Potassium', unit: 'mg' },
-  { id: 'calcium', name: 'Calcium', unit: 'mg' },
-  { id: 'iron', name: 'Iron', unit: 'mg' },
+  { id: 'fibre', name: 'Fibre', unit: 'g', guide: 28 },
+  { id: 'protein', name: 'Protein', unit: 'g', guide: 56 },
+  { id: 'potassium', name: 'Potassium', unit: 'mg', guide: 3400 },
+  { id: 'calcium', name: 'Calcium', unit: 'mg', guide: 1300 },
+  { id: 'iron', name: 'Iron', unit: 'mg', guide: 18 },
 ];
 
 const FOOD_LIMITS = { nameLength: 60, portionLength: 40, maxNutrient: 10000, maxServings: 50 };
@@ -1514,6 +1517,12 @@ function nutrientText(total, unit) {
   return amount + (total.missing > 0 ? '+' : '') + ' ' + unit;
 }
 
+// How full a bar is, 0 to 100. It stops at 100: past the guide is not "over",
+// so nothing changes colour and nothing sticks out.
+function guidePercent(amount, guide) {
+  return Math.min(100, (amount / guide) * 100);
+}
+
 // Foods matching every word typed: favourites first, then the ones you logged
 // most recently, then the rest by name.
 function searchFoods(foods, entries, query) {
@@ -1577,7 +1586,7 @@ if (typeof module !== 'undefined') {
     neighbourAfterRemoval, freshMessage, attributeSelector, searchResultsText,
     cardForDay,
     MEALS, NUTRIENTS, FOOD_LIMITS, parseAmount, readFoodForm, cleanFoodData, makeEntry,
-    nutrientTotals, nutrientText, searchFoods,
+    nutrientTotals, nutrientText, guidePercent, searchFoods,
     cutText,
     addDaysTo,
     strengthHistory,

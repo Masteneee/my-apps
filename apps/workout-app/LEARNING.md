@@ -1284,3 +1284,27 @@ nutrients: { ...food.nutrients }
 **Quiz.** 1. You log a yogurt, then change its calories from 120 to 130. What does yesterday's total say? 2. Why does `parseAmount` give `null` for an empty box and `NaN` for "abc"?
 
 **Answers.** 1. Still 120: the line has its own copy. 2. They need different reactions: empty is fine (skip it), "abc" is a mistake to point out.
+
+## Task 6.4: nutrient guides (2027-01-02)
+
+**What we built.** The top card of the Food tab shows calories as a plain number, then five bars: fibre, protein, potassium, calcium, iron. A full bar is one day's reference amount from Health Canada. Past it, the bar just stays full: no red, no warning.
+
+**Where the numbers come from** (both read on 2027-01-02): the [table of daily values](https://www.canada.ca/en/health-canada/services/technical-documents-labelling-requirements/table-daily-values/nutrition-labelling.html) for ages 4 and up: fibre 28 g, potassium 3400 mg, calcium 1300 mg, iron 18 mg. Protein isn't in that table, so it uses 56 g from the [reference intakes](https://www.canada.ca/en/health-canada/services/food-nutrition/healthy-eating/dietary-reference-intakes/tables/reference-values-macronutrients.html), the highest of the recommended amounts (46 to 56 g a day from age 14).
+
+**Concept: capping with Math.min.**
+
+```js
+return Math.min(100, (amount / guide) * 100);
+```
+
+`Math.min` gives the smaller of two numbers, so 90 g of fibre gives 100 and not 321. Without it, the yellow would run out of its track and off the card.
+
+**Files:** `logic.js` (`guide` in `NUTRIENTS`, `guidePercent`), `food.js` (`renderFoodTotals`), `index.html`, `style.css`, `tests.js` (1 new test).
+
+**Decisions.** One guide for everybody instead of asking your age, sex and weight: less to fill in, a bit less exact. Sodium is left out because it's a "stay under" number, and a bar that fills up would say the opposite.
+
+**Exercise.** The bars share their look with the muscle map (`muscle-bar`, `muscle-fill`). Find the one CSS line that makes these yellow, and try `var(--ok)` instead.
+
+**Quiz.** 1. What does `guidePercent(5, 20)` give? 2. Why don't calories have a `guide`?
+
+**Answers.** 1. 25. 2. The app never sets a calorie target: it shows the number and stops there.

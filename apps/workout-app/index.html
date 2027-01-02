@@ -294,8 +294,17 @@
         </div>
         <p id="food-message" class="form-message" role="status"></p>
         <div class="card">
-          <ul id="food-totals" class="progress-list"></ul>
+          <p class="food-calories"><strong id="food-kcal">0</strong> kcal</p>
+          <ul id="food-totals" class="muscle-list"></ul>
           <p id="food-missing" class="muted small" hidden>+ means at least: a food had no number for it.</p>
+          <details class="food-guides">
+            <summary>Where the guides come from</summary>
+            <p>A full bar is a day's reference amount, not a score. Fibre, potassium, calcium and iron use
+              Health Canada's <a href="https://www.canada.ca/en/health-canada/services/technical-documents-labelling-requirements/table-daily-values/nutrition-labelling.html" target="_blank" rel="noopener noreferrer">daily values</a>, the ones behind the % on labels.</p>
+            <p>Protein has no daily value, so its bar uses 56 g, the highest recommended amount in the
+              <a href="https://www.canada.ca/en/health-canada/services/food-nutrition/healthy-eating/dietary-reference-intakes/tables/reference-values-macronutrients.html" target="_blank" rel="noopener noreferrer">reference intakes</a> by age and sex. From 14 up, it goes from 46 to 56 g.
+              Your own needs can differ. Not medical advice.</p>
+          </details>
         </div>
         <div id="food-meals"></div>
         <p class="muted small">Food stays on this device. It is in your backup file.</p>

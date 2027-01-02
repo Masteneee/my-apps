@@ -2150,6 +2150,14 @@ test('nutrientTotals multiplies by portions and counts foods that do not say', (
   assert.strictEqual(logic.nutrientText(totals.iron, 'mg'), '0.6+ mg');
 });
 
+test('guidePercent fills up to the guide and then stays full', () => {
+  assert.strictEqual(logic.guidePercent(0, 28), 0);
+  assert.strictEqual(logic.guidePercent(14, 28), 50);
+  assert.strictEqual(logic.guidePercent(90, 28), 100);
+  // Calories are shown, but must never get a target.
+  assert.deepStrictEqual(logic.NUTRIENTS.filter((n) => !n.guide).map((n) => n.id), ['kcal']);
+});
+
 test('a diary line keeps its own numbers when the food changes later', () => {
   const food = { ...OATS, nutrients: { ...OATS.nutrients } };
   const entry = logic.makeEntry(food, 1, '2027-01-02', 'lunch', 'e1');
