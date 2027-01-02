@@ -573,6 +573,14 @@ function paymentMatchesBill(note, billName) {
   return name.trim() !== '' && wordsOf(note).includes(name);
 }
 
+// True if the payment belongs to this bill and not to one with a longer,
+// more exact name: "Phone insurance" is for the "Phone insurance" bill, even
+// though the word "Phone" is in there too.
+function isBillsOwnPayment(note, bill, bills) {
+  return paymentMatchesBill(note, bill.name) && !bills.some((other) =>
+    wordsOf(other.name).length > wordsOf(bill.name).length && paymentMatchesBill(note, other.name));
+}
+
 // How far back a payment can be and still count: a bit more than one period.
 const PRICE_LOOKBACK_DAYS = { month: 62, year: 400 };
 // A payment over 3 times the bill is probably something else with the same
@@ -592,7 +600,7 @@ function priceIncreases(bills, entries, todayIsoDate, dismissedIds) {
   const found = [];
   for (const bill of bills) {
     const matches = entries
-      .filter((e) => e.type === 'expense' && e.date <= todayIsoDate && paymentMatchesBill(e.note, bill.name))
+      .filter((e) => e.type === 'expense' && e.date <= todayIsoDate && isBillsOwnPayment(e.note, bill, bills))
       // Newest date first; on the same date, the one added last wins.
       .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.createdAt - a.createdAt));
     const latest = matches[0];
@@ -1009,7 +1017,7 @@ function cleanImportedEntry(raw) {
 // Reads the text of a backup file. Never throws.
 // Returns { ok: false, message } when the file can't be used (nothing changes),
 // or { ok: true, entries, skippedCount, hourlyWageCents, goals, skippedGoalCount,
-// budgets, settings, bills } when it can.
+// budgets, settings, bills, skippedBillCount } when it can.
 // skippedCount = entries in the file that didn't look right (or were repeated).
 function parseBackup(text) {
   let data;
@@ -1114,7 +1122,7 @@ function countGoals(count) {
 
 // The calm message shown after loading a backup.
 // "extras" tells what else came back:
-// { goalsAdded, goalsSkipped, budgetsRestored, settingsRestored, billsAdded }.
+// { goalsAdded, goalsSkipped, budgetsRestored, settingsRestored, billsAdded, billsSkipped }.
 function importSummary(addedCount, alreadyHereCount, skippedCount, wageRestored, extras = {}) {
   const parts = [];
   if (addedCount > 0) parts.push('Added ' + countEntries(addedCount) + ' from the backup.');
@@ -1135,6 +1143,9 @@ function importSummary(addedCount, alreadyHereCount, skippedCount, wageRestored,
   }
   if (extras.settingsRestored) parts.push('Your budget settings were restored too.');
   if (extras.billsAdded > 0) parts.push('Added ' + extras.billsAdded + (extras.billsAdded === 1 ? ' bill.' : ' bills.'));
+  if (extras.billsSkipped > 0) {
+    parts.push(extras.billsSkipped + (extras.billsSkipped === 1 ? ' bill didn\'t look right and was' : ' bills didn\'t look right and were') + ' left out.');
+  }
   return parts.join(' ');
 }
 
@@ -1293,10 +1304,6 @@ function goalPictureFor(goal) {
   return isGoalPicture(goal.picture) ? goal.picture : guessGoalPicture(goal.name);
 }
 
-// How much of the drawing is filled, on the 24-unit grid, from the bottom.
-// Never fully empty once you've saved something, so a first $5 shows.
-// Never fully full before 100% either (rounding 98% gives 24), same idea as
-// goalPercent rounding down: the picture only looks done when the goal is.
 // Which half-typed "Add money" amounts to put back after the goal list is
 // redrawn. typed is { goalId: text }. A value is kept only if its goal still
 // exists (a goal deleted in another tab takes its box with it) and the text
@@ -1309,6 +1316,10 @@ function depositsToKeep(typed, goalIds) {
   return kept;
 }
 
+// How much of the drawing is filled, on the 24-unit grid, from the bottom.
+// Never fully empty once you've saved something, so a first $5 shows.
+// Never fully full before 100% either (rounding 98% gives 24), same idea as
+// goalPercent rounding down: the picture only looks done when the goal is.
 function goalFillHeight(percent) {
   if (percent <= 0) return 0;
   if (percent >= 100) return 24;

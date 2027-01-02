@@ -1425,6 +1425,7 @@ async function handleImportFile() {
     budgetsRestored: mergedBudgets.restoredCount,
     settingsRestored: mergedSettings.restored,
     billsAdded: mergedBills.addedCount,
+    billsSkipped: result.skippedBillCount,
   };
   backupMessage.textContent = ok
     ? importSummary(merged.addedCount, merged.alreadyHereCount, result.skippedCount, wageRestored, extras)

@@ -1752,6 +1752,24 @@ test('priceIncreases: quiet when the price is the same, dismissed, old or far to
   assert.deepStrictEqual(logic.priceIncreases([bill], [pay('a', 4000, '2026-11-01'), pay('b', 3500, '2026-12-01')], '2026-12-11', []), []);
 });
 
+test('priceIncreases: a "Phone insurance" payment is not a "Phone" price change', () => {
+  const bill = (id, name, amountCents) => ({ id, name, amountCents, period: 'month', firstDue: '2027-01-05', createdAt: 1 });
+  const phone = bill('b1', 'Phone', 3500);
+  const insurance = bill('b2', 'Phone insurance', 5000);
+  const pay = (amountCents) => [{ id: 'e1', type: 'expense', amountCents, note: 'Phone insurance', date: '2027-01-02', createdAt: 1 }];
+  assert.deepStrictEqual(logic.priceIncreases([phone, insurance], pay(5000), '2027-01-02', []), []);
+  // The insurance itself going up is still noticed, and only for the insurance.
+  const found = logic.priceIncreases([phone, insurance], pay(5500), '2027-01-02', []);
+  assert.deepStrictEqual(found.map((f) => f.bill.id), ['b2']);
+});
+
+test('importSummary: bills left out of a backup are mentioned', () => {
+  const back = logic.parseBackup(JSON.stringify({ app: 'pocket-budget', version: 2, entries: [], bills: [{ id: 'x', name: 'Rent', amountCents: -5 }] }));
+  assert.strictEqual(back.skippedBillCount, 1);
+  assert.strictEqual(logic.importSummary(0, 0, 0, false, { billsSkipped: back.skippedBillCount }),
+    'No new entries to add. 1 bill didn\'t look right and was left out.');
+});
+
 test('billWithAmount keeps the id and due dates', () => {
   const bill = { id: 'b1', name: 'Gym', amountCents: 2000, period: 'month', firstDue: '2026-01-31', createdAt: 5 };
   assert.deepStrictEqual(logic.billWithAmount(bill, 2500), { ...bill, amountCents: 2500 });
