@@ -1064,12 +1064,92 @@ $('history-list').addEventListener('click', (event) => {
   const workout = state.workouts.find((w) => w.id === row.getAttribute('data-workout'));
   if (!workout) return;
   const action = button.getAttribute('data-action');
+  if (action === 'edit') openWorkoutForm(row, workout);
+  if (action === 'cancel-edit') closeWorkoutForm(row);
   if (action === 'delete') askDeleteWorkout(row, workout);
   if (action === 'keep') keepWorkout(row);
   if (action === 'confirm-delete') deleteWorkout(row, workout);
 });
 $('history-list').addEventListener('keydown', (event) => {
-  if (event.key === 'Escape' && event.target.closest('.confirm')) keepWorkout(event.target.closest('[data-workout]'));
+  if (event.key === 'Escape' && event.target.closest('div.confirm')) keepWorkout(event.target.closest('[data-workout]'));
+});
+
+// ---------- Fix a workout in History ----------
+// "I typed 80 instead of 60": the row's text turns into boxes, one line per
+// set you did. logic.js (fixWorkout) checks them and builds the new workout.
+
+function openWorkoutForm(row, workout) {
+  // One at a time: two open forms would share the same message id.
+  const open = $('history-list').querySelector('.fix-form');
+  if (open) closeWorkoutForm(open.closest('[data-workout]'));
+  const lines = [];
+  workout.exercises.forEach((ex, exercise) => ex.sets.forEach((set, index) => {
+    if (!set.done) return;
+    const label = ex.name + ' set ' + (index + 1);
+    lines.push(el('li', { class: 'fix-row', 'data-exercise': exercise, 'data-set': index }, [
+      el('span', {}, label),
+      el('input', { type: 'text', inputmode: 'decimal', 'data-field': 'weight', value: weightText(set.weightKg), placeholder: '0', 'aria-label': label + ' weight in ' + unit() }),
+      el('input', { type: 'text', inputmode: 'numeric', 'data-field': 'reps', value: set.reps, 'aria-label': label + (isTimed(ex.name) ? ' seconds' : ' reps') }),
+    ]));
+  }));
+  row.querySelector('.share-row').hidden = true;
+  row.querySelector('.history-sets').hidden = true;
+  row.querySelector('.history-item').append(el('form', { class: 'confirm fix-form', novalidate: true }, [
+    el('label', { class: 'field' }, [
+      el('span', {}, 'Date'),
+      el('input', { type: 'date', name: 'date', value: workout.date, max: todayString() }),
+    ]),
+    el('div', { class: 'fix-row fix-head', 'aria-hidden': 'true' }, [el('span', {}, 'Set'), el('span', {}, unit()), el('span', {}, 'Reps')]),
+    el('ul', { class: 'stack' }, lines),
+    el('p', { class: 'muted small' }, 'Empty the reps to remove a set.'),
+    el('p', { id: 'fix-message', class: 'form-message', role: 'status' }),
+    el('div', { class: 'button-row' }, [
+      el('button', { type: 'submit', class: 'primary' }, 'Save'),
+      el('button', { type: 'button', class: 'secondary', 'data-action': 'cancel-edit' }, 'Cancel'),
+    ]),
+  ]));
+  row.querySelector('.fix-form input').focus();
+}
+
+function closeWorkoutForm(row) {
+  row.querySelector('.fix-form').remove();
+  row.querySelector('.share-row').hidden = false;
+  row.querySelector('.history-sets').hidden = false;
+  row.querySelector('[data-action="edit"]').focus();
+}
+
+$('history-list').addEventListener('submit', (event) => {
+  event.preventDefault();
+  const form = event.target;
+  const id = form.closest('[data-workout]').dataset.workout;
+  const lines = [...form.querySelectorAll('li.fix-row')];
+  const message = form.querySelector('#fix-message');
+  const rows = lines.map((line) => ({
+    exercise: Number(line.dataset.exercise),
+    set: Number(line.dataset.set),
+    weight: line.querySelector('[data-field="weight"]').value,
+    reps: line.querySelector('[data-field="reps"]').value,
+  }));
+  const result = fixWorkout(state.workouts.find((w) => w.id === id), rows, form.elements.date.value, unit(), todayString());
+  if (!result.workout) {
+    message.textContent = result.message;
+    const line = lines[result.row];
+    const field = result.message.startsWith('Weight') ? 'weight' : 'reps';
+    markInvalid(line ? line.querySelector('[data-field="' + field + '"]') : form.elements.date, message);
+    return;
+  }
+  const workouts = upsertById(state.workouts, result.workout);
+  if (!saveWorkouts(workouts)) {
+    message.textContent = 'Could not save on this browser (storage is full or blocked). Nothing changed.';
+    return;
+  }
+  state.workouts = workouts;
+  $('record-card').hidden = true; // its records may not be true any more
+  renderLog();
+  announce('Workout saved.');
+  const row = $('history-list').querySelector(attributeSelector([['data-workout', id]]));
+  row.querySelector('details').open = true; // redrawn closed: open it again to show the result
+  row.querySelector('summary').focus();
 });
 
 // ---------- Share card ----------
@@ -1091,7 +1171,8 @@ function shareRow(workout) {
     button.disabled = false;
   });
   const remove = el('button', { type: 'button', class: 'quiet', 'data-action': 'delete' }, 'Delete');
-  return el('div', { class: 'share-row' }, [button, remove, message]);
+  const edit = el('button', { type: 'button', class: 'quiet', 'data-action': 'edit' }, 'Edit');
+  return el('div', { class: 'share-row' }, [button, edit, remove, message]);
 }
 
 // Only workouts BEFORE this one count when deciding what was a record.

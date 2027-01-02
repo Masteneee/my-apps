@@ -366,6 +366,32 @@ function workoutProblem(workout) {
   return workoutSummary(workout).setsDone === 0 ? 'Tick at least one set before finishing.' : '';
 }
 
+// Fixing a workout that's already in History. rows = what the boxes say:
+// [ { exercise: 0, set: 2, weight: '60', reps: '8' } ], the two numbers saying
+// which set it is. Empty reps means "I didn't do that set".
+// Gives { workout } (a new object, the old one is untouched) or
+// { message, row } with the row to fix (row: -1 = the date).
+function fixWorkout(workout, rows, date, unit, todayString) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date > todayString) return { row: -1, message: 'Pick a date that isn\'t in the future.' };
+  const fixed = deepCopy(workout);
+  fixed.date = date;
+  for (const [index, row] of rows.entries()) {
+    const set = fixed.exercises[row.exercise].sets[row.set];
+    if (row.reps.trim() === '') {
+      set.done = false;
+      continue;
+    }
+    const weight = parseWeight(row.weight);
+    const reps = parseWholeNumber(row.reps, 0, LIMITS.maxReps);
+    if (weight === null) return { row: index, message: 'Weight should be a number like 60 or 62.5 (leave it empty for bodyweight).' };
+    if (reps === null) return { row: index, message: 'Reps should be a whole number from 0 to ' + LIMITS.maxReps + '.' };
+    set.weightKg = typedWeightToKg(weight, set.weightKg, unit);
+    set.reps = reps;
+  }
+  if (workoutSummary(fixed).setsDone === 0) return { row: 0, message: 'Keep at least one set, or cancel and use Delete.' };
+  return { workout: fixed };
+}
+
 function isValidWorkout(workout) {
   // An && chain returns one of the values it looked at (the first false-ish one,
   // or the last one), not always true/false. Boolean(...) makes it a real boolean.
@@ -1685,6 +1711,7 @@ if (typeof module !== 'undefined') {
     workoutSummary,
     workoutProblem,
     isValidWorkout,
+    fixWorkout,
     sortNewestFirst,
     lastTimeFor,
     lastSetText,

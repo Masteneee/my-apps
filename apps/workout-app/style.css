@@ -899,3 +899,10 @@ a:focus-visible {
   clip: auto;
   background: var(--card);
 }
+
+/* ---------- Fix a workout in History ---------- */
+.fix-row { display: grid; grid-template-columns: minmax(0, 1fr) 4.5rem 4rem; gap: 8px; align-items: center; padding: 4px 0; font-size: 0.9rem; }
+.fix-row input { text-align: center; padding: 0 4px; }
+.fix-head { color: var(--muted); font-size: 0.8rem; font-weight: 600; }
+.fix-head span:nth-child(n+2) { text-align: center; }
+input[type="date"] { min-height: var(--tap); padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--page); color: var(--ink); font: inherit; font-weight: normal; }

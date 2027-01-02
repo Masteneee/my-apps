@@ -2120,6 +2120,40 @@ test('credentialsProblemField points at the box the message is about', () => {
   assert.strictEqual(cloudModule.credentialsProblem('a@b.co', 'x'.repeat(80), false), 'That password is too long (72 characters max).');
 });
 
+// ---------- Fix a saved workout ----------
+
+function loggedWorkout() {
+  return { id: 'w1', routineName: 'Push', date: '2027-01-01', exercises: [
+    { exerciseId: 'bench', name: 'Bench', restSec: 90, sets: [{ weightKg: 80, reps: 8, done: true }, { weightKg: 60, reps: 8, done: false }, { weightKg: 60, reps: 7, done: true }] },
+  ] };
+}
+
+test('fixWorkout changes the sets and the date, and leaves the original alone', () => {
+  const original = loggedWorkout();
+  const rows = [{ exercise: 0, set: 0, weight: '60', reps: '9' }, { exercise: 0, set: 2, weight: '60', reps: '' }];
+  const { workout } = logic.fixWorkout(original, rows, '2026-12-31', 'kg', '2027-01-02');
+  assert.strictEqual(workout.date, '2026-12-31');
+  assert.deepStrictEqual(workout.exercises[0].sets.map((s) => [s.weightKg, s.reps, s.done]), [[60, 9, true], [60, 8, false], [60, 7, false]]);
+  assert.deepStrictEqual(original, loggedWorkout());
+  assert.ok(logic.isValidWorkout(workout));
+});
+
+test('fixWorkout: an untouched weight in lb keeps its exact kg', () => {
+  const original = loggedWorkout();
+  const { workout } = logic.fixWorkout(original, [{ exercise: 0, set: 0, weight: '176.4', reps: '8' }], '2027-01-01', 'lb', '2027-01-02');
+  assert.strictEqual(workout.exercises[0].sets[0].weightKg, 80);
+});
+
+test('fixWorkout refuses typos, a future date and an empty workout', () => {
+  const fix = (rows, date = '2027-01-01') => logic.fixWorkout(loggedWorkout(), rows, date, 'kg', '2027-01-02');
+  const good = { exercise: 0, set: 0, weight: '60', reps: '8' };
+  assert.strictEqual(fix([good, { ...good, weight: 'abc' }]).row, 1);
+  assert.match(fix([{ ...good, reps: '8.5' }]).message, /^Reps/);
+  assert.strictEqual(fix([good], '2027-01-03').row, -1);
+  assert.strictEqual(fix([good], '').row, -1);
+  assert.match(fix([{ ...good, reps: ' ' }, { ...good, set: 2, reps: '' }]).message, /at least one set/);
+});
+
 // ---------- Food diary ----------
 
 const YOGURT = { id: 'f1', name: 'Yogourt grec', portion: '3/4 cup', favourite: false, nutrients: { kcal: 120, protein: 18, calcium: 200 } };

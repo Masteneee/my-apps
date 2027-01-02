@@ -1360,3 +1360,15 @@ cleanSettings({ ...state.settings, unit: radio.value })
 **Files:** `logic.js` (`cleanSettings`, `isProteinGuide`, `guideFor`), `app.js`, `food.js`, `index.html`, `tests.js` (1 new test).
 
 **Quiz.** What would `{ unit: 'lb', ...state.settings }` do when the saved unit is kg? **Answer.** It stays in kg: the saved unit comes last and wins.
+
+## Extra: fix a saved workout (2027-01-02)
+
+**What we built.** Open a workout in History and tap **Edit**. Each set you did becomes two boxes, and the date can change too. Emptying the reps removes that set. Before, a typo like 800 instead of 80 stayed in your chart and records unless you deleted the whole workout.
+
+**Concept: change a copy, then swap it in.** `fixWorkout` starts with `deepCopy(workout)` and edits the copy. If box 7 has a typo, the function stops halfway and the saved workout hasn't moved. Records, chart and "last time" are worked out from the saved workouts each time, so they fix themselves.
+
+**Files:** `logic.js` (`fixWorkout`), `app.js` ("Fix a workout in History"), `style.css`, `tests.js` (3 new tests).
+
+**Exercise.** Right now a set you skipped can't be added back. Which line in `openWorkoutForm` leaves those sets out?
+
+**Quiz.** Why does `fixWorkout` get today's date as an input instead of asking the computer? **Answer.** So a test can pick any "today" and always get the same answer.
