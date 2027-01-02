@@ -83,7 +83,7 @@ export function parseFrNumber(text: string): number {
   return /^[-+]?(\d+(\.\d*)?|\.\d+)(e[-+]?\d+)?$/i.test(clean) ? Number(clean) : NaN;
 }
 
-/** Close enough? tolerance is a fraction: 0.01 = within 1 %. */
-export function isClose(typed: number, right: number, tolerance: number): boolean {
-  return Number.isFinite(typed) && Math.abs(typed - right) <= tolerance * Math.abs(right);
+/** Close enough? tolerance is a fraction (0.01 = within 1 %), or a plain distance if absolute is true. */
+export function isClose(typed: number, right: number, tolerance: number, absolute = false): boolean {
+  return Number.isFinite(typed) && Math.abs(typed - right) <= (absolute ? tolerance : tolerance * Math.abs(right));
 }

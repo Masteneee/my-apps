@@ -17,8 +17,18 @@ export type Exercise = {
   prompt: string;
   /** The final answer, in the card format. */
   answer: string;
-  /** For answers you type (chemistry): the right value and how close counts. */
-  numeric?: { value: number; unit: string; tolerance: number };
+  /** For answers you type: the right value and how close counts. */
+  numeric?: {
+    value: number;
+    /** Left out when the answer is just a number (an area in math, a pH). */
+    unit?: string;
+    /** A fraction of the value (0.01 = within 1 %), unless `absolute` is true. */
+    tolerance: number;
+    /** true: the tolerance is a plain distance (0.01 = between 2,48 and 2,50 for 2,49). */
+    absolute?: boolean;
+    /** true: the answer needs a power of ten, so the page shows how to type one (3,2e-4). */
+    powerOfTen?: boolean;
+  };
   /** For multiple-choice questions (anatomy): the choices, one of them equal to `answer`. */
   choices?: string[];
   /** The same solution at the three levels. */
@@ -27,6 +37,7 @@ export type Exercise = {
    * For the tests only: the function under the integral and the answer, so a
    * test can check that the answer's derivative gives back the integrand
    * (the "use a math library to verify" idea, done with numbers instead).
+   * For a definite integral, from and to are its bounds.
    */
   check?: { f: (x: number) => number; F: (x: number) => number; from: number; to: number };
 };

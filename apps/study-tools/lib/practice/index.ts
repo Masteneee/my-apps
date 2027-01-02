@@ -3,13 +3,19 @@
 import { movementGenerator, positionGenerator } from "./anatomy";
 import { integrationByParts, substitution } from "./calculus";
 import { conversionGenerator, stoichiometryGenerator } from "./chemistry";
+import { definiteIntegral } from "./definite-integral";
+import { partialFractions } from "./partial-fractions";
+import { phGenerator } from "./ph";
 import type { Generator } from "./types";
 
 export const GENERATORS: Generator[] = [
   integrationByParts,
   substitution,
+  partialFractions,
+  definiteIntegral,
   stoichiometryGenerator,
   conversionGenerator,
+  phGenerator,
   positionGenerator,
   movementGenerator,
 ];

@@ -70,10 +70,10 @@ export function PracticeView({ id, seed }: { id: string; seed: number | null }) 
 }
 
 /** What "Vérifier" says, shown under the box and read out. */
-const RESULT_TEXT: Record<"right" | "wrong" | "unreadable", (answer: string) => string> = {
+const RESULT_TEXT: Record<"right" | "wrong" | "unreadable", (answer: string, example?: string) => string> = {
   right: (answer) => `Bonne réponse : ${answer}.`,
   wrong: () => "Pas tout à fait. Tu peux réessayer, ou ouvrir la solution.",
-  unreadable: () => "Écris seulement le nombre, par exemple 12,5.",
+  unreadable: (_answer, example = "12,5") => `Écris seulement le nombre, par exemple ${example}.`,
 };
 
 function ExerciseCard({ exercise, subject }: { exercise: Exercise; subject: string }) {
@@ -82,6 +82,9 @@ function ExerciseCard({ exercise, subject }: { exercise: Exercise; subject: stri
   const [open, setOpen] = useState(false);
   // Multiple choice only: the last one you tapped.
   const [picked, setPicked] = useState<string | null>(null);
+  // A number like 3,2 × 10⁻⁴ is typed "3,2e-4": show that in the box and under it.
+  const powerOfTen = exercise.numeric?.powerOfTen ?? false;
+  const example = powerOfTen ? "3,2e-4" : "12,5";
   // The result is read out each time you press "Vérifier", even when it's the
   // same as last time (accessibility pass 2).
   const { announce, region } = useAnnounce();
@@ -90,9 +93,9 @@ function ExerciseCard({ exercise, subject }: { exercise: Exercise; subject: stri
     event.preventDefault();
     if (!exercise.numeric) return;
     const value = parseFrNumber(typed);
-    const next = Number.isNaN(value) ? "unreadable" : isClose(value, exercise.numeric.value, exercise.numeric.tolerance) ? "right" : "wrong";
+    const next = Number.isNaN(value) ? "unreadable" : isClose(value, exercise.numeric.value, exercise.numeric.tolerance, exercise.numeric.absolute) ? "right" : "wrong";
     setResult(next);
-    announce(RESULT_TEXT[next](exercise.answer));
+    announce(RESULT_TEXT[next](exercise.answer, example));
     // The field to fix keeps (or gets back) the focus, e.g. after a click on Vérifier.
     if (next !== "right") document.getElementById("answer")?.focus();
   }
@@ -112,22 +115,24 @@ function ExerciseCard({ exercise, subject }: { exercise: Exercise; subject: stri
         <p className="text-lg leading-relaxed"><RichText text={exercise.prompt} /></p>
         {exercise.numeric ? (
           <form onSubmit={check} className="space-y-2">
-            <label htmlFor="answer" className={label}>Ta réponse (en {exercise.numeric.unit})</label>
+            <label htmlFor="answer" className={label}>Ta réponse{exercise.numeric.unit && ` (en ${exercise.numeric.unit})`}</label>
             <div className="flex gap-2">
               <input
                 id="answer"
-                inputMode="decimal"
+                // The number keyboard of a phone has no "e" and often no minus sign.
+                inputMode={powerOfTen ? "text" : "decimal"}
                 autoComplete="off"
                 aria-invalid={result === "wrong" || result === "unreadable" ? true : undefined}
-                aria-describedby={result ? "answer-result" : undefined}
-                value={typed} onChange={(e) => setTyped(e.target.value)} className={`${input} mt-0 min-w-0 flex-1`} placeholder="ex. 12,5" />
+                aria-describedby={[powerOfTen && "answer-hint", result && "answer-result"].filter(Boolean).join(" ") || undefined}
+                value={typed} onChange={(e) => setTyped(e.target.value)} className={`${input} mt-0 min-w-0 flex-1`} placeholder={`ex. ${example}`} />
               <button type="submit" className={`${buttonSecondaryInline} px-5`}>Vérifier</button>
             </div>
+            {powerOfTen && <p id="answer-hint" className="text-sm text-muted">Pour écrire 3,2 × 10⁻⁴, tape 3,2e-4.</p>}
             {result && (
               // Not a live region itself: announce() above reads it (a box that
               // appears with its text is often skipped by screen readers).
               <p id="answer-result" className="text-sm">
-                {result === "right" ? <span className="font-semibold">{RESULT_TEXT.right(exercise.answer)}</span> : RESULT_TEXT[result](exercise.answer)}
+                {result === "right" ? <span className="font-semibold">{RESULT_TEXT.right(exercise.answer)}</span> : RESULT_TEXT[result](exercise.answer, example)}
               </p>
             )}
           </form>
