@@ -2154,6 +2154,12 @@ test('fixWorkout refuses typos, a future date and an empty workout', () => {
   assert.match(fix([{ ...good, reps: ' ' }, { ...good, set: 2, reps: '' }]).message, /at least one set/);
 });
 
+test('isRealDate refuses dates that only look right', () => {
+  assert.ok(logic.isRealDate('2028-02-29'));
+  for (const bad of ['2026-02-29', '2026-13-45', '2026-1-1', '', 5, null]) assert.ok(!logic.isRealDate(bad), String(bad));
+  assert.strictEqual(logic.fixWorkout(loggedWorkout(), [], '0026-12-31', 'kg', '2027-01-02').row, -1);
+});
+
 test('extraSet copies the last weight and target, not ticked', () => {
   const sets = [{ targetReps: 8, weightKg: 60, reps: 8, done: true }, { targetReps: 8, weightKg: 62.5, reps: 5, done: true }];
   assert.deepStrictEqual(logic.extraSet(sets), { targetReps: 8, weightKg: 62.5, reps: 8, done: false });
@@ -2175,14 +2181,14 @@ const OATS = { id: 'f2', name: 'Oats', portion: '30 g', favourite: false, nutrie
 const emptyFoodForm = { name: '', portion: '', kcal: '', fibre: '', protein: '', potassium: '', calcium: '', iron: '' };
 
 test('readFoodForm: an empty box is left out, not saved as 0', () => {
-  const result = logic.readFoodForm({ ...emptyFoodForm, name: ' Oats ', kcal: '110', iron: '1,25', fibre: '0' });
-  assert.deepStrictEqual(result.food, { name: 'Oats', portion: '1 portion', nutrients: { kcal: 110, fibre: 0, iron: 1.25 } });
+  const result = logic.readFoodForm({ ...emptyFoodForm, name: ' Oats ', kcal: '110', iron: '1,25', fibre: '0', calcium: '0,125' });
+  assert.deepStrictEqual(result.food, { name: 'Oats', portion: '1 portion', nutrients: { kcal: 110, fibre: 0, calcium: 0.125, iron: 1.25 } });
 });
 
 test('readFoodForm says which box is wrong', () => {
   assert.strictEqual(logic.readFoodForm({ ...emptyFoodForm, kcal: '10' }).field, 'name');
   assert.strictEqual(logic.readFoodForm({ ...emptyFoodForm, name: 'X' }).field, 'kcal');
-  for (const bad of ['abc', '-3', '1e9', '99999', '.']) {
+  for (const bad of ['1,000', '12,500', 'abc', '-3', '1e9', '99999', '.']) {
     assert.strictEqual(logic.readFoodForm({ ...emptyFoodForm, name: 'X', iron: bad }).field, 'iron', bad);
   }
 });

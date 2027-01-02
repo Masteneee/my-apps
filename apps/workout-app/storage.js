@@ -101,6 +101,15 @@ function loadSettings() {
   }
 }
 
+// False on a browser where you never chose a setting (or that blocks storage).
+function hasSettings() {
+  try {
+    return localStorage.getItem(KEYS.settings) !== null;
+  } catch (error) {
+    return false;
+  }
+}
+
 function saveSettings(settings) {
   return saveValue(KEYS.settings, settings);
 }
@@ -155,12 +164,20 @@ function loadFood() {
   }
 }
 
-// Calls listener when ANOTHER tab of the app saved the diary. Browsers send
-// "storage" events only to the other tabs, never to the one that saved.
-// Without this, each tab keeps its old copy and the last one to save wins.
-function onFoodChange(listener) {
+// Calls listener('food'), listener('workouts')... when ANOTHER tab of the app
+// saved that data. Browsers send "storage" events only to the other tabs,
+// never to the one that saved. Without this, each tab keeps its old copy and
+// the last one to save erases what the other one added.
+function onOtherTab(listener) {
   window.addEventListener('storage', (event) => {
-    if (event.key === FOOD_KEY) listener();
+    const names = {
+      [FOOD_KEY]: 'food',
+      [KEYS.active]: 'active',
+      [KEYS.settings]: 'settings',
+      [dataKey('routines')]: 'routines',
+      [dataKey('workouts')]: 'workouts',
+    };
+    if (names[event.key]) listener(names[event.key]);
   });
 }
 

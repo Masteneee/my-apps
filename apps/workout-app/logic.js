@@ -291,6 +291,14 @@ function localDateString(date) {
     String(date.getDate()).padStart(2, '0');
 }
 
+// "2026-02-31" looks like a date but isn't one. The computer turns it into
+// March 3, so if it doesn't come back the same, it was never real.
+function isRealDate(text) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return false;
+  const time = Date.parse(text + 'T00:00:00Z');
+  return !Number.isNaN(time) && new Date(time).toISOString().slice(0, 10) === text;
+}
+
 // "2026-12-01" -> "Today", "Yesterday", or "Dec 1" (with the year if it's
 // not this year).
 function friendlyDate(dateString, todayString) {
@@ -388,7 +396,8 @@ function workoutProblem(workout) {
 // Gives { workout } (a new object, the old one is untouched) or
 // { message, row } with the row to fix (row: -1 = the date).
 function fixWorkout(workout, rows, date, unit, todayString) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date > todayString) return { row: -1, message: 'Pick a date that isn\'t in the future.' };
+  // Before 2000 is a slip (the year box starts at 0002 while you type 2026).
+  if (!isRealDate(date) || date < '2000-01-01' || date > todayString) return { row: -1, message: 'Pick a real date that isn\'t in the future.' };
   const fixed = deepCopy(workout);
   fixed.date = date;
   for (const [index, row] of rows.entries()) {
@@ -1491,7 +1500,10 @@ const NUTRIENTS = [
 const FOOD_LIMITS = { nameLength: 60, portionLength: 40, maxNutrient: 10000, minServings: 0.01, maxServings: 50 };
 
 // "1,5" or "1.5" -> 1.5, an empty box -> null, anything else -> NaN.
+// "1,000" is NaN too: it means a thousand to some people and 1 to others, and
+// saving 1 mg instead of 1000 would be a silent mistake.
 function parseAmount(text) {
+  if (/^\s*[1-9]\d{0,2},\d{3}\s*$/.test(text)) return NaN;
   const trimmed = String(text).trim().replace(',', '.');
   if (trimmed === '') return null;
   return /^(\d+\.?\d*|\.\d+)$/.test(trimmed) ? Number(trimmed) : NaN;
@@ -1511,7 +1523,7 @@ function readFoodForm(form) {
     const value = parseAmount(form[nutrient.id]);
     if (value === null) continue; // not on the label: leave it out
     if (!(value <= FOOD_LIMITS.maxNutrient)) { // NaN fails this test too
-      return { field: nutrient.id, message: nutrient.name + ' should be a number up to ' + FOOD_LIMITS.maxNutrient + ', or empty if the label doesn\'t say.' };
+      return { field: nutrient.id, message: nutrient.name + ' should be a number up to ' + FOOD_LIMITS.maxNutrient + ' (1000, not 1,000), or empty if the label doesn\'t say.' };
     }
     nutrients[nutrient.id] = value;
   }
@@ -1534,7 +1546,7 @@ function hasFoodShape(item) {
 
 function isValidEntry(entry) {
   return hasFoodShape(entry) && typeof entry.foodId === 'string' && isServings(entry.servings) &&
-    /^\d{4}-\d{2}-\d{2}$/.test(entry.date) && MEALS.some((meal) => meal.id === entry.meal);
+    isRealDate(entry.date) && MEALS.some((meal) => meal.id === entry.meal);
 }
 
 // A recipe is a name and some diary lines without their date and meal:
@@ -1669,7 +1681,7 @@ function freshMessage(previous, next) {
 function attributeSelector(pairs) {
   return pairs
     .filter(([, value]) => value !== null && value !== undefined && value !== '')
-    .map(([name, value]) => '[' + name + '="' + String(value).replace(/["\\]/g, '\\$&') + '"]')
+    .map(([name, value]) => '[' + name + '="' + String(value).replace(/["\\]/g, '\\$&').replace(/[\n\r\f]/g, (c) => '\\' + c.charCodeAt(0).toString(16) + ' ') + '"]')
     .join('');
 }
 
@@ -1734,6 +1746,7 @@ if (typeof module !== 'undefined') {
     formatSet,
     parseWeight,
     localDateString,
+    isRealDate,
     friendlyDate,
     startWorkout,
     extraSet,

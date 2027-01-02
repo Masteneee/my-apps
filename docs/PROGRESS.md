@@ -111,6 +111,8 @@ Group small tasks: one subagent per phase is fine for phases 0 to 3.
   Food tab (Jan 2, branch claude/project-thread-hc7nb3, not merged): log foods by meal from their label, bars for fibre, protein, potassium, calcium and iron, copy a meal, save a recipe.
   A blank on the label is "unknown", not 0, so a total can read "12+ g" (at least 12).
   The bars use Health Canada's reference amounts and never turn red; calories have no target. The diary stays on the device and is in the backup file.
+  Same branch, extras: your own protein guide, edit a saved workout, add a set or an exercise mid-workout, week average in Food, two columns on a laptop.
+  Then two reviewers tried to break the app: 20 or so problems fixed, the worst being two open tabs erasing each other's workouts.
   Concept worth understanding: a diary line keeps its own copy of the food's numbers, so fixing a food later never rewrites past days.
   6.6 (marathon, Dec 11): a "card of the day" at the top of the Learn tab, 31 cards on training, sleep and food.
   Each card is written from Canada's movement guidelines, Canada's food guide or the WHO fact sheet, and links to that page.

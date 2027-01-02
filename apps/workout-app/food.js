@@ -15,9 +15,17 @@ const PORTIONS_HELP = 'Portions should be a number like 1 or 0.5 (up to ' + FOOD
 // True if it saved. Otherwise says so, where you can see it.
 function keepFood() {
   if (saveFood(food)) return true;
-  const text = 'Could not save on this browser (storage is full or blocked).';
-  $('food-message').textContent = text;
-  $('food-picker-message').textContent = text;
+  $('food-message').textContent = SAVE_FAILED;
+  $('food-picker-message').textContent = SAVE_FAILED;
+  return false;
+}
+
+// Adds lines to the diary. If the browser can't save them they come back out:
+// a line on screen that isn't saved would be gone at the next visit.
+function addEntries(lines) {
+  food.entries.push(...lines);
+  if (keepFood()) return true;
+  food.entries = food.entries.filter((entry) => !lines.includes(entry));
   return false;
 }
 
@@ -74,13 +82,16 @@ function entryRow(entry) {
 }
 
 function renderFoodDay() {
+  // A number still being typed: leave its box first, so it's saved before the
+  // box is thrown away.
+  const active = document.activeElement;
+  const focus = rememberFocus($('food-meals')); // what has the keyboard focus, to put it back after
+  if (active && active.name === 'servings') active.blur();
   const today = todayString();
   $('food-date').textContent = friendlyDate(foodDay, today);
   $('food-next').disabled = foodDay >= today; // no diary for tomorrow
   renderFoodTotals();
-  // A redraw throws the old buttons and boxes away: remember what had the
-  // keyboard focus and the recipe name being typed, and put both back after.
-  const focus = rememberFocus($('food-meals'));
+  // Same for a recipe name: keep the text, put it back after.
   const typedName = $('recipe-name') ? $('recipe-name').value : '';
   $('food-meals').replaceChildren(...MEALS.map((meal) => {
     const entries = entriesOn(foodDay, meal.id);
@@ -158,9 +169,8 @@ $('food-meals').addEventListener('click', (event) => {
   if (action === 'add') openPicker(mealId);
   if (action === 'copy') {
     const lines = copyToMeal(previousMeal(food.entries, foodDay, mealId), 1, foodDay, mealId, () => makeId('e'));
-    food.entries.push(...lines);
     $('food-message').textContent = '';
-    const saved = keepFood();
+    const saved = addEntries(lines);
     renderFoodDay();
     if (saved) announce('Copied ' + plural(lines.length, 'food') + '.');
     focusMealButton(mealId, 'add');
@@ -188,6 +198,7 @@ $('food-meals').addEventListener('click', (event) => {
 $('food-meals').addEventListener('change', (event) => {
   if (event.target.name !== 'servings') return;
   const entry = food.entries.find((e) => e.id === event.target.closest('[data-id]').dataset.id);
+  if (!entry) return; // removed in another tab
   const servings = parseAmount(event.target.value);
   if (!isServings(servings)) {
     event.target.value = entry.servings; // back to the last good number
@@ -322,8 +333,7 @@ $('food-recipes').addEventListener('click', (event) => {
       markInvalid($('food-servings'), $('food-picker-message'));
       return;
     }
-    food.entries.push(...lines);
-    if (keepFood()) saidAdded(recipe.name);
+    if (addEntries(lines)) saidAdded(recipe.name);
     return;
   }
   deletingRecipe = action === 'delete' ? id : null;
@@ -355,8 +365,7 @@ $('food-results').addEventListener('click', (event) => {
   if (action === 'add') {
     const servings = readServings();
     if (servings === null) return;
-    food.entries.push(makeEntry(item, servings, foodDay, foodMeal, makeId('e')));
-    if (keepFood()) saidAdded(item.name);
+    if (addEntries([makeEntry(item, servings, foodDay, foodMeal, makeId('e'))])) saidAdded(item.name);
   }
 });
 
@@ -445,17 +454,17 @@ function importFood(incoming) {
   food.foods = foods.list;
   food.entries = entries.list;
   const recipes = mergeById(food.recipes, incoming.recipes);
-  food.recipes = recipes.list;
-  keepFood();
+  food.recipes = recipes.list; // app.js saves it, with the rest of the file
   renderFoodDay();
   renderPicker();
   return foods.added + entries.added + recipes.added;
 }
 
-onFoodChange(() => {
+// Another tab saved the diary (see onOtherTab in app.js).
+function reloadFood() {
   Object.assign(food, loadFood());
   renderFoodDay();
   renderPicker();
-});
+}
 
 renderFoodDay();

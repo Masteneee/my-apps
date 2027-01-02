@@ -95,6 +95,10 @@ Nutrition defaults (proposed by Claude, not yet confirmed by Mastene): nutrients
 - [x] **6.5 Copy a meal, save a recipe (S).** *(Done 2027-01-02.)* Copy yesterday's breakfast to today; save a group of foods as a recipe.
 - [x] **6.6 Daily reading card (M).** *(Done 2026-12-11: 31 cards in data/reading-cards.js, written from three pages checked that day; see LEARNING.md.)* About 30 short cards from public guidelines (training, sleep, food), one a day, each with a source link.
 
+- [x] **Extras (2027-01-02):** your own protein guide, edit a saved workout, add a set or an exercise
+  during a workout, change portions and see a week average in Food, two columns on a laptop.
+  Each has its own section in LEARNING.md.
+
 ## Later (not now)
 
 - AI helper with the Claude API ("adapt this routine to 3 days"). Needs a small

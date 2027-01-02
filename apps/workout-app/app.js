@@ -3,6 +3,8 @@
 
 // ---------- Small helpers ----------
 
+const SAVE_FAILED = 'Could not save on this browser (storage is full or blocked).';
+
 // Smooth scrolling is motion too: people who ask their device for less motion
 // get an instant jump instead. Called each time, so a setting changed while the
 // page is open still counts.
@@ -153,10 +155,10 @@ const state = {
 };
 
 function saveAllRoutines() {
-  if (!saveRoutines(state.routines)) {
-    alertCalm('Could not save on this browser (storage is full or blocked).');
-  }
+  const saved = saveRoutines(state.routines);
+  if (!saved) alertCalm(SAVE_FAILED);
   renderStartCard(); // the "Start a workout" dropdown lists the routines
+  return saved;
 }
 
 // A calm message above the routines list instead of a pop-up.
@@ -567,6 +569,12 @@ $('exercise-results').addEventListener('click', (event) => {
     return;
   }
   const exercise = pickedExercise(button, $('exercise-search').value);
+  // "Last time", records and the chart look an exercise up by its id, so with
+  // the same one twice they would only ever see the first.
+  if (state.draft.exercises.some((ex) => ex.exerciseId === exercise.id)) {
+    $('editor-message').textContent = exercise.name + ' is already in this routine. Give it more sets instead.';
+    return;
+  }
   // Default: 3 sets of 10 with 90 seconds of rest, a common starting point.
   state.draft.exercises.push(makeRoutineExercise(exercise, 3, 10, 90));
   clearTimeout(searchAnnounceTimer); // the "N found" for the old search is no longer true
@@ -634,7 +642,13 @@ function startWorkoutFor(routine) {
     return;
   }
   state.active = startWorkout(routine, state.workouts, makeId('w'), todayString(), new Date().toISOString());
-  saveActiveWorkout(state.active);
+  // Close "Add an exercise" and empty it: it was about the workout before.
+  $('extra-exercise').open = false;
+  $('extra-search').value = '';
+  $('extra-results').replaceChildren();
+  $('extra-message').textContent = '';
+  $('finish-message').textContent = '';
+  keepActive();
   renderLog();
   // You may have pressed Start in the Routines tab, which is hidden now:
   // bring the keyboard to the workout you just started.
@@ -721,6 +735,27 @@ function updateActiveProgress() {
   $('sets-stripe-fill').style.transform = 'scaleX(' + percent / 100 + ')';
 }
 
+// Saves the workout in progress. If the browser refuses, say it NOW: otherwise
+// you'd only find out after closing the page, with the workout gone.
+function keepActive() {
+  if (!saveActiveWorkout(state.active)) $('finish-message').textContent = SAVE_FAILED + ' Keep this page open until you finish.';
+}
+
+// Reads the boxes of all sets. Stops at the first typo, puts the cursor in it
+// and gives false. tickedOnly: a typo in a set you didn't do doesn't matter.
+function readSets(tickedOnly) {
+  for (const row of document.querySelectorAll('#active-exercises .set-row')) {
+    const problem = readSetRow(row);
+    linkSetErrors(row);
+    if (problem && (!tickedOnly || row.classList.contains('is-done'))) {
+      $('finish-message').textContent = problem;
+      row.querySelector('[aria-invalid="true"]').focus();
+      return false;
+    }
+  }
+  return true;
+}
+
 // Reads one set row's boxes into the workout. Returns '' or a problem.
 function readSetRow(row) {
   const exIndex = Number(row.closest('[data-ex]').getAttribute('data-ex'));
@@ -769,7 +804,7 @@ $('active-exercises').addEventListener('change', (event) => {
   if (!row) return;
   $('finish-message').textContent = readSetRow(row);
   linkSetErrors(row);
-  saveActiveWorkout(state.active);
+  keepActive();
 });
 
 $('active-exercises').addEventListener('click', (event) => {
@@ -791,7 +826,7 @@ $('active-exercises').addEventListener('click', (event) => {
   row.classList.toggle('is-done', set.done);
   tick.setAttribute('aria-pressed', String(set.done));
   $('finish-message').textContent = '';
-  saveActiveWorkout(state.active);
+  keepActive();
   updateActiveProgress();
   // Ticking a set starts the rest timer with that exercise's rest.
   if (set.done && exercise.restSec > 0) startRestTimer(exercise.restSec, tick);
@@ -800,12 +835,15 @@ $('active-exercises').addEventListener('click', (event) => {
 // ---------- Change the plan during a workout ----------
 
 // Redrawing the workout rebuilds its boxes from state.active, so first read
-// what is typed in them, then change, save and redraw.
+// what is typed in them, then change, save and redraw. Gives false, and
+// changes nothing, if a box has a typo (a redraw would throw it away).
 function changeActive(change) {
-  document.querySelectorAll('#active-exercises .set-row').forEach(readSetRow);
+  if (!readSets()) return false;
+  $('finish-message').textContent = '';
   change(state.active.exercises);
-  saveActiveWorkout(state.active);
+  keepActive();
   renderActive();
+  return true;
 }
 
 $('active-exercises').addEventListener('click', (event) => {
@@ -813,7 +851,7 @@ $('active-exercises').addEventListener('click', (event) => {
   if (!button) return;
   const exIndex = Number(button.closest('[data-ex]').getAttribute('data-ex'));
   const sets = state.active.exercises[exIndex].sets;
-  changeActive(() => sets.push(extraSet(sets)));
+  if (!changeActive(() => sets.push(extraSet(sets)))) return;
   announce('Set ' + sets.length + ' added.');
   // Onto the new set's tick: that's the next thing you'll press.
   $('active-exercises').children[exIndex].querySelector('.set-row:last-child .tick').focus();
@@ -840,7 +878,7 @@ $('extra-results').addEventListener('click', (event) => {
     return;
   }
   clearTimeout(searchAnnounceTimer);
-  changeActive((exercises) => exercises.push(extraExercise(exercise, state.workouts)));
+  if (!changeActive((exercises) => exercises.push(extraExercise(exercise, state.workouts)))) return;
   $('extra-search').value = '';
   $('extra-results').replaceChildren();
   message.textContent = '';
@@ -851,7 +889,7 @@ $('extra-results').addEventListener('click', (event) => {
 
 $('finish-workout').addEventListener('click', () => {
   // Read every row once more, in case a box was typed in but not left yet.
-  document.querySelectorAll('#active-exercises .set-row').forEach((row) => { readSetRow(row); linkSetErrors(row); });
+  if (!readSets(true)) return; // a typo in a ticked set would save the old number without a word
   const problem = workoutProblem(state.active);
   if (problem) {
     $('finish-message').textContent = problem;
@@ -1052,7 +1090,14 @@ $('rest-skip').addEventListener('click', stopRestTimer);
 
 // ---------- History and progress ----------
 
+// True when History should be redrawn but an Edit form was open in it.
+let historyIsStale = false;
+
 function renderHistory() {
+  // A redraw would throw away what you're typing in the form (at midnight, or
+  // when another tab saves). closeWorkoutForm catches up.
+  historyIsStale = Boolean($('history-list').querySelector('.fix-form'));
+  if (historyIsStale) return;
   const list = $('history-list');
   list.replaceChildren();
   const today = todayString();
@@ -1112,6 +1157,8 @@ function deleteWorkout(row, workout) {
   const ids = sortNewestFirst(state.workouts).map((w) => w.id); // the order on screen
   state.workouts = workouts;
   $('record-card').hidden = true; // its records may come from the workout that just left
+  const form = $('history-list').querySelector('.fix-form');
+  if (form) form.remove(); // or renderHistory would wait for it
   renderLog(); // history, chart, muscle map and "last time" all change
   announce('Deleted "' + workout.routineName + '".');
   // Land on the workout that took its place, or the heading if none are left.
@@ -1144,7 +1191,12 @@ $('history-list').addEventListener('keydown', (event) => {
 function openWorkoutForm(row, workout) {
   // One at a time: two open forms would share the same message id.
   const open = $('history-list').querySelector('.fix-form');
-  if (open) closeWorkoutForm(open.closest('[data-workout]'));
+  if (open) {
+    closeWorkoutForm(open.closest('[data-workout]'));
+    row = historyRow(workout.id); // the list may have been redrawn: take the new row
+    if (!row) return;
+    row.querySelector('details').open = true;
+  }
   const lines = [];
   workout.exercises.forEach((ex, exercise) => ex.sets.forEach((set, index) => {
     if (!set.done) return;
@@ -1157,7 +1209,7 @@ function openWorkoutForm(row, workout) {
   }));
   row.querySelector('.share-row').hidden = true;
   row.querySelector('.history-sets').hidden = true;
-  row.querySelector('.history-item').append(el('form', { class: 'confirm fix-form', novalidate: true }, [
+  row.querySelector('.history-item').append(el('form', { class: 'confirm fix-form', novalidate: true, 'data-unit': unit() }, [
     el('label', { class: 'field' }, [
       el('span', {}, 'Date'),
       el('input', { type: 'date', name: 'date', value: workout.date, max: todayString() }),
@@ -1178,7 +1230,18 @@ function closeWorkoutForm(row) {
   row.querySelector('.fix-form').remove();
   row.querySelector('.share-row').hidden = false;
   row.querySelector('.history-sets').hidden = false;
+  if (historyIsStale) {
+    const id = row.dataset.workout;
+    renderHistory();
+    row = historyRow(id);
+    if (!row) return focusHeading($('history-title')); // deleted in another tab
+    row.querySelector('details').open = true;
+  }
   row.querySelector('[data-action="edit"]').focus();
+}
+
+function historyRow(id) {
+  return $('history-list').querySelector(attributeSelector([['data-workout', id]]));
 }
 
 $('history-list').addEventListener('submit', (event) => {
@@ -1193,7 +1256,13 @@ $('history-list').addEventListener('submit', (event) => {
     weight: line.querySelector('[data-field="weight"]').value,
     reps: line.querySelector('[data-field="reps"]').value,
   }));
-  const result = fixWorkout(state.workouts.find((w) => w.id === id), rows, form.elements.date.value, unit(), todayString());
+  const workout = state.workouts.find((w) => w.id === id);
+  if (!workout) {
+    message.textContent = 'This workout was deleted in another tab.';
+    return;
+  }
+  // data-unit: the unit the boxes were filled in, even if you switched kg/lb since.
+  const result = fixWorkout(workout, rows, form.elements.date.value, form.dataset.unit, todayString());
   if (!result.workout) {
     message.textContent = result.message;
     const line = lines[result.row];
@@ -1208,9 +1277,10 @@ $('history-list').addEventListener('submit', (event) => {
   }
   state.workouts = workouts;
   $('record-card').hidden = true; // its records may not be true any more
+  form.remove(); // or renderHistory would wait for it
   renderLog();
   announce('Workout saved.');
-  const row = $('history-list').querySelector(attributeSelector([['data-workout', id]]));
+  const row = historyRow(id);
   row.querySelector('details').open = true; // redrawn closed: open it again to show the result
   row.querySelector('summary').focus();
 });
@@ -1600,7 +1670,10 @@ $('goal-form').addEventListener('submit', (event) => {
     }
     goals[exerciseId] = typedWeightToKg(value, goals[exerciseId], unit());
   }
-  saveGoals(goals);
+  if (!saveGoals(goals)) {
+    $('goal-text').textContent = SAVE_FAILED;
+    return;
+  }
   renderGoal(exerciseId, todayString());
 });
 
@@ -1611,20 +1684,22 @@ function renderSettings() {
     radio.checked = radio.value === unit();
   });
   $('protein-guide').value = state.settings.proteinGuide || '';
+  $('protein-guide').removeAttribute('aria-invalid'); // the box is back to a good number
+  $('settings-message').textContent = '';
 }
 
 // "change" fires when you leave the box, so it isn't saved on every digit.
 $('protein-guide').addEventListener('change', () => {
   const grams = parseAmount($('protein-guide').value);
   if (grams !== null && !isProteinGuide(grams)) {
-    $('protein-message').textContent = 'Type whole grams from 10 to 400, or leave it empty for 56.';
-    markInvalid($('protein-guide'), $('protein-message'));
+    $('settings-message').textContent = 'Type whole grams from 10 to 400, or leave it empty for 56.';
+    markInvalid($('protein-guide'), $('settings-message'));
     return;
   }
   // An empty box gives null, which cleanSettings drops: back to our default.
   state.settings = cleanSettings({ ...state.settings, proteinGuide: grams });
-  $('protein-message').textContent = saveSettings(state.settings)
-    ? 'Saved.' : 'Could not save on this browser (storage is full or blocked).';
+  $('settings-message').textContent = saveSettings(state.settings)
+    ? 'Saved.' : SAVE_FAILED;
   renderFoodDay(); // food.js
 });
 
@@ -1633,9 +1708,10 @@ document.querySelectorAll('input[name="unit"]').forEach((radio) => {
     // Anything typed but not ticked yet is read in the OLD unit first.
     if (state.active) document.querySelectorAll('#active-exercises .set-row').forEach(readSetRow);
     state.settings = cleanSettings({ ...state.settings, unit: radio.value });
-    saveSettings(state.settings);
-    if (state.active) saveActiveWorkout(state.active);
+    const saved = saveSettings(state.settings);
+    if (state.active) keepActive();
     renderLog();
+    if (!saved) $('settings-message').textContent = SAVE_FAILED;
   });
 });
 
@@ -1643,21 +1719,22 @@ document.querySelectorAll('input[name="unit"]').forEach((radio) => {
 // memory), make a temporary link to it, click the link, then clean up.
 $('export-button').addEventListener('click', () => {
   const backup = makeBackup({ routines: state.routines, workouts: state.workouts, settings: state.settings, food }, new Date().toISOString());
-  const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+  const blob = new Blob([JSON.stringify(backup)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const link = el('a', { href: url, download: 'rep-book-backup-' + todayString() + '.json' });
   document.body.append(link);
   link.click();
   link.remove();
   URL.revokeObjectURL(url);
-  $('backup-message').textContent = 'Backup downloaded: ' + plural(state.routines.length, 'routine') + ', ' + plural(state.workouts.length, 'workout') + '.';
+  $('backup-message').textContent = 'Backup downloaded: ' + plural(state.routines.length, 'routine') + ', ' + plural(state.workouts.length, 'workout') +
+    (food.entries.length ? ', ' + plural(food.entries.length, 'food diary line') : '') + '.';
 });
 
 $('import-file').addEventListener('change', async (event) => {
   const file = event.target.files[0];
   event.target.value = ''; // so picking the same file again still fires "change"
   if (!file) return;
-  if (file.size > 5 * 1024 * 1024) {
+  if (file.size > 20 * 1024 * 1024) { // years of diary fit; a video doesn't
     $('backup-message').textContent = 'That file is too big to be a backup.';
     return;
   }
@@ -1670,11 +1747,18 @@ $('import-file').addEventListener('change', async (event) => {
   const workouts = mergeById(state.workouts, result.workouts);
   state.routines = routines.list;
   state.workouts = workouts.list;
-  saveRoutines(state.routines);
-  saveWorkouts(state.workouts);
   const foodAdded = importFood(result.food); // food.js
+  // A browser where you never chose settings takes the file's. Yours win otherwise.
+  if (!hasSettings()) state.settings = result.settings;
+  // Each one tried, even if the one before failed: save as much as fits.
+  const saved = [saveRoutines(state.routines), saveWorkouts(state.workouts), keepFood(), hasSettings() || saveSettings(state.settings)];
   renderRoutines();
   renderLog();
+  renderFoodDay(); // the protein guide may be new
+  if (saved.includes(false)) {
+    $('backup-message').textContent = SAVE_FAILED + ' What you loaded will be gone when you close this page.';
+    return;
+  }
   $('backup-message').textContent = 'Loaded ' + plural(routines.added, 'new routine') + ' and ' +
     plural(workouts.added, 'new workout') + (foodAdded ? ', plus ' + plural(foodAdded, 'food diary item') : '') + '.' +
     (result.skipped ? ' ' + plural(result.skipped, 'broken item') + ' left out.' : '') +
@@ -1723,9 +1807,9 @@ $('split-list').addEventListener('click', (event) => {
   const ids = split.days.map(() => makeId('r'));
   const routines = copySplit(split, EXERCISES, ids, new Date().toISOString());
   state.routines = state.routines.concat(routines);
-  saveAllRoutines();
+  const saved = saveAllRoutines();
   renderRoutines();
-  $('splits-message').textContent = 'Added ' + routines.map((r) => r.name).join(', ') + ' to My routines.';
+  $('splits-message').textContent = !saved ? SAVE_FAILED : 'Added ' + routines.map((r) => r.name).join(', ') + ' to My routines.';
   // Scroll up so you can see the new routines appear.
   $('routine-list').lastElementChild.scrollIntoView({ behavior: scrollMotion(), block: 'center' });
 });
@@ -1754,11 +1838,9 @@ $('active-exercises').addEventListener('click', (event) => {
   if (!button) return;
   const exIndex = Number(button.closest('[data-ex]').getAttribute('data-ex'));
   const weightKg = Number(button.getAttribute('data-use-weight'));
-  state.active.exercises[exIndex].sets.forEach((set) => {
+  changeActive((exercises) => exercises[exIndex].sets.forEach((set) => {
     if (!set.done) set.weightKg = weightKg;
-  });
-  saveActiveWorkout(state.active);
-  renderActive();
+  }));
 });
 
 // ---------- Redraw the whole Log tab ----------
@@ -1797,7 +1879,11 @@ function reloadData(switchedAccount) {
   state.routines = loadRoutines();
   state.workouts = loadWorkouts();
   state.confirmDeleteId = null;
-  if (switchedAccount) closeEditor();
+  if (switchedAccount) {
+    closeEditor();
+    const form = $('history-list').querySelector('.fix-form');
+    if (form) form.remove(); // it belongs to the other account's workout
+  }
   renderRoutines();
   renderLog();
   renderAccount();
@@ -2591,6 +2677,35 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') redrawIfNewDay();
 });
 setInterval(redrawIfNewDay, 60 * 1000);
+
+// ---------- Another tab of the app saved something ----------
+// Take its version, so this tab's next save doesn't erase it (storage.js).
+onOtherTab((name) => {
+  if (name === 'routines') {
+    state.routines = loadRoutines();
+    renderRoutines();
+    renderStartCard();
+  }
+  if (name === 'workouts') {
+    state.workouts = loadWorkouts();
+    renderFirstSteps();
+    renderHistory();
+    renderMuscleMap();
+    renderProgress();
+  }
+  if (name === 'active') {
+    state.active = loadActiveWorkout();
+    if (!state.active) stopRestTimer(); // finished or discarded over there
+    renderStartCard();
+    renderActive();
+  }
+  if (name === 'settings') {
+    state.settings = loadSettings();
+    renderLog();
+    renderFoodDay();
+  }
+  if (name === 'food') reloadFood(); // food.js
+});
 
 // ---------- Start ----------
 

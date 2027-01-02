@@ -170,11 +170,13 @@
           <div id="plate-bar" class="plate-bar" aria-hidden="true"></div>
           <p id="plate-text" class="plate-text" role="status"></p>
         </details>
-        <p id="finish-message" class="form-message" role="status"></p>
         <div class="button-row" id="finish-row">
           <button type="button" id="finish-workout" class="primary wide">Finish and save</button>
           <button type="button" id="discard-workout" class="quiet">Discard</button>
         </div>
+        <!-- Under the buttons: above them, a message coming or going moved Finish
+             away from your finger in the middle of a tap, and the tap was lost. -->
+        <p id="finish-message" class="form-message" role="status"></p>
         <div id="discard-confirm" class="confirm" hidden>
           <p>Throw this workout away? Nothing from it will be saved.</p>
           <div class="button-row">
@@ -291,7 +293,7 @@
           <span>Protein guide (g a day)</span>
           <input id="protein-guide" type="text" inputmode="numeric" autocomplete="off" placeholder="56">
         </label>
-        <p id="protein-message" class="form-message" role="status"></p>
+        <p id="settings-message" class="form-message" role="status"></p>
         <p id="storage-note" class="muted small">Your data stays in this browser.</p>
         <div class="button-row">
           <button type="button" id="export-button" class="secondary">Download backup</button>

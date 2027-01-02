@@ -1416,3 +1416,19 @@ A `Set` is a list that refuses duplicates. Put in every line's date, and its siz
 **Files:** `style.css` (the last block), `index.html` (two `<div class="column">` around the Log cards).
 
 **Exercise.** In the browser, press F12, make the window narrower and narrower, and find the exact width where it changes. Then try 800px instead.
+
+## Break-it session (2027-01-02)
+
+Two reviewers used the whole app at phone size and tried to break it. The ones worth knowing, all fixed:
+
+- **Two tabs erased each other's workouts and routines**, like the food diary did. `onOtherTab` (storage.js) now covers every kind of data.
+- **Full storage was silent during a workout.** Now it says so at the first tick, not once it's too late. A food that can't be saved isn't shown as logged.
+- **Finish ignored a typo.** "8o" in a ticked set saved the old number. Now the cursor goes to the box and nothing is saved until it's fixed.
+- **Finish could miss your tap.** The message above it appeared or vanished in the middle of the tap and moved the button. The message is under the buttons now.
+- **"1,000" mg was saved as 1**, because a comma is a decimal here (1,5). It is refused now, and the message says to type 1000.
+- **Backups:** big ones are accepted, kg/lb and the protein guide come back on a new device, and a failed load says it failed.
+- **The same exercise twice in a routine** is refused: "last time" and the chart only ever saw the first one.
+
+**Concept: looks like a date, isn't one.** `/^\d{4}-\d{2}-\d{2}$/` checks the shape, so 2026-02-31 passes. `isRealDate` converts the text to a date and back. The computer reads February 31 as March 3, so the text that comes back is different, and that gives it away.
+
+**Exercise.** Open the app in two windows side by side, start a workout in one and watch the other. Then comment out the `onOtherTab(...)` block at the end of app.js and try again.

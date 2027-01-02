@@ -937,3 +937,7 @@ input[type="date"] { min-height: var(--tap); padding: 0 12px; border: 1px solid 
   /* One form or a text: too wide is harder to read. */
   #routine-editor, #food-picker, #food-form, #panel-learn, #panel-community { max-width: 36rem; margin-inline: auto; }
 }
+
+/* The rest timer covers the bottom of the screen. When the keyboard moves to a
+   box under it, the browser scrolls that box up this far to clear it. */
+html:has(.rest-timer:not([hidden])) { scroll-padding-bottom: 220px; }
