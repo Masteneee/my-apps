@@ -420,7 +420,7 @@ function FiltersPanel({ open, onToggle, filters, yearText, counts, onTag, onYear
   return (
     <div className="mt-3">
       <div className="flex flex-wrap items-center gap-3 text-sm">
-        <button type="button" onClick={onToggle} aria-expanded={open} className="text-accent hover:underline">
+        <button type="button" onClick={onToggle} aria-expanded={open} className="min-h-11 text-accent hover:underline">
           {open ? "Hide filters" : "Tags and filters"}
           {active > 0 && ` (${active})`}
         </button>
@@ -429,7 +429,7 @@ function FiltersPanel({ open, onToggle, filters, yearText, counts, onTag, onYear
           <select
             value={filters.sort}
             onChange={(event) => onSort(event.target.value as SortOrder)}
-            className="rounded-md border border-line-strong bg-page px-2 py-1 text-ink"
+            className="rounded-md border border-line-strong min-h-11 bg-page px-2 text-ink"
           >
             {SORT_ORDERS.map((sort) => (
               <option key={sort} value={sort}>
@@ -439,7 +439,7 @@ function FiltersPanel({ open, onToggle, filters, yearText, counts, onTag, onYear
           </select>
         </label>
         {active > 0 && (
-          <button type="button" onClick={onClear} className="text-muted hover:text-ink hover:underline">
+          <button type="button" onClick={onClear} className="min-h-11 text-muted hover:text-ink hover:underline">
             Clear filters
           </button>
         )}
@@ -471,7 +471,7 @@ function FiltersPanel({ open, onToggle, filters, yearText, counts, onTag, onYear
               placeholder="from"
               value={yearText.from}
               onChange={(event) => onYear("from", event.target.value)}
-              className="w-20 rounded-md border border-line-strong bg-page px-2 py-1 text-ink"
+              className="w-20 rounded-md border border-line-strong min-h-11 bg-page px-2 text-ink"
             />
             <span>to</span>
             <label className="sr-only" htmlFor="year-to">
@@ -484,7 +484,7 @@ function FiltersPanel({ open, onToggle, filters, yearText, counts, onTag, onYear
               placeholder="to"
               value={yearText.to}
               onChange={(event) => onYear("to", event.target.value)}
-              className="w-20 rounded-md border border-line-strong bg-page px-2 py-1 text-ink"
+              className="w-20 rounded-md border border-line-strong min-h-11 bg-page px-2 text-ink"
             />
           </div>
         </div>

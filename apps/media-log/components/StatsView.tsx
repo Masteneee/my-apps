@@ -48,7 +48,7 @@ function DiaryHeatmap({ grid }: { grid: HeatDay[][] }) {
   const busiest = busiestDay(grid);
   return (
     <>
-      <div className="film-strip flex gap-[3px] overflow-x-auto" aria-hidden="true">
+      <div className="film-strip flex w-fit max-w-full gap-[3px] overflow-x-auto" aria-hidden="true">
         {grid.map((week) => (
           <div key={week[0].date} className="flex flex-col gap-[3px]">
             {week.map((day) => (
@@ -65,9 +65,11 @@ function DiaryHeatmap({ grid }: { grid: HeatDay[][] }) {
           in mouse tooltips), so the totals are said in words here. */}
       <p className="sr-only">{heatmapSummary(grid.flat())}</p>
       <p className="mt-3 text-sm text-muted">
-        {busiest
+        {busiest && busiest.count > 1
           ? `Busiest day: ${formatShortDate(busiest.date)}, with ${busiest.count} ${busiest.count === 1 ? "title" : "titles"}.`
-          : `Nothing logged in the last ${HEATMAP_WEEKS} weeks.`}
+          : busiest
+            ? "One title at a time so far." // every day is a tie at 1, so no day is the busiest
+            : `Nothing logged in the last ${HEATMAP_WEEKS} weeks.`}
       </p>
     </>
   );
@@ -230,7 +232,7 @@ export function StatsView({ username }: { username: string }) {
                       type="button"
                       onClick={() => setPickedYear(y)}
                       aria-pressed={y === recap.year}
-                      className={`rounded-full border px-3 py-1 text-xs ${
+                      className={`min-h-11 rounded-full border px-4 text-sm ${
                         y === recap.year
                           ? "border-accent bg-accent-soft text-accent"
                           : "border-line-strong text-ink hover:bg-raised"

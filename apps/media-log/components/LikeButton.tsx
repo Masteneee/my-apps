@@ -26,7 +26,9 @@ export function LikeButton({ log, onChange }: Props) {
       // aria-label on a plain <span> is ignored by most screen readers, so the
       // words go in a hidden span and the heart is hidden from them instead.
       <span className="text-sm text-muted">
-        <span aria-hidden="true">♥ {log.likeCount}</span>
+        <span aria-hidden="true">{/* Full heart only once someone liked it: "♥ 0" looked already liked. */}
+          {log.likeCount > 0 ? "♥" : "♡"} {log.likeCount}
+        </span>
         <span className="sr-only">{label}</span>
       </span>
     );
@@ -61,8 +63,8 @@ export function LikeButton({ log, onChange }: Props) {
         // The name stays "Like" either way: aria-pressed already says whether it's on.
         // ("Unlike, pressed" sounded like the opposite of what was true.)
         aria-label={`Like this review (${label})`}
-        className={`rounded-md px-2 py-1 text-sm hover:bg-raised aria-disabled:opacity-60 ${
-          log.likedByMe ? "text-pink-400" : "text-muted"
+        className={`-ml-2 min-h-11 min-w-11 rounded-md px-2 text-left text-sm hover:bg-raised aria-disabled:opacity-60 ${
+          log.likedByMe ? "text-accent" : "text-muted"
         }`}
       >
         {log.likedByMe ? "♥" : "♡"} {log.likeCount}

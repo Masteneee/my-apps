@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { HomeScreen } from "@/components/HomeScreen";
 
-const MEDIA_TYPES = ["Movies", "Series", "Anime", "Manga", "Books", "Games"];
+const MEDIA_TYPES = ["Movies", "Series", "Anime", "Manga", "Books", "Games", "Albums"];
 
 // The home page. It has no "use client", so it's a Server Component: Next.js
 // turns the landing page below into plain HTML. <HomeScreen> runs in the

@@ -29,7 +29,8 @@ export function NavBar() {
           Media<span className="text-accent">Log</span>
         </Link>
 
-        <div className="flex items-center gap-0.5 text-sm">
+        {/* -ml-2 on phones: the links sit under the logo there, so their words line up with it. */}
+        <div className={`flex items-center gap-0.5 text-sm ${status === "signed-in" ? "-ml-2 sm:ml-0" : ""}`}>
           {/* Search works for everyone; logging a result needs an account. */}
           <Link href="/search" aria-current={here("/search")} className="inline-flex min-h-11 items-center rounded-md px-2 whitespace-nowrap text-ink hover:bg-raised hover:text-ink">
             Search

@@ -164,7 +164,7 @@ export function ProfileView({ username }: { username: string }) {
 
           {groups.length > 0 ? (
             <>
-              <p className="mt-8 flex justify-end gap-4 text-sm">
+              <p className="mt-8 flex flex-wrap justify-center gap-x-4 text-sm sm:justify-end [&>a]:inline-flex [&>a]:min-h-11 [&>a]:items-center">
                 <Link href={`/u/${profile.username}/diary`} className="text-accent hover:underline">
                   Diary
                 </Link>

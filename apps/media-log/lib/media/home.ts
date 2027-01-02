@@ -160,9 +160,13 @@ export function friendsReason(fans: readonly Fan[]): string {
   return `${fans[0].name} and ${fans.length - 1} friends loved it`;
 }
 
-/** "Like Interstellar: Sci-Fi, Space" (at most 2 genres, so it fits on a card). */
+/**
+ * "Like Interstellar: Sci-Fi, Space" (at most 2 genres, so it fits on a card).
+ * A subtitle is left out ("Frieren: Beyond Journey's End" -> "Frieren"): with it,
+ * the card ran out of room before the genres, the part that says why.
+ */
 export function tasteReason(because: Favorite, sharedTags: readonly Tag[]): string {
-  return `Like ${because.title}: ${tagListLabel(sharedTags.slice(0, 2))}`;
+  return `Like ${because.title.split(": ")[0]}: ${tagListLabel(sharedTags.slice(0, 2))}`;
 }
 
 export const STARTER_REASON = "A good place to start";

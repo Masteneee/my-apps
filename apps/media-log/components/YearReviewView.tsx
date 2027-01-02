@@ -26,7 +26,7 @@ import { useSampleCatalog } from "./useSampleCatalog";
 function Scene({ step, label, children }: { step: number; label: string; children: React.ReactNode }) {
   return (
     <section className="credits-scene py-10 text-center" style={{ "--i": step } as React.CSSProperties}>
-      <p className="text-xs font-semibold uppercase tracking-[0.3em] text-[var(--credits-faint)]">{label}</p>
+      <p className="text-xs font-semibold uppercase tracking-[0.3em] text-[var(--credits-muted)]">{label}</p>
       <div className="mt-3">{children}</div>
     </section>
   );
@@ -172,7 +172,7 @@ export function YearReviewView({ username, year }: { username: string; year: num
         <div className="credits-rule" />
 
         <Scene step={step++} label="Starring">
-          <div className="grid grid-cols-2 gap-6 sm:grid-cols-3">
+          <div className="grid grid-cols-3 gap-3 sm:gap-6">
             <Credit value={review.finished} words={review.finished === 1 ? "title finished" : "titles finished"} />
             <Credit value={review.activeDays} words={review.activeDays === 1 ? "day with an entry" : "days with an entry"} />
             <Credit

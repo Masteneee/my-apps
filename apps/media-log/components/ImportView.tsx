@@ -283,7 +283,7 @@ function ImportPanel({
         type="button"
         onClick={() => void preview(true)}
         aria-disabled={working}
-        className="mt-2 text-xs text-accent hover:underline aria-disabled:opacity-50 aria-disabled:no-underline"
+        className="mt-1 min-h-11 text-sm text-accent hover:underline aria-disabled:opacity-50 aria-disabled:no-underline"
       >
         Try a demo list
       </button>
